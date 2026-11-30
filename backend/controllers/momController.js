@@ -115,9 +115,11 @@ exports.getMoms = async (req, res, next) => {
     let queryOptions = {};
 
     if (isSocialMediaHeadUser(req.user)) {
-      const chennaiClients = await Client.find({ branch: new RegExp('^chennai$', 'i') }).select('_id').lean();
+      const [chennaiClients, chennaiUsers] = await Promise.all([
+        Client.find({ branch: new RegExp('^chennai$', 'i') }).select('_id').lean(),
+        User.find({ location: new RegExp('^chennai$', 'i') }).select('_id').lean(),
+      ]);
       const chennaiClientIds = chennaiClients.map((c) => c._id);
-      const chennaiUsers = await User.find({ location: new RegExp('^chennai$', 'i') }).select('_id').lean();
       const chennaiUserIds = chennaiUsers.map((u) => u._id);
       const myId = req.user.id || req.user._id;
 
@@ -145,6 +147,7 @@ exports.getMoms = async (req, res, next) => {
     }
 
     const moms = await Mom.find(queryOptions)
+      .select('title client momType createdBy assignedTo startDate endDate status createdAt isRead')
       .populate('client', 'companyName name')
       .populate({ path: 'createdBy', select: 'name email department profile', populate: { path: 'profile', select: 'profileImage' } })
       .populate({ path: 'assignedTo', select: 'name email department profile', populate: { path: 'profile', select: 'profileImage' } })

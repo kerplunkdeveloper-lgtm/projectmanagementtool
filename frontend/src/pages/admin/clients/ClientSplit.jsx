@@ -444,8 +444,65 @@ const ClientSplit = () => {
             </div>
           </div>
 
-          {historyLoading ? (
-            <div className="p-12 text-center text-[12px] text-slate-400 animate-pulse">Loading move history...</div>
+          {historyLoading && history.length === 0 ? (
+            <div className="overflow-auto max-h-[calc(100vh-260px)]">
+              <table className="w-full border-separate border-spacing-0 text-left text-[12px]">
+                <thead className="sticky top-0 z-10">
+                  <tr>
+                    {["#", "Date & Time", "Client", "Branch", "From", "", "To", "Moved By", "Tasks Moved"].map((h, i) => (
+                      <th
+                        key={i}
+                        className="px-3 py-2 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap"
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: 8 }).map((_, idx) => (
+                    <tr key={`hist-skel-${idx}`}>
+                      <td className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-700/70">
+                        <div className="skel h-3 w-4 rounded" />
+                      </td>
+                      <td className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-700/70">
+                        <div className="space-y-1">
+                          <div className="skel h-3 w-20 rounded" />
+                          <div className="skel h-2.5 w-16 rounded" />
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-700/70">
+                        <div className="skel h-3.5 w-28 rounded" />
+                      </td>
+                      <td className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-700/70">
+                        <div className="skel h-3 w-16 rounded" />
+                      </td>
+                      <td className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-700/70">
+                        <div className="flex items-center gap-1.5">
+                          <div className="skel w-6 h-6 rounded-full shrink-0" />
+                          <div className="skel h-3 w-20 rounded" />
+                        </div>
+                      </td>
+                      <td className="px-1 py-2.5 border-b border-slate-200 dark:border-slate-700/70">
+                        <div className="skel h-3 w-3 rounded" />
+                      </td>
+                      <td className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-700/70">
+                        <div className="flex items-center gap-1.5">
+                          <div className="skel w-6 h-6 rounded-full shrink-0" />
+                          <div className="skel h-3 w-20 rounded" />
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-700/70">
+                        <div className="skel h-3 w-20 rounded" />
+                      </td>
+                      <td className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-700/70">
+                        <div className="skel h-3 w-8 rounded" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : historyError ? (
             <div className="p-12 text-center text-[12px] text-rose-500">{historyError}</div>
           ) : historyRows.length === 0 ? (
@@ -553,8 +610,39 @@ const ClientSplit = () => {
 
       {/* Premium sheet-style card */}
       <div className={`${view === "split" ? "" : "hidden"} bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-lg shadow-slate-200/60 dark:shadow-black/30 overflow-hidden`}>
-        {loading ? (
-          <div className="p-12 text-center text-[12px] text-slate-400 animate-pulse">Loading clients...</div>
+        {loading && clients.length === 0 ? (
+          <div>
+            <div className={`relative px-4 py-2 bg-[image:var(--btn-gradient-bg)] ${onAccent} flex items-center justify-between overflow-hidden`}>
+              <div className="relative flex items-center gap-2">
+                <LuUsers className="w-3.5 h-3.5" />
+                <span className="text-[11px] font-bold tracking-[0.18em] uppercase">SM Team</span>
+              </div>
+              <div className="skel h-4 w-24 rounded-full opacity-40" />
+            </div>
+            <div className="overflow-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-x divide-slate-200/80 dark:divide-white/10">
+                {Array.from({ length: 5 }).map((_, colIdx) => (
+                  <div key={`split-skel-col-${colIdx}`} className="flex flex-col">
+                    <div className="p-3 border-b border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col items-center gap-2">
+                      <div className="skel w-9 h-9 rounded-full" />
+                      <div className="skel h-3 w-24 rounded" />
+                      <div className="skel h-3.5 w-16 rounded-full" />
+                    </div>
+                    <div className="divide-y divide-slate-100 dark:divide-white/5">
+                      {Array.from({ length: 6 }).map((__, rowIdx) => (
+                        <div key={`split-skel-row-${colIdx}-${rowIdx}`} className="px-3 py-2.5 flex items-center justify-center">
+                          <div
+                            className="skel h-3.5 rounded"
+                            style={{ width: `${62 + (((colIdx + rowIdx) * 11) % 28)}%` }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         ) : error ? (
           <div className="p-12 text-center text-[12px] text-rose-500">{error}</div>
         ) : columns.length === 0 ? (

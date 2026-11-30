@@ -936,17 +936,27 @@ const UserTable = React.memo(
         {/* ── MOBILE CARD VIEW (Phones & small screens < md) ── */}
         <div className="block md:hidden space-y-3">
           {loading ? (
-            <div className="bg-white dark:bg-[#111827] rounded-2xl p-8 border border-slate-200 dark:border-0 text-center">
-              <div className="flex flex-col items-center gap-3">
-                <div className="relative w-10 h-10">
-                  <div className="absolute inset-0 rounded-full border-2 border-slate-200 dark:border-slate-700" />
-                  <div className="absolute inset-0 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
+            Array.from({ length: 5 }).map((_, idx) => (
+              <div
+                key={`user-mob-skel-${idx}`}
+                className="bg-white dark:bg-[#111827] rounded-2xl p-4 border border-slate-200 dark:border-white/5 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="skel w-9 h-9 rounded-full shrink-0" />
+                    <div className="space-y-1.5">
+                      <div className="skel h-3.5 w-28 rounded" />
+                      <div className="skel h-2.5 w-36 rounded" />
+                    </div>
+                  </div>
+                  <div className="skel h-5 w-14 rounded-full" />
                 </div>
-                <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 animate-pulse">
-                  Loading users…
-                </span>
+                <div className="flex items-center gap-2 pt-1">
+                  <div className="skel h-5 w-20 rounded-full" />
+                  <div className="skel h-5 w-24 rounded-full" />
+                </div>
               </div>
-            </div>
+            ))
           ) : users?.length > 0 ? (
             users.map((user, index) => {
               const uid = (user._id || user.id)?.toString();
@@ -1032,19 +1042,50 @@ const UserTable = React.memo(
               {/* ── BODY ───────────────────────────────────────────── */}
               <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
                 {loading ? (
-                  <tr>
-                    <td colSpan={colSpan} className="py-12 text-center">
-                      <div className="flex flex-col items-center gap-2.5">
-                        <div className="relative w-8 h-8">
-                          <div className="absolute inset-0 rounded-full border-2 border-slate-200 dark:border-slate-700" />
-                          <div className="absolute inset-0 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
+                  Array.from({ length: 8 }).map((_, idx) => (
+                    <tr key={`user-skel-${idx}`}>
+                      <td className="px-4 py-2.5 align-middle">
+                        <div className="flex items-center gap-2.5">
+                          <div className="skel w-7 h-7 rounded-full shrink-0" />
+                          <div
+                            className="skel h-3 rounded"
+                            style={{ width: `${90 + ((idx * 17) % 45)}px` }}
+                          />
                         </div>
-                        <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 animate-pulse">
-                          Loading users…
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
+                      </td>
+                      {!isSMM && (
+                        <td className="px-4 py-2.5 align-middle">
+                          <div className="space-y-1">
+                            <div className="skel h-3 w-36 rounded" />
+                            <div className="skel h-2.5 w-20 rounded" />
+                          </div>
+                        </td>
+                      )}
+                      <td className="px-4 py-2.5 align-middle">
+                        <div className="skel h-3 w-16 rounded" />
+                      </td>
+                      {!isSMM && (
+                        <td className="px-4 py-2.5 align-middle">
+                          <div className="skel h-5 w-22 rounded-full" />
+                        </td>
+                      )}
+                      <td className="px-4 py-2.5 align-middle">
+                        <div className="skel h-5 w-24 rounded-full" />
+                      </td>
+                      <td className="px-4 py-2.5 align-middle">
+                        <div className="skel h-5 w-16 rounded-full" />
+                      </td>
+                      {!isReadOnly && (
+                        <td className="px-4 py-2.5 align-middle">
+                          <div className="flex items-center gap-1.5">
+                            <div className="skel w-7 h-7 rounded-lg" />
+                            <div className="skel w-7 h-7 rounded-lg" />
+                            <div className="skel w-7 h-7 rounded-lg" />
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))
                 ) : users?.length > 0 ? (
                   users.map((user, index) => {
                     const uid = (user._id || user.id)?.toString();

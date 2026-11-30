@@ -829,6 +829,22 @@ textarea:focus {
   background-color: var(--sidebar-bg) !important;
 }
 
+select.client-status-pill-active,
+select.client-status-pill-active:focus,
+.dark select.client-status-pill-active,
+.dark select.client-status-pill-active:focus {
+  background-color: #bbf7d0 !important;
+  color: #000000 !important;
+}
+
+select.client-status-pill-inactive,
+select.client-status-pill-inactive:focus,
+.dark select.client-status-pill-inactive,
+.dark select.client-status-pill-inactive:focus {
+  background-color: #fecaca !important;
+  color: #000000 !important;
+}
+
 /* ===================================================
    SaaS TOOLBAR FILTER & SEARCH CONTROLS
    Provides flawless vertical alignment, no text clipping,

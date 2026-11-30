@@ -99,6 +99,10 @@ const UserAvatar = React.memo(({ userObj, sizeClass = "w-6 h-6 text-[9px]" }) =>
   const [imgError, setImgError] = useState(false);
   const avatarUrl = useMemo(() => getAvatarUrl(userObj), [userObj]);
 
+  useEffect(() => {
+    setImgError(false);
+  }, [avatarUrl]);
+
   if (!userObj) {
     return (
       <div
@@ -114,6 +118,8 @@ const UserAvatar = React.memo(({ userObj, sizeClass = "w-6 h-6 text-[9px]" }) =>
       <img
         src={avatarUrl}
         alt={userObj.name || "User"}
+        loading="lazy"
+        decoding="async"
         onError={() => setImgError(true)}
         className={`${sizeClass} rounded-full object-cover border border-slate-200/90 dark:border-white/10 shadow-2xs shrink-0`}
       />
@@ -245,6 +251,9 @@ const ClientCalls = ({ isEmbedded = false }) => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editId, setEditId] = useState(null);
 
+  const callsRef = useRef(calls);
+  callsRef.current = calls;
+
   // Filters & Pagination State
   const [filterDate, setFilterDate] = useState("");
   const [filterClient, setFilterClient] = useState("");
@@ -268,29 +277,46 @@ const ClientCalls = ({ isEmbedded = false }) => {
     duration: "",
   });
 
-  const fetchData = useCallback(async (isInitial = false) => {
-    if (isInitial) setLoading(true);
-    try {
-      const [callsRes, clientsRes] = await Promise.all([
-        axiosInstance.get("/client-calls"),
-        axiosInstance.get("/clients"),
-      ]);
-      setCalls(callsRes.data.data || []);
-      setClients(clientsRes.data.data || []);
-    } catch (error) {
-      console.error("Error fetching data:", error);
-      toast.error("Failed to load client calls");
-    } finally {
-      if (isInitial) setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchData(true);
+    const controller = new AbortController();
+    const loadInitial = async () => {
+      setLoading(true);
+      try {
+        const [callsRes, clientsRes] = await Promise.all([
+          axiosInstance.get("/client-calls", { signal: controller.signal }),
+          axiosInstance.get("/clients", { signal: controller.signal }),
+        ]);
+        setCalls(callsRes.data.data || []);
+        setClients(clientsRes.data.data || []);
+      } catch (error) {
+        if (error.name === "CanceledError" || error.code === "ERR_CANCELED") {
+          return;
+        }
+        console.error("Error fetching data:", error);
+        toast.error("Failed to load client calls");
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInitial();
     return () => {
+      controller.abort();
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [fetchData]);
+  }, []);
+
+  // Refresh calls only (clients are already cached in state)
+  const refreshCallsOnly = useCallback(async () => {
+    try {
+      const res = await axiosInstance.get("/client-calls");
+      setCalls(res.data.data || []);
+    } catch (error) {
+      console.error("Error refreshing calls:", error);
+    }
+  }, []);
 
   // Reset pagination when any filter changes
   useEffect(() => {
@@ -322,23 +348,32 @@ const ClientCalls = ({ isEmbedded = false }) => {
     });
   }, [clients]);
 
+  // O(1) client lookup Set & Map
+  const clientMap = useMemo(() => {
+    const map = new Map();
+    clients.forEach((c) => {
+      if (c._id) map.set(c._id.toString(), c);
+    });
+    return map;
+  }, [clients]);
+
   // Optimized Filtered Calls
   const filteredCalls = useMemo(() => {
-    const currentUserId = user?._id || user?.id;
+    const currentUserId = (user?._id || user?.id)?.toString();
 
     return calls.filter((call) => {
       // Social Media Head restriction: Chennai branch users or Chennai branch clients
       if (isSocialMediaManager) {
         const isChennaiUser = (call.createdBy?.location || "").toLowerCase() === "chennai";
         const clientId = (typeof call.client === "object" ? call.client?._id : call.client)?.toString();
-        const isChennaiClient = clientId ? clients.some((c) => c._id?.toString() === clientId) : false;
-        const isMe = (call.createdBy?._id || call.createdBy?.id || call.createdBy)?.toString() === currentUserId?.toString();
+        const isChennaiClient = clientId ? clientMap.has(clientId) : false;
+        const isMe = (call.createdBy?._id || call.createdBy?.id || call.createdBy)?.toString() === currentUserId;
         if (!isChennaiUser && !isChennaiClient && !isMe) return false;
       }
 
       // Role scope restriction
       if (isTeamUser) {
-        const creatorId = call.createdBy?._id || call.createdBy?.id || call.createdBy;
+        const creatorId = (call.createdBy?._id || call.createdBy?.id || call.createdBy)?.toString();
         if (creatorId !== currentUserId) return false;
       }
 
@@ -349,8 +384,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
         const yyyy = d.getFullYear();
         const mm = String(d.getMonth() + 1).padStart(2, "0");
         const dd = String(d.getDate()).padStart(2, "0");
-        const callDate = `${yyyy}-${mm}-${dd}`;
-        if (callDate !== filterDate) return false;
+        if (`${yyyy}-${mm}-${dd}` !== filterDate) return false;
       }
 
       // Client Filter
@@ -367,9 +401,15 @@ const ClientCalls = ({ isEmbedded = false }) => {
 
       return true;
     });
-  }, [calls, user, filterDate, filterClient, filterPostedBy, isTeamUser]);
+  }, [calls, user, clientMap, isSocialMediaManager, filterDate, filterClient, filterPostedBy, isTeamUser]);
 
   const totalPages = Math.ceil(filteredCalls.length / ITEMS_PER_PAGE) || 1;
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const paginatedCalls = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -410,16 +450,20 @@ const ClientCalls = ({ isEmbedded = false }) => {
     async (id) => {
       if (!window.confirm("Are you sure you want to delete this call record?")) return;
 
+      const prevCalls = callsRef.current;
+      // Instant optimistic removal
+      setCalls((prev) => prev.filter((c) => c._id !== id));
+
       try {
         await axiosInstance.delete(`/client-calls/${id}`);
         toast.success("Call record deleted successfully!");
-        fetchData();
       } catch (error) {
         console.error("Error deleting call:", error);
         toast.error("Failed to delete record");
+        setCalls(prevCalls);
       }
     },
-    [fetchData]
+    []
   );
 
   const handleCancel = useCallback(() => {
@@ -465,15 +509,26 @@ const ClientCalls = ({ isEmbedded = false }) => {
       setSubmitting(true);
       try {
         if (editId) {
-          await axiosInstance.put(`/client-calls/${editId}`, formData);
+          const res = await axiosInstance.put(`/client-calls/${editId}`, formData);
           toast.success("Call record updated!");
+          if (res.data?.data) {
+            setCalls((prev) =>
+              prev.map((c) => (c._id === editId ? res.data.data : c))
+            );
+          } else {
+            refreshCallsOnly();
+          }
         } else {
-          await axiosInstance.post("/client-calls", formData);
+          const res = await axiosInstance.post("/client-calls", formData);
           toast.success("Call record saved!");
+          if (res.data?.data) {
+            setCalls((prev) => [res.data.data, ...prev]);
+          } else {
+            refreshCallsOnly();
+          }
         }
 
         handleCancel();
-        fetchData();
       } catch (error) {
         console.error("Error saving call:", error);
         toast.error(error.response?.data?.message || "Failed to save call record");
@@ -481,7 +536,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
         setSubmitting(false);
       }
     },
-    [editId, formData, handleCancel, fetchData]
+    [editId, formData, handleCancel, refreshCallsOnly]
   );
 
   // Stopwatch functions
@@ -890,9 +945,66 @@ const ClientCalls = ({ isEmbedded = false }) => {
       )}
       {/* Main Table Container */}
       <div className="bg-white dark:bg-[#0B1120] rounded-xl border border-slate-200 dark:border-slate-800/60 shadow-2xs overflow-hidden">
-        {loading ? (
-          <div className="flex justify-center items-center h-48">
-            <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-indigo-600"></div>
+        {loading && calls.length === 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
+                  <th className="px-3.5 py-2.5 font-bold">Date</th>
+                  <th className="px-3.5 py-2.5 font-bold">Client</th>
+                  <th className="px-3.5 py-2.5 font-bold">Posted By</th>
+                  <th className="px-3.5 py-2.5 font-bold">Time</th>
+                  <th className="px-3.5 py-2.5 font-bold">Duration</th>
+                  <th className="px-3.5 py-2.5 font-bold">Discussion Points</th>
+                  <th className="px-3.5 py-2.5 font-bold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/60">
+                {Array.from({ length: 8 }).map((_, idx) => (
+                  <tr key={`call-skel-${idx}`}>
+                    <td className="px-3.5 py-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <div className="skel w-6 h-6 rounded-md shrink-0" />
+                        <div className="skel h-3 w-20 rounded" />
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="skel h-5 w-24 rounded-full" />
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <div className="skel w-6 h-6 rounded-full shrink-0" />
+                        <div className="space-y-1">
+                          <div className="skel h-3 w-20 rounded" />
+                          <div className="skel h-2.5 w-14 rounded" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="skel h-3 w-28 rounded" />
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="skel h-5 w-14 rounded" />
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="space-y-1">
+                        <div
+                          className="skel h-3 rounded"
+                          style={{ width: `${65 + ((idx * 13) % 30)}%` }}
+                        />
+                        <div className="skel h-2.5 w-40 rounded" />
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <div className="skel w-6 h-6 rounded-md" />
+                        <div className="skel w-6 h-6 rounded-md" />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : calls.length === 0 && !showAddForm ? (
           <div className="p-8 text-center">

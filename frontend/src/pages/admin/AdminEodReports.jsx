@@ -18,7 +18,6 @@ import {
   FiChevronRight,
   FiX,
   FiEye,
-  FiInfo,
   FiChevronDown,
   FiTrash2,
   FiUsers,
@@ -103,6 +102,81 @@ const isTaskCompleted = (t) => {
   if (!t || !t.statusAtEod) return false;
   const s = t.statusAtEod.trim().toLowerCase();
   return s === "completed" || s === "in review" || s === "in-review" || s === "in_review";
+};
+
+const getTaskStatusMeta = (status) => {
+  const raw = (status || "").trim();
+  const s = raw.toLowerCase();
+  if (s === "completed") {
+    return {
+      label: raw,
+      badge:
+        "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30",
+      dot: "bg-emerald-500",
+    };
+  }
+  if (s === "in review" || s === "in-review" || s === "in_review") {
+    return {
+      label: raw,
+      badge:
+        "bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30",
+      dot: "bg-purple-500",
+    };
+  }
+  if (s === "in progress" || s === "inprogress" || s === "in-progress") {
+    return {
+      label: raw,
+      badge:
+        "bg-blue-100 text-blue-700 border-blue-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30",
+      dot: "bg-blue-500 dark:bg-sky-400",
+    };
+  }
+  if (s === "rejected" || s === "cancelled" || s === "delayed") {
+    return {
+      label: raw,
+      badge:
+        "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30",
+      dot: "bg-rose-500",
+    };
+  }
+  return {
+    label: raw || "Pending",
+    badge:
+      "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30",
+    dot: "bg-amber-500",
+  };
+};
+
+const isCinematographerUser = (user) => {
+  if (!user) return false;
+  const dept = (user.department || "").toLowerCase().trim();
+  const role = (user.role || "").toLowerCase().trim();
+  return (
+    dept.includes("cinema") ||
+    dept.includes("video") ||
+    dept.includes("edit") ||
+    dept.includes("shoot") ||
+    dept.includes("camera") ||
+    role.includes("cinema") ||
+    role.includes("video") ||
+    role.includes("edit") ||
+    role.includes("shoot") ||
+    role.includes("camera")
+  );
+};
+
+const isGraphicDesignerUser = (user) => {
+  if (!user) return false;
+  const dept = (user.department || "").toLowerCase().trim();
+  const role = (user.role || "").toLowerCase().trim();
+  return (
+    dept.includes("graphic") ||
+    dept.includes("design") ||
+    dept.includes("ui") ||
+    dept.includes("ux") ||
+    role.includes("graphic") ||
+    role.includes("design")
+  );
 };
 
 const isCarryForwardTask = (task, reportDate) => {
@@ -614,24 +688,7 @@ const AdminEodReports = () => {
 
     const allDesigner = designerEodReports || [];
     const allGeneral = eodReports || [];
-
-    const isCinematographer = (user) => {
-      if (!user) return false;
-      const dept = (user.department || "").toLowerCase().trim();
-      const role = (user.role || "").toLowerCase().trim();
-      return (
-        dept.includes("cinema") ||
-        dept.includes("video") ||
-        dept.includes("edit") ||
-        dept.includes("shoot") ||
-        dept.includes("camera") ||
-        role.includes("cinema") ||
-        role.includes("video") ||
-        role.includes("edit") ||
-        role.includes("shoot") ||
-        role.includes("camera")
-      );
-    };
+    const isCinematographer = isCinematographerUser;
 
     const normalizeReport = (report) => {
       const dateStr = report.date ? String(report.date).slice(0, 10) : "";
@@ -724,38 +781,6 @@ const AdminEodReports = () => {
   const uniqueDepartmentUsers = useMemo(() => {
     const userMap = new Map();
 
-    const isCinematographer = (u) => {
-      if (!u) return false;
-      const dept = (u.department || "").toLowerCase().trim();
-      const role = (u.role || "").toLowerCase().trim();
-      return (
-        dept.includes("cinema") ||
-        dept.includes("video") ||
-        dept.includes("edit") ||
-        dept.includes("shoot") ||
-        dept.includes("camera") ||
-        role.includes("cinema") ||
-        role.includes("video") ||
-        role.includes("edit") ||
-        role.includes("shoot") ||
-        role.includes("camera")
-      );
-    };
-
-    const isGraphicDesigner = (u) => {
-      if (!u) return false;
-      const dept = (u.department || "").toLowerCase().trim();
-      const role = (u.role || "").toLowerCase().trim();
-      return (
-        dept.includes("graphic") ||
-        dept.includes("design") ||
-        dept.includes("ui") ||
-        dept.includes("ux") ||
-        role.includes("graphic") ||
-        role.includes("design")
-      );
-    };
-
     // 1. From all registered users matching department
     if (Array.isArray(allUsers)) {
       allUsers.forEach((u) => {
@@ -764,8 +789,8 @@ const AdminEodReports = () => {
 
         const isMatch =
           activeTab === "Cinematographer"
-            ? isCinematographer(u)
-            : isGraphicDesigner(u);
+            ? isCinematographerUser(u)
+            : isGraphicDesignerUser(u);
 
         if (isMatch) {
           userMap.set(uId, { id: uId, name: u.name });
@@ -843,38 +868,6 @@ const AdminEodReports = () => {
   const totalUsersCount = useMemo(() => {
     const userSet = new Set();
 
-    const isCinematographer = (u) => {
-      if (!u) return false;
-      const dept = (u.department || "").toLowerCase().trim();
-      const role = (u.role || "").toLowerCase().trim();
-      return (
-        dept.includes("cinema") ||
-        dept.includes("video") ||
-        dept.includes("edit") ||
-        dept.includes("shoot") ||
-        dept.includes("camera") ||
-        role.includes("cinema") ||
-        role.includes("video") ||
-        role.includes("edit") ||
-        role.includes("shoot") ||
-        role.includes("camera")
-      );
-    };
-
-    const isGraphicDesigner = (u) => {
-      if (!u) return false;
-      const dept = (u.department || "").toLowerCase().trim();
-      const role = (u.role || "").toLowerCase().trim();
-      return (
-        dept.includes("graphic") ||
-        dept.includes("design") ||
-        dept.includes("ui") ||
-        dept.includes("ux") ||
-        role.includes("graphic") ||
-        role.includes("design")
-      );
-    };
-
     if (Array.isArray(allUsers) && allUsers.length > 0) {
       allUsers.forEach((u) => {
         const uKey = (u._id || u.id || u.email || u.name || "").toString();
@@ -882,8 +875,8 @@ const AdminEodReports = () => {
 
         const isMatch =
           activeTab === "Cinematographer"
-            ? isCinematographer(u)
-            : isGraphicDesigner(u);
+            ? isCinematographerUser(u)
+            : isGraphicDesignerUser(u);
 
         if (isMatch) {
           userSet.add(uKey);
@@ -1003,7 +996,10 @@ const AdminEodReports = () => {
       setDeleting(false);
     }
   };
-  const loading = designerLoading || generalLoading;
+  const loading =
+    (designerLoading || generalLoading) &&
+    (!eodReports || eodReports.length === 0) &&
+    (!designerEodReports || designerEodReports.length === 0);
   const totalColumnsCount = 13;
 
   return (
@@ -1149,50 +1145,54 @@ const AdminEodReports = () => {
         </div>
 
         {/* METRICS CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-5">
           {/* Card 1: Registered Users */}
           <div
             onClick={() => setUserFilter("All")}
-            className={`bg-indigo-50/40 dark:bg-indigo-950/15 border p-4 rounded-2xl flex flex-col justify-between shadow-xs relative overflow-hidden transition-all duration-300 hover:scale-[1.02] hover:shadow-sm cursor-pointer ${
-              userFilter !== "All"
-                ? "border-indigo-400 dark:border-indigo-600 ring-2 ring-indigo-500/20"
-                : "border-indigo-100/85 dark:border-indigo-900/30"
+            className={`p-3.5 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-600 text-white flex flex-col justify-between shadow-md shadow-indigo-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer ${
+              userFilter !== "All" ? "ring-2 ring-indigo-300 ring-offset-2 dark:ring-offset-slate-900" : ""
             }`}
             title={`Click to show all ${totalUsersLabel.toLowerCase()}`}
           >
-            <div className="flex justify-between items-start">
-              <span className="text-[10px] font-black text-indigo-650 dark:text-indigo-400 uppercase tracking-widest text-left">
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
                 {totalUsersLabel}
               </span>
-              <FiUsers className="text-indigo-500/80 dark:text-indigo-450/80 shrink-0" size={16} />
+              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
+                <FiUsers size={14} />
+              </div>
             </div>
-            <span className="text-2xl font-black text-indigo-700 dark:text-indigo-300 text-left mt-2">
+            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
               {totalUsersCount}
             </span>
           </div>
 
           {/* Card 2: Total Reports */}
-          <div className="bg-slate-50/60 dark:bg-slate-900/40 border border-slate-200/50 dark:border-slate-800/60 p-4 rounded-2xl flex flex-col justify-between shadow-xs relative overflow-hidden transition-all duration-300 hover:scale-[1.02] hover:shadow-sm">
-            <div className="flex justify-between items-start">
-              <span className="text-[10px] font-black text-slate-550 dark:text-slate-450 uppercase tracking-widest text-left">
+          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-cyan-600 via-sky-600 to-blue-600 text-white flex flex-col justify-between shadow-md shadow-cyan-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
                 Total Reports
               </span>
-              <FiFile className="text-slate-500/80 dark:text-slate-450/80 shrink-0" size={16} />
+              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
+                <FiFile size={14} />
+              </div>
             </div>
-            <span className="text-2xl font-black text-slate-800 dark:text-slate-200 text-left mt-2">
+            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
               {filteredReports.length}
             </span>
           </div>
 
           {/* Card 3: Completed */}
-          <div className="bg-emerald-50/40 dark:bg-emerald-950/15 border border-emerald-100/85 dark:border-emerald-900/30 p-4 rounded-2xl flex flex-col justify-between shadow-xs relative overflow-hidden transition-all duration-300 hover:scale-[1.02] hover:shadow-sm">
-            <div className="flex justify-between items-start">
-              <span className="text-[10px] font-black text-emerald-650 dark:text-emerald-450 uppercase tracking-widest text-left">
+          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-600 text-white flex flex-col justify-between shadow-md shadow-emerald-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
                 Completed
               </span>
-              <FiCheckCircle className="text-emerald-500/80 dark:text-emerald-450/80 shrink-0" size={16} />
+              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
+                <FiCheckCircle size={14} />
+              </div>
             </div>
-            <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300 text-left mt-2">
+            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
               {
                 filteredReports.filter((r) => r.overallStatus === "Completed")
                   .length
@@ -1201,14 +1201,16 @@ const AdminEodReports = () => {
           </div>
 
           {/* Card 4: Active / On Track */}
-          <div className="bg-blue-50/40 dark:bg-blue-950/15 border border-blue-100/85 dark:border-blue-900/30 p-4 rounded-2xl flex flex-col justify-between shadow-xs relative overflow-hidden transition-all duration-300 hover:scale-[1.02] hover:shadow-sm">
-            <div className="flex justify-between items-start">
-              <span className="text-[10px] font-black text-blue-650 dark:text-blue-400 uppercase tracking-widest text-left">
+          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-500 text-white flex flex-col justify-between shadow-md shadow-blue-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
                 Active / On Track
               </span>
-              <FiActivity className="text-blue-500/80 dark:text-blue-450/80 shrink-0" size={16} />
+              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
+                <FiActivity size={14} />
+              </div>
             </div>
-            <span className="text-2xl font-black text-blue-700 dark:text-blue-300 text-left mt-2">
+            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
               {
                 filteredReports.filter(
                   (r) =>
@@ -1220,14 +1222,16 @@ const AdminEodReports = () => {
           </div>
 
           {/* Card 5: Delayed / Blocked */}
-          <div className="bg-rose-50/40 dark:bg-rose-950/15 border border-rose-100/85 dark:border-rose-900/30 p-4 rounded-2xl flex flex-col justify-between shadow-xs relative overflow-hidden transition-all duration-300 hover:scale-[1.02] hover:shadow-sm">
-            <div className="flex justify-between items-start">
-              <span className="text-[10px] font-black text-rose-650 dark:text-rose-450 uppercase tracking-widest text-left">
+          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-rose-500 via-red-500 to-orange-500 text-white flex flex-col justify-between shadow-md shadow-rose-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
                 Delayed / Blocked
               </span>
-              <FiAlertCircle className="text-rose-500/80 dark:text-rose-455/80 shrink-0" size={16} />
+              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
+                <FiAlertCircle size={14} />
+              </div>
             </div>
-            <span className="text-2xl font-black text-rose-700 dark:text-rose-300 text-left mt-2">
+            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
               {
                 filteredReports.filter(
                   (r) =>
@@ -1329,12 +1333,12 @@ const AdminEodReports = () => {
         </div>
 
         {/* TABLE SECTION */}
-        <div className="bg-white dark:bg-[#111827] shadow-sm overflow-hidden transition-colors rounded-xl">
-          <div className="overflow-x-auto custom-scrollbar">
-            <table className="w-full min-w-[1000px] text-left border-collapse border border-slate-200 dark:border-slate-850 [&_th]:border [&_th]:border-slate-200 [&_th]:dark:border-slate-850 [&_td]:border [&_td]:border-slate-200 [&_td]:dark:border-slate-850">
-              <thead>
-                <tr className="bg-slate-50/50 dark:bg-[#0f172a]/50 ">
-                  <th className="px-4 py-3 text-center w-12 min-w-[48px]">
+        <div className="bg-white dark:bg-[#111827] shadow-sm overflow-hidden transition-colors rounded-xl border border-slate-200/80 dark:border-slate-800">
+          <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-290px)] custom-scrollbar">
+            <table className="w-full text-left border-collapse border border-slate-200 dark:border-slate-850 [&_th]:border [&_th]:border-slate-200 [&_th]:dark:border-slate-850 [&_td]:border [&_td]:border-slate-200 [&_td]:dark:border-slate-850 text-[11px]">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-slate-50 dark:bg-[#0f172a] shadow-2xs">
+                  <th className="px-2.5 py-2 text-center w-10 min-w-[40px]">
                     <input
                       type="checkbox"
                       checked={
@@ -1353,38 +1357,38 @@ const AdminEodReports = () => {
                       className="rounded border-slate-350 dark:border-slate-700 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer transition-all"
                     />
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[120px]">
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[92px]">
                     Date
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[130px]">
                     Team Member
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[340px]">
-                    Task Details (Task • Client • Assigned By)
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[310px]">
+                    Task Details (Task • Status • Client • Assigned By)
                   </th>
 
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    {activeTab === "Cinematographer" ? "Completed Tasks" : "Completed Designs"}
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                    {activeTab === "Cinematographer" ? "Completed" : "Completed"}
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[200px]">
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[140px]">
                     Pending Tasks
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    Reason for Pending
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                    Reason
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[320px]">
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[180px]">
                     Tomorrow Plan
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    Total Time Spent
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                    Time Spent
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    Overall Status
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                    Status
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    Last Submitted
+                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                    Submitted
                   </th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center whitespace-nowrap">
+                  <th className="px-2.5 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center whitespace-nowrap">
                     Actions
                   </th>
                 </tr>
@@ -1392,19 +1396,61 @@ const AdminEodReports = () => {
 
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                 {loading ? (
-                  <tr>
-                    <td
-                      colSpan={totalColumnsCount}
-                      className="text-center py-16"
-                    >
-                      <div className="flex flex-col items-center gap-3">
-                        <div className="w-6 h-6 border-2 border-slate-200 dark:border-slate-700 border-t-blue-500 rounded-full animate-spin"></div>
-                        <p className="text-slate-500 dark:text-slate-400 font-medium text-xs">
-                          Fetching EOD reports...
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
+                  Array.from({ length: 8 }).map((_, idx) => (
+                    <tr key={`eod-skel-${idx}`}>
+                      <td className="px-4 py-3 text-center w-12">
+                        <div className="skel w-3.5 h-3.5 rounded mx-auto" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="skel h-3 w-20 rounded" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3 min-w-[160px]">
+                          <div className="skel w-7 h-7 rounded-full shrink-0" />
+                          <div className="space-y-1.5 flex-1">
+                            <div className="skel h-3 w-24 rounded" />
+                            <div className="skel h-2 w-16 rounded" />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3 min-w-[380px]">
+                        <div className="space-y-1.5">
+                          <div className="skel h-8 w-full rounded-lg" />
+                          <div className="skel h-8 w-full rounded-lg" />
+                        </div>
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="skel h-3 w-10 rounded" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="skel h-3 w-28 rounded" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="skel h-3 w-20 rounded" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="skel h-3 w-40 rounded" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="skel h-6 w-14 rounded-lg" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="skel h-5 w-20 rounded" />
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="space-y-1">
+                          <div className="skel h-3 w-20 rounded" />
+                          <div className="skel h-2.5 w-14 rounded" />
+                        </div>
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <div className="skel w-7 h-7 rounded-lg" />
+                          <div className="skel w-7 h-7 rounded-lg" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))
                 ) : currentReports.length === 0 ? (
                   <tr>
                     <td
@@ -1439,7 +1485,7 @@ const AdminEodReports = () => {
                       }`}
                     >
                       {/* CHECKBOX */}
-                      <td className="px-4 py-3 text-center w-12 min-w-[48px]">
+                      <td className="px-2.5 py-2 text-center w-10 min-w-[40px]">
                         <input
                           type="checkbox"
                           checked={selectedIds.includes(report._id)}
@@ -1455,8 +1501,8 @@ const AdminEodReports = () => {
                       </td>
 
                       {/* DATE */}
-                      <td className="px-5 py-3 whitespace-nowrap">
-                        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
                           {new Date(report.date).toLocaleDateString("en-US", {
                             month: "short",
                             day: "2-digit",
@@ -1466,13 +1512,14 @@ const AdminEodReports = () => {
                       </td>
 
                       {/* TEAM MEMBER */}
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3 min-w-[160px]">
-                          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-indigo-650 flex items-center justify-center text-white text-[10px] font-bold shadow-sm shrink-0 overflow-hidden">
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2 min-w-[130px]">
+                          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-650 flex items-center justify-center text-white text-[9.5px] font-bold shadow-sm shrink-0 overflow-hidden">
                             {report.user?.profile?.profileImage?.url ? (
                               <img
                                 src={report.user.profile.profileImage.url}
                                 alt={report.user?.name || "User"}
+                                loading="lazy"
                                 className="w-full h-full object-cover"
                               />
                             ) : (
@@ -1480,10 +1527,10 @@ const AdminEodReports = () => {
                             )}
                           </div>
                           <div className="min-w-0 flex flex-col">
-                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate text-left">
+                            <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate text-left">
                               {report.user?.name || "Anonymous"}
                             </p>
-                            <p className="text-[9px] text-slate-450 dark:text-slate-500 uppercase tracking-widest font-bold truncate mt-0.5 text-left">
+                            <p className="text-[8.5px] text-slate-450 dark:text-slate-500 uppercase tracking-wider font-bold truncate mt-0.5 text-left">
                               {report.user?.department ||
                                 report.user?.role ||
                                 "Team"}
@@ -1492,8 +1539,8 @@ const AdminEodReports = () => {
                         </div>
                       </td>
 
-                      {/* TASK DETAILS: TASK NAME + CONTENT TYPE + CLIENT + SM EXECUTIVE */}
-                      <td className="px-5 py-3 text-left min-w-[340px] max-w-[460px]">
+                      {/* TASK DETAILS: TASK NAME + CONTENT TYPE + STATUS + CLIENT + SM EXECUTIVE */}
+                      <td className="px-3 py-2 text-left min-w-[310px] max-w-[420px]">
                         {report.tasks && Array.isArray(report.tasks) && report.tasks.length > 0 ? (
                           <div className="flex flex-col gap-1.5">
                             {report.tasks.map((t, idx) => {
@@ -1501,6 +1548,8 @@ const AdminEodReports = () => {
                               const reviewer =
                                 t.reviewedBy ||
                                 report.tasks.find((x) => x.reviewedBy)?.reviewedBy;
+                              const taskStatus = t.statusAtEod || t.status;
+                              const statusMeta = getTaskStatusMeta(taskStatus);
 
                               return (
                                 <div
@@ -1532,6 +1581,17 @@ const AdminEodReports = () => {
                                     )}
                                   </div>
 
+                                  {/* Task Status Pill */}
+                                  {taskStatus && (
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border whitespace-nowrap shrink-0 ${statusMeta.badge}`}
+                                      title={`Status: ${statusMeta.label}`}
+                                    >
+                                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusMeta.dot}`} />
+                                      <span>{statusMeta.label}</span>
+                                    </span>
+                                  )}
+
                                   {/* Middle: Client Name Badge */}
                                   <div className="shrink-0">
                                     {clientObj ? (
@@ -1557,6 +1617,7 @@ const AdminEodReports = () => {
                                             <img
                                               src={reviewer.profile.profileImage.url}
                                               alt={reviewer.name || "User"}
+                                              loading="lazy"
                                               className="w-full h-full object-cover"
                                             />
                                           ) : (
@@ -1601,8 +1662,8 @@ const AdminEodReports = () => {
                       </td>
 
                       {/* COMPLETED DESIGNS / TASKS */}
-                      <td className="px-5 py-3 text-left">
-                        <span className="text-slate-655 dark:text-slate-400 text-xs font-semibold">
+                      <td className="px-3 py-2 text-left whitespace-nowrap">
+                        <span className="text-slate-655 dark:text-slate-400 text-[11px] font-semibold tabular-nums">
                           {report.tasks
                             ? `${report.tasks.filter(isTaskCompleted).length} / ${report.tasks.length}`
                             : report.designCount || "-"}
@@ -1611,7 +1672,7 @@ const AdminEodReports = () => {
 
                       {/* PENDING TASKS */}
                       <td
-                        className="px-5 py-3 min-w-[200px] max-w-[220px] truncate text-left text-xs text-slate-700 dark:text-slate-355"
+                        className="px-3 py-2 min-w-[140px] max-w-[180px] truncate text-left text-[11px] text-slate-700 dark:text-slate-355"
                         title={
                           report.tasks
                             ? report.tasks
@@ -1631,7 +1692,7 @@ const AdminEodReports = () => {
 
                       {/* REASON FOR PENDING */}
                       <td
-                        className="px-5 py-3 max-w-[150px] truncate text-left text-xs text-slate-500 dark:text-slate-400"
+                        className="px-3 py-2 max-w-[130px] truncate text-left text-[11px] text-slate-500 dark:text-slate-400"
                         title={
                           report.tasks
                             ? report.tasks
@@ -1651,27 +1712,27 @@ const AdminEodReports = () => {
 
                       {/* TOMORROW PLAN */}
                       <td
-                        className="px-5 py-3 min-w-[320px] max-w-[360px] truncate text-left text-xs text-slate-500 dark:text-slate-400"
+                        className="px-3 py-2 min-w-[180px] max-w-[230px] truncate text-left text-[11px] text-slate-500 dark:text-slate-400"
                         title={report.tomorrowPlan}
                       >
                         {report.tomorrowPlan || "-"}
                       </td>
 
                       {/* TOTAL TIME SPENT */}
-                      <td className="px-5 py-3 text-left whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-black bg-violet-50 text-violet-700 border border-violet-200/50 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/20">
+                      <td className="px-3 py-2 text-left whitespace-nowrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black bg-violet-50 text-violet-700 border border-violet-200/50 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/20 tabular-nums">
                           {calculateTotalLoggedTime(report)}
                         </span>
                       </td>
 
                       {/* OVERALL STATUS */}
-                      <td className="px-5 py-3 whitespace-nowrap">
+                      <td className="px-3 py-2 whitespace-nowrap">
                         {report.overallStatus ? (
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${getStatusBadgeStyle(report.overallStatus)}`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-[9.5px] font-bold ${getStatusBadgeStyle(report.overallStatus)}`}
                           >
                             <span
-                              className={`w-1 h-1 rounded-full mr-1.5 ${getStatusDotStyle(report.overallStatus)}`}
+                              className={`w-1 h-1 rounded-full mr-1 ${getStatusDotStyle(report.overallStatus)}`}
                             ></span>
                             {report.overallStatus}
                           </span>
@@ -1683,8 +1744,8 @@ const AdminEodReports = () => {
                       </td>
 
                       {/* LAST SUBMITTED */}
-                      <td className="px-5 py-3 whitespace-nowrap">
-                        <p className="text-xs font-semibold text-slate-605 dark:text-slate-350">
+                      <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                        <p className="text-[11px] font-semibold text-slate-605 dark:text-slate-350">
                           {report.updatedAt || report.createdAt ? (
                             <>
                               <span className="block">
@@ -1694,7 +1755,7 @@ const AdminEodReports = () => {
                                   year: "numeric",
                                 })}
                               </span>
-                              <span className="block text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 font-normal">
+                              <span className="block text-[9.5px] text-slate-400 dark:text-slate-500 mt-0.5 font-normal">
                                 {new Date(report.updatedAt || report.createdAt).toLocaleTimeString("en-US", {
                                   hour: "2-digit",
                                   minute: "2-digit",
@@ -1709,7 +1770,7 @@ const AdminEodReports = () => {
                       </td>
 
                       {/* ACTIONS */}
-                      <td className="px-5 py-3 text-center">
+                      <td className="px-2.5 py-2 text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             onClick={() => handleView(report)}

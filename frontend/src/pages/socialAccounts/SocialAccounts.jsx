@@ -60,6 +60,8 @@ const renderUserAvatarSmall = (u, sizeClass = "w-7 h-7 text-[9px]") => {
       <img
         src={avatarUrl}
         alt={u.name || "User"}
+        loading="lazy"
+        decoding="async"
         className={`${sizeClass} rounded-full object-cover border border-slate-200/80 dark:border-white/10 shadow-2xs shrink-0`}
       />
     );
@@ -647,8 +649,8 @@ const SocialAccounts = () => {
 
   useEffect(() => {
     dispatch(getSocialAccounts());
-    dispatch(getClients());
-    dispatch(getUsers());
+    if (!clients?.length) dispatch(getClients());
+    if (!users?.length) dispatch(getUsers());
   }, [dispatch]);
 
   // Helper to check if a user is relieved or inactive
@@ -1281,124 +1283,124 @@ const SocialAccounts = () => {
       {/* STATS OVERVIEW CARDS */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         {/* Total Clients */}
-        <div className="p-3 rounded-xl bg-gradient-to-br from-indigo-50/90 via-indigo-50/30 to-white dark:from-indigo-950/40 dark:via-indigo-950/20 dark:to-[#0c1322] border border-indigo-100/90 dark:border-indigo-500/20 shadow-xs hover:shadow-md transition-all duration-200">
+        <div className="p-3 rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-600 text-white shadow-md shadow-indigo-500/20 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700/80 dark:text-indigo-300/80">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/85">
               Total Clients
             </span>
-            <div className="w-6 h-6 rounded-lg bg-indigo-100/80 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-300 shadow-2xs">
+            <div className="w-6 h-6 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shadow-2xs">
               <FiLayers className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-xl font-black text-indigo-950 dark:text-white">
+            <span className="text-xl font-black text-white">
               {stats.total}
             </span>
-            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="text-[10px] font-bold text-emerald-200">
               {stats.active} active
             </span>
           </div>
         </div>
 
         {/* Instagram */}
-        <div className="p-3 rounded-xl bg-gradient-to-br from-pink-50/90 via-rose-50/30 to-white dark:from-pink-950/40 dark:via-rose-950/20 dark:to-[#0c1322] border border-pink-100/90 dark:border-pink-500/20 shadow-xs hover:shadow-md transition-all duration-200">
+        <div className="p-3 rounded-xl bg-gradient-to-br from-fuchsia-600 via-pink-500 to-orange-500 text-white shadow-md shadow-pink-500/20 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-pink-700/80 dark:text-pink-300/80">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/85">
               Instagram
             </span>
-            <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 flex items-center justify-center text-white shadow-2xs">
+            <div className="w-6 h-6 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shadow-2xs">
               <FaInstagram className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-xl font-black text-pink-950 dark:text-white">
+            <span className="text-xl font-black text-white">
               {stats.igCount}
             </span>
-            <span className="text-[10px] font-medium text-pink-600/80 dark:text-pink-400/80">
+            <span className="text-[10px] font-semibold text-white/80">
               linked
             </span>
           </div>
         </div>
 
         {/* Facebook */}
-        <div className="p-3 rounded-xl bg-gradient-to-br from-blue-50/90 via-sky-50/30 to-white dark:from-blue-950/40 dark:via-sky-950/20 dark:to-[#0c1322] border border-blue-100/90 dark:border-blue-500/20 shadow-xs hover:shadow-md transition-all duration-200">
+        <div className="p-3 rounded-xl bg-gradient-to-br from-blue-600 via-blue-500 to-sky-500 text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700/80 dark:text-blue-300/80">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/85">
               Facebook
             </span>
-            <div className="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-2xs">
+            <div className="w-6 h-6 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shadow-2xs">
               <FaFacebookF className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-xl font-black text-blue-950 dark:text-white">
+            <span className="text-xl font-black text-white">
               {stats.fbCount}
             </span>
-            <span className="text-[10px] font-medium text-blue-600/80 dark:text-blue-400/80">
+            <span className="text-[10px] font-semibold text-white/80">
               linked
             </span>
           </div>
         </div>
 
         {/* Google My Business */}
-        <div className="p-3 rounded-xl bg-gradient-to-br from-blue-50/90 via-indigo-50/30 to-white dark:from-blue-950/40 dark:via-indigo-950/20 dark:to-[#0c1322] border border-blue-200/80 dark:border-blue-500/20 shadow-xs hover:shadow-md transition-all duration-200">
+        <div className="p-3 rounded-xl bg-gradient-to-br from-cyan-600 via-sky-600 to-blue-600 text-white shadow-md shadow-cyan-500/20 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
           <div className="flex items-center justify-between">
             <span
-              className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300/90 truncate mr-1"
+              className="text-[10px] font-extrabold uppercase tracking-wider text-white/85 truncate mr-1"
               title="Google My Business"
             >
               Google Business
             </span>
-            <div className="w-6 h-6 rounded-lg bg-white dark:bg-slate-800 flex items-center justify-center text-blue-600 shadow-2xs border border-slate-200 dark:border-white/10">
-              <FaGoogle className="w-3.5 h-3.5 text-[#4285F4]" />
+            <div className="w-6 h-6 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shadow-2xs">
+              <FaGoogle className="w-3.5 h-3.5 text-white" />
             </div>
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-xl font-black text-slate-900 dark:text-white">
+            <span className="text-xl font-black text-white">
               {stats.gmbCount}
             </span>
-            <span className="text-[10px] font-medium text-blue-600 dark:text-blue-400/90">
+            <span className="text-[10px] font-semibold text-white/80">
               linked
             </span>
           </div>
         </div>
 
         {/* Ads Accounts */}
-        <div className="p-3 rounded-xl bg-gradient-to-br from-amber-50/90 via-yellow-50/30 to-white dark:from-amber-950/40 dark:via-yellow-950/20 dark:to-[#0c1322] border border-amber-200/80 dark:border-amber-500/20 shadow-xs hover:shadow-md transition-all duration-200">
+        <div className="p-3 rounded-xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white shadow-md shadow-amber-500/20 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
           <div className="flex items-center justify-between">
             <span
-              className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300/90 truncate mr-1"
+              className="text-[10px] font-extrabold uppercase tracking-wider text-white/85 truncate mr-1"
               title="Ads Accounts"
             >
-             Google Ads Accounts
+              Google Ads Accounts
             </span>
-            <div className="w-6 h-6 rounded-lg bg-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shadow-2xs border border-amber-500/30">
+            <div className="w-6 h-6 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shadow-2xs">
               <FaBullhorn className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-xl font-black text-slate-900 dark:text-white">
+            <span className="text-xl font-black text-white">
               {stats.adsCount}
             </span>
-            <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400/90">
+            <span className="text-[10px] font-semibold text-white/80">
               linked
             </span>
           </div>
         </div>
 
         {/* Vault Status */}
-        <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-50/90 via-teal-50/30 to-white dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-[#0c1322] border border-emerald-100/90 dark:border-emerald-500/20 shadow-xs hover:shadow-md transition-all duration-200">
+        <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md shadow-emerald-500/20 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700/80 dark:text-emerald-300/80">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/85">
               Security
             </span>
-            <div className="w-6 h-6 rounded-lg bg-emerald-100/80 dark:bg-emerald-900/60 flex items-center justify-center text-emerald-600 dark:text-emerald-300 shadow-2xs">
+            <div className="w-6 h-6 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shadow-2xs">
               <FiShield className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="mt-1.5 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-black text-emerald-950 dark:text-white">
+            <span className="w-2 h-2 rounded-full bg-emerald-200 animate-pulse" />
+            <span className="text-xs font-black text-white">
               Active Vault
             </span>
           </div>
@@ -1517,12 +1519,90 @@ const SocialAccounts = () => {
       {/* ACCOUNTS LISTING (CARDS OR TABLE)                        */}
       {/* ======================================================== */}
       {isLoading && !socialAccounts?.length ? (
-        <div className="p-12 flex flex-col items-center justify-center bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/70 dark:border-white/[0.08]">
-          <div className="w-8 h-8 border-3 border-indigo-500/20 border-t-indigo-600 rounded-full animate-spin mb-3" />
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Loading social accounts...
-          </p>
-        </div>
+        viewMode === "cards" ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={`sa-card-skel-${idx}`}
+                className="p-4 rounded-2xl bg-white dark:bg-[#0c1322] border border-slate-200/70 dark:border-white/[0.08] space-y-3"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="skel w-9 h-9 rounded-xl shrink-0" />
+                    <div className="space-y-1.5">
+                      <div className="skel h-3.5 w-28 rounded" />
+                      <div className="skel h-2.5 w-20 rounded" />
+                    </div>
+                  </div>
+                  <div className="skel h-5 w-16 rounded-full" />
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <div className="skel h-6 w-20 rounded-lg" />
+                  <div className="skel h-6 w-20 rounded-lg" />
+                  <div className="skel h-6 w-16 rounded-lg" />
+                </div>
+                <div className="space-y-2 pt-1">
+                  <div className="skel h-9 w-full rounded-lg" />
+                  <div className="skel h-9 w-full rounded-lg" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/70 dark:border-white/[0.08] overflow-hidden shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/80 dark:bg-white/[0.02] border-b border-slate-200/70 dark:border-white/[0.06] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <th className="px-4 py-3">Client</th>
+                    <th className="px-4 py-3">Manager</th>
+                    <th className="px-4 py-3">Instagram</th>
+                    <th className="px-4 py-3">Facebook</th>
+                    <th className="px-4 py-3">GMB / Ads</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                  {Array.from({ length: 8 }).map((_, idx) => (
+                    <tr key={`sa-row-skel-${idx}`}>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="skel w-7 h-7 rounded-lg shrink-0" />
+                          <div className="skel h-3 w-28 rounded" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="skel w-6 h-6 rounded-full shrink-0" />
+                          <div className="skel h-3 w-20 rounded" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="skel h-7 w-32 rounded-lg" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="skel h-7 w-32 rounded-lg" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="skel h-7 w-24 rounded-lg" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="skel h-5 w-16 rounded-full" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <div className="skel w-7 h-7 rounded-lg" />
+                          <div className="skel w-7 h-7 rounded-lg" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
       ) : filteredAccounts.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#0c1322] rounded-2xl border border-dashed border-slate-200 dark:border-white/10">
           <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 flex items-center justify-center mx-auto mb-3">

@@ -1,6 +1,5 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
-import { useNavigate } from "react-router-dom";
 
 import { useDispatch, useSelector } from "react-redux";
 
@@ -16,7 +15,6 @@ import {
   clearUserError,
 } from "../../features/users/userSlice";
 
-import { impersonateUser } from "../../features/auth/authSlice";
 import { useSocketContext } from "../../context/SocketContext";
 
 import UserHeader from "./users/UserHeader";
@@ -30,7 +28,6 @@ const USERS_PER_PAGE = 10;
 
 const AdminUsers = () => {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
 
   const { users, loading, error } = useSelector((state) => state.users);
 
@@ -118,11 +115,6 @@ const AdminUsers = () => {
     localStorage.setItem("adminUsers_filterLocation", filterLocation);
     localStorage.setItem("adminUsers_filterRelieved", filterRelieved);
   }, [currentPage, filterDept, filterLocation, filterRelieved]);
-
-  // Reset page to 1 whenever search query changes
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [debouncedSearchTerm]);
 
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
 
@@ -218,29 +210,6 @@ const AdminUsers = () => {
       // Handled by global state error listener
     }
   };
-
-  // IMPERSONATE USER
-  const handleImpersonate = useCallback(async (userId) => {
-    try {
-      const result = await dispatch(impersonateUser(userId)).unwrap();
-      toast.success("Successfully logged in as user");
-      const targetRole = result.data.user.role;
-      const targetDept = (result.data?.user?.department || "").toLowerCase();
-      if (targetRole === "admin") {
-        navigate("/admin");
-      } else if (targetRole === "operationmanager") {
-        navigate("/operationmanager");
-      } else if (targetRole === "humanresource" || targetRole === "hr") {
-        navigate("/humanresource");
-      } else if (targetRole === "socialmediamanager" || targetRole === "socialmediahead" || targetDept.includes("social media head")) {
-        navigate("/socialmediamanager");
-      } else {
-        navigate("/team");
-      }
-    } catch (err) {
-      toast.error(err || "Failed to impersonate");
-    }
-  }, [dispatch, navigate]);
 
   // RELIEVE USER MODAL TRIGGER
   const handleRequestRelieve = useCallback((user) => {
@@ -364,9 +333,9 @@ const AdminUsers = () => {
 
   const startIndex = (currentPage - 1) * USERS_PER_PAGE;
 
-  const currentUsers = filteredUsers.slice(
-    startIndex,
-    startIndex + USERS_PER_PAGE,
+  const currentUsers = useMemo(
+    () => filteredUsers.slice(startIndex, startIndex + USERS_PER_PAGE),
+    [filteredUsers, startIndex],
   );
 
   // COUNT DETAILS
@@ -520,14 +489,12 @@ const AdminUsers = () => {
 
       <UserTable
         users={currentUsers}
-        loading={loading}
-        startIndex={startIndex}
+        loading={loading && (!users || users.length === 0)}
         handleDeleteUser={requestDeleteUser}
         handleRequestRelieve={handleRequestRelieve}
         handleRequestReactivate={handleRequestReactivate}
         setOpenModal={setOpenModal}
         setEditUser={setEditUser}
-        handleImpersonate={handleImpersonate}
         isReadOnly={isReadOnly}
         setOpenPermissionsModal={setOpenPermissionsModal}
         setPermissionsUser={setPermissionsUser}

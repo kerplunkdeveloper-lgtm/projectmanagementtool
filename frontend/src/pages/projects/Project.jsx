@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -23,11 +23,35 @@ import {
 import { getClients, createClient } from "../../features/clients/clientslice";
 import toast from "react-hot-toast";
 import { getUsers } from "../../features/users/userSlice";
-import { getTasks } from "../../features/tasks/taskSlice";
-import { getPortfolios } from "../../features/portfolio/portfolioSlice";
 import ProjectTaskBoard from "./ProjectTaskBoard";
 import ProjectIcon from "../../components/common/ProjectIcon";
 import ClientBadge from "../../components/common/ClientBadge";
+
+const AVATAR_COLORS = [
+  "from-blue-500 to-indigo-500",
+  "from-emerald-500 to-teal-500",
+  "from-violet-500 to-purple-500",
+  "from-pink-500 to-rose-500",
+  "from-amber-500 to-orange-500",
+];
+
+const getAvatarColor = (name) =>
+  AVATAR_COLORS[(name?.charCodeAt(0) || 0) % AVATAR_COLORS.length];
+
+const getStatusBadge = (status) => {
+  switch (status) {
+    case "Active":
+      return "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-500/20";
+    case "Completed":
+      return "bg-blue-50 dark:bg-[#3b82f6]/10 text-blue-700 dark:text-[#3b82f6] border-blue-200/50 dark:border-[#3b82f6]/20";
+    case "On Hold":
+      return "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200/50 dark:border-amber-500/20";
+    case "Inactive":
+      return "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700";
+    default:
+      return "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-400";
+  }
+};
 
 const Project = () => {
   const dispatch = useDispatch();
@@ -41,9 +65,10 @@ const Project = () => {
   );
   const { clients } = useSelector((state) => state.clients);
   const { users } = useSelector((state) => state.users);
-  const { tasks } = useSelector((state) => state.tasks);
-  const { portfolios = [] } = useSelector((state) => state.portfolios);
   const { user: currentUser } = useSelector((state) => state.auth);
+
+  const isInitialLoading =
+    projectsLoading && (!projects || projects.length === 0);
 
   const userMap = useMemo(() => {
     const map = new Map();
@@ -167,12 +192,11 @@ const Project = () => {
     }
   };
 
-  // Load Data
+  // Load Data (avoid redundant client/user fetches when already cached)
   useEffect(() => {
     dispatch(getProjects());
-    dispatch(getClients());
-    dispatch(getUsers());
-    dispatch(getPortfolios());
+    if (!clients || clients.length === 0) dispatch(getClients());
+    if (!users || users.length === 0) dispatch(getUsers());
   }, [dispatch]);
 
   const deptLower = (currentUser?.department || "").toLowerCase();
@@ -324,62 +348,13 @@ const Project = () => {
   };
 
   // Handle Delete Project
-  const handleProjectDelete = (e, projectId) => {
+  const handleProjectDelete = useCallback((e, projectId) => {
     e.stopPropagation();
     if (!isAdminOrManager) return;
     if (window.confirm("Are you sure you want to delete this project?")) {
       dispatch(deleteProject(projectId));
     }
-  };
-
-  // Avatar gradient color generator based on name
-  const getAvatarColor = (name) => {
-    const colors = [
-      "from-blue-500 to-indigo-500",
-      "from-emerald-500 to-teal-500",
-      "from-violet-500 to-purple-500",
-      "from-pink-500 to-rose-500",
-      "from-amber-500 to-orange-500",
-    ];
-    const index = (name?.charCodeAt(0) || 0) % colors.length;
-    return colors[index];
-  };
-
-  const getClientBadgeStyle = (companyName) => {
-    const styles = [
-      "text-blue-600 dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/20 border-blue-100/60 dark:border-blue-900/30",
-      "text-purple-600 dark:text-purple-400 bg-purple-50/70 dark:bg-purple-950/20 border-purple-100/60 dark:border-purple-900/30",
-      "text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-100/60 dark:border-emerald-500/20",
-      "text-rose-600 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/20 border-rose-100/60 dark:border-rose-900/30",
-      "text-amber-600 dark:text-amber-400 bg-amber-50/70 dark:bg-amber-950/20 border-amber-100/60 dark:border-amber-900/30",
-      "text-cyan-600 dark:text-cyan-400 bg-cyan-50/70 dark:bg-cyan-950/20 border-cyan-100/60 dark:border-cyan-900/30",
-      "text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/20 border-indigo-100/60 dark:border-indigo-900/30",
-      "text-orange-600 dark:text-orange-400 bg-orange-50/70 dark:bg-orange-950/20 border-orange-100/60 dark:border-orange-900/30",
-      "text-pink-600 dark:text-pink-400 bg-pink-50/70 dark:bg-pink-950/20 border-pink-100/60 dark:border-pink-900/30",
-    ];
-    if (!companyName) return styles[0];
-    let hash = 0;
-    for (let i = 0; i < companyName.length; i++) {
-      hash = companyName.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const index = Math.abs(hash) % styles.length;
-    return styles[index];
-  };
-
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case "Active":
-        return "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-500/20";
-      case "Completed":
-        return "bg-blue-50 dark:bg-[#3b82f6]/10 text-blue-700 dark:text-[#3b82f6] border-blue-200/50 dark:border-[#3b82f6]/20";
-      case "On Hold":
-        return "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200/50 dark:border-amber-500/20";
-      case "Inactive":
-        return "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700";
-      default:
-        return "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-400";
-    }
-  };
+  }, [dispatch, isAdminOrManager]);
 
   // Active workspace settings
   const activeProject = projects.find((p) => p._id === activeProjectId);
@@ -509,9 +484,66 @@ const Project = () => {
       </div>
 
       {/* TABLE VIEW OF PROJECTS */}
-      {projectsLoading ? (
-        <div className="flex justify-center items-center py-20">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 dark:border-[#3b82f6]"></div>
+      {isInitialLoading ? (
+        <div className="overflow-x-auto rounded-xl bg-white dark:bg-slate-900/30 shadow-sm">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-50/50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px]">
+                <th className="px-4 py-2">Project Name</th>
+                <th className="px-4 py-2">Client</th>
+                <th className="px-4 py-2">Project created by</th>
+                <th className="px-4 py-2">Client Handle SME</th>
+                <th className="px-4 py-2">Status</th>
+                <th className="px-4 py-2">Progress</th>
+                <th className="px-4 py-2 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody className="text-xs bg-white dark:bg-slate-950/20 divide-y divide-slate-100 dark:divide-white/5">
+              {Array.from({ length: 10 }).map((_, idx) => (
+                <tr key={`proj-skel-${idx}`}>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="skel w-7 h-7 rounded-lg shrink-0" />
+                      <div
+                        className="skel h-3 rounded"
+                        style={{ width: `${100 + ((idx * 19) % 60)}px` }}
+                      />
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="skel h-5 w-24 rounded-md" />
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="skel w-6 h-6 rounded-full shrink-0" />
+                      <div className="skel h-3 w-20 rounded" />
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="skel w-6 h-6 rounded-full shrink-0" />
+                      <div className="skel h-3 w-20 rounded" />
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="skel h-5 w-16 rounded-full" />
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="skel h-2 w-20 rounded-full" />
+                      <div className="skel h-3 w-8 rounded" />
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center justify-center gap-1.5">
+                      <div className="skel w-7 h-7 rounded-lg" />
+                      <div className="skel w-7 h-7 rounded-lg" />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : filteredProjects.length === 0 ? (
         <div className="text-center py-20 bg-white dark:bg-[#111111] rounded-3xl border border-slate-100 dark:border-white/5 shadow-sm">
@@ -889,7 +921,7 @@ const Project = () => {
         </div>
       )}
 
-      {totalPages > 1 && filteredProjects.length > 0 && !projectsLoading && (
+      {totalPages > 1 && filteredProjects.length > 0 && !isInitialLoading && (
         <div className="flex items-center justify-between mt-4">
           <span className="text-xs text-slate-500 dark:text-slate-400">
             Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
