@@ -40,14 +40,16 @@ const getStatusStyles = (status = "") => {
   const s = (status || "").toLowerCase().trim();
   if (s.includes("live") || s.includes("published")) {
     return {
-      cardBg: "bg-[#e6f9ee] dark:bg-emerald-950/25 border-emerald-200/90 dark:border-emerald-800/60",
-      badge: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30",
-      dot: "bg-emerald-500",
-      cardBorder: "hover:border-emerald-400 dark:hover:border-emerald-500/50",
+      rowBg: "bg-green-100/85 hover:bg-green-200/80 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/50",
+      cardBg: "bg-green-100 dark:bg-emerald-950/35 border-green-300 dark:border-emerald-800/60",
+      badge: "bg-green-200 dark:bg-emerald-500/20 text-green-900 dark:text-emerald-300 border-green-300 dark:border-emerald-500/35",
+      dot: "bg-green-600 dark:bg-emerald-400",
+      cardBorder: "hover:border-green-400 dark:hover:border-emerald-500/50",
     };
   }
   if (s.includes("schedule")) {
     return {
+      rowBg: "",
       cardBg: "bg-[#e8f4fd] dark:bg-sky-950/25 border-sky-200/90 dark:border-sky-800/60",
       badge: "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30",
       dot: "bg-sky-500",
@@ -56,6 +58,7 @@ const getStatusStyles = (status = "") => {
   }
   if (s.includes("qc")) {
     return {
+      rowBg: "",
       cardBg: "bg-[#fef7e3] dark:bg-amber-950/25 border-amber-200/90 dark:border-amber-800/60",
       badge: "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30",
       dot: "bg-amber-500",
@@ -64,6 +67,7 @@ const getStatusStyles = (status = "") => {
   }
   if (s.includes("progress")) {
     return {
+      rowBg: "",
       cardBg: "bg-[#eef0fe] dark:bg-indigo-950/25 border-indigo-200/90 dark:border-indigo-800/60",
       badge: "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30",
       dot: "bg-indigo-500",
@@ -72,25 +76,29 @@ const getStatusStyles = (status = "") => {
   }
   if (s.includes("overdue") || s.includes("past due")) {
     return {
-      cardBg: "bg-[#feebee] dark:bg-rose-950/25 border-rose-200/90 dark:border-rose-800/60",
-      badge: "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30",
-      dot: "bg-rose-500",
-      cardBorder: "hover:border-rose-400 dark:hover:border-rose-500/50",
+      rowBg: "bg-red-100/80 hover:bg-red-200/75 dark:bg-rose-950/35 dark:hover:bg-rose-950/50",
+      cardBg: "bg-red-100 dark:bg-rose-950/35 border-red-300 dark:border-rose-800/60",
+      badge: "bg-red-200 dark:bg-rose-500/20 text-red-900 dark:text-rose-300 border-red-300 dark:border-rose-500/35",
+      dot: "bg-red-600 dark:bg-rose-400",
+      cardBorder: "hover:border-red-400 dark:hover:border-rose-500/50",
     };
   }
   if (s.includes("completed")) {
     return {
+      rowBg: "bg-green-100/70 hover:bg-green-200/70 dark:bg-teal-950/25 dark:hover:bg-teal-950/40",
       cardBg: "bg-[#e6f9ee] dark:bg-teal-950/25 border-teal-200/90 dark:border-teal-800/60",
       badge: "bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-500/30",
       dot: "bg-teal-500",
       cardBorder: "hover:border-teal-400 dark:hover:border-teal-500/50",
     };
   }
+  // Not Started / default -> light red background
   return {
-    cardBg: "bg-[#f4f6f8] dark:bg-[#162033] border-slate-200/90 dark:border-[#2b3a55]",
-    badge: "bg-slate-100 dark:bg-[#162033] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#2b3a55]",
-    dot: "bg-slate-400",
-    cardBorder: "hover:border-slate-300 dark:hover:border-slate-600",
+    rowBg: "bg-red-100/85 hover:bg-red-200/80 dark:bg-rose-950/35 dark:hover:bg-rose-950/50",
+    cardBg: "bg-red-100 dark:bg-rose-950/35 border-red-300 dark:border-rose-800/60",
+    badge: "bg-red-200 dark:bg-rose-500/20 text-red-900 dark:text-rose-300 border-red-300 dark:border-rose-500/35",
+    dot: "bg-red-600 dark:bg-rose-400",
+    cardBorder: "hover:border-red-400 dark:hover:border-rose-500/50",
   };
 };
 
@@ -504,7 +512,7 @@ const ContentCalendarOverview = () => {
     };
   }, [tasks]);
 
-  // Filtered tasks based on month, client, content type, and search query
+  // Filtered tasks based on Today's date, client, content type, and search query
   const filteredTasks = useMemo(() => {
     let list = tasks.filter(
       (t) =>
@@ -515,7 +523,7 @@ const ContentCalendarOverview = () => {
           if (!dateStr) return false;
           try {
             const d = typeof dateStr === "string" ? parseISO(dateStr) : new Date(dateStr);
-            return isSameMonth(d, selectedMonthDate);
+            return isToday(d);
           } catch {
             return false;
           }
@@ -872,9 +880,18 @@ const ContentCalendarOverview = () => {
 
         {/* ─── Content Body: Table or Cards ──────────────────────────── */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-10">
-            <div className="w-7 h-7 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin mb-2" />
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Loading posts...</p>
+          <div className="space-y-2 py-2">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={`cco-skel-${idx}`}
+                className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-slate-100 dark:border-white/5"
+              >
+                <div className="skel h-3 w-20 rounded" />
+                <div className="skel h-3 w-36 rounded flex-1 max-w-[180px]" />
+                <div className="skel h-5 w-14 rounded-md hidden sm:block" />
+                <div className="skel h-5 w-20 rounded-full" />
+              </div>
+            ))}
           </div>
         ) : filteredTasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 px-4 text-center bg-slate-50/50 dark:bg-[#111927]/60 rounded-xl border border-dashed border-slate-200 dark:border-white/10">
@@ -882,12 +899,12 @@ const ContentCalendarOverview = () => {
               <FiCalendar size={18} />
             </div>
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              No Commitment Posts Found
+              No Commitment Posts for Today
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs mt-0.5 mb-3 font-medium">
               {hasActiveFilters
                 ? "No commitment posts match your current search or filters."
-                : `No committed client calendar posts scheduled for ${format(selectedMonthDate, "MMMM yyyy")}.`}
+                : `No committed client calendar posts scheduled for today (${format(new Date(), "MMM d, yyyy")}).`}
             </p>
             {hasActiveFilters && (
               <button
@@ -927,7 +944,7 @@ const ContentCalendarOverview = () => {
                     <tr
                       key={task._id}
                       onClick={() => setSelectedTaskForModal(task)}
-                      className="hover:bg-slate-50/80 dark:hover:bg-[#162235] transition-colors cursor-pointer group"
+                      className={`${statusStyle.rowBg || "hover:bg-slate-50/80 dark:hover:bg-[#162235]"} transition-colors cursor-pointer group`}
                     >
                       {/* Date */}
                       <td className="py-2 px-3 whitespace-nowrap">
@@ -1098,7 +1115,7 @@ const ContentCalendarOverview = () => {
       {/* ─── Bottom Footer: Count & Calendar Link ─────────────────────── */}
       <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-slate-100 dark:border-white/10 text-[11px]">
         <span className="text-slate-400 dark:text-slate-500 font-medium">
-          Showing {Math.min(viewMode === "table" ? 5 : 4, filteredTasks.length)} of {filteredTasks.length} posts ({format(selectedMonthDate, "MMMM yyyy")})
+          Showing {Math.min(viewMode === "table" ? 5 : 4, filteredTasks.length)} of {filteredTasks.length} posts (Today · {format(new Date(), "MMM d, yyyy")})
         </span>
         <Link
           to={calendarPath}

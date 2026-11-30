@@ -2830,9 +2830,10 @@ const Dashboardmain = () => {
       })()}
 
       {/* ............................................status cards .......................................... */}
-      {(user?.role === "admin" || user?.role === "operationmanager") &&
-        !isSocialMediaManager &&
-        !isSocialMediaExecutive && (
+      {(user?.role === "admin" ||
+        user?.role === "operationmanager" ||
+        isSocialMediaExecutive) &&
+        !isSocialMediaManager && (
         <div className="w-full py-4 md:py-10">
           {/* Department Tabs */}
           <div className="flex justify-center w-full mb-8 px-2">
@@ -2887,8 +2888,7 @@ const Dashboardmain = () => {
               activeDeptTab?.toLowerCase().includes("design") ||
               activeDeptTab?.toLowerCase().includes("cinema") ||
               activeDeptTab?.toLowerCase().includes("video")) &&
-              !isSocialMediaManager &&
-              !isSocialMediaExecutive && (
+              !isSocialMediaManager && (
               <GraphicDesignerDashboard
                 targetDept={activeDeptTab}
                 parentTasks={tasks}
@@ -2920,8 +2920,7 @@ const Dashboardmain = () => {
               !activeDeptTab?.toLowerCase().includes("social") &&
               !activeDeptTab?.toLowerCase().includes("seo") &&
               !activeDeptTab?.toLowerCase().includes("performance") &&
-              !isSocialMediaManager &&
-              !isSocialMediaExecutive && (
+              !isSocialMediaManager && (
                 <GraphicDesignerDashboard
                   targetDept={activeDeptTab}
                   parentTasks={tasks}

@@ -1524,13 +1524,28 @@ const GraphicDesignerDashboard = ({
   }, [users]);
   const designerEodState = useSelector((state) => state.designerEodReports);
   const designerEodReports = designerEodState?.designerEodReports || [];
+  const isSocialMediaCreator = useMemo(() => {
+    const dept = (user?.department || "").toLowerCase().trim();
+    const desig = (user?.designation || "").toLowerCase().trim();
+    const role = (user?.role || "").toLowerCase().trim();
+    if (role === "admin" || role === "operationmanager") return false;
+    return (
+      dept === "social media manager" ||
+      dept === "social media executive" ||
+      dept === "socialmediamanager" ||
+      dept === "socialmediaexecutive" ||
+      desig === "social media manager" ||
+      desig === "social media executive"
+    );
+  }, [user?.department, user?.designation, user?.role]);
+
   const hasParentTasks = Array.isArray(parentTasks) && parentTasks.length > 0;
   const {
     data: queriedTasks = [],
     isLoading: isTasksQueryLoading,
     refetch: refetchTasks,
   } = useGetTasksQuery(
-    { active_only: true, department: targetDept },
+    { active_only: true, ...(isSocialMediaCreator ? {} : { department: targetDept }) },
     {
       skip: hasParentTasks,
       pollingInterval: 120000, // BUG-03 FIX: 30s → 120s. Socket task_updated events handle real-time.
@@ -1709,20 +1724,18 @@ const GraphicDesignerDashboard = ({
         return uDept.includes(deptLower);
       }) || [];
 
-    // If logged-in user is a Social Media Manager, filter designers to only those
-    // who are assigned tasks created by this Social Media Manager
-    const isSocialMediaManager =
-      user?.department?.toLowerCase() === "social media manager";
-    if (isSocialMediaManager) {
-      const currentUserId = user?._id || user?.id;
+    // If logged-in user is a Social Media Manager / Executive, filter designers to only those
+    // who are assigned tasks created by this user
+    if (isSocialMediaCreator) {
+      const currentUserId = String(user?._id || user?.id || "");
       const assignedDesignerIds = new Set();
 
       allTasks.forEach((task) => {
         const creatorId =
           task.createdBy && typeof task.createdBy === "object"
-            ? task.createdBy._id
-            : task.createdBy;
-        if (creatorId === currentUserId && task.assignedTo) {
+            ? String(task.createdBy._id || "")
+            : String(task.createdBy || "");
+        if (currentUserId && creatorId === currentUserId && task.assignedTo) {
           // Filter by selectedDate so we only show designers who have tasks in the current view
           let includeTask = false;
           const taskCreatedDate = task.createdAt
@@ -1770,18 +1783,18 @@ const GraphicDesignerDashboard = ({
           if (includeTask) {
             const assigneeId =
               typeof task.assignedTo === "object"
-                ? task.assignedTo._id
-                : task.assignedTo;
-            assignedDesignerIds.add(assigneeId);
+                ? String(task.assignedTo._id || "")
+                : String(task.assignedTo || "");
+            if (assigneeId) assignedDesignerIds.add(assigneeId);
           }
         }
       });
 
-      return baseDesigners.filter((d) => assignedDesignerIds.has(d._id));
+      return baseDesigners.filter((d) => assignedDesignerIds.has(String(d._id)));
     }
 
     return baseDesigners;
-  }, [users, allTasks, user, targetDept, selectedDate]);
+  }, [users, allTasks, user, targetDept, selectedDate, isSocialMediaCreator]);
 
   const designerIds = useMemo(() => designers.map((d) => d._id), [designers]);
 
@@ -1799,18 +1812,16 @@ const GraphicDesignerDashboard = ({
 
   const productivityCache = useMemo(() => {
     const cache = new Map();
+    const currentUserId = String(user?._id || user?.id || "");
     designerIds.forEach((assigneeId) => {
       const tasks = tasksByAssignee[assigneeId] || [];
       tasks.forEach((task) => {
-        const isSocialMediaManager =
-          user?.department?.toLowerCase() === "social media manager";
-        if (isSocialMediaManager) {
+        if (isSocialMediaCreator) {
           const creatorId =
             task.createdBy && typeof task.createdBy === "object"
-              ? task.createdBy._id
-              : task.createdBy;
-          const currentUserId = user?._id || user?.id;
-          if (creatorId !== currentUserId) return;
+              ? String(task.createdBy._id || "")
+              : String(task.createdBy || "");
+          if (!currentUserId || creatorId !== currentUserId) return;
         }
 
         const staticMs = calculateTaskProductivityForDate(
@@ -1834,27 +1845,25 @@ const GraphicDesignerDashboard = ({
       });
     });
     return cache;
-  }, [designerIds, tasksByAssignee, selectedDate, officeHours, user]);
+  }, [designerIds, tasksByAssignee, selectedDate, officeHours, user, isSocialMediaCreator]);
 
   // 2. Filter Tasks assigned to Graphic Designers + Date Filter
   const designerTasks = useMemo(() => {
     const relevantTasks = [];
+    const currentUserId = String(user?._id || user?.id || "");
     designerIds.forEach((assigneeId) => {
       const tasks = tasksByAssignee[assigneeId] || [];
       relevantTasks.push(...tasks);
     });
 
     return relevantTasks.filter((task) => {
-      // Check Creator if logged-in user is a Social Media Manager
-      const isSocialMediaManager =
-        user?.department?.toLowerCase() === "social media manager";
-      if (isSocialMediaManager) {
+      // Check Creator if logged-in user is a Social Media Manager / Executive
+      if (isSocialMediaCreator) {
         const creatorId =
           task.createdBy && typeof task.createdBy === "object"
-            ? task.createdBy._id
-            : task.createdBy;
-        const currentUserId = user?._id || user?.id;
-        if (creatorId !== currentUserId) return false;
+            ? String(task.createdBy._id || "")
+            : String(task.createdBy || "");
+        if (!currentUserId || creatorId !== currentUserId) return false;
       }
 
       // Check Date
@@ -1915,6 +1924,7 @@ const GraphicDesignerDashboard = ({
     user,
     officeHours,
     productivityCache,
+    isSocialMediaCreator,
   ]);
 
   // 3. Compute Metrics
