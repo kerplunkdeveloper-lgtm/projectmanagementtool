@@ -160,6 +160,7 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
   const [selectedPriority, setSelectedPriority] = useState("all");
   const [selectedClient, setSelectedClient] = useState("all");
   const [selectedDate, setSelectedDate] = useState(""); // default empty so all upcoming/active tasks are visible without date blockage
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Filter tasks assigned to this user
   const currentUserId = (user?._id || user?.id)?.toString();
@@ -347,6 +348,19 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
         // 5. Date Filter (only applied if user explicitly picked a date)
         if (selectedDate && !matchesDateFilter(t, selectedDate)) return false;
 
+        // 6. Search Query Filter
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          const titleMatch = (t.title || "").toLowerCase().includes(q);
+          const clientName =
+            typeof t.client === "object"
+              ? t.client?.companyName || t.client?.name || ""
+              : t.client || "";
+          const clientMatch = clientName.toLowerCase().includes(q);
+          const typeMatch = (t.contentType || "").toLowerCase().includes(q);
+          if (!titleMatch && !clientMatch && !typeMatch) return false;
+        }
+
         return true;
       })
       .sort((a, b) => {
@@ -399,6 +413,7 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
     selectedPriority,
     selectedClient,
     selectedDate,
+    searchQuery,
   ]);
 
   const formatDate = (dateStr) => {
@@ -447,7 +462,8 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
     selectedStatus !== "all" ||
     selectedPriority !== "all" ||
     selectedClient !== "all" ||
-    selectedDate !== "";
+    selectedDate !== "" ||
+    searchQuery.trim() !== "";
 
   const handleResetFilters = () => {
     setFilterTab("all");
@@ -455,41 +471,80 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
     setSelectedPriority("all");
     setSelectedClient("all");
     setSelectedDate("");
+    setSearchQuery("");
   };
+
+  const completionPct =
+    taskStats.allCount > 0
+      ? Math.round((taskStats.completedCount / taskStats.allCount) * 100)
+      : 0;
 
   if (isLoading) {
     return (
-      <div className="sidebar-bg rounded-xl border border-slate-200 dark:border-white/5 p-5 shadow-xs animate-pulse space-y-4 min-h-[340px] w-full">
-        <div className="h-5 bg-slate-200 dark:bg-slate-700 rounded w-1/3"></div>
-        <div className="space-y-3">
-          <div className="h-14 bg-slate-200 dark:bg-slate-700 rounded-xl"></div>
-          <div className="h-14 bg-slate-200 dark:bg-slate-700 rounded-xl"></div>
-          <div className="h-14 bg-slate-200 dark:bg-slate-700 rounded-xl"></div>
+      <div className="sidebar-bg rounded-2xl border border-slate-200/80 dark:border-white/10 p-5 shadow-xs animate-pulse space-y-4 min-h-[380px] w-full">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-slate-200 dark:bg-slate-700" />
+            <div className="space-y-1.5">
+              <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-32" />
+              <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-24" />
+            </div>
+          </div>
+          <div className="h-7 bg-slate-200 dark:bg-slate-700 rounded-lg w-28" />
+        </div>
+        <div className="flex gap-2">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-7 bg-slate-200 dark:bg-slate-700 rounded-lg w-20" />
+          ))}
+        </div>
+        <div className="space-y-2.5">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-20 bg-slate-200/80 dark:bg-slate-800/80 rounded-xl" />
+          ))}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="sidebar-bg rounded-xl border border-slate-200 dark:border-white/5 shadow-xs p-4 sm:p-5 flex flex-col justify-between min-h-[340px] relative w-full">
-      {/* ─── Top Header: Title, Total Count, and "View Task Board" Link ─── */}
+    <div className="sidebar-bg rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs p-4 sm:p-5 flex flex-col justify-between min-h-[380px] relative w-full">
+      {/* ─── Top Header ─── */}
       <div>
-        <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200/80 dark:border-white/10 flex-wrap gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold text-xs flex items-center justify-center shrink-0 border border-emerald-500/20">
-              <FiLayers size={14} />
+        <div className="flex items-center justify-between pb-3.5 mb-3 border-b border-slate-200/80 dark:border-white/10 flex-wrap gap-2.5">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 ring-1 ring-emerald-500/20">
+              <FiLayers size={16} />
             </div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-gray-800 dark:text-gray-100">
-                View Task Board
-              </h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300">
-                {myTasks.length} Assigned
-              </span>
-              {taskStats.topHighCount > 0 && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white shadow-xs animate-pulse">
-                  🔴 {taskStats.topHighCount} Top High
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-[15px] font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                  View Task Board
+                </h3>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200">
+                  {myTasks.length} Assigned
                 </span>
+                {taskStats.topHighCount > 0 && (
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/25">
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-rose-500" />
+                    </span>
+                    {taskStats.topHighCount} Top High
+                  </span>
+                )}
+              </div>
+              {taskStats.allCount > 0 && (
+                <div className="flex items-center gap-2 mt-1">
+                  <div className="w-24 h-1.5 rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                      style={{ width: `${completionPct}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    {taskStats.completedCount}/{taskStats.allCount} done ({completionPct}%)
+                  </span>
+                </div>
               )}
             </div>
           </div>
@@ -499,7 +554,7 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-white/5 transition-all cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-all cursor-pointer"
                 title="Reset all filters"
               >
                 <FiRotateCcw size={11} />
@@ -508,72 +563,72 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
             )}
             <button
               onClick={() => navigate(`/${user?.role}/tasks`)}
-              className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-600 dark:text-emerald-400 hover:underline uppercase tracking-wider cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border border-emerald-500/20 px-3 py-1.5 rounded-lg transition-all cursor-pointer"
             >
-              View Task Board <FiChevronRight size={13} />
+              <span>Open Full Board</span>
+              <FiChevronRight size={13} />
             </button>
           </div>
         </div>
 
-        {/* ─── Filter Tabs Row (All Tasks, Top High, Today, Upcoming, Overdue, Completed) ─── */}
+        {/* ─── Quick Segmented Tabs ─── */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-2.5">
           {[
             {
               id: "all",
-              label: "All Tasks",
+              label: "All",
               count: taskStats.allCount,
-              activeBg: "bg-blue-600 border-blue-600 text-white shadow-xs",
+              activeCls: "bg-slate-900 dark:bg-blue-600 border-slate-900 dark:border-blue-500 text-white shadow-xs",
               badgeActive: "bg-white/20 text-white",
-              idle: "border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800",
-              badgeIdle: "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300",
+              idleCls: "border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 bg-slate-50/80 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08]",
+              badgeIdle: "bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300",
             },
             {
               id: "top_high",
               label: "Top High",
-              dot: "🔴",
+              urgentDot: taskStats.topHighCount > 0,
               count: taskStats.topHighCount,
-              activeBg: "bg-rose-600 border-rose-600 text-white shadow-rose-500/20",
-              badgeActive: "bg-white/25 text-white",
-              idle: "border-yellow-400/80 dark:border-yellow-500/40 text-rose-700 dark:text-yellow-300 bg-yellow-50/80 dark:bg-yellow-950/30 hover:bg-yellow-100/80",
-              badgeIdle: "bg-yellow-200 dark:bg-yellow-900/60 text-rose-900 dark:text-yellow-200",
-              highlight: taskStats.topHighCount > 0,
+              activeCls: "bg-rose-600 border-rose-600 text-white shadow-xs",
+              badgeActive: "bg-white/20 text-white",
+              idleCls: "border-rose-200/80 dark:border-rose-500/25 text-rose-700 dark:text-rose-300 bg-rose-50/70 dark:bg-rose-500/10 hover:bg-rose-100/70 dark:hover:bg-rose-500/20",
+              badgeIdle: "bg-rose-200/70 dark:bg-rose-500/25 text-rose-800 dark:text-rose-200",
             },
             {
               id: "today",
               label: "Today",
               count: taskStats.todayCount,
-              activeBg: "bg-amber-600 border-amber-600 text-white shadow-amber-500/20",
+              activeCls: "bg-amber-600 border-amber-600 text-white shadow-xs",
               badgeActive: "bg-white/20 text-white",
-              idle: "border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800",
-              badgeIdle: "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300",
+              idleCls: "border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 bg-slate-50/80 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08]",
+              badgeIdle: "bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300",
             },
             {
               id: "upcoming",
               label: "Upcoming",
               count: taskStats.upcomingCount,
-              activeBg: "bg-indigo-600 border-indigo-600 text-white shadow-indigo-500/20",
+              activeCls: "bg-indigo-600 border-indigo-600 text-white shadow-xs",
               badgeActive: "bg-white/20 text-white",
-              idle: "border-blue-200/80 dark:border-blue-800/40 text-blue-700 dark:text-blue-300 bg-blue-50/60 dark:bg-blue-950/30 hover:bg-blue-100/60",
-              badgeIdle: "bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200",
+              idleCls: "border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 bg-slate-50/80 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08]",
+              badgeIdle: "bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300",
             },
             {
               id: "overdue",
               label: "Overdue",
+              urgentDot: taskStats.overdueCount > 0,
               count: taskStats.overdueCount,
-              activeBg: "bg-rose-600 border-rose-600 text-white shadow-rose-500/20",
+              activeCls: "bg-rose-600 border-rose-600 text-white shadow-xs",
               badgeActive: "bg-white/20 text-white",
-              idle: "border-rose-200/80 dark:border-rose-800/40 text-rose-700 dark:text-rose-300 bg-rose-50/60 dark:bg-rose-950/30 hover:bg-rose-100/60",
-              badgeIdle: "bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200",
-              highlight: taskStats.overdueCount > 0,
+              idleCls: "border-rose-200/70 dark:border-rose-500/25 text-rose-700 dark:text-rose-300 bg-rose-50/60 dark:bg-rose-500/10 hover:bg-rose-100/60 dark:hover:bg-rose-500/20",
+              badgeIdle: "bg-rose-200/70 dark:bg-rose-500/25 text-rose-800 dark:text-rose-200",
             },
             {
               id: "completed",
               label: "Completed",
               count: taskStats.completedCount,
-              activeBg: "bg-emerald-600 border-emerald-600 text-white shadow-emerald-500/20",
+              activeCls: "bg-emerald-600 border-emerald-600 text-white shadow-xs",
               badgeActive: "bg-white/20 text-white",
-              idle: "border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800",
-              badgeIdle: "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300",
+              idleCls: "border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 bg-slate-50/80 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08]",
+              badgeIdle: "bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300",
             },
           ].map((tab) => {
             const isActive = filterTab === tab.id;
@@ -581,16 +636,16 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
               <button
                 key={tab.id}
                 onClick={() => setFilterTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all shadow-2xs shrink-0 cursor-pointer border ${
-                  isActive
-                    ? `${tab.activeBg} shadow-xs scale-[1.01]`
-                    : `${tab.idle}`
-                } ${tab.highlight ? "animate-pulse" : ""}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition-all shrink-0 cursor-pointer border ${
+                  isActive ? tab.activeCls : tab.idleCls
+                }`}
               >
-                {tab.dot && <span className="text-[10px]">{tab.dot}</span>}
+                {tab.urgentDot && !isActive && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+                )}
                 <span>{tab.label}</span>
                 <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-black min-w-[16px] text-center ${
+                  className={`px-1.5 py-0.2 rounded-md text-[10px] font-bold min-w-[18px] text-center ${
                     isActive ? tab.badgeActive : tab.badgeIdle
                   }`}
                 >
@@ -601,22 +656,47 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
           })}
         </div>
 
-        {/* ─── Detailed Filters: All Status, Priority, Client, Date Picker (Single Sleek Row) ─── */}
-        <div className="flex items-center gap-1.5 flex-wrap pb-2 text-xs">
+        {/* ─── Search + Detailed Filters Toolbar ─── */}
+        <div className="flex items-center gap-1.5 flex-wrap pb-2.5 text-xs">
+          {/* Quick Search */}
+          <div className="relative flex-1 min-w-[150px]">
+            <FiSearch
+              size={13}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search task, client, type..."
+              className="w-full h-8 pl-8 pr-7 rounded-lg text-xs font-medium bg-slate-50/80 dark:bg-white/[0.04] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200/80 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500/50 transition-all"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                title="Clear search"
+              >
+                <FiX size={12} />
+              </button>
+            )}
+          </div>
+
           {/* Status Dropdown */}
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className={`h-7.5 pl-2.5 pr-6 rounded-lg text-xs font-semibold border cursor-pointer transition-all shadow-2xs appearance-none shrink-0 ${
+            className={`h-8 pl-2.5 pr-6 rounded-lg text-xs font-medium border cursor-pointer transition-all appearance-none shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500/25 ${
               selectedStatus !== "all"
-                ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700 font-bold ring-1 ring-blue-500/20"
-                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-750"
+                ? "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40 font-semibold"
+                : "bg-slate-50/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:bg-slate-100/80 dark:hover:bg-white/[0.08]"
             }`}
             style={{
               backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
               backgroundRepeat: "no-repeat",
               backgroundPosition: "right 0.45rem center",
-              backgroundSize: "0.6rem 0.6rem",
+              backgroundSize: "0.65rem 0.65rem",
             }}
           >
             <option value="all">All Status</option>
@@ -631,20 +711,20 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
           <select
             value={selectedPriority}
             onChange={(e) => setSelectedPriority(e.target.value)}
-            className={`h-7.5 pl-2.5 pr-6 rounded-lg text-xs font-semibold border cursor-pointer transition-all shadow-2xs appearance-none shrink-0 ${
+            className={`h-8 pl-2.5 pr-6 rounded-lg text-xs font-medium border cursor-pointer transition-all appearance-none shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500/25 ${
               selectedPriority !== "all"
-                ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700 font-bold ring-1 ring-blue-500/20"
-                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-750"
+                ? "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40 font-semibold"
+                : "bg-slate-50/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:bg-slate-100/80 dark:hover:bg-white/[0.08]"
             }`}
             style={{
               backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
               backgroundRepeat: "no-repeat",
               backgroundPosition: "right 0.45rem center",
-              backgroundSize: "0.6rem 0.6rem",
+              backgroundSize: "0.65rem 0.65rem",
             }}
           >
             <option value="all">All Priority</option>
-            <option value="Top High">🔴 Top High</option>
+            <option value="Top High">Top High</option>
             <option value="High">High</option>
             <option value="Medium">Medium</option>
             <option value="Low">Low</option>
@@ -655,16 +735,16 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
             <select
               value={selectedClient}
               onChange={(e) => setSelectedClient(e.target.value)}
-              className={`h-7.5 pl-2.5 pr-6 rounded-lg text-xs font-semibold border cursor-pointer transition-all shadow-2xs appearance-none max-w-[130px] truncate shrink-0 ${
+              className={`h-8 pl-2.5 pr-6 rounded-lg text-xs font-medium border cursor-pointer transition-all appearance-none max-w-[130px] truncate shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500/25 ${
                 selectedClient !== "all"
-                  ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700 font-bold ring-1 ring-blue-500/20"
-                  : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-750"
+                  ? "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40 font-semibold"
+                  : "bg-slate-50/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:bg-slate-100/80 dark:hover:bg-white/[0.08]"
               }`}
               style={{
                 backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
                 backgroundRepeat: "no-repeat",
                 backgroundPosition: "right 0.45rem center",
-                backgroundSize: "0.6rem 0.6rem",
+                backgroundSize: "0.65rem 0.65rem",
               }}
             >
               <option value="all">All Clients</option>
@@ -679,10 +759,10 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
           {/* Compact Date Filter Pill */}
           <div className="relative inline-flex items-center shrink-0">
             <div
-              className={`h-7.5 px-2.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer ${
+              className={`h-8 px-2.5 rounded-lg text-xs font-medium border flex items-center gap-1.5 transition-all cursor-pointer ${
                 selectedDate
-                  ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700 font-bold ring-1 ring-blue-500/20"
-                  : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-750"
+                  ? "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40 font-semibold"
+                  : "bg-slate-50/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:bg-slate-100/80 dark:hover:bg-white/[0.08]"
               }`}
             >
               <FiCalendar
@@ -716,24 +796,11 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
               title="Filter by date"
             />
           </div>
-
-          {/* Reset Filters Button (Inline) */}
-          {isFilterActive && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="h-7.5 px-2 rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-all cursor-pointer flex items-center gap-1 shadow-2xs shrink-0"
-              title="Reset all filters"
-            >
-              <FiRotateCcw size={11} />
-              <span>Reset</span>
-            </button>
-          )}
         </div>
       </div>
 
       {/* ─── Task List ─── */}
-      <div className="space-y-2 overflow-y-auto max-h-[360px] pr-1.5 scrollbar-thin flex-1 mt-1">
+      <div className="space-y-2.5 overflow-y-auto max-h-[370px] pr-1 scrollbar-thin flex-1 mt-0.5">
         {filteredTasks.length > 0 ? (
           filteredTasks.map((task) => {
             const daysLeft = getDaysRemaining(task.dueDate);
@@ -744,11 +811,11 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
               daysLeft !== null &&
               daysLeft === 0;
             const isCompleted = task.status === "Completed";
+            const statusLower = (task.status || "").toLowerCase().trim();
             const isInReview =
-              task.status === "IN-REVIEW" ||
-              task.status === "In Review" ||
-              task.status === "in review" ||
-              task.status === "in-review";
+              statusLower === "in-review" ||
+              statusLower === "in review" ||
+              statusLower === "in_review";
 
             const createdByUserId =
               typeof task.createdBy === "object"
@@ -764,202 +831,195 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
               isSameDateHelper(task.startDate, task.dueDate) ||
               task.priority === "Top High";
 
-            // Priority styling (left border & glow)
-            const priorityBorder = isTopHigh
-              ? "border-2 border-yellow-400 animate-pulse shadow-lg"
-              : task.priority === "High"
-                ? "border-l-4 border-l-pink-500 dark:border-l-pink-600"
-                : task.priority === "Medium"
-                  ? "border-l-4 border-l-amber-500 dark:border-l-amber-600"
-                  : "border-l-4 border-l-slate-400 dark:border-l-slate-600";
+            const clientLabel =
+              task.client?.companyName ||
+              (typeof task.client === "object" ? task.client?.name : task.client);
 
-            const isColoredCard = isCompleted || isInReview || isTopHigh;
+            const totalSubtasks = Array.isArray(task.subtasks) ? task.subtasks.length : 0;
+            const completedSubtasks = totalSubtasks
+              ? task.subtasks.filter(
+                  (s) => s.completed || (s.status || "").toLowerCase() === "completed",
+                ).length
+              : 0;
 
-            const cardBgStyle = isCompleted
-              ? "bg-emerald-600 dark:bg-emerald-700 text-white border-2 border-emerald-400 dark:border-emerald-500 shadow-md"
-              : isInReview
-                ? "bg-orange-500 dark:bg-orange-600 text-white border-2 border-orange-400 dark:border-orange-500 shadow-md"
-                : isTopHigh
-                  ? "bg-red-600 dark:bg-rose-950 text-white border-2 border-yellow-400 animate-pulse shadow-yellow-500/20"
-                  : `border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 hover:bg-slate-50/50 dark:hover:bg-slate-800/80 ${priorityBorder}`;
+            // Left semantic accent bar & subtle card surface
+            const cardAccentClass = isCompleted
+              ? "border-l-emerald-500 bg-emerald-50/30 dark:bg-emerald-500/[0.05] opacity-80 hover:opacity-100"
+              : isTopHigh
+                ? "border-l-rose-500 bg-rose-50/40 dark:bg-rose-500/[0.07]"
+                : isInReview
+                  ? "border-l-orange-500 bg-orange-50/30 dark:bg-orange-500/[0.05]"
+                  : task.priority === "High"
+                    ? "border-l-pink-500 bg-white dark:bg-white/[0.03]"
+                    : task.priority === "Medium"
+                      ? "border-l-amber-500 bg-white dark:bg-white/[0.03]"
+                      : "border-l-slate-400 dark:border-l-slate-600 bg-white dark:bg-white/[0.03]";
+
+            // Status pill styling
+            const getStatusPillClass = () => {
+              if (isCompleted)
+                return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25";
+              if (isInReview)
+                return "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/25";
+              if (statusLower === "in progress" || statusLower === "in-progress")
+                return "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25";
+              if (statusLower === "correction")
+                return "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/25";
+              if (statusLower === "on hold" || statusLower === "on-hold")
+                return "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25";
+              if (statusLower === "rejected")
+                return "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/25";
+              return "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20";
+            };
 
             return (
               <div
                 key={task._id}
-                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-xl transition-all duration-200 shadow-sm ${cardBgStyle}`}
+                onClick={() => navigate(`/${user?.role}/tasks`)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    navigate(`/${user?.role}/tasks`);
+                  }
+                }}
+                className={`group relative rounded-xl border border-slate-200/80 dark:border-white/10 border-l-4 p-3 sm:p-3.5 transition-all duration-200 hover:shadow-md hover:border-slate-300 dark:hover:border-white/20 hover:-translate-y-[1px] cursor-pointer ${cardAccentClass}`}
               >
-                {/* Left side: Title, Details */}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                    {/* Client Badge */}
-                    {task.client && (
-                      <span
-                        className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
-                          isColoredCard
-                            ? "bg-white/20 text-white border border-white/20"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                        }`}
-                      >
-                        Client:{" "}
-                        {task.client.companyName ||
-                          (typeof task.client === "object"
-                            ? task.client.name
-                            : task.client)}
+                {/* Row 1: Title (left) & Deadline (right) */}
+                <div className="flex items-start justify-between gap-3">
+                  <h4
+                    className={`text-[13px] sm:text-sm font-semibold leading-snug min-w-0 flex-1 ${
+                      isCompleted
+                        ? "line-through text-slate-400 dark:text-slate-500"
+                        : "text-slate-900 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors"
+                    }`}
+                  >
+                    {task.title}
+                  </h4>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {task.dueDate ? (
+                      <div className="flex flex-col items-end gap-0.5">
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-bold tracking-wide border ${
+                            isCompleted
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                              : isOverdue
+                                ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                                : isToday
+                                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                                  : "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20"
+                          }`}
+                        >
+                          {isOverdue && <FiAlertCircle size={10} />}
+                          {isToday && <FiClock size={10} />}
+                          {isCompleted
+                            ? "Done"
+                            : isOverdue
+                              ? `Overdue ${Math.abs(daysLeft)}d`
+                              : isToday
+                                ? "Due Today"
+                                : daysLeft === 1
+                                  ? "Tomorrow"
+                                  : `${daysLeft}d left`}
+                        </span>
+                        <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                          {formatDate(task.dueDate)}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-[10px] font-medium italic text-slate-400 dark:text-slate-500">
+                        No deadline
                       </span>
                     )}
-                    {/* Content Type Badge */}
-                    {task.contentType && (
-                      <span
-                        className={`text-[9.5px] px-1.5 py-0.5 rounded-full font-bold ${
-                          isColoredCard
-                            ? "bg-white/20 text-white border border-white/20"
-                            : "bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-white border border-blue-200 dark:border-blue-700"
-                        }`}
-                      >
-                        {task.contentType}
-                      </span>
-                    )}
+                    <FiChevronRight
+                      size={14}
+                      className="text-slate-300 dark:text-slate-600 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition-all hidden sm:block"
+                    />
+                  </div>
+                </div>
+
+                {/* Row 2: Metadata Pills */}
+                <div className="flex items-center justify-between gap-2 flex-wrap mt-2.5 pt-2 border-t border-slate-200/60 dark:border-white/[0.06]">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     {/* Status Badge */}
                     <span
-                      className={`text-[9.5px] px-2 py-0.5 rounded-full font-black ${
-                        isColoredCard
-                          ? "bg-white/30 text-white border border-white/30"
-                          : task.status === "Completed"
-                            ? "bg-emerald-500 dark:bg-emerald-600 text-white border border-emerald-600 dark:border-emerald-500 shadow-2xs"
-                            : task.status === "Not Started"
-                              ? "bg-slate-400 dark:bg-blue-900 text-slate-800 dark:text-white border border-slate-300 dark:border-slate-700"
-                              : task.status === "In Progress"
-                                ? "bg-amber-400 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                                : task.status === "IN-REVIEW" ||
-                                    task.status === "In Review"
-                                  ? "bg-orange-500 dark:bg-orange-600 text-white border border-orange-600 dark:border-orange-500 shadow-2xs"
-                                  : task.status === "On Hold"
-                                    ? "bg-rose-400 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700"
-                                    : task.status === "Rejected"
-                                      ? "bg-red-400 dark:bg-red-950 text-red-800 dark:text-red-300 border border-red-300 dark:border-red-700"
-                                      : "bg-slate-400 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700"
-                      }`}
+                      className={`text-[10px] px-2 py-0.5 rounded-md font-bold border ${getStatusPillClass()}`}
                     >
                       {task.status}
                     </span>
 
                     {/* Priority Badge */}
                     <span
-                      className={`text-[9.5px] px-1.5 py-0.5 rounded-full font-extrabold uppercase tracking-wider ${
+                      className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-bold border ${
                         isTopHigh
-                          ? "bg-yellow-300 text-slate-950 border border-yellow-200 shadow-sm"
-                          : isColoredCard
-                            ? "bg-white/20 text-white border border-white/20"
-                            : task.priority === "High"
-                              ? "bg-pink-100 dark:bg-pink-950 text-pink-800 dark:text-pink-300 border border-pink-300 dark:border-pink-700"
-                              : task.priority === "Medium"
-                                ? "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                                : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700"
+                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                          : task.priority === "High"
+                            ? "bg-pink-500/10 text-pink-700 dark:text-pink-300 border-pink-500/25"
+                            : task.priority === "Medium"
+                              ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                              : "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20"
                       }`}
                     >
-                      {isSameDateHelper(task.startDate, task.dueDate)
-                        ? "🔴 Top High"
-                        : task.priority || "Medium"}
+                      {isTopHigh && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
+                      )}
+                      {isTopHigh ? "Top High" : task.priority || "Medium"}
                     </span>
 
-                    {/* Creator Badge */}
-                    <span
-                      className={`text-[9.5px] px-1.5 py-0.5 rounded-full font-bold flex items-center gap-1 border ${
-                        isColoredCard
-                          ? "bg-white/20 text-white border-white/20"
-                          : "bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700"
-                      }`}
-                    >
-                      <FiUser
-                        size={9}
-                        className={
-                          isColoredCard
-                            ? "text-yellow-200"
-                            : "text-indigo-600 dark:text-indigo-400"
-                        }
-                      />
-                      <span>Created By: {taskCreatorName}</span>
-                    </span>
+                    {/* Client Badge */}
+                    {clientLabel && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-white/10 truncate max-w-[140px]">
+                        {clientLabel}
+                      </span>
+                    )}
+
+                    {/* Content Type Badge */}
+                    {task.contentType && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+                        {task.contentType}
+                      </span>
+                    )}
+
+                    {/* Subtasks Progress */}
+                    {totalSubtasks > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                        <FiCheckCircle size={10} />
+                        {completedSubtasks}/{totalSubtasks}
+                      </span>
+                    )}
                   </div>
 
-                  <h3
-                    className={`text-xs sm:text-[13px] font-bold leading-snug ${
-                      isColoredCard
-                        ? "text-white"
-                        : isCompleted
-                          ? "line-through text-slate-400 dark:text-white font-medium"
-                          : "text-slate-900 dark:text-white"
-                    }`}
-                  >
-                    {task.title}
-                  </h3>
-                </div>
-
-                {/* Right side: Deadline */}
-                <div className="flex items-center gap-2 shrink-0 flex-wrap justify-between sm:justify-end">
-                  {task.dueDate ? (
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider flex items-center gap-1 ${
-                          isColoredCard
-                            ? "bg-white/30 text-white border border-white/30"
-                            : isCompleted
-                              ? "bg-emerald-500 dark:bg-emerald-600 text-white border border-emerald-600 dark:border-emerald-500"
-                              : isOverdue
-                                ? "bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 animate-pulse"
-                                : isToday
-                                  ? "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                                  : "bg-blue-50 dark:bg-slate-800 text-blue-700 dark:text-slate-200 border border-blue-200 dark:border-slate-700"
-                        }`}
-                      >
-                        {isOverdue && <FiAlertCircle size={9} />}
-                        {isToday && <FiClock size={9} />}
-                        {isCompleted
-                          ? "Done"
-                          : isOverdue
-                            ? `Overdue by ${Math.abs(daysLeft)} day${Math.abs(daysLeft) > 1 ? "s" : ""}`
-                            : isToday
-                              ? "Due Today"
-                              : daysLeft === 1
-                                ? "Due Tomorrow"
-                                : `${daysLeft} days left`}
-                      </span>
-
-                      <span
-                        className={`text-[9px] font-bold ${isColoredCard ? "text-white/90" : "text-slate-500 dark:text-slate-300"}`}
-                      >
-                        ({formatDate(task.dueDate)})
-                      </span>
-                    </div>
-                  ) : (
-                    <span
-                      className={`text-[9px] font-bold italic ${isColoredCard ? "text-white/90" : "text-slate-500 dark:text-slate-400"}`}
-                    >
-                      No Deadline Set
-                    </span>
-                  )}
+                  {/* Creator */}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                    <FiUser size={10} className="text-slate-400 dark:text-slate-500" />
+                    <span>{taskCreatorName}</span>
+                  </span>
                 </div>
               </div>
             );
           })
         ) : (
-          <div className="text-center py-10 bg-slate-50/50 dark:bg-slate-900/30 rounded-2xl border border-dashed border-slate-200 dark:border-white/10">
-            <FiCheckCircle
-              size={32}
-              className="mx-auto text-slate-300 dark:text-slate-600 mb-2"
-            />
+          <div className="text-center py-10 px-4 bg-slate-50/60 dark:bg-white/[0.02] rounded-xl border border-dashed border-slate-200 dark:border-white/10">
+            <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-white/5 flex items-center justify-center mx-auto mb-2.5 text-slate-400 dark:text-slate-500">
+              <FiCheckCircle size={20} />
+            </div>
             <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">
               No tasks found
             </h3>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-              No tasks match your selected filter criteria.
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 max-w-[240px] mx-auto">
+              {isFilterActive
+                ? "No tasks match your current search or filter criteria."
+                : "You don't have any assigned tasks right now."}
             </p>
             {isFilterActive && (
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="mt-3 px-3 py-1 rounded-lg text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 transition-all cursor-pointer"
+                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-300/80 dark:hover:bg-white/15 transition-all cursor-pointer"
               >
+                <FiRotateCcw size={11} />
                 Reset All Filters
               </button>
             )}

@@ -474,7 +474,7 @@ const ClientSplit = () => {
                     return (
                       <tr
                         key={r._id || i}
-                        className="even:bg-slate-50/60 dark:even:bg-white/[0.02] hover:bg-[color-mix(in_srgb,var(--color-brand-primary)_7%,transparent)] transition-colors"
+                        className="even:bg-slate-50/60 hover:bg-[color-mix(in_srgb,var(--color-brand-primary)_7%,transparent)] transition-colors"
                       >
                         <td className="px-3 py-2 border-b border-slate-200 dark:border-slate-700/70 text-slate-400">{i + 1}</td>
                         <td className="px-3 py-2 border-b border-slate-200 dark:border-slate-700/70 whitespace-nowrap">
@@ -614,7 +614,7 @@ const ClientSplit = () => {
                   {Array.from({ length: rowCount }).map((_, i) => (
                     <tr
                       key={i}
-                      className="group even:bg-slate-50/60 dark:even:bg-white/[0.02] hover:bg-[color-mix(in_srgb,var(--color-brand-primary)_7%,transparent)] transition-colors"
+                      className="group even:bg-slate-50/60 hover:bg-[color-mix(in_srgb,var(--color-brand-primary)_7%,transparent)] transition-colors"
                     >
                       {columns.map((col) => {
                         const c = col.shown[i];

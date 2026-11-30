@@ -5708,7 +5708,7 @@ const ProjectTaskBoard = ({
                                                   ? "!bg-[#fde8e8] text-rose-950 dark:!bg-[#2c1214] dark:text-rose-200 opacity-80 pointer-events-none !border-rose-300 dark:!border-rose-800/60"
                                                   : taskIndex % 2 === 0
                                                     ? "bg-white dark:bg-[#111115] text-slate-800 dark:text-slate-100"
-                                                    : "bg-slate-50 dark:bg-[#16161b] text-slate-800 dark:text-slate-100";
+                                                    : "bg-slate-50 dark:bg-[#111115] text-slate-800 dark:text-slate-100";
 
                                               return (
                                                 <React.Fragment key={task._id}>

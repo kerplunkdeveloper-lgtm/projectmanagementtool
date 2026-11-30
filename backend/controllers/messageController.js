@@ -30,7 +30,8 @@ exports.getDirectMessages = async (req, res) => {
       .populate({
         path: "replyTo",
         populate: { path: "sender", select: "name" }
-      });
+      })
+      .lean();
 
     res.status(200).json({
       success: true,
@@ -89,7 +90,8 @@ exports.getGroupMessages = async (req, res) => {
       .populate({
         path: "mentions.userId",
         select: "name role"
-      });
+      })
+      .lean();
 
     // Reverse to chronological order (oldest to newest)
     const messages = rawMessages.reverse();
@@ -199,7 +201,8 @@ exports.sendMessage = async (req, res) => {
       .populate({
         path: "mentions.userId",
         select: "name role"
-      });
+      })
+      .lean();
 
     const io = req.app.get("io");
     const mentionedUserIds = new Set(validMentions.filter((m) => m.userId).map((m) => m.userId.toString()));

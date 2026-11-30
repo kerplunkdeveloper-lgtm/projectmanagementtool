@@ -155,7 +155,7 @@ html {
   --color-incomplete-start: #8b5cf6;
   --color-incomplete-end: #ec4899;
   --color-completed-start: #10b981;
-  --sidebar-bg: color-mix(in srgb, var(--accent-color) 10%, rgb(255, 255, 255));
+  --sidebar-bg: color-mix(in srgb, var(--accent-color) 15%, rgb(255, 255, 255));
 }
 
 body {
@@ -247,7 +247,7 @@ textarea {
 }
 
 .dark {
-  --sidebar-bg: color-mix(in srgb, var(--accent-color) 10%, rgba(11, 12, 16, 0.7));
+  --sidebar-bg: color-mix(in srgb, var(--accent-color) 20%, rgba(11, 12, 16, 0.7));
   /* Premium Dark Mode Palette */
   --color-white: #000000;
   /* Card / Container Bg - Slate 900 */

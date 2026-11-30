@@ -1,13 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 import { getUsers } from "../../features/users/userSlice";
-import { markAsRead } from "../../features/notifications/notificationSlice";
 import {
   fetchDirectMessages,
   fetchGroupMessages,
   sendMessageAction,
-  receiveMessage,
   removeMessage,
   clearMessages,
   deleteMessageAction,
@@ -66,155 +64,14 @@ import axiosInstance from "../../services/axiosInstance";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiMail, FiInfo, FiEye } from "react-icons/fi";
 import grouplogo from "../../assets/grouplogo.png";
-import notificationSound from "../../assets/notification.mp3";
 import { playDirectMessageSound, playGroupMessageSound } from "../../utils/sound";
-
-const formatDateSeparator = (dateStr) => {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return "";
-
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-
-  const isToday =
-    d.getDate() === today.getDate() &&
-    d.getMonth() === today.getMonth() &&
-    d.getFullYear() === today.getFullYear();
-
-  if (isToday) return "Today";
-
-  const isYesterday =
-    d.getDate() === yesterday.getDate() &&
-    d.getMonth() === yesterday.getMonth() &&
-    d.getFullYear() === yesterday.getFullYear();
-
-  if (isYesterday) return "Yesterday";
-
-  const isSameYear = d.getFullYear() === today.getFullYear();
-  if (isSameYear) {
-    return d.toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-  }
-
-  return d.toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-};
-
-const isDifferentDay = (d1Str, d2Str) => {
-  if (!d1Str || !d2Str) return true;
-  const d1 = new Date(d1Str);
-  const d2 = new Date(d2Str);
-  if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return true;
-  return (
-    d1.getDate() !== d2.getDate() ||
-    d1.getMonth() !== d2.getMonth() ||
-    d1.getFullYear() !== d2.getFullYear()
-  );
-};
-
-const displayRole = (role) => {
-  if (!role) return "Member";
-  if (role === "admin") return "Admin";
-  if (role === "client") return "Client";
-  if (role === "operationmanager") return "Operations Manager";
-  if (role === "humanresource") return "Human Resource";
-  if (role === "team") return "Team Member";
-  return role.charAt(0).toUpperCase() + role.slice(1);
-};
-
-const EMOJIS = [
-  "😀",
-  "😃",
-  "😄",
-  "😁",
-  "😆",
-  "😅",
-  "😂",
-  "🤣",
-  "😊",
-  "😇",
-  "🙂",
-  "🙃",
-  "😉",
-  "😌",
-  "😍",
-  "🥰",
-  "😘",
-  "😗",
-  "😙",
-  "😚",
-  "😋",
-  "😛",
-  "😝",
-  "😜",
-  "😜",
-  "🧐",
-  "🤓",
-  "😎",
-  "🤩",
-  "🥳",
-  "😏",
-  "😒",
-  "😞",
-  "😔",
-  "😟",
-  "😕",
-  "🙁",
-  "☹️",
-  "😣",
-  "😖",
-  "😫",
-  "😩",
-  "🥺",
-  "😢",
-  "😭",
-  "😤",
-  "😠",
-  "😡",
-  "🤬",
-  "🤯",
-  "😳",
-  "🥵",
-  "🥶",
-  "😱",
-  "😨",
-  "😰",
-  "😥",
-  "😓",
-  "🤗",
-  "🤔",
-  "🤭",
-  "🤫",
-  "🤥",
-  "😶",
-  "😐",
-  "😑",
-  "😬",
-  "🙄",
-  "🔥",
-  "👍",
-  "👎",
-  "👏",
-  "🙌",
-  "🙏",
-  "🤝",
-  "❤️",
-  "💔",
-  "💖",
-  "✨",
-  "🎉",
-  "🚀",
-  "💡",
-  "💯",
-];
+import ChatSidebar from "./ChatSidebar";
+import MessageItem from "./MessageItem";
+import {
+  isDifferentDay,
+  displayRole,
+  EMOJIS,
+} from "./chatHelpers";
 
 const STICKERS = [
   "👾",
@@ -385,7 +242,6 @@ const ChatPage = () => {
   const [manageSelectedMembers, setManageSelectedMembers] = useState([]);
 
   // Call System State
-  const { notifications } = useSelector((state) => state.notifications);
   const [activeCall, setActiveCall] = useState(null); // 'video' or 'voice' or null
   const [callRoomId, setCallRoomId] = useState("");
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -396,6 +252,16 @@ const ChatPage = () => {
   const zegoInstanceRef = useRef(null);
 
   const socketRef = useRef();
+  const activeChatRef = useRef(activeChat);
+  useEffect(() => {
+    activeChatRef.current = activeChat;
+  }, [activeChat]);
+
+  const onlineUserSet = useMemo(
+    () => new Set((onlineUsers || []).map((id) => id.toString())),
+    [onlineUsers],
+  );
+
   const messagesEndRef = useRef();
   const messagesContainerRef = useRef(null);
   const fileInputRef = useRef();
@@ -447,12 +313,12 @@ const ChatPage = () => {
       if (!memberId) return false;
       const idStr = memberId.toString();
       return (
+        onlineUserSet.has(idStr) ||
         (typeof isOnline === "function" && isOnline(idStr)) ||
-        onlineUsers.some((id) => id.toString() === idStr) ||
         userPresence[idStr]?.status === "online"
       );
     },
-    [onlineUsers, userPresence, isOnline],
+    [onlineUserSet, userPresence, isOnline],
   );
 
   const formatMemberLastSeen = useCallback(
@@ -574,26 +440,14 @@ const ChatPage = () => {
     }
   }, [searchParams, joinCallRoom]);
 
-  // Auto-mark notifications and chat as read when active chat is open
+  // Auto-mark chat as read when active chat is open
   useEffect(() => {
     if (activeChat) {
       dispatch(setActiveChatId(activeChat));
       dispatch(markChatAsRead(activeChat));
       dispatch(markChatAsReadAction(activeChat));
-
-      if (notifications && notifications.length > 0) {
-        notifications.forEach((n) => {
-          if (
-            !n.isRead &&
-            (n.type === "message_received" || n.type === "mention_received") &&
-            n.chatRoomId === activeChat
-          ) {
-            dispatch(markAsRead(n._id));
-          }
-        });
-      }
     }
-  }, [activeChat, dispatch, notifications]);
+  }, [activeChat, dispatch]);
 
   // Reset activeChatId when leaving ChatPage
   useEffect(() => {
@@ -628,94 +482,78 @@ const ChatPage = () => {
     }
   }, [activeChat, dispatch]);
 
-  // Auto-scroll to bottom
+  // Auto-scroll to bottom only on chat switch or when a new message is appended (not when loading older messages)
+  const prevLastMessageIdRef = useRef(null);
+  const prevScrolledChatRef = useRef(null);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    const lastId = messages.length > 0 ? messages[messages.length - 1]?._id : null;
+    const chatChanged = prevScrolledChatRef.current !== activeChat;
+    const newMsgAppended = lastId && lastId !== prevLastMessageIdRef.current;
+
+    if (chatChanged || newMsgAppended) {
+      messagesEndRef.current?.scrollIntoView({
+        behavior: chatChanged ? "auto" : "smooth",
+      });
+    }
+    prevLastMessageIdRef.current = lastId;
+    prevScrolledChatRef.current = activeChat;
+  }, [messages, activeChat]);
+
+  // Single shared IntersectionObserver for message seen receipts (prevents memory/CPU leak)
+  const seenObserverRef = useRef(null);
+  const markMessageAsSeenRef = useRef(markMessageAsSeen);
+  useEffect(() => {
+    markMessageAsSeenRef.current = markMessageAsSeen;
+  }, [markMessageAsSeen]);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const msgId = entry.target.getAttribute("data-msg-id");
+            if (msgId) {
+              markMessageAsSeenRef.current(msgId);
+            }
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { root: messagesContainerRef.current, threshold: 0.5 },
+    );
+    seenObserverRef.current = observer;
+    return () => {
+      observer.disconnect();
+      seenObserverRef.current = null;
+    };
+  }, [activeChat]);
+
+  const observeSeenNode = useCallback((el) => {
+    if (el && seenObserverRef.current) {
+      seenObserverRef.current.observe(el);
+    }
+  }, []);
+
+  const unobserveSeenNode = useCallback((el) => {
+    if (el && seenObserverRef.current) {
+      seenObserverRef.current.unobserve(el);
+    }
+  }, []);
 
   // Socket Connection & Real-Time Listeners
   // Uses shared socket from SocketContext — no duplicate io() call
+  // Note: receiveMessage is already dispatched globally in useSocket.jsx
   useEffect(() => {
-    if (!ctxSocket) return;          // wait until socket is ready (state-based)
+    if (!ctxSocket) return; // wait until socket is ready (state-based)
     socketRef.current = ctxSocket;
 
-    const showNewMessageToast = (msg) => {
-
-      toast.custom(
-        (t) => (
-          <motion.div
-            initial={{ opacity: 0, y: -20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className={`${
-              t.visible ? "animate-enter" : "animate-leave"
-            } max-w-sm w-full bg-white dark:bg-slate-900 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] rounded-2xl pointer-events-auto flex ring-1 ring-black/5 dark:ring-white/10 overflow-hidden backdrop-blur-xl`}
-          >
-            <div className="flex-1 w-0 p-4">
-              <div className="flex items-start">
-                <div className="flex-shrink-0 pt-0.5 relative">
-                  {msg.sender?.profile?.profileImage?.url ? (
-                    <img
-                      className="h-11 w-11 rounded-full object-cover shadow-sm border border-slate-100 dark:border-slate-800"
-                      src={msg.sender.profile.profileImage.url}
-                      alt={msg.sender?.name}
-                    />
-                  ) : (
-                    <div className="h-11 w-11 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-                      {msg.sender?.name?.charAt(0) || "U"}
-                    </div>
-                  )}
-                  <span className="absolute bottom-0 right-0 block h-3 w-3 rounded-full ring-2 ring-white dark:ring-slate-900 bg-emerald-500"></span>
-                </div>
-                <div className="ml-3 flex-1">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center justify-between">
-                    {msg.sender?.name}
-                    <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
-                      Just now
-                    </span>
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                    {msg.messageType === "file"
-                      ? `📁 Sent a file: ${msg.file?.filename || ""}`
-                      : msg.messageType === "sticker"
-                        ? `🎨 Sent a sticker: ${msg.sticker}`
-                        : msg.messageType === "call"
-                          ? "📞 Started a call"
-                          : msg.text}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="flex border-l border-slate-100 dark:border-slate-800/60 bg-slate-50/50 dark:bg-slate-800/30">
-              <button
-                onClick={() => {
-                  toast.dismiss(t.id);
-                  setActiveChat(
-                    msg.chatRoom === "direct" ? msg.sender._id : msg.chatRoom,
-                  );
-                  setShowChatWindowMobile(true);
-                }}
-                className="w-full border border-transparent rounded-none rounded-r-2xl px-4 py-3 flex flex-col items-center justify-center text-xs font-bold text-blue-600 dark:text-[#3b82f6] hover:bg-blue-100/50 dark:hover:bg-blue-900/30 focus:outline-none transition-colors"
-              >
-                <FiMessageSquare className="mb-1" size={16} />
-                View
-              </button>
-            </div>
-          </motion.div>
-        ),
-        { position: "top-center", duration: 5000 },
-      );
-    };
-
     const onDirectMessage = (msg) => {
-      dispatch(receiveMessage({ message: msg, currentUserId }));
-      if (msg.sender?._id !== currentUserId && activeChatRef.current === msg.sender?._id) {
+      if (msg?.sender?._id !== currentUserId && activeChatRef.current === msg?.sender?._id) {
         playDirectMessageSound();
       }
     };
     const onGroupMessage = (msg) => {
-      dispatch(receiveMessage({ message: msg, currentUserId }));
-      if (msg.sender?._id !== currentUserId && activeChatRef.current === msg.chatRoom) {
+      if (msg?.sender?._id !== currentUserId && activeChatRef.current === msg?.chatRoom) {
         playGroupMessageSound();
       }
     };
@@ -1035,71 +873,29 @@ const ChatPage = () => {
     }
   };
 
-  const renderMessageContentWithMentions = (text, messageMentions) => {
-    if (!text) return null;
-    const allMentions = messageMentions || [];
-    const mentionNames = allMentions.map((m) => m.username).filter(Boolean);
 
-    // Also include 'all' and 'everyone' in recognized mentions
-    if (!mentionNames.includes("all")) mentionNames.push("all");
-    if (!mentionNames.includes("everyone")) mentionNames.push("everyone");
-
-    const regex = new RegExp(
-      `(@(?:${mentionNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}))`,
-      "gi",
-    );
-    const parts = text.split(regex);
-
-    return parts.map((part, i) => {
-      if (part.startsWith("@")) {
-        const lowerPart = part.toLowerCase();
-        if (
-          lowerPart === "@all" ||
-          lowerPart === "@everyone" ||
-          lowerPart === "@channel"
-        ) {
-          return (
-            <span
-              key={i}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-black text-amber-900 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-950/70 border border-amber-300/80 dark:border-amber-700/60 text-[11px] mx-0.5 select-none shadow-2xs"
-            >
-              📢 {part}
-            </span>
-          );
-        }
-
-        const cleanName = part.slice(1).trim().toLowerCase();
-        if (mentionNames.some((n) => n.toLowerCase() === cleanName)) {
-          return (
-            <span
-              key={i}
-              className="inline-flex items-center px-1.5 py-0.5 rounded-md font-bold text-blue-600 dark:text-[#3b82f6] bg-blue-50/80 dark:bg-[#3b82f6]/15 text-[11px] mx-0.5 select-none"
-            >
-              {part}
-            </span>
-          );
-        }
+  const handleToggleReaction = useCallback(
+    async (messageId, emoji) => {
+      try {
+        await dispatch(toggleReactionAction({ messageId, emoji })).unwrap();
+      } catch (err) {
+        toast.error(err || "Failed to update reaction");
       }
-      return part;
-    });
-  };
+    },
+    [dispatch],
+  );
 
-  const handleToggleReaction = async (messageId, emoji) => {
-    try {
-      await dispatch(toggleReactionAction({ messageId, emoji })).unwrap();
-    } catch (err) {
-      toast.error(err || "Failed to update reaction");
-    }
-  };
-
-  const handleDeleteMessage = async (messageId) => {
-    try {
-      await dispatch(deleteMessageAction(messageId)).unwrap();
-      toast.success("Message deleted");
-    } catch (err) {
-      toast.error(err || "Failed to delete message");
-    }
-  };
+  const handleDeleteMessage = useCallback(
+    async (messageId) => {
+      try {
+        await dispatch(deleteMessageAction(messageId)).unwrap();
+        toast.success("Message deleted");
+      } catch (err) {
+        toast.error(err || "Failed to delete message");
+      }
+    },
+    [dispatch],
+  );
 
   const handleForwardSubmit = async (targetId, type) => {
     if (!forwardingMessage) return;
@@ -1124,7 +920,7 @@ const ChatPage = () => {
     }
   };
 
-  const handleShareExternal = (msg, platform) => {
+  const handleShareExternal = useCallback((msg, platform) => {
     let shareText = "";
     if (msg.messageType === "file" && msg.file) {
       shareText = `Shared File: ${msg.file.filename}\nLink: ${msg.file.url}`;
@@ -1142,7 +938,7 @@ const ChatPage = () => {
       window.open(url, "_blank");
     }
     setShowShareMenu(null);
-  };
+  }, []);
 
   // Create Group Room Action
   const handleCreateGroup = async (e) => {
@@ -1290,19 +1086,30 @@ const ChatPage = () => {
     }
   };
 
-  // Get active conversation target metadata
-  const activeCustomRoom = rooms.find((r) => r._id === activeChat);
-  const activeChatUser =
-    activeChat !== "group" && !activeCustomRoom
-      ? users?.find((u) => u._id === activeChat)
-      : null;
+  // Get active conversation target metadata (memoized)
+  const activeCustomRoom = useMemo(
+    () => rooms.find((r) => r._id === activeChat),
+    [rooms, activeChat],
+  );
+  const activeChatUser = useMemo(
+    () =>
+      activeChat !== "group" && !activeCustomRoom
+        ? users?.find((u) => u._id === activeChat)
+        : null,
+    [activeChat, activeCustomRoom, users],
+  );
+
+  const onlineGroupCount = useMemo(
+    () => currentGroupMembers.filter((m) => isMemberOnline(m._id)).length,
+    [currentGroupMembers, isMemberOnline],
+  );
 
   const isCreatorOfActiveRoom =
     activeCustomRoom && activeCustomRoom.creator._id === currentUserId;
   const isAdmin = user?.role === "admin";
 
   // Get all unique departments from users list
-  const departments = React.useMemo(() => {
+  const departments = useMemo(() => {
     if (!users) return [];
     const depts = new Set();
     users.forEach((u) => {
@@ -1313,524 +1120,131 @@ const ChatPage = () => {
     return Array.from(depts).sort();
   }, [users]);
 
-  const filteredUsers = users?.filter((u) => {
-    if (u._id === currentUserId) return false;
+  const filteredUsers = useMemo(() => {
+    if (!users) return [];
+    const lowerSearch = searchTerm.toLowerCase();
+    return users.filter((u) => {
+      if (u._id === currentUserId) return false;
+      if (!u.name.toLowerCase().includes(lowerSearch)) return false;
+      if (selectedDept !== "All") {
+        return u.department === selectedDept;
+      }
+      return true;
+    });
+  }, [users, currentUserId, searchTerm, selectedDept]);
 
-    // Search Term Filter
-    const matchesSearch = u.name
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase());
-    if (!matchesSearch) return false;
+  const sortedDMs = useMemo(() => {
+    if (!filteredUsers.length) return [];
+    return [...filteredUsers].sort((a, b) => {
+      const unreadA = unreadCounts[a._id] || 0;
+      const unreadB = unreadCounts[b._id] || 0;
 
-    // Department Filter
-    if (selectedDept !== "All") {
-      return u.department === selectedDept;
-    }
+      if (unreadA > 0 && unreadB === 0) return -1;
+      if (unreadB > 0 && unreadA === 0) return 1;
 
-    return true;
-  });
+      const msgA = lastMessages[a._id];
+      const msgB = lastMessages[b._id];
+      const timeA = msgA?.createdAt ? new Date(msgA.createdAt).getTime() : 0;
+      const timeB = msgB?.createdAt ? new Date(msgB.createdAt).getTime() : 0;
 
-  const formatLastMessageText = (msg) => {
-    if (!msg) return "";
-    const senderId = msg.sender?._id ? msg.sender._id.toString() : (msg.sender?.toString() || "");
-    const myId = currentUserId ? currentUserId.toString() : "";
-    const isMe = senderId && myId && senderId === myId;
-    const prefix = isMe ? "You: " : "";
+      if (timeA !== timeB) return timeB - timeA;
 
-    if (msg.messageType === "sticker") return `${prefix}🎨 Sticker`;
-    if (msg.messageType === "file")
-      return `${prefix}📁 ${msg.file?.filename || "Attachment"}`;
-    if (msg.messageType === "call") return `${prefix}📞 Live Call Meet`;
-    return `${prefix}${msg.text || ""}`;
-  };
+      const onlineA = onlineUserSet.has(a._id?.toString()) ? 1 : 0;
+      const onlineB = onlineUserSet.has(b._id?.toString()) ? 1 : 0;
+      if (onlineA !== onlineB) return onlineB - onlineA;
 
-  const formatRelativeTime = (dateStr) => {
-    if (!dateStr) return "";
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return "";
+      return (a.name || "").localeCompare(b.name || "");
+    });
+  }, [filteredUsers, unreadCounts, lastMessages, onlineUserSet]);
 
-    const now = new Date();
-    const diffInSeconds = Math.floor((now - d) / 1000);
+  const sortedRooms = useMemo(() => {
+    if (!rooms?.length) return [];
+    return [...rooms].sort((a, b) => {
+      const unreadA = unreadCounts[a._id] || 0;
+      const unreadB = unreadCounts[b._id] || 0;
 
-    if (diffInSeconds < 60) return "Just now";
-    const diffInMinutes = Math.floor(diffInSeconds / 60);
-    if (diffInMinutes < 60) return `${diffInMinutes}m`;
-    const diffInHours = Math.floor(diffInMinutes / 60);
-    if (diffInHours < 24) return `${diffInHours}h`;
-    const diffInDays = Math.floor(diffInHours / 24);
-    if (diffInDays < 7) return `${diffInDays}d`;
+      if (unreadA > 0 && unreadB === 0) return -1;
+      if (unreadB > 0 && unreadA === 0) return 1;
 
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  };
+      const msgA = lastMessages[a._id];
+      const msgB = lastMessages[b._id];
+      const timeA = msgA ? new Date(msgA.createdAt).getTime() : 0;
+      const timeB = msgB ? new Date(msgB.createdAt).getTime() : 0;
 
-  const sortedDMs = filteredUsers
-    ? [...filteredUsers].sort((a, b) => {
-        const unreadA = unreadCounts[a._id] || 0;
-        const unreadB = unreadCounts[b._id] || 0;
+      if (timeA !== timeB) return timeB - timeA;
 
-        // 1. Unread conversations float to the very top (prioritized by recency if both have unread)
-        if (unreadA > 0 && unreadB === 0) return -1;
-        if (unreadB > 0 && unreadA === 0) return 1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [rooms, unreadCounts, lastMessages]);
 
-        // 2. Latest message timestamp (newest message first)
-        const msgA = lastMessages[a._id];
-        const msgB = lastMessages[b._id];
-        const timeA = msgA?.createdAt ? new Date(msgA.createdAt).getTime() : 0;
-        const timeB = msgB?.createdAt ? new Date(msgB.createdAt).getTime() : 0;
+  // Stable callbacks for ChatSidebar & MessageItem
+  const handleSelectChat = useCallback(
+    (chatId) => {
+      setActiveChat(chatId);
+      dispatch(setActiveChatId(chatId));
+      dispatch(markChatAsRead(chatId));
+      dispatch(markChatAsReadAction(chatId));
+      setShowChatWindowMobile(true);
+    },
+    [dispatch],
+  );
 
-        if (timeA !== timeB) return timeB - timeA;
+  const handleOpenCreateModal = useCallback(() => {
+    setShowCreateModal(true);
+  }, []);
 
-        // 3. Online presence prioritizes active users if neither has message history
-        const onlineA = onlineUsers.includes(a._id) ? 1 : 0;
-        const onlineB = onlineUsers.includes(b._id) ? 1 : 0;
-        if (onlineA !== onlineB) return onlineB - onlineA;
+  const handleToggleMessageMenu = useCallback((msgId) => {
+    setActiveMessageMenu((prev) => (prev === msgId ? null : msgId));
+  }, []);
 
-        return (a.name || "").localeCompare(b.name || "");
-      })
-    : [];
+  const handleToggleReactionPicker = useCallback((msgId) => {
+    setReactionPickerMessage((prev) => (prev === msgId ? null : msgId));
+    setActiveOptionsDropdown(null);
+  }, []);
 
-  const sortedRooms = rooms
-    ? [...rooms].sort((a, b) => {
-        const unreadA = unreadCounts[a._id] || 0;
-        const unreadB = unreadCounts[b._id] || 0;
+  const handleOpenFullEmojiModal = useCallback((msgId) => {
+    setShowFullEmojiReactionModal(msgId);
+    setReactionPickerMessage(null);
+  }, []);
 
-        // 1. Unread group chats at the very top
-        if (unreadA > 0 && unreadB === 0) return -1;
-        if (unreadB > 0 && unreadA === 0) return 1;
+  const handleReplyMessage = useCallback((msg) => {
+    setReplyingToMessage(msg);
+    setActiveOptionsDropdown(null);
+    setReactionPickerMessage(null);
+  }, []);
 
-        // 2. Latest message timestamp (newest first)
-        const msgA = lastMessages[a._id];
-        const msgB = lastMessages[b._id];
-        const timeA = msgA ? new Date(msgA.createdAt).getTime() : 0;
-        const timeB = msgB ? new Date(msgB.createdAt).getTime() : 0;
+  const handleForwardMessage = useCallback((msg) => {
+    setForwardingMessage(msg);
+    setShowForwardModal(true);
+    setActiveOptionsDropdown(null);
+    setReactionPickerMessage(null);
+  }, []);
 
-        if (timeA !== timeB) return timeB - timeA;
-
-        return a.name.localeCompare(b.name);
-      })
-    : [];
+  const handleToggleOptionsDropdown = useCallback((msgId) => {
+    setActiveOptionsDropdown((prev) => (prev === msgId ? null : msgId));
+    setReactionPickerMessage(null);
+  }, []);
 
   return (
-    <div className="flex h-full w-full theme-bg-card  overflow-hidden border-0 md:border theme-border shadow-sm relative transition-colors duration-300">
+    <div className="flex h-full w-full theme-bg-card overflow-hidden border-0 md:border theme-border dark:border-0 shadow-sm relative transition-colors duration-300">
       {/* LEFT PANEL: CHATS & DIRECT MESSAGE DIRECTORY */}
-      <div
-        className={`w-full md:w-80 shrink-0 theme-bg-main border-r theme-border flex flex-col h-full transition-colors duration-300 ${
-          showChatWindowMobile ? "hidden md:flex" : "flex"
-        }`}
-      >
-        <div className="p-4 border-b theme-border theme-bg-main">
-          <div className="flex items-center justify-between  gap-2">
-            <div className="relative w-full">
-              <input
-                type="text"
-                placeholder="Search team member..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20 transition-all theme-text-primary placeholder:theme-text-secondary"
-              />
-            </div>
-
-            <div>
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="w-7 h-7 rounded-lg text-white flex items-center justify-center transition-all cursor-pointer shadow-sm"
-                style={{
-                  backgroundColor: "var(--accent-color)",
-                  color: "#ffffff",
-                }}
-                title="Create Custom Group"
-              >
-                <FiPlus size={16} />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* DIRECTORY LIST */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 scrollbar-thin">
-          {/* GROUPS SECTION */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between px-2 mb-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
-                <FiUsers size={12} /> Groups
-              </span>
-            </div>
-
-            {/* Global Group Chat */}
-            <div>
-              <button
-                onClick={() => {
-                  setActiveChat("group");
-                  dispatch(setActiveChatId("group"));
-                  dispatch(markChatAsRead("group"));
-                  dispatch(markChatAsReadAction("group"));
-                  setShowChatWindowMobile(true);
-                }}
-                className={`chat-sidebar-item transition-all ${
-                  activeChat === "group"
-                    ? "chat-sidebar-item-active"
-                    : unreadCounts["group"] > 0
-                      ? "chat-sidebar-item-unread ring-1 ring-blue-500/20 dark:ring-blue-400/25"
-                      : ""
-                }`}
-              >
-                <div
-                  className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold shrink-0 text-white shadow-sm relative transition-all ${
-                    unreadCounts["group"] > 0 ? "ring-2 ring-blue-500/30" : ""
-                  }`}
-                  style={{
-                    backgroundColor: "var(--accent-color)",
-                    color: "#ffffff",
-                  }}
-                >
-                  <img src={grouplogo} alt="" />
-                  {unreadCounts["group"] > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 pointer-events-none">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-blue-600 dark:bg-blue-500 border-2 border-white dark:border-slate-900"></span>
-                    </span>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`item-title truncate ${
-                        unreadCounts["group"] > 0
-                          ? "font-black text-slate-900 dark:text-white"
-                          : ""
-                      }`}
-                    >
-                      Kerplunk Group
-                    </span>
-                    <div className="flex flex-col items-end gap-0.5 shrink-0">
-                      <span
-                        className={`text-[10px] tracking-tight ${
-                          unreadCounts["group"] > 0
-                            ? "font-bold text-blue-600 dark:text-blue-400"
-                            : "font-medium text-slate-400 dark:text-slate-500"
-                        }`}
-                      >
-                        {lastMessages["group"]
-                          ? formatRelativeTime(lastMessages["group"].createdAt)
-                          : "Global"}
-                      </span>
-                      {unreadCounts["group"] > 0 && (
-                        <span className="inline-flex items-center justify-center min-w-[20px] h-4.5 px-1.5 text-[10px] font-black text-white bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full shadow-sm shadow-blue-500/30 animate-pulse">
-                          {unreadCounts["group"]}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <p
-                    className={`item-subtitle truncate mt-0.5 flex items-center gap-1 ${
-                      unreadCounts["group"] > 0
-                        ? "font-semibold text-blue-700 dark:text-blue-300"
-                        : ""
-                    }`}
-                  >
-                    {unreadCounts["group"] > 0 && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0 inline-block"></span>
-                    )}
-                    <span className="truncate">
-                      {lastMessages["group"]
-                        ? formatLastMessageText(lastMessages["group"])
-                        : "All developers and admins"}
-                    </span>
-                  </p>
-                </div>
-              </button>
-            </div>
-
-            {/* CUSTOM GROUP CHATS */}
-            <div className="pt-2 border-t theme-border">
-              <div className="flex items-center justify-between px-2 mb-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  Custom Groups
-                </span>
-                <button
-                  onClick={() => setShowCreateModal(true)}
-                  className="text-[10px] font-extrabold hover:underline flex items-center gap-1 cursor-pointer"
-                  style={{ color: "var(--accent-color)" }}
-                >
-                  <FiPlus size={11} /> Create
-                </button>
-              </div>
-
-              {sortedRooms.length === 0 ? (
-                <div className="text-center py-6 px-3 bg-slate-50/50 dark:bg-slate-900/40 rounded-2xl border border-dashed theme-border">
-                  <p className="text-[11px] font-bold theme-text-secondary">
-                    No Custom Groups
-                  </p>
-                  <p className="text-[9px] theme-text-secondary opacity-70 mt-0.5">
-                    Create a group to chat with select team members
-                  </p>
-                </div>
-              ) : (
-                sortedRooms.map((r) => {
-                  const unread = unreadCounts[r._id] || 0;
-                  const hasUnread = unread > 0;
-                  const lastMsg = lastMessages[r._id];
-                  return (
-                    <button
-                      key={r._id}
-                      onClick={() => {
-                        setActiveChat(r._id);
-                        dispatch(setActiveChatId(r._id));
-                        dispatch(markChatAsRead(r._id));
-                        dispatch(markChatAsReadAction(r._id));
-                        setShowChatWindowMobile(true);
-                      }}
-                      className={`chat-sidebar-item transition-all ${
-                        activeChat === r._id
-                          ? "chat-sidebar-item-active"
-                          : hasUnread
-                            ? "chat-sidebar-item-unread ring-1 ring-blue-500/20 dark:ring-blue-400/25"
-                            : ""
-                      }`}
-                    >
-                      <div
-                        className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold shrink-0 text-white shadow-sm relative transition-all ${
-                          hasUnread ? "ring-2 ring-blue-500/30" : ""
-                        }`}
-                        style={{
-                          backgroundColor: "var(--accent-color)",
-                          color: "#ffffff",
-                        }}
-                      >
-                        <FiUsers size={16} />
-                        {hasUnread && (
-                          <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 pointer-events-none">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-blue-600 dark:bg-blue-500 border-2 border-white dark:border-slate-900"></span>
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`item-title truncate ${
-                              hasUnread
-                                ? "font-black text-slate-900 dark:text-white"
-                                : ""
-                            }`}
-                          >
-                            {r.name}
-                          </span>
-                          <div className="flex flex-col items-end gap-0.5 shrink-0">
-                            <span
-                              className={`text-[10px] tracking-tight ${
-                                hasUnread
-                                  ? "font-bold text-blue-600 dark:text-blue-400"
-                                  : "font-medium text-slate-400 dark:text-slate-500"
-                              }`}
-                            >
-                              {lastMsg
-                                ? formatRelativeTime(lastMsg.createdAt)
-                                : `${r.members.length} members`}
-                            </span>
-                            {hasUnread && (
-                              <span className="inline-flex items-center justify-center min-w-[20px] h-4.5 px-1.5 text-[10px] font-black text-white bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full shadow-sm shadow-blue-500/30 animate-pulse">
-                                {unread}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <p
-                          className={`item-subtitle truncate mt-0.5 flex items-center gap-1 ${
-                            hasUnread
-                              ? "font-semibold text-blue-700 dark:text-blue-300"
-                              : ""
-                          }`}
-                        >
-                          {hasUnread && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0 inline-block"></span>
-                          )}
-                          <span className="truncate">
-                            {lastMsg
-                              ? formatLastMessageText(lastMsg)
-                              : r.description || "No description"}
-                          </span>
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          {/* DIRECT CHATS SECTION */}
-          <div className="pt-3 border-t theme-border space-y-3">
-            <div className="flex items-center justify-between px-2 mb-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
-                <FiUser size={12} /> Direct Messages
-              </span>
-            </div>
-
-            {/* Department Filters */}
-            <div className="px-1 mb-1">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none snap-x">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDept("All")}
-                  className={`dept-filter-tab snap-start ${
-                    selectedDept === "All"
-                      ? "dept-filter-tab-active"
-                      : "dept-filter-tab-inactive"
-                  }`}
-                >
-                  All
-                </button>
-                {departments.map((dept) => (
-                  <button
-                    key={dept}
-                    type="button"
-                    onClick={() => setSelectedDept(dept)}
-                    className={`dept-filter-tab snap-start ${
-                      selectedDept === dept
-                        ? "dept-filter-tab-active"
-                        : "dept-filter-tab-inactive"
-                    }`}
-                  >
-                    {dept}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Direct Message User List */}
-            {sortedDMs.length === 0 ? (
-              <p className="text-[10px] theme-text-secondary text-center py-6 font-semibold">
-                No team members found
-              </p>
-            ) : (
-              sortedDMs.map((u) => {
-                const unread = unreadCounts[u._id] || 0;
-                const hasUnread = unread > 0;
-                const lastMsg = lastMessages[u._id];
-                return (
-                  <div
-                    key={u._id}
-                    onClick={() => {
-                      setActiveChat(u._id);
-                      dispatch(setActiveChatId(u._id));
-                      dispatch(markChatAsRead(u._id));
-                      dispatch(markChatAsReadAction(u._id));
-                      setShowChatWindowMobile(true);
-                    }}
-                    className={`chat-sidebar-item group relative flex items-center gap-3 cursor-pointer select-none transition-all ${
-                      activeChat === u._id
-                        ? "chat-sidebar-item-active"
-                        : hasUnread
-                          ? "chat-sidebar-item-unread ring-1 ring-blue-500/20 dark:ring-blue-400/25"
-                          : ""
-                    }`}
-                  >
-                    <div className="relative shrink-0">
-                      {u.profile?.profileImage?.url ? (
-                        <img
-                          src={u.profile.profileImage.url}
-                          alt={u.name}
-                          className={`w-10 h-10 rounded-2xl object-cover border transition-all ${
-                            activeChat === u._id
-                              ? "border-blue-600/40 dark:border-blue-400/50 ring-2 ring-blue-500/20"
-                              : hasUnread
-                                ? "border-blue-500 dark:border-blue-400 ring-2 ring-blue-500/30"
-                                : "theme-border"
-                          }`}
-                        />
-                      ) : (
-                        <div
-                          className={`w-10 h-10 rounded-2xl border flex items-center justify-center font-bold text-xs transition-all ${
-                            activeChat === u._id
-                              ? "bg-blue-600/10 border-blue-600/30 text-blue-600 dark:bg-blue-500/20 dark:border-blue-400/40 dark:text-blue-300 font-bold"
-                              : hasUnread
-                                ? "bg-blue-500/15 border-blue-500/40 text-blue-700 dark:bg-blue-600/25 dark:border-blue-400/50 dark:text-blue-200 font-black ring-2 ring-blue-500/20"
-                                : "bg-indigo-100 dark:bg-indigo-900/40 border-indigo-200/80 dark:border-indigo-800/60 text-indigo-600 dark:text-indigo-400"
-                          }`}
-                        >
-                          {u.name.charAt(0).toUpperCase()}
-                        </div>
-                      )}
-                      <span
-                        className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 shadow-sm transition-colors duration-300 ${
-                          onlineUsers.includes(u._id)
-                            ? "bg-emerald-500"
-                            : "bg-slate-400 dark:bg-slate-600"
-                        } ${
-                          activeChat === u._id || hasUnread
-                            ? "border-white dark:border-slate-900 ring-1 ring-emerald-500/20"
-                            : "border-white dark:border-slate-900"
-                        }`}
-                        title={
-                          onlineUsers.includes(u._id) ? "Online" : "Offline"
-                        }
-                      />
-                      {hasUnread && (
-                        <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 pointer-events-none">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-blue-600 dark:bg-blue-500 border-2 border-white dark:border-slate-900"></span>
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 justify-between">
-                        <span
-                          className={`item-title truncate ${
-                            hasUnread
-                              ? "font-black text-slate-900 dark:text-white"
-                              : ""
-                          }`}
-                        >
-                          {u.name}
-                        </span>
-                        <div className="flex flex-col items-end gap-0.5 shrink-0">
-                          <span
-                            className={`text-[10px] tracking-tight ${
-                              hasUnread
-                                ? "font-bold text-blue-600 dark:text-blue-400"
-                                : "font-medium text-slate-400 dark:text-slate-500"
-                            }`}
-                          >
-                            {lastMsg
-                              ? formatRelativeTime(lastMsg.createdAt)
-                              : u.role === "team"
-                                ? u.department || "Team"
-                                : displayRole(u.role)}
-                          </span>
-                          {hasUnread && (
-                            <span className="inline-flex items-center justify-center min-w-[20px] h-4.5 px-1.5 text-[10px] font-black text-white bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full shadow-sm shadow-blue-500/30 animate-pulse">
-                              {unread}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <p
-                        className={`item-subtitle truncate mt-0.5 flex items-center gap-1 ${
-                          hasUnread
-                            ? "font-semibold text-blue-700 dark:text-blue-300"
-                            : ""
-                        }`}
-                      >
-                        {hasUnread && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0 inline-block"></span>
-                        )}
-                        <span className="truncate">
-                          {lastMsg
-                            ? formatLastMessageText(lastMsg)
-                            : u.role === "team"
-                              ? u.department || "Team"
-                              : displayRole(u.role)}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </div>
+      <ChatSidebar
+        showChatWindowMobile={showChatWindowMobile}
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        onOpenCreateModal={handleOpenCreateModal}
+        activeChat={activeChat}
+        onSelectChat={handleSelectChat}
+        unreadCounts={unreadCounts}
+        lastMessages={lastMessages}
+        sortedRooms={sortedRooms}
+        sortedDMs={sortedDMs}
+        departments={departments}
+        selectedDept={selectedDept}
+        onSelectDept={setSelectedDept}
+        onlineUserSet={onlineUserSet}
+        currentUserId={currentUserId}
+      />
 
       {/* RIGHT PANEL: ACTIVE CHAT SCREEN */}
       <div
@@ -1839,7 +1253,7 @@ const ChatPage = () => {
         }`}
       >
         {/* HEADER */}
-        <div className="px-4 py-3 theme-bg-card border-b theme-border flex items-center justify-between shrink-0 transition-colors duration-300">
+        <div className="px-4 py-3 theme-bg-card border-b theme-border dark:border-0 flex items-center justify-between shrink-0 transition-colors duration-300">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => setShowChatWindowMobile(false)}
@@ -1866,10 +1280,7 @@ const ChatPage = () => {
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     <span>
                       {currentGroupMembers.length} members ·{" "}
-                      {
-                        currentGroupMembers.filter((m) => isMemberOnline(m._id))
-                          .length
-                      }{" "}
+                      {onlineGroupCount}{" "}
                       online
                     </span>
                   </button>
@@ -1894,11 +1305,7 @@ const ChatPage = () => {
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                       <span>
                         {currentGroupMembers.length} members ·{" "}
-                        {
-                          currentGroupMembers.filter((m) =>
-                            isMemberOnline(m._id),
-                          ).length
-                        }{" "}
+                        {onlineGroupCount}{" "}
                         online
                       </span>
                     </button>
@@ -2051,704 +1458,35 @@ const ChatPage = () => {
             </div>
           ) : (
             messages.map((m, index) => {
-              const isMe = m.sender?._id === currentUserId;
-              const senderInitial = m.sender?.name?.charAt(0) || "?";
-
               const prevMsg = index > 0 ? messages[index - 1] : null;
               const showDateSeparator =
                 !prevMsg || isDifferentDay(m?.createdAt, prevMsg?.createdAt);
-              const dateLabel = showDateSeparator
-                ? formatDateSeparator(m?.createdAt)
-                : null;
-
-              const renderReplyPreview = (replyTo) => (
-                <div
-                  className={`mb-2 p-2 rounded-lg border-l-[3px] text-[10px] text-left transition-all ${
-                    isMe
-                      ? "bg-black/30 text-white border-white/80"
-                      : "bg-slate-200/80 dark:bg-[#0f172a] text-slate-800 dark:text-slate-100 border-[var(--accent-color)]"
-                  }`}
-                >
-                  <div
-                    className={`font-black text-[9px] mb-0.5 uppercase tracking-wider ${
-                      isMe ? "text-white" : "text-[var(--accent-color)]"
-                    }`}
-                  >
-                    ↩ Replying to {replyTo.sender?.name || "User"}
-                  </div>
-                  <div
-                    className={`truncate font-semibold text-[10px] ${
-                      isMe
-                        ? "text-white/90"
-                        : "text-slate-700 dark:text-slate-200"
-                    }`}
-                  >
-                    {replyTo.messageType === "file"
-                      ? `📁 ${replyTo.file?.filename || "Attachment"}`
-                      : replyTo.messageType === "sticker"
-                        ? `🎨 Sticker: ${replyTo.sticker}`
-                        : replyTo.text}
-                  </div>
-                </div>
-              );
-
-              // Check if current user has already seen this message
-              const hasSeen =
-                m.seenBy &&
-                m.seenBy.some((s) => {
-                  const sId = s?.userId?._id || s?.userId || s;
-                  return sId?.toString() === currentUserId?.toString();
-                });
-
-              const isCallMsg = m.messageType === "call";
 
               return (
-                <React.Fragment key={m._id || index}>
-                  {/* Sticky Date Separator Badge */}
-                  {showDateSeparator && dateLabel && (
-                    <div className="flex items-center justify-center my-3.5 select-none sticky top-2 z-20">
-                      <div className="bg-white dark:bg-[#0f172a] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 px-4 py-1.5 rounded-full text-[10px] font-extrabold tracking-widest uppercase shadow-md flex items-center gap-2">
-                        <FiCalendar
-                          size={12}
-                          style={{ color: "var(--accent-color)" }}
-                        />
-                        <span className="text-slate-900 dark:text-white font-extrabold">
-                          {dateLabel}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {isCallMsg ? (
-                    <div className="flex justify-center my-2">
-                      <div className="theme-bg-main border theme-border rounded-full px-4 py-1.5 flex items-center gap-2 text-[10px] font-bold theme-text-secondary shadow-sm">
-                        {m.text.includes("Video") ? (
-                          <FiVideo size={12} />
-                        ) : (
-                          <FiPhone size={12} />
-                        )}
-                        <span>{m.text}</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      ref={(el) => {
-                        if (el && !isMe && !hasSeen) {
-                          const observer = new IntersectionObserver(
-                            (entries) => {
-                              entries.forEach((entry) => {
-                                if (entry.isIntersecting) {
-                                  markMessageAsSeen(m._id);
-                                  observer.unobserve(el);
-                                }
-                              });
-                            },
-                            { threshold: 0.5 },
-                          );
-                          observer.observe(el);
-                        }
-                      }}
-                      onClick={() =>
-                        setActiveMessageMenu(
-                          activeMessageMenu === m._id ? null : m._id,
-                        )
-                      }
-                      className={`flex items-start gap-2.5 ${isMe ? "flex-row-reverse" : ""} group cursor-pointer`}
-                    >
-                      {!isMe &&
-                        (m.sender?.profile?.profileImage?.url ? (
-                          <img
-                            src={m.sender.profile.profileImage.url}
-                            alt="profile"
-                            className="w-7 h-7 rounded-lg object-cover border border-slate-300 dark:border-slate-800 shrink-0 cursor-pointer hover:scale-110 active:scale-90 transition-transform duration-200"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setProfileModalUser(m.sender);
-                            }}
-                          />
-                        ) : (
-                          <div
-                            className="w-7 h-7 rounded-lg bg-blue-300 dark:bg-[#3b82f6] text-[10px] font-black text-slate-900 dark:text-slate-900 flex items-center justify-center shrink-0 cursor-pointer hover:scale-110 active:scale-90 transition-transform duration-200"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setProfileModalUser(m.sender);
-                            }}
-                          >
-                            {senderInitial}
-                          </div>
-                        ))}
-
-                      <div
-                        className={`max-w-[85%] md:max-w-[70%] flex flex-col ${isMe ? "items-end" : ""}`}
-                      >
-                        {/* Sender Label */}
-                        {!isMe && (
-                          <span className="text-[9px] text-[#38bdf8] font-black uppercase tracking-wider mb-0.5 ml-1">
-                            {m.sender?.name} ({m.sender?.role})
-                          </span>
-                        )}
-
-                        {/* Content Display Wrapped with Reaction Badge */}
-                        <div className="relative group/msg-bubble">
-                          {m.messageType === "sticker" ? (
-                            <div className="text-5xl select-none py-1 filter drop-shadow-md transform active:scale-90 transition-transform">
-                              {m.sticker}
-                            </div>
-                          ) : m.messageType === "file" && m.file ? (
-                            <div
-                              className={`rounded-[1.25rem] overflow-hidden shadow-sm border max-w-xs md:max-w-sm ${
-                                isMe
-                                  ? "chat-bubble-me rounded-tr-none"
-                                  : "theme-bg-card theme-text-primary theme-border rounded-tl-none"
-                              }`}
-                            >
-                              {m.replyTo && (
-                                <div className="p-2 pb-1">
-                                  {renderReplyPreview(m.replyTo)}
-                                </div>
-                              )}
-                              {m.file.fileType === "image" ? (
-                                <a
-                                  href={m.file.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="block relative group cursor-pointer"
-                                >
-                                  <img
-                                    src={m.file.url}
-                                    alt={m.file.filename}
-                                    className="max-h-60 w-full object-cover rounded-t-[1.25rem]"
-                                  />
-                                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[11px] font-bold gap-1.5">
-                                    <FiDownload size={14} /> Open Photo
-                                  </div>
-                                  <div className="p-3 bg-black/5 dark:bg-white/5 border-t border-slate-200/10 text-xs font-semibold truncate flex items-center gap-1.5 justify-between">
-                                    <span className="truncate">
-                                      {m.file.filename}
-                                    </span>
-                                    <span className="text-[9px] opacity-60 font-medium shrink-0">
-                                      {(m.file.size / 1024 / 1024).toFixed(2)}{" "}
-                                      MB
-                                    </span>
-                                  </div>
-                                </a>
-                              ) : m.file.fileType === "video" ? (
-                                <div
-                                  className="p-1"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <video
-                                    src={m.file.url}
-                                    controls
-                                    className="w-full max-h-60 rounded-[1rem] object-cover bg-black"
-                                  />
-                                  <div className="p-2 text-xs font-semibold truncate flex items-center gap-1.5 justify-between">
-                                    <span className="truncate">
-                                      {m.file.filename}
-                                    </span>
-                                    <span className="text-[9px] opacity-60 font-medium shrink-0">
-                                      {(m.file.size / 1024 / 1024).toFixed(2)}{" "}
-                                      MB
-                                    </span>
-                                  </div>
-                                </div>
-                              ) : m.file.fileType === "audio" ? (
-                                <div
-                                  className="p-3 w-64"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <div className="text-xs font-bold truncate mb-2">
-                                    {m.file.filename}
-                                  </div>
-                                  <audio
-                                    src={m.file.url}
-                                    controls
-                                    className="w-full h-8"
-                                  />
-                                </div>
-                              ) : (
-                                // Document / generic file card
-                                <a
-                                  href={m.file.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  download={m.file.filename}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="flex items-center gap-3 p-4 hover:bg-black/5 dark:hover:bg-white/5 transition-all text-xs cursor-pointer"
-                                >
-                                  <div className="w-9 h-9 rounded-xl theme-bg-main theme-text-primary border theme-border flex items-center justify-center shrink-0">
-                                    <FiFileText size={18} />
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="font-bold truncate leading-tight">
-                                      {m.file.filename}
-                                    </div>
-                                    <div className="text-[9px] opacity-60 mt-0.5">
-                                      {(m.file.size / 1024 / 1024).toFixed(2)}{" "}
-                                      MB • File
-                                    </div>
-                                  </div>
-                                  <div className="w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10 theme-text-secondary flex items-center justify-center shrink-0">
-                                    <FiDownload size={12} />
-                                  </div>
-                                </a>
-                              )}
-                            </div>
-                          ) : (
-                            <div
-                              className={`px-4 py-2.5 rounded-[1.25rem] text-xs font-medium leading-relaxed break-words shadow-sm border ${
-                                isMe
-                                  ? "text-white font-semibold rounded-tr-none border-white/20"
-                                  : "bg-slate-100 dark:bg-[#1e293b] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-tl-none"
-                              }`}
-                              style={
-                                isMe
-                                  ? {
-                                      backgroundColor: "var(--accent-color)",
-                                      color: "#ffffff",
-                                    }
-                                  : {}
-                              }
-                            >
-                              {m.replyTo && renderReplyPreview(m.replyTo)}
-                              {m.text.includes("Join my live") ? (
-                                <div className="flex flex-col gap-2.5 p-0.5">
-                                  <span className="font-semibold">
-                                    {m.text}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      const match = m.text.match(
-                                        /Room ID:\s*([a-zA-Z0-9\-_]+)/,
-                                      );
-                                      if (match) {
-                                        const roomId = match[1];
-                                        joinCallRoom(
-                                          roomId,
-                                          m.text.includes("Video")
-                                            ? "video"
-                                            : "voice",
-                                        );
-                                      }
-                                    }}
-                                    className={`w-full py-1.5 px-3 rounded-lg text-[10px] font-black uppercase tracking-wider text-center cursor-pointer transition-all ${
-                                      isMe
-                                        ? "bg-white text-indigo-600 hover:bg-white/95 dark:bg-red-500 dark:text-white dark:font-bold"
-                                        : "bg-blue-600 text-white hover:bg-blue-700 dark:bg-[#3b82f6] dark:text-black dark:font-bold dark:hover:bg-[#d4ec00] shadow shadow-blue-600/20 dark:shadow-[#3b82f6]/20"
-                                    }`}
-                                  >
-                                    Join Call Meeting
-                                  </button>
-                                </div>
-                              ) : (
-                                renderMessageContentWithMentions(
-                                  m.text,
-                                  m.mentions,
-                                )
-                              )}
-                            </div>
-                          )}
-
-                          {/* WhatsApp / SaaS Floating Reaction Badges on Bottom Right Corner */}
-                          {m.reactions && m.reactions.length > 0 && (
-                            <div
-                              className={`absolute -bottom-3 right-2 z-10 flex items-center gap-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-slate-200/90 dark:border-slate-700/80 shadow-md transition-all hover:scale-105 select-none`}
-                            >
-                              {m.reactions.map((r, rIdx) => {
-                                const hasReacted = r.users?.some(
-                                  (u) =>
-                                    (
-                                      u.userId?._id ||
-                                      u.userId ||
-                                      u
-                                    ).toString() === currentUserId?.toString(),
-                                );
-                                const userNames = r.users
-                                  ?.map((u) =>
-                                    (
-                                      u.userId?._id ||
-                                      u.userId ||
-                                      u
-                                    ).toString() === currentUserId?.toString()
-                                      ? "You"
-                                      : u.name || "User",
-                                  )
-                                  .join(", ");
-                                return (
-                                  <button
-                                    key={r.emoji || rIdx}
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleToggleReaction(m._id, r.emoji);
-                                    }}
-                                    className={`flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full transition-all cursor-pointer ${
-                                      hasReacted
-                                        ? "bg-blue-100/90 dark:bg-blue-900/60 text-blue-700 dark:text-[#3b82f6] font-bold ring-1 ring-blue-500/40"
-                                        : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
-                                    }`}
-                                    title={`Reacted by: ${userNames}`}
-                                  >
-                                    <span>{r.emoji}</span>
-                                    {r.users?.length > 1 && (
-                                      <span className="text-[9px] font-black opacity-90">
-                                        {r.users.length}
-                                      </span>
-                                    )}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Timestamp & Seen Status */}
-                        <div
-                          className={`flex items-center gap-1.5 ${
-                            m.reactions && m.reactions.length > 0
-                              ? "mt-2.5"
-                              : "mt-1"
-                          } px-1 flex-wrap ${isMe ? "justify-end" : "justify-start"}`}
-                        >
-                          <span className="text-[9px] text-slate-400 dark:text-slate-500 font-semibold">
-                            {new Date(m.createdAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-
-                          {/* Group Read Receipts (Seen By) */}
-                          {isGroupType ? (
-                            m.seenBy && m.seenBy.length > 0 ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSeenModalMessage(m);
-                                }}
-                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-all cursor-pointer select-none ${
-                                  isMe
-                                    ? "bg-blue-50/90 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 border-blue-200/80 dark:border-blue-800/60 text-blue-700 dark:text-[#3b82f6]"
-                                    : "bg-slate-100/90 dark:bg-slate-800/70 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-                                }`}
-                                title="Click to view who read this message"
-                              >
-                                <span className="flex items-center text-blue-600 dark:text-[#3b82f6]">
-                                  <FiCheck size={11} className="stroke-[3]" />
-                                  <FiCheck
-                                    size={11}
-                                    className="-ml-1.5 stroke-[3]"
-                                  />
-                                </span>
-                                <div className="flex -space-x-1.5 overflow-hidden py-0.5 items-center">
-                                  {m.seenBy.slice(0, 3).map((reader, idx) => {
-                                    const rUser = reader.userId || reader;
-                                    const rProfileImg =
-                                      rUser?.profile?.profileImage?.url;
-                                    const rName = rUser?.name || "Member";
-                                    return rProfileImg ? (
-                                      <img
-                                        key={reader._id || idx}
-                                        src={rProfileImg}
-                                        alt={rName}
-                                        className="inline-block h-3.5 w-3.5 rounded-full ring-1.5 ring-white dark:ring-slate-900 object-cover shadow-2xs"
-                                      />
-                                    ) : (
-                                      <div
-                                        key={reader._id || idx}
-                                        className="inline-flex h-3.5 w-3.5 rounded-full ring-1.5 ring-white dark:ring-slate-900 bg-gradient-to-tr from-blue-500 to-indigo-600 text-white text-[7px] font-black items-center justify-center shadow-2xs"
-                                      >
-                                        {rName.charAt(0).toUpperCase()}
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                                <span className="text-[9px] font-extrabold">
-                                  Seen by {m.seenBy.length}
-                                </span>
-                              </button>
-                            ) : isMe ? (
-                              <span
-                                className="inline-flex items-center gap-0.5 text-[9px] text-slate-400 dark:text-slate-500 font-bold px-1.5 py-0.5 rounded-full bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200/50 dark:border-slate-800/50 select-none"
-                                title="Sent to group"
-                              >
-                                <FiCheck size={10} className="stroke-[2.5]" />{" "}
-                                Sent
-                              </span>
-                            ) : null
-                          ) : (
-                            isMe &&
-                            (m.seenBy && m.seenBy.length > 0 ? (
-                              <span
-                                className="inline-flex items-center gap-0.5 text-[9px] text-blue-500 font-bold px-1.5 py-0.5 rounded-full select-none"
-                                title="Seen"
-                              >
-                                <span className="flex items-center text-blue-500">
-                                  <FiCheck size={11} className="stroke-[3]" />
-                                  <FiCheck
-                                    size={11}
-                                    className="-ml-1.5 stroke-[3]"
-                                  />
-                                </span>
-                                Seen
-                              </span>
-                            ) : (
-                              <span
-                                className="inline-flex items-center gap-0.5 text-[9px] text-slate-400 dark:text-slate-500 font-bold px-1.5 py-0.5 rounded-full select-none"
-                                title="Delivered"
-                              >
-                                <span className="flex items-center">
-                                  <FiCheck size={11} className="stroke-[3]" />
-                                  <FiCheck
-                                    size={11}
-                                    className="-ml-1.5 stroke-[3]"
-                                  />
-                                </span>
-                                Delivered
-                              </span>
-                            ))
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Message Options Hover Action Bar */}
-                      <div
-                        className={`flex items-center gap-1 transition-opacity self-center shrink-0 ${
-                          isMe ? "flex-row-reverse" : ""
-                        } ${
-                          activeOptionsDropdown === m._id ||
-                          reactionPickerMessage === m._id
-                            ? "opacity-100"
-                            : "opacity-0 md:group-hover:opacity-100"
-                        }`}
-                      >
-                        {/* Seen Info (Group only) */}
-                        {isGroupType && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSeenModalMessage(m);
-                              setActiveOptionsDropdown(null);
-                              setReactionPickerMessage(null);
-                            }}
-                            className="p-1 rounded-lg theme-bg-main hover:theme-bg-card text-blue-600 dark:text-[#3b82f6] border theme-border cursor-pointer transition-colors"
-                            title="Seen By / Message Info"
-                          >
-                            <FiEye size={11} />
-                          </button>
-                        )}
-
-                        {/* Emoji Reaction Button & Floating Quick Reactions */}
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setReactionPickerMessage(
-                                reactionPickerMessage === m._id ? null : m._id,
-                              );
-                              setActiveOptionsDropdown(null);
-                            }}
-                            className={`p-1 rounded-lg border theme-border cursor-pointer transition-colors ${
-                              reactionPickerMessage === m._id
-                                ? "bg-amber-100 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700"
-                                : "theme-bg-main hover:theme-bg-card text-slate-400 hover:text-amber-500"
-                            }`}
-                            title="React with Emoji"
-                          >
-                            <FiSmile size={11} />
-                          </button>
-
-                          {/* Floating Quick Reaction Bar */}
-                          {reactionPickerMessage === m._id && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className={`absolute bottom-full mb-1.5 ${
-                                isMe ? "right-0" : "left-0"
-                              } bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-full px-2 py-1 shadow-2xl z-50 flex items-center gap-1.5 backdrop-blur-xl animate-scale-up`}
-                            >
-                              {[
-                                "👍",
-                                "❤️",
-                                "😂",
-                                "😮",
-                                "😢",
-                                "🔥",
-                                "🎉",
-                                "🙏",
-                              ].map((emoji) => (
-                                <button
-                                  key={emoji}
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleToggleReaction(m._id, emoji);
-                                    setReactionPickerMessage(null);
-                                  }}
-                                  className="text-base p-0.5 hover:scale-125 active:scale-95 transition-transform cursor-pointer"
-                                >
-                                  {emoji}
-                                </button>
-                              ))}
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setShowFullEmojiReactionModal(m._id);
-                                  setReactionPickerMessage(null);
-                                }}
-                                className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer text-xs ml-0.5"
-                                title="More Reactions"
-                              >
-                                <FiPlus size={11} />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Reply Button */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setReplyingToMessage(m);
-                            setActiveOptionsDropdown(null);
-                            setReactionPickerMessage(null);
-                          }}
-                          className="p-1 rounded-lg theme-bg-main hover:theme-bg-card theme-text-secondary hover:theme-text-primary border theme-border cursor-pointer transition-colors"
-                          title="Reply"
-                        >
-                          <FiCornerUpLeft size={11} />
-                        </button>
-
-                        {/* Forward Button */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setForwardingMessage(m);
-                            setShowForwardModal(true);
-                            setActiveOptionsDropdown(null);
-                            setReactionPickerMessage(null);
-                          }}
-                          className="p-1 rounded-lg theme-bg-main hover:theme-bg-card theme-text-secondary hover:theme-text-primary border theme-border cursor-pointer transition-colors"
-                          title="Forward"
-                        >
-                          <FiArrowRight size={11} />
-                        </button>
-
-                        {/* 3-Dots Options Menu (Share & Delete dropdown) */}
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveOptionsDropdown(
-                                activeOptionsDropdown === m._id ? null : m._id,
-                              );
-                              setReactionPickerMessage(null);
-                            }}
-                            className={`p-1 rounded-lg border theme-border cursor-pointer transition-colors ${
-                              activeOptionsDropdown === m._id
-                                ? "bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white"
-                                : "theme-bg-main hover:theme-bg-card theme-text-secondary hover:theme-text-primary"
-                            }`}
-                            title="More Options"
-                          >
-                            <FiMoreVertical size={11} />
-                          </button>
-
-                          {/* Dropdown Menu - opens downwards */}
-                          {activeOptionsDropdown === m._id && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className={`absolute top-full mt-1.5 ${
-                                isMe ? "right-0" : "left-0"
-                              } w-36 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl py-1 shadow-2xl z-50 backdrop-blur-xl animate-scale-up overflow-hidden`}
-                            >
-                              {/* Copy text (if text message) */}
-                              {m.text && !m.text.includes("Join my live") && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    navigator.clipboard.writeText(m.text);
-                                    toast.success("Text copied");
-                                    setActiveOptionsDropdown(null);
-                                  }}
-                                  className="w-full px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/80 text-left text-xs font-semibold theme-text-primary flex items-center gap-2 cursor-pointer transition-colors"
-                                >
-                                  <FiCopy
-                                    size={12}
-                                    className="text-slate-400"
-                                  />
-                                  Copy Text
-                                </button>
-                              )}
-
-                              {/* Share via WhatsApp */}
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleShareExternal(m, "whatsapp");
-                                  setActiveOptionsDropdown(null);
-                                }}
-                                className="w-full px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/80 text-left text-xs font-semibold theme-text-primary flex items-center gap-2 cursor-pointer transition-colors"
-                              >
-                                <FiShare2
-                                  size={12}
-                                  className="text-emerald-500"
-                                />
-                                Share WhatsApp
-                              </button>
-
-                              {/* Share via Email */}
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleShareExternal(m, "email");
-                                  setActiveOptionsDropdown(null);
-                                }}
-                                className="w-full px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/80 text-left text-xs font-semibold theme-text-primary flex items-center gap-2 cursor-pointer transition-colors"
-                              >
-                                <FiMail size={12} className="text-blue-500" />
-                                Share Email
-                              </button>
-
-                              {/* Delete option */}
-                              {(isMe || user?.role === "admin") && (
-                                <>
-                                  <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleDeleteMessage(m._id);
-                                      setActiveOptionsDropdown(null);
-                                    }}
-                                    className="w-full px-3 py-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-left text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer transition-colors"
-                                  >
-                                    <FiTrash2
-                                      size={12}
-                                      className="text-rose-500"
-                                    />
-                                    Delete
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </React.Fragment>
+                <MessageItem
+                  key={m._id || index}
+                  m={m}
+                  showDateSeparator={showDateSeparator}
+                  currentUserId={currentUserId}
+                  isAdmin={isAdmin}
+                  isGroupType={isGroupType}
+                  isReactionPickerOpen={reactionPickerMessage === m._id}
+                  isOptionsOpen={activeOptionsDropdown === m._id}
+                  onToggleMessageMenu={handleToggleMessageMenu}
+                  onSetProfileModalUser={setProfileModalUser}
+                  onJoinCallRoom={joinCallRoom}
+                  onToggleReaction={handleToggleReaction}
+                  onSetSeenModalMessage={setSeenModalMessage}
+                  onToggleReactionPicker={handleToggleReactionPicker}
+                  onOpenFullEmojiModal={handleOpenFullEmojiModal}
+                  onReplyMessage={handleReplyMessage}
+                  onForwardMessage={handleForwardMessage}
+                  onToggleOptionsDropdown={handleToggleOptionsDropdown}
+                  onShareExternal={handleShareExternal}
+                  onDeleteMessage={handleDeleteMessage}
+                  observeSeenNode={observeSeenNode}
+                  unobserveSeenNode={unobserveSeenNode}
+                />
               );
             })
           )}
@@ -2756,7 +1494,7 @@ const ChatPage = () => {
         </div>
 
         {/* INPUT FORM CONTAINER */}
-        <div className="px-2 sm:px-4 py-2.5 sm:py-3 theme-bg-card border-t theme-border relative shrink-0 transition-colors duration-300">
+        <div className="px-2 sm:px-4 py-2.5 sm:py-3 theme-bg-card border-t theme-border dark:border-0 relative shrink-0 transition-colors duration-300">
           {/* @Mention Suggestion Popup (GROUP CHAT ONLY) */}
           {isGroupType &&
             mentionQuery !== null &&

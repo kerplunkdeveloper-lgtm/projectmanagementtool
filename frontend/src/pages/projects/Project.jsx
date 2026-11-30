@@ -562,8 +562,8 @@ const Project = () => {
                     key={project._id}
                     className={`group transition-colors ${
                       index % 2 === 0
-                        ? "bg-white dark:bg-slate-800/40"
-                        : "bg-slate-50/40 dark:bg-slate-900/10"
+                        ? "bg-white dark:bg-transparent"
+                        : "bg-slate-50/40 dark:bg-transparent"
                     } hover:bg-blue-50/20 dark:hover:bg-[#3b82f6]/5`}
                   >
                     <td
