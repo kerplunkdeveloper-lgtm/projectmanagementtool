@@ -1160,10 +1160,7 @@ const MomPoints = () => {
           <div className="flex flex-wrap items-center gap-2.5 p-2.5 sm:p-3 theme-bg-card border theme-border rounded-xl shadow-sm">
             {/* Quick Search */}
             <div className="relative flex-1 min-w-[180px] max-w-xs">
-              <FiSearch
-                size={13}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-              />
+              
               <input
                 type="text"
                 value={searchQuery}

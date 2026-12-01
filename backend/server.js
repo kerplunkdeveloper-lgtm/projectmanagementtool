@@ -156,10 +156,6 @@ connectDB().then(() => {
 const app = express();
 app.set('trust proxy', 1); // Trust reverse proxy (e.g. Nginx, Cloudflare) so req.ip is real client IP
 
-// Meta Lead Ads webhook — must be mounted BEFORE express.json() because it needs the
-// raw request body to verify Meta's X-Hub-Signature-256 HMAC.
-app.use('/api/webhooks/meta', require('./routes/metaWebhookRoutes'));
-
 // Gzip API responses (large JSON lists like /api/tasks shrink ~80-90%)
 app.use(require('compression')());
 
