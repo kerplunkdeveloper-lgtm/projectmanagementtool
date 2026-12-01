@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { io } from "socket.io-client";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { addNotification } from "../features/notifications/notificationSlice";
 import { logoutUser } from "../features/auth/authSlice";
@@ -94,6 +94,7 @@ const getSocketUrl = () => {
 const useSocket = (externalSocket) => {
   const socket = useRef();
   const dispatch = useDispatch();
+  const store = useStore();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const { activeChatId } = useSelector((state) => state.chat);
@@ -143,11 +144,59 @@ const useSocket = (externalSocket) => {
       if (!socketInstance) return;
 
       let taskDebounceTimer = null;
-      const handleTaskUpdated = () => {
+      const patchCachedTasksFromSocket = (payload) => {
+        if (!payload) return;
+        const queries = store.getState()?.api?.queries || {};
+        const seenArgs = new Set();
+
+        const applyToArgs = (args) => {
+          const keyStr = JSON.stringify(args ?? null);
+          if (seenArgs.has(keyStr)) return;
+          seenArgs.add(keyStr);
+
+          dispatch(
+            apiSlice.util.updateQueryData("getTasks", args, (draft) => {
+              if (!Array.isArray(draft)) return;
+              if (payload.action === "delete" && payload.taskId) {
+                const delId = String(payload.taskId);
+                const idx = draft.findIndex((t) => String(t._id) === delId);
+                if (idx !== -1) draft.splice(idx, 1);
+                return;
+              }
+              const incomingTask = payload.task;
+              if (incomingTask && incomingTask._id) {
+                const incomingId = String(incomingTask._id);
+                const idx = draft.findIndex((t) => String(t._id) === incomingId);
+                if (idx !== -1) {
+                  draft[idx] = { ...draft[idx], ...incomingTask };
+                } else if (payload.action === "create") {
+                  draft.unshift(incomingTask);
+                }
+              }
+            })
+          );
+        };
+
+        Object.keys(queries).forEach((k) => {
+          const q = queries[k];
+          if (q && q.endpointName === "getTasks" && q.status === "fulfilled") {
+            applyToArgs(q.originalArgs);
+          }
+        });
+      };
+
+      const handleSocketReconnectSync = () => {
         if (taskDebounceTimer) clearTimeout(taskDebounceTimer);
         taskDebounceTimer = setTimeout(() => {
           dispatch(apiSlice.util.invalidateTags(["Task"]));
-        }, 1200);
+        }, 150);
+      };
+      const handleTaskUpdated = (payload) => {
+        patchCachedTasksFromSocket(payload);
+        if (taskDebounceTimer) clearTimeout(taskDebounceTimer);
+        taskDebounceTimer = setTimeout(() => {
+          dispatch(apiSlice.util.invalidateTags(["Task"]));
+        }, 150);
       };
 
       const handleAccountDeactivated = (data) => {
@@ -497,6 +546,11 @@ const useSocket = (externalSocket) => {
       };
 
       socketInstance.on("task_updated", handleTaskUpdated);
+      socketInstance.on("task_created", handleTaskUpdated);
+      socketInstance.on("task_deleted", handleTaskUpdated);
+      socketInstance.on("task_status_updated", handleTaskUpdated);
+      socketInstance.on("productivity_resumed", handleTaskUpdated);
+      socketInstance.on("connect", handleSocketReconnectSync);
       socketInstance.on("account_deactivated", handleAccountDeactivated);
       socketInstance.on("notification", handleNotification);
       socketInstance.on("direct_message", handleDirectMessage);
@@ -504,7 +558,13 @@ const useSocket = (externalSocket) => {
 
       return () => {
         if (socketInstance) {
+          if (taskDebounceTimer) clearTimeout(taskDebounceTimer);
           socketInstance.off("task_updated", handleTaskUpdated);
+          socketInstance.off("task_created", handleTaskUpdated);
+          socketInstance.off("task_deleted", handleTaskUpdated);
+          socketInstance.off("task_status_updated", handleTaskUpdated);
+          socketInstance.off("productivity_resumed", handleTaskUpdated);
+          socketInstance.off("connect", handleSocketReconnectSync);
           socketInstance.off("account_deactivated", handleAccountDeactivated);
           socketInstance.off("notification", handleNotification);
           socketInstance.off("direct_message", handleDirectMessage);

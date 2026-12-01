@@ -974,8 +974,8 @@ exports.createTask = async (req, res) => {
 
     const io = req.app.get("io");
     if (io) {
-      io.emit("task_updated", { taskId: task._id, action: "create" });
-      io.emit("task_created", { taskId: task._id });
+      io.emit("task_updated", { taskId: task._id, action: "create", task: populatedTask });
+      io.emit("task_created", { taskId: task._id, task: populatedTask });
     }
 
     res.status(201).json({
@@ -1626,7 +1626,7 @@ exports.updateTask = async (req, res) => {
 
     const io = req.app.get("io");
     if (io) {
-      io.emit("task_updated", { taskId: task._id });
+      io.emit("task_updated", { taskId: task._id, action: "update", task });
     }
 
     res.status(200).json({

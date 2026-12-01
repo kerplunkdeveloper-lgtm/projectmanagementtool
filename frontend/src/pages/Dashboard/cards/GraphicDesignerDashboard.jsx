@@ -1617,7 +1617,7 @@ const GraphicDesignerDashboard = ({
         const month = String(curDate.getMonth() + 1).padStart(2, "0");
         const day = String(curDate.getDate()).padStart(2, "0");
         dispatch(getDesignerEodReports({ date: `${year}-${month}-${day}` }));
-      }, 2000); // FIX-5: 300ms → 2s debounce to prevent refetch storms
+      }, 150);
     };
 
     socket.on("task_updated", handleRealtimeTaskSync);
@@ -1625,6 +1625,8 @@ const GraphicDesignerDashboard = ({
     socket.on("task_deleted", handleRealtimeTaskSync);
     socket.on("task_status_updated", handleRealtimeTaskSync);
     socket.on("productivity_resumed", handleRealtimeTaskSync);
+    socket.on("designer_eod_updated", handleRealtimeTaskSync);
+    socket.on("connect", handleRealtimeTaskSync);
 
     return () => {
       if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
@@ -1634,8 +1636,10 @@ const GraphicDesignerDashboard = ({
       socket.off("task_deleted", handleRealtimeTaskSync);
       socket.off("task_status_updated", handleRealtimeTaskSync);
       socket.off("productivity_resumed", handleRealtimeTaskSync);
+      socket.off("designer_eod_updated", handleRealtimeTaskSync);
+      socket.off("connect", handleRealtimeTaskSync);
     };
-  }, [ctxSocket, user, dispatch, refetchTasks]);
+  }, [ctxSocket, user, dispatch, refetchTasks, hasParentTasks]);
 
 
   const [officeHours, setOfficeHours] = useState({

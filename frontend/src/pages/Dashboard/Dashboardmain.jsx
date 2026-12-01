@@ -1045,7 +1045,14 @@ const Dashboardmain = () => {
     data: tasks = [],
     isLoading: tasksLoading,
     isFetching: tasksFetching,
-  } = useGetTasksQuery({ active_only: true }, { refetchOnMountOrArgChange: true });
+  } = useGetTasksQuery(
+    { active_only: true },
+    {
+      refetchOnMountOrArgChange: true,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+    },
+  );
   const [updateTask] = useUpdateTaskMutation();
   const [deleteTask] = useDeleteTaskMutation();
   const { projects = [], loading: projectsLoading } = useSelector(

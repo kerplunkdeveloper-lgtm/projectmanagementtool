@@ -129,6 +129,11 @@ exports.createDesignerEodReport = async (req, res) => {
       await sendEodReportNotifications(req, tasks);
     }
 
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("designer_eod_updated", { date: startOfDay.toISOString(), userId: req.user._id });
+    }
+
     res.status(201).json({
       success: true,
       message: isDraft ? "Designer EOD Report draft saved successfully" : "Designer EOD Report submitted successfully",
