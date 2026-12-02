@@ -22,9 +22,27 @@ import {
   LuTarget,
   LuContact,
   LuDoorOpen,
+  LuShieldCheck,
+  LuBug,
+  LuSiren,
+  LuBadgeCheck,
+  LuChartColumn,
 } from "react-icons/lu";
 import { TbPencilHeart } from "react-icons/tb";
 import { FiBarChart2, FiUser, FiHome, FiBell, FiSettings, FiFileText, FiKey } from "react-icons/fi";
+
+// Quality dropdown (Error Log, Client Escalations, QC Review, Reports)
+const qualityMenu = (base) => ({
+  name: "Quality",
+  path: `/${base}/quality/error-log`,
+  icon: LuShieldCheck,
+  children: [
+    { name: "Error Log", path: `/${base}/quality/error-log`, icon: LuBug },
+    { name: "Client Escalations", path: `/${base}/quality/escalations`, icon: LuSiren },
+    { name: "QC Review", path: `/${base}/quality/qc-review`, icon: LuBadgeCheck },
+    { name: "Reports", path: `/${base}/quality/reports`, icon: LuChartColumn },
+  ],
+});
 
 export const sidebarConfig = {
   admin: [
@@ -63,6 +81,7 @@ export const sidebarConfig = {
         { name: "Leads", path: "/admin/crm/leads", icon: LuContact },
       ],
     },
+    qualityMenu("admin"),
     { name: "Workload", path: "/admin/workload", icon: LuActivity },
     { name: "Chat", path: "/admin/chat", icon: LuMessagesSquare },
     { name: "Rooms", path: "/admin/rooms", icon: LuDoorOpen },
@@ -105,6 +124,7 @@ export const sidebarConfig = {
         { name: "Calendar", path: "/operationmanager/event-calendar", icon: LuCalendarCheck },
       ],
     },
+    qualityMenu("operationmanager"),
     { name: "Workload", path: "/operationmanager/workload", icon: LuActivity },
     { name: "Chat", path: "/operationmanager/chat", icon: LuMessagesSquare },
     { name: "Rooms", path: "/operationmanager/rooms", icon: LuDoorOpen },
@@ -145,6 +165,7 @@ export const sidebarConfig = {
         { name: "Calendar", path: "/team/event-calendar", icon: LuCalendarCheck },
       ],
     },
+    qualityMenu("team"),
     { name: "Workload", path: "/team/workload", icon: LuActivity },
     { name: "Chat", path: "/team/chat", icon: LuMessagesSquare },
     { name: "Rooms", path: "/team/rooms", icon: LuDoorOpen },
@@ -209,6 +230,7 @@ export const sidebarConfig = {
         { name: "Calendar", path: "/socialmediamanager/event-calendar", icon: LuCalendarCheck },
       ],
     },
+    qualityMenu("socialmediamanager"),
     { name: "Chat", path: "/socialmediamanager/chat", icon: LuMessagesSquare },
     { name: "Rooms", path: "/socialmediamanager/rooms", icon: LuDoorOpen },
     { name: "MOM / Client Calls", path: "/socialmediamanager/mom-points", icon: LuStickyNote },

@@ -343,6 +343,15 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
 
             const isGDOrCinema = isGraphicDesigner || isCinematographer;
 
+
+            // Quality dropdown: Admin, Operation Manager and Social Media (Executive / Manager / Head) only
+
+            if (item.name === "Quality") {
+
+              return isAdmin || isOperationManager || isSocialMedia;
+
+            }
+
             // In Tasks dropdown: Graphic Designers and Cinematographers should ONLY see Assigned Tasks
             if (
               (item.name === "Tasks" || item.path?.includes("/tasks")) &&

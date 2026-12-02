@@ -1024,8 +1024,8 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
                     groupedNotifications.map((group) => (
                       <div key={group.label} className="relative">
                         {/* Centered Date Separator Header */}
-                        <div className="sticky top-0 z-10 py-1.5 px-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs flex items-center justify-center select-none">
-                          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 dark:via-slate-800 to-transparent" />
+                        <div className="sticky top-0 z-10 py-1.5 px-3 bg-white/95 dark:bg-[#000000] backdrop-blur-xs flex items-center justify-center select-none">
+                          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 dark:via-white/10 to-transparent" />
                           <div
                             className={`
                               mx-2.5 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider
@@ -1048,7 +1048,7 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
                             )}
                             <span>{group.label}</span>
                           </div>
-                          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 dark:via-slate-800 to-transparent" />
+                          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 dark:via-white/10 to-transparent" />
                         </div>
 
                         {/* Notifications in this Date Group */}

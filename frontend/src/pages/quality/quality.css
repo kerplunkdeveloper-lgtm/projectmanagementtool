@@ -1,0 +1,267 @@
+/* ==========================================================================
+   QUALITY MODULE THEME
+   The global dark theme (index.css) remaps slate-400/500/600 to white and forces
+   bg-white / td / tbody colours with !important. Quality pages are wrapped in
+   .quality-ui and get their own, properly graded palette for both themes.
+   ========================================================================== */
+
+.quality-ui {
+  --q-card: #ffffff;
+  --q-raised: #f8fafc;
+  --q-input: #f8fafc;
+  --q-border: rgba(15, 23, 42, 0.08);
+  --q-border-strong: rgba(15, 23, 42, 0.14);
+  --q-track: #eef2f6;
+  --q-hover: #f8fafc;
+  --q-active-row: #f1f5f9;
+  --q-th: #f8fafc;
+  --q-strong: #0f172a;
+  --q-body: #334155;
+  --q-subtle: #64748b;
+  --q-muted: #94a3b8;
+  --q-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.1);
+  --q-glow: 0.16;
+}
+
+.dark .quality-ui {
+  --q-card: #0b1220;
+  --q-raised: #101a2c;
+  --q-input: #0e1626;
+  --q-border: rgba(148, 163, 184, 0.12);
+  --q-border-strong: rgba(148, 163, 184, 0.22);
+  --q-track: #17223a;
+  --q-hover: rgba(148, 163, 184, 0.06);
+  --q-active-row: rgba(16, 185, 129, 0.08);
+  --q-th: #0e1729;
+  --q-strong: #f1f5f9;
+  --q-body: #d5dde8;
+  --q-subtle: #9aa8bc;
+  --q-muted: #6b7a92;
+  --q-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.8);
+  --q-glow: 0.22;
+
+  /* Restore a sane slate scale inside Quality so Tailwind utilities render correctly */
+  --color-white: var(--q-card);
+  --color-slate-50: #0f1729;
+  --color-slate-100: #17223a;
+  --color-slate-200: #22304a;
+  --color-slate-300: #334155;
+  --color-slate-400: #6b7a92;
+  --color-slate-500: #9aa8bc;
+  --color-slate-600: #b8c3d3;
+  --color-slate-700: #d5dde8;
+  --color-slate-800: #e6ebf2;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #f8fafc;
+  --color-emerald-50: rgba(16, 185, 129, 0.12);
+  --color-emerald-700: #34d399;
+  --color-blue-50: rgba(59, 130, 246, 0.12);
+  --color-blue-700: #60a5fa;
+  color-scheme: dark;
+}
+
+/* ---------- Text ---------- */
+.quality-ui .q-strong { color: var(--q-strong) !important; }
+.quality-ui .q-body { color: var(--q-body) !important; }
+.quality-ui .q-subtle { color: var(--q-subtle) !important; }
+.quality-ui .q-muted { color: var(--q-muted) !important; }
+
+/* ---------- Surfaces ---------- */
+.quality-ui .q-card,
+.quality-ui .q-surface {
+  background-color: var(--q-card) !important;
+  border-color: var(--q-border) !important;
+}
+.quality-ui .q-card {
+  border-width: 1px;
+  border-style: solid;
+  box-shadow: var(--q-shadow);
+}
+.quality-ui .q-divider { border-color: var(--q-border) !important; }
+.quality-ui .q-track { background-color: var(--q-track) !important; }
+.quality-ui .q-glow { opacity: var(--q-glow); }
+.quality-ui .q-footer {
+  background-color: var(--q-raised) !important;
+  border-color: var(--q-border) !important;
+}
+
+.quality-ui .q-tile {
+  border-color: var(--q-border) !important;
+  background-color: transparent;
+}
+.quality-ui .q-tile:hover { background-color: var(--q-hover) !important; }
+.quality-ui .q-tile-soft { background-color: var(--q-raised) !important; }
+
+/* ---------- Inputs ---------- */
+.quality-ui .q-input {
+  background-color: var(--q-input) !important;
+  border: 1px solid var(--q-border-strong) !important;
+  color: var(--q-strong) !important;
+}
+.quality-ui .q-input::placeholder { color: var(--q-muted) !important; }
+.quality-ui .q-input:focus {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.12) !important;
+  outline: none;
+}
+.quality-ui .q-input option {
+  background-color: var(--q-card);
+  color: var(--q-strong);
+}
+.dark .quality-ui input[type="date"].q-input::-webkit-calendar-picker-indicator { filter: invert(0.8); }
+
+/* ---------- Buttons / chips ---------- */
+.quality-ui .q-btn-ghost {
+  border: 1px solid var(--q-border-strong) !important;
+  background-color: var(--q-card) !important;
+  color: var(--q-body) !important;
+}
+.quality-ui .q-btn-ghost:hover:not(:disabled) { background-color: var(--q-hover) !important; color: var(--q-strong) !important; }
+.quality-ui .q-btn-active {
+  border-color: rgba(16, 185, 129, 0.45) !important;
+  background-color: rgba(16, 185, 129, 0.1) !important;
+  color: #059669 !important;
+}
+.dark .quality-ui .q-btn-active { color: #34d399 !important; }
+.quality-ui .q-icon-btn { color: var(--q-muted) !important; }
+.quality-ui .q-icon-btn:hover { color: var(--q-strong) !important; background-color: var(--q-hover) !important; }
+.quality-ui .q-chip { background-color: var(--q-track) !important; color: var(--q-body) !important; }
+.quality-ui .q-chip-x:hover { background-color: var(--q-border-strong) !important; }
+
+/* ---------- Table ---------- */
+.quality-ui .q-table thead th {
+  background-color: var(--q-th) !important;
+  color: var(--q-subtle) !important;
+  border-bottom: 1px solid var(--q-border) !important;
+}
+.quality-ui .q-table tbody { background-color: transparent !important; }
+.quality-ui .q-table tbody td {
+  color: var(--q-body) !important;
+  border-bottom: 1px solid var(--q-border) !important;
+  background-color: transparent !important;
+}
+.quality-ui .q-table tbody tr:hover td { background-color: var(--q-hover) !important; }
+.quality-ui .q-table tbody tr.q-row-active td { background-color: var(--q-active-row) !important; }
+.quality-ui .q-table tbody tr:last-child td { border-bottom: 0 !important; }
+
+/* ---------- Drawer / modal ---------- */
+.quality-ui .q-drawer {
+  border-color: var(--q-border) !important;
+  animation: q-drawer-in 0.22s ease-out;
+}
+@keyframes q-drawer-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.quality-ui .q-modal {
+  background-color: var(--q-card) !important;
+  border: 1px solid var(--q-border) !important;
+  animation: q-pop-in 0.18s ease-out;
+}
+@keyframes q-pop-in {
+  from { transform: translateY(8px) scale(0.985); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* Status picker <select> keeps readable options in dark mode */
+.quality-ui select option { background-color: var(--q-card); color: var(--q-strong); }
+
+/* ==========================================================================
+   COLOUR LAYER  (--q-accent = page colour, --q-tone = per-item colour)
+   ========================================================================== */
+.quality-ui { --q-accent: #10b981; }
+
+/* Hero header: soft accent wash + accent top line */
+.quality-ui .q-hero {
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--q-accent) 7%, transparent), transparent 70%) !important;
+}
+.quality-ui .q-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--q-accent), color-mix(in srgb, var(--q-accent) 30%, transparent));
+}
+.dark .quality-ui .q-hero {
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--q-accent) 12%, transparent), transparent 75%) !important;
+}
+
+/* Status stat tiles – always tinted with their own colour */
+.quality-ui .q-stat {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--q-tone) 22%, transparent);
+  background: color-mix(in srgb, var(--q-tone) 6%, var(--q-card));
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.quality-ui .q-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -14px var(--q-tone);
+  background: color-mix(in srgb, var(--q-tone) 10%, var(--q-card));
+}
+.quality-ui .q-stat-label { color: var(--q-subtle); }
+.quality-ui .q-stat-dot { background: var(--q-tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--q-tone) 20%, transparent); }
+.quality-ui .q-stat-count { color: color-mix(in srgb, var(--q-tone) 80%, var(--q-strong)); }
+.quality-ui .q-stat-share {
+  color: var(--q-tone);
+  background: color-mix(in srgb, var(--q-tone) 12%, transparent);
+}
+.quality-ui .q-stat-bar { background: color-mix(in srgb, var(--q-tone) 14%, transparent); }
+.quality-ui .q-stat-bar > span { background: var(--q-tone); }
+
+/* Active tile: solid gradient */
+.quality-ui .q-stat.is-active {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--q-tone), color-mix(in srgb, var(--q-tone) 70%, #000));
+  box-shadow: 0 14px 28px -14px var(--q-tone);
+}
+.quality-ui .q-stat.is-active .q-stat-label,
+.quality-ui .q-stat.is-active .q-stat-count { color: #ffffff !important; }
+.quality-ui .q-stat.is-active .q-stat-dot { background: #ffffff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3); }
+.quality-ui .q-stat.is-active .q-stat-share { color: #ffffff; background: rgba(255, 255, 255, 0.2); }
+.quality-ui .q-stat.is-active .q-stat-bar { background: rgba(255, 255, 255, 0.25); }
+.quality-ui .q-stat.is-active .q-stat-bar > span { background: #ffffff; }
+
+/* Toolbar strip */
+.quality-ui .q-toolbar { background: color-mix(in srgb, var(--q-accent) 3%, var(--q-card)) !important; }
+
+/* Table: accent header, zebra rows, accent hover */
+.quality-ui .q-table thead th {
+  background: color-mix(in srgb, var(--q-accent) 9%, var(--q-card)) !important;
+  color: color-mix(in srgb, var(--q-accent) 65%, var(--q-strong)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--q-accent) 22%, transparent) !important;
+  letter-spacing: 0.06em;
+}
+.dark .quality-ui .q-table thead th {
+  background: color-mix(in srgb, var(--q-accent) 14%, var(--q-card)) !important;
+  color: color-mix(in srgb, var(--q-accent) 55%, #ffffff) !important;
+}
+.quality-ui .q-table tbody tr:nth-child(even) td {
+  background-color: color-mix(in srgb, var(--q-accent) 2.5%, transparent) !important;
+}
+.quality-ui .q-table tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--q-accent) 7%, transparent) !important;
+}
+.quality-ui .q-table tbody tr.q-row-active td {
+  background-color: color-mix(in srgb, var(--q-accent) 12%, transparent) !important;
+}
+.quality-ui .q-table tbody td:first-child { font-weight: 500; }
+
+/* Footer tint */
+.quality-ui .q-footer { background-color: color-mix(in srgb, var(--q-accent) 4%, var(--q-raised)) !important; }
+
+/* Reports panels: coloured icon chip + top hairline */
+.quality-ui .q-panel { position: relative; overflow: hidden; }
+.quality-ui .q-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--q-tone), transparent 80%);
+}
+.quality-ui .q-panel-icon {
+  color: var(--q-tone);
+  background: color-mix(in srgb, var(--q-tone) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--q-tone) 20%, transparent);
+}

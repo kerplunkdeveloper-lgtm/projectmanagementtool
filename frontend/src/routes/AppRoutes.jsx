@@ -109,6 +109,10 @@ const StatusOverview = lazyWithRetry(
   () => import("../pages/tasks/StatusOverview.jsx"),
 );
 const Leads = lazyWithRetry(() => import("../pages/crm/Leads.jsx"));
+const ErrorLog = lazyWithRetry(() => import("../pages/quality/ErrorLog.jsx"));
+const ClientEscalations = lazyWithRetry(() => import("../pages/quality/ClientEscalations.jsx"));
+const QcReview = lazyWithRetry(() => import("../pages/quality/QcReview.jsx"));
+const QualityReports = lazyWithRetry(() => import("../pages/quality/QualityReports.jsx"));
 
 // Dictionary of route preloading functions for hover-intent preloading
 export const routePreloaders = {
@@ -140,6 +144,10 @@ export const routePreloaders = {
   hrTasks: () => import("../pages/hrTasks/HrTasks.jsx"),
   statusOverview: () => import("../pages/tasks/StatusOverview.jsx"),
   leads: () => import("../pages/crm/Leads.jsx"),
+  errorLog: () => import("../pages/quality/ErrorLog.jsx"),
+  clientEscalations: () => import("../pages/quality/ClientEscalations.jsx"),
+  qcReview: () => import("../pages/quality/QcReview.jsx"),
+  qualityReports: () => import("../pages/quality/QualityReports.jsx"),
 };
 
 export const preloadRoute = (path) => {
@@ -150,6 +158,10 @@ export const preloadRoute = (path) => {
   else if (p.endsWith("/cinematographer-tasks")) routePreloaders.cinematographerTasks?.();
   else if (p.endsWith("/status-overview")) routePreloaders.statusOverview?.();
   else if (p.endsWith("/crm/leads")) routePreloaders.leads?.();
+  else if (p.endsWith("/quality/error-log")) routePreloaders.errorLog?.();
+  else if (p.endsWith("/quality/escalations")) routePreloaders.clientEscalations?.();
+  else if (p.endsWith("/quality/qc-review")) routePreloaders.qcReview?.();
+  else if (p.endsWith("/quality/reports")) routePreloaders.qualityReports?.();
   else if (p.endsWith("/sm-tasks") || p.endsWith("/sm-task")) routePreloaders.smTasks?.();
   else if (p.endsWith("/content-calendar") || p.endsWith("/content-calendor")) routePreloaders.contentCalendar?.();
   else if (p.endsWith("/hr-tasks") || p.endsWith("/hr-task")) routePreloaders.hrTasks?.();
@@ -419,6 +431,10 @@ const AppRoutes = () => {
           <Route path="rooms" element={<Rooms />} />
           <Route path="rooms/:roomId" element={<RoomDetail />} />
           <Route path="client-calls" element={<ClientCalls />} />
+          <Route path="quality/error-log" element={<ErrorLog />} />
+          <Route path="quality/escalations" element={<ClientEscalations />} />
+          <Route path="quality/qc-review" element={<QcReview />} />
+          <Route path="quality/reports" element={<QualityReports />} />
           <Route path="mom-points" element={<MomPoints />} />
         </Route>
 
@@ -572,6 +588,10 @@ const AppRoutes = () => {
           <Route path="rooms" element={<Rooms />} />
           <Route path="rooms/:roomId" element={<RoomDetail />} />
           <Route path="client-calls" element={<ClientCalls />} />
+          <Route path="quality/error-log" element={<ErrorLog />} />
+          <Route path="quality/escalations" element={<ClientEscalations />} />
+          <Route path="quality/qc-review" element={<QcReview />} />
+          <Route path="quality/reports" element={<QualityReports />} />
           <Route path="mom-points" element={<MomPoints />} />
         </Route>
 
@@ -731,6 +751,10 @@ const AppRoutes = () => {
           <Route path="rooms" element={<Rooms />} />
           <Route path="rooms/:roomId" element={<RoomDetail />} />
           <Route path="client-calls" element={<ClientCalls />} />
+          <Route path="quality/error-log" element={<ErrorLog />} />
+          <Route path="quality/escalations" element={<ClientEscalations />} />
+          <Route path="quality/qc-review" element={<QcReview />} />
+          <Route path="quality/reports" element={<QualityReports />} />
           <Route path="mom-points" element={<MomPoints />} />
 
           <Route path="workload" element={<Workload />} />
@@ -1024,6 +1048,10 @@ const AppRoutes = () => {
           <Route path="rooms" element={<Rooms />} />
           <Route path="rooms/:roomId" element={<RoomDetail />} />
           <Route path="client-calls" element={<ClientCalls />} />
+          <Route path="quality/error-log" element={<ErrorLog />} />
+          <Route path="quality/escalations" element={<ClientEscalations />} />
+          <Route path="quality/qc-review" element={<QcReview />} />
+          <Route path="quality/reports" element={<QualityReports />} />
           <Route path="mom-points" element={<MomPoints />} />
         </Route>
 
