@@ -95,7 +95,7 @@ const AVATAR_COLORS = [
 ];
 
 // --- MEMOIZED USER AVATAR COMPONENT ---
-const UserAvatar = React.memo(({ userObj, sizeClass = "w-6 h-6 text-[9px]" }) => {
+const UserAvatar = React.memo(({ userObj, sizeClass = "w-5 h-5 text-[8.5px]" }) => {
   const [imgError, setImgError] = useState(false);
   const avatarUrl = useMemo(() => getAvatarUrl(userObj), [userObj]);
 
@@ -152,30 +152,30 @@ const CallRow = React.memo(({ call, onEdit, onDelete }) => {
   return (
     <tr className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors group">
       {/* Date in Date Month Year format */}
-      <td className="px-3.5 py-2.5 whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
+      <td className="px-2 py-1.5 whitespace-nowrap text-[10.5px] text-slate-700 dark:text-slate-300">
         <div className="flex items-center gap-1.5">
           <span className="p-1 rounded-md bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
             <FiCalendar size={12} />
           </span>
-          <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">
+          <span className="font-bold text-slate-800 dark:text-slate-200 text-[10.5px]">
             {formatDateDMY(call.date)}
           </span>
         </div>
       </td>
 
       {/* Client */}
-      <td className="px-3.5 py-2.5 whitespace-nowrap text-xs font-medium">
+      <td className="px-2 py-1.5 whitespace-nowrap text-[10.5px] font-medium">
         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 shadow-2xs">
           {call.client?.companyName || "Unknown"}
         </span>
       </td>
 
       {/* Posted By with User Profile Image */}
-      <td className="px-3.5 py-2.5 whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
+      <td className="px-2 py-1.5 whitespace-nowrap text-[10.5px] text-slate-700 dark:text-slate-300">
         <div className="flex items-center gap-2">
-          <UserAvatar userObj={call.createdBy} sizeClass="w-6 h-6 text-[9px]" />
+          <UserAvatar userObj={call.createdBy} sizeClass="w-5 h-5 text-[8.5px]" />
           <div className="flex flex-col">
-            <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs leading-tight">
+            <span className="font-semibold text-slate-800 dark:text-slate-200 text-[10.5px] leading-tight">
               {call.createdBy?.name || "Unknown"}
             </span>
             {call.createdBy?.department && (
@@ -188,8 +188,8 @@ const CallRow = React.memo(({ call, onEdit, onDelete }) => {
       </td>
 
       {/* Time */}
-      <td className="px-3.5 py-2.5 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">
-        <div className="flex items-center gap-1.5 text-xs font-medium">
+      <td className="px-2 py-1.5 whitespace-nowrap text-[10.5px] text-slate-600 dark:text-slate-400">
+        <div className="flex items-center gap-1.5 text-[10.5px] font-medium">
           <FiClock className="text-slate-400 shrink-0" size={12} />
           <span>
             {formatTime12hr(call.startTime)} - {formatTime12hr(call.endTime)}
@@ -198,34 +198,34 @@ const CallRow = React.memo(({ call, onEdit, onDelete }) => {
       </td>
 
       {/* Duration */}
-      <td className="px-3.5 py-2.5 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">
+      <td className="px-2 py-1.5 whitespace-nowrap text-[10.5px] text-slate-600 dark:text-slate-400">
         <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
           {call.duration}
         </span>
       </td>
 
       {/* Discussion Points */}
-      <td className="px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-300 max-w-sm">
-        <div className="line-clamp-2 text-xs leading-relaxed" title={call.discussionPoints}>
+      <td className="px-2 py-1.5 text-[10.5px] text-slate-600 dark:text-slate-300 max-w-sm">
+        <div className="line-clamp-2 text-[10.5px] leading-relaxed" title={call.discussionPoints}>
           {call.discussionPoints}
         </div>
       </td>
 
       {/* Actions */}
-      <td className="px-3.5 py-2.5 whitespace-nowrap text-right text-xs font-medium">
+      <td className="px-2 py-1.5 whitespace-nowrap text-right text-[10.5px] font-medium">
         <button
           onClick={() => onEdit(call)}
           className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 mr-1.5 p-1 rounded-md hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors cursor-pointer"
           title="Edit Call"
         >
-          <FiEdit2 size={13} />
+          <FiEdit2 size={11} />
         </button>
         <button
           onClick={() => onDelete(call._id)}
           className="text-rose-600 dark:text-rose-400 hover:text-rose-900 dark:hover:text-rose-300 p-1 rounded-md hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors cursor-pointer"
           title="Delete Call"
         >
-          <FiTrash2 size={13} />
+          <FiTrash2 size={11} />
         </button>
       </td>
     </tr>
@@ -598,7 +598,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
   }, []);
 
   return (
-    <div className={isEmbedded ? "px-3.5 pb-4" : "p-3 sm:p-4"}>
+    <div className={isEmbedded ? "px-2.5 pb-3" : "p-2.5 sm:p-3"}>
       {/* Top Header when standalone */}
       {!isEmbedded && (
         <div className="flex items-center space-x-2.5 mb-3">
@@ -660,7 +660,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
           {(filterDate || filterClient || filterPostedBy) && (
             <button
               onClick={handleResetFilters}
-              className="h-9 px-2.5 flex items-center text-xs text-rose-500 hover:text-rose-600 font-bold rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all cursor-pointer"
+              className="h-7 px-2.5 flex items-center text-[10.5px] text-rose-500 hover:text-rose-600 font-bold rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all cursor-pointer"
             >
               Clear Filters
             </button>
@@ -679,9 +679,9 @@ const ClientCalls = ({ isEmbedded = false }) => {
               setTimeMode("timer");
               setShowAddForm(true);
             }}
-            className="h-9 flex items-center gap-1.5 px-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl shadow-xs font-bold text-xs cursor-pointer transition-all whitespace-nowrap"
+            className="h-7 flex items-center gap-1.5 px-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl shadow-xs font-bold text-[10.5px] cursor-pointer transition-all whitespace-nowrap"
           >
-            <FiPlus size={14} />
+            <FiPlus size={12} />
             <span>Log New Call</span>
           </button>
         </div>
@@ -705,10 +705,10 @@ const ClientCalls = ({ isEmbedded = false }) => {
             <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between bg-gradient-to-r from-indigo-50/60 via-white to-transparent dark:from-indigo-950/20 dark:via-transparent dark:to-transparent shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                  <FiPhoneCall size={16} />
+                  <FiPhoneCall size={14} />
                 </div>
                 <div>
-                  <h2 className="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-tight flex items-center gap-1.5">
+                  <h2 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white leading-tight flex items-center gap-1.5">
                     {editId ? "Edit Call Record" : "Log New Client Call"}
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -722,7 +722,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                 className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 title="Close"
               >
-                <FiX size={16} />
+                <FiX size={14} />
               </button>
             </div>
 
@@ -732,7 +732,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                 <button
                   type="button"
                   onClick={() => setTimeMode("timer")}
-                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 py-1 text-[10.5px] font-bold rounded-lg transition-all cursor-pointer ${
                     timeMode === "timer"
                       ? "bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xs"
                       : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
@@ -744,7 +744,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                 <button
                   type="button"
                   onClick={() => setTimeMode("manual")}
-                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 py-1 text-[10.5px] font-bold rounded-lg transition-all cursor-pointer ${
                     timeMode === "manual"
                       ? "bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-xs"
                       : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
@@ -770,7 +770,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                     required
                     value={formData.date}
                     onChange={handleChange}
-                    className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-xs h-9 cursor-pointer transition-all"
+                    className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-[10.5px] h-7 cursor-pointer transition-all"
                   />
                 </div>
 
@@ -784,7 +784,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                     value={formData.client}
                     onChange={handleChange}
                     disabled={loading || clients.length === 0}
-                    className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-xs h-9 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed transition-all"
+                    className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-[10.5px] h-7 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed transition-all"
                   >
                     {loading ? (
                       <option value="">Loading clients...</option>
@@ -809,10 +809,10 @@ const ClientCalls = ({ isEmbedded = false }) => {
                 <div className="p-3.5 bg-gradient-to-br from-indigo-50/60 via-slate-50 to-indigo-50/30 dark:from-indigo-950/30 dark:via-slate-800/50 dark:to-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40 rounded-xl">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="font-mono text-2xl font-black text-indigo-600 dark:text-indigo-400 tracking-wider bg-white dark:bg-slate-900 px-3.5 py-1.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 shadow-2xs">
+                      <div className="font-mono text-2xl font-black text-indigo-600 dark:text-indigo-400 tracking-wider bg-white dark:bg-slate-900 px-2.5 py-1 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 shadow-2xs">
                         {formatElapsedTime(elapsedSeconds)}
                       </div>
-                      <div className="text-xs">
+                      <div className="text-[10.5px]">
                         {formData.startTime && !isTimerRunning && formData.endTime ? (
                           <div className="text-slate-600 dark:text-slate-300">
                             <span className="font-semibold text-emerald-600 dark:text-emerald-400">Call Finished</span>
@@ -822,7 +822,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                           </div>
                         ) : isTimerRunning ? (
                           <div>
-                            <span className="inline-flex items-center text-emerald-600 dark:text-emerald-400 font-bold text-xs">
+                            <span className="inline-flex items-center text-emerald-600 dark:text-emerald-400 font-bold text-[10.5px]">
                               <span className="animate-ping mr-1.5 h-2 w-2 bg-emerald-500 rounded-full"></span>
                               Call in progress...
                             </span>
@@ -830,7 +830,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                           </div>
                         ) : (
                           <div>
-                            <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Ready to start</span>
+                            <span className="font-semibold text-slate-700 dark:text-slate-300 text-[10.5px]">Ready to start</span>
                             <div className="text-[11px] text-slate-400">Select client & click Start Call</div>
                           </div>
                         )}
@@ -843,17 +843,17 @@ const ClientCalls = ({ isEmbedded = false }) => {
                           type="button"
                           onClick={startTimer}
                           disabled={!formData.client}
-                          className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10.5px] font-bold shadow-xs transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
-                          <FiPlay size={13} /> <span>Start Call</span>
+                          <FiPlay size={11} /> <span>Start Call</span>
                         </button>
                       ) : (
                         <button
                           type="button"
                           onClick={stopTimer}
-                          className="flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer animate-pulse"
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[10.5px] font-bold shadow-xs transition-all active:scale-95 cursor-pointer animate-pulse"
                         >
-                          <FiSquare size={13} /> <span>End Call</span>
+                          <FiSquare size={11} /> <span>End Call</span>
                         </button>
                       )}
                     </div>
@@ -871,7 +871,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                       required
                       value={formData.startTime}
                       onChange={handleTimeChange}
-                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-xs h-9 cursor-pointer"
+                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-[10.5px] h-7 cursor-pointer"
                     />
                   </div>
                   <div>
@@ -884,7 +884,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                       required
                       value={formData.endTime}
                       onChange={handleTimeChange}
-                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-xs h-9 cursor-pointer"
+                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-[10.5px] h-7 cursor-pointer"
                     />
                   </div>
                   {formData.duration && (
@@ -907,13 +907,13 @@ const ClientCalls = ({ isEmbedded = false }) => {
                   value={formData.discussionPoints}
                   onChange={handleChange}
                   placeholder="What was discussed in this call? Key decisions, action items, feedback, deliverables..."
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-xs resize-none placeholder:text-slate-400 leading-relaxed"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-white text-[10.5px] resize-none placeholder:text-slate-400 leading-relaxed"
                 ></textarea>
               </div>
 
               {/* Modal Footer */}
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <div className="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <FiClock size={12} className="text-slate-400" />
                   <span>Duration:</span>
                   <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -925,16 +925,16 @@ const ClientCalls = ({ isEmbedded = false }) => {
                     type="button"
                     onClick={handleCancel}
                     disabled={submitting}
-                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submitting || isTimerRunning || !formData.duration}
-                    className="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+                    className="px-3 py-1 rounded-lg text-[10.5px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
                   >
-                    <FiSave size={13} />
+                    <FiSave size={11} />
                     <span>{submitting ? "Saving..." : editId ? "Update Call" : "Save Call"}</span>
                   </button>
                 </div>
@@ -949,29 +949,29 @@ const ClientCalls = ({ isEmbedded = false }) => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
-                  <th className="px-3.5 py-2.5 font-bold">Date</th>
-                  <th className="px-3.5 py-2.5 font-bold">Client</th>
-                  <th className="px-3.5 py-2.5 font-bold">Posted By</th>
-                  <th className="px-3.5 py-2.5 font-bold">Time</th>
-                  <th className="px-3.5 py-2.5 font-bold">Duration</th>
-                  <th className="px-3.5 py-2.5 font-bold">Discussion Points</th>
-                  <th className="px-3.5 py-2.5 font-bold text-right">Actions</th>
+                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 text-[9.5px] font-bold uppercase tracking-wider">
+                  <th className="px-2 py-1.5 font-bold">Date</th>
+                  <th className="px-2 py-1.5 font-bold">Client</th>
+                  <th className="px-2 py-1.5 font-bold">Posted By</th>
+                  <th className="px-2 py-1.5 font-bold">Time</th>
+                  <th className="px-2 py-1.5 font-bold">Duration</th>
+                  <th className="px-2 py-1.5 font-bold">Discussion Points</th>
+                  <th className="px-2 py-1.5 font-bold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/60">
                 {Array.from({ length: 8 }).map((_, idx) => (
                   <tr key={`call-skel-${idx}`}>
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-2 py-1.5">
                       <div className="flex items-center gap-1.5">
                         <div className="skel w-6 h-6 rounded-md shrink-0" />
                         <div className="skel h-3 w-20 rounded" />
                       </div>
                     </td>
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-2 py-1.5">
                       <div className="skel h-5 w-24 rounded-full" />
                     </td>
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-2 py-1.5">
                       <div className="flex items-center gap-2">
                         <div className="skel w-6 h-6 rounded-full shrink-0" />
                         <div className="space-y-1">
@@ -980,13 +980,13 @@ const ClientCalls = ({ isEmbedded = false }) => {
                         </div>
                       </div>
                     </td>
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-2 py-1.5">
                       <div className="skel h-3 w-28 rounded" />
                     </td>
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-2 py-1.5">
                       <div className="skel h-5 w-14 rounded" />
                     </td>
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-2 py-1.5">
                       <div className="space-y-1">
                         <div
                           className="skel h-3 rounded"
@@ -995,7 +995,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                         <div className="skel h-2.5 w-40 rounded" />
                       </div>
                     </td>
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-2 py-1.5">
                       <div className="flex items-center justify-end gap-1.5">
                         <div className="skel w-6 h-6 rounded-md" />
                         <div className="skel w-6 h-6 rounded-md" />
@@ -1012,7 +1012,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
               <FiPhoneCall size={24} />
             </div>
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">No Calls Logged</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">
+            <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1 mb-3">
               You haven't recorded any client calls yet.
             </p>
             <button
@@ -1021,9 +1021,9 @@ const ClientCalls = ({ isEmbedded = false }) => {
                 setTimeMode("timer");
                 setShowAddForm(true);
               }}
-              className="inline-flex items-center px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors font-bold text-xs cursor-pointer"
+              className="inline-flex items-center px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors font-bold text-[10.5px] cursor-pointer"
             >
-              <FiPlus className="mr-1.5" size={13} /> Log Your First Call
+              <FiPlus className="mr-1.5" size={11} /> Log Your First Call
             </button>
           </div>
         ) : filteredCalls.length === 0 && !showAddForm ? (
@@ -1032,12 +1032,12 @@ const ClientCalls = ({ isEmbedded = false }) => {
               <FiFilter size={22} />
             </div>
             <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">No matching call records</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">
+            <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1 mb-3">
               No client calls match your current filter criteria.
             </p>
             <button
               onClick={handleResetFilters}
-              className="inline-flex items-center px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition-colors font-semibold text-xs cursor-pointer"
+              className="inline-flex items-center px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition-colors font-semibold text-[10.5px] cursor-pointer"
             >
               Reset Filters
             </button>
@@ -1046,14 +1046,14 @@ const ClientCalls = ({ isEmbedded = false }) => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
-                  <th className="px-3.5 py-2.5 font-bold">Date</th>
-                  <th className="px-3.5 py-2.5 font-bold">Client</th>
-                  <th className="px-3.5 py-2.5 font-bold">Posted By</th>
-                  <th className="px-3.5 py-2.5 font-bold">Time</th>
-                  <th className="px-3.5 py-2.5 font-bold">Duration</th>
-                  <th className="px-3.5 py-2.5 font-bold">Discussion Points</th>
-                  <th className="px-3.5 py-2.5 font-bold text-right">Actions</th>
+                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 text-[9.5px] font-bold uppercase tracking-wider">
+                  <th className="px-2 py-1.5 font-bold">Date</th>
+                  <th className="px-2 py-1.5 font-bold">Client</th>
+                  <th className="px-2 py-1.5 font-bold">Posted By</th>
+                  <th className="px-2 py-1.5 font-bold">Time</th>
+                  <th className="px-2 py-1.5 font-bold">Duration</th>
+                  <th className="px-2 py-1.5 font-bold">Discussion Points</th>
+                  <th className="px-2 py-1.5 font-bold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/60">
@@ -1068,7 +1068,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
         {/* Pagination Footer */}
         {filteredCalls.length > 0 && (
           <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-slate-50/60 dark:bg-[#0E1526]">
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            <div className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium">
               Showing{" "}
               <span className="font-bold text-slate-700 dark:text-slate-200">
                 {(currentPage - 1) * ITEMS_PER_PAGE + 1}
@@ -1085,7 +1085,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-2xs cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10.5px] font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-2xs cursor-pointer"
               >
                 Previous
               </button>
@@ -1103,11 +1103,11 @@ const ClientCalls = ({ isEmbedded = false }) => {
                     const showEllipsis = prev && page - prev > 1;
                     return (
                       <React.Fragment key={page}>
-                        {showEllipsis && <span className="px-1 text-xs text-slate-400">...</span>}
+                        {showEllipsis && <span className="px-1 text-[10.5px] text-slate-400">...</span>}
                         <button
                           type="button"
                           onClick={() => setCurrentPage(page)}
-                          className={`w-6 h-6 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          className={`w-6 h-6 flex items-center justify-center rounded-lg text-[10.5px] font-bold transition-all cursor-pointer ${
                             currentPage === page
                               ? "bg-indigo-600 text-white shadow-2xs ring-1 ring-indigo-600"
                               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -1124,7 +1124,7 @@ const ClientCalls = ({ isEmbedded = false }) => {
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages || totalPages === 0}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-2xs cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10.5px] font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-2xs cursor-pointer"
               >
                 Next
               </button>

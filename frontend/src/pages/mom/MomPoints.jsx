@@ -693,12 +693,25 @@ const MomPoints = () => {
   const [moms, setMoms] = useState([]);
   const [clients, setClients] = useState([]);
   const [users, setUsers] = useState([]);
+  // `loading` = first load only (skeleton). `fetching` = background page/filter fetch
+  // (old rows stay on screen, dimmed, so the table never flashes empty).
   const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 1,
+  });
 
   const momsRef = useRef(moms);
   momsRef.current = moms;
 
-  const hasFetchedRef = useRef(false);
+  const hasFetchedLookupsRef = useRef(false);
+  const tableScrollRef = useRef(null);
+  // In-memory page cache: query key -> { data, pagination }. Gives instant back/forward paging.
+  const pageCacheRef = useRef(new Map());
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Auto-mark MOM notifications as read without triggering endless re-render loops
   const markedNotifsRef = useRef(new Set());
@@ -727,13 +740,32 @@ const MomPoints = () => {
   const [filterAssignedTo, setFilterAssignedTo] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
 
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 50;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
+  // Debounce search so we hit the server once the user pauses typing.
+  // Page reset happens in the same tick so we don't fire a request for a stale page.
   useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, filterCreatedBy, filterAssignedTo, filterStatus]);
+    const t = setTimeout(() => {
+      const next = searchQuery.trim();
+      setDebouncedSearch((prev) => {
+        if (prev !== next) setCurrentPage(1);
+        return next;
+      });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  const withPageReset = useCallback(
+    (setter) => (value) => {
+      setter(value);
+      setCurrentPage(1);
+    },
+    []
+  );
 
   // Inline Adding
   const [inlineAdding, setInlineAdding] = useState(false);
@@ -762,39 +794,119 @@ const MomPoints = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [selectedMomForModal]);
 
-  // Lazy load MOM data only when MOM tab is active
+  // Lookups (clients / users) load once, independently — the table doesn't wait for them.
   useEffect(() => {
-    if (activeTab !== "mom" || hasFetchedRef.current) return;
-
+    if (activeTab !== "mom" || hasFetchedLookupsRef.current) return;
     const controller = new AbortController();
-    const fetchInitialData = async () => {
-      setLoading(true);
-      try {
-        const [momsRes, clientsRes, usersRes] = await Promise.all([
-          axiosInstance.get("/moms", { signal: controller.signal }),
-          axiosInstance.get("/clients", { signal: controller.signal }),
-          axiosInstance.get("/users", { signal: controller.signal }),
-        ]);
-        hasFetchedRef.current = true;
-        setMoms(momsRes.data.data || []);
+    Promise.all([
+      axiosInstance.get("/clients", { signal: controller.signal }),
+      axiosInstance.get("/users", { signal: controller.signal }),
+    ])
+      .then(([clientsRes, usersRes]) => {
+        hasFetchedLookupsRef.current = true;
         setClients(clientsRes.data.data || []);
         setUsers(usersRes.data.data || []);
-      } catch (error) {
-        if (error.name === "CanceledError" || error.code === "ERR_CANCELED") {
-          return;
-        }
-        console.error("Error fetching data:", error);
-        toast.error("Failed to load data");
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchInitialData();
+      })
+      .catch((error) => {
+        if (error.name === "CanceledError" || error.code === "ERR_CANCELED") return;
+        console.error("Error fetching lookups:", error);
+      });
     return () => controller.abort();
   }, [activeTab]);
+
+  const buildQueryParams = useCallback(
+    (page) => {
+      const params = { page, limit: itemsPerPage };
+      if (debouncedSearch) params.search = debouncedSearch;
+      if (filterCreatedBy) params.createdBy = filterCreatedBy;
+      if (filterAssignedTo) params.assignedTo = filterAssignedTo;
+      if (filterStatus) params.status = filterStatus;
+      return params;
+    },
+    [itemsPerPage, debouncedSearch, filterCreatedBy, filterAssignedTo, filterStatus]
+  );
+
+  const cachePut = useCallback((key, value) => {
+    const cache = pageCacheRef.current;
+    cache.delete(key);
+    cache.set(key, value);
+    if (cache.size > 40) cache.delete(cache.keys().next().value); // LRU-ish cap
+  }, []);
+
+  const invalidatePageCache = useCallback(() => {
+    pageCacheRef.current.clear();
+  }, []);
+
+  // Server-side paginated fetch with stale-while-revalidate:
+  // cached page renders instantly, fresh data replaces it quietly.
+  useEffect(() => {
+    if (activeTab !== "mom") return;
+
+    const params = buildQueryParams(currentPage);
+    const key = JSON.stringify(params);
+    const cached = pageCacheRef.current.get(key);
+
+    if (cached) {
+      setMoms(cached.data);
+      setPagination(cached.pagination);
+      setLoading(false);
+    } else {
+      setFetching(true);
+    }
+
+    const controller = new AbortController();
+    axiosInstance
+      .get("/moms", { params, signal: controller.signal })
+      .then((res) => {
+        const data = res.data.data || [];
+        const pg = res.data.pagination || {
+          page: currentPage,
+          limit: itemsPerPage,
+          total: data.length,
+          totalPages: 1,
+        };
+        cachePut(JSON.stringify({ ...params, page: pg.page }), { data, pagination: pg });
+        setMoms(data);
+        setPagination(pg);
+        // Server clamps out-of-range pages (e.g. after deleting the last row of the last page)
+        if (pg.page !== currentPage) setCurrentPage(pg.page);
+
+        // Prefetch next page so "Next" feels instant
+        if (pg.page < pg.totalPages) {
+          const nextParams = buildQueryParams(pg.page + 1);
+          const nextKey = JSON.stringify(nextParams);
+          if (!pageCacheRef.current.has(nextKey)) {
+            axiosInstance
+              .get("/moms", { params: nextParams, signal: controller.signal })
+              .then((r) =>
+                cachePut(nextKey, {
+                  data: r.data.data || [],
+                  pagination: r.data.pagination,
+                })
+              )
+              .catch(() => {});
+          }
+        }
+      })
+      .catch((error) => {
+        if (error.name === "CanceledError" || error.code === "ERR_CANCELED") return;
+        console.error("Error fetching MOMs:", error);
+        toast.error("Failed to load MOM points");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setFetching(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [activeTab, currentPage, buildQueryParams, cachePut, refreshKey, itemsPerPage]);
+
+  // Scroll table back to top when page changes
+  useEffect(() => {
+    tableScrollRef.current?.scrollTo({ top: 0 });
+  }, [currentPage]);
 
   const deptLower = user?.department?.toLowerCase() || "";
   const roleLower = user?.role?.toLowerCase() || "";
@@ -866,6 +978,7 @@ const MomPoints = () => {
 
       try {
         const res = await axiosInstance.put(`/moms/${id}`, { [field]: value });
+        invalidatePageCache();
         if (res.data?.data) {
           setMoms((prev) =>
             prev.map((m) => (m._id === id ? res.data.data : m))
@@ -876,7 +989,7 @@ const MomPoints = () => {
         setMoms(previousMoms);
       }
     },
-    [clientsMap, usersMap]
+    [clientsMap, usersMap, invalidatePageCache]
   );
 
   const handleSaveModalTitle = async () => {
@@ -901,14 +1014,19 @@ const MomPoints = () => {
       return;
     const previousMoms = momsRef.current;
     setMoms((prev) => prev.filter((m) => m._id !== id));
+    setPagination((p) => ({ ...p, total: Math.max(p.total - 1, 0) }));
     try {
       await axiosInstance.delete(`/moms/${id}`);
       toast.success("MOM point deleted");
+      // Refetch silently so the next page's first row slides up to fill the gap
+      invalidatePageCache();
+      setRefreshKey((k) => k + 1);
     } catch (error) {
       toast.error("Failed to delete MOM point");
       setMoms(previousMoms);
+      setPagination((p) => ({ ...p, total: p.total + 1 }));
     }
-  }, []);
+  }, [invalidatePageCache]);
 
   const handleToggleAssigneeDropdown = useCallback((momId) => {
     setOpenAssigneeDropdown((prev) => (prev === momId ? null : momId));
@@ -951,12 +1069,14 @@ const MomPoints = () => {
     };
 
     setMoms((prev) => [optimisticMom, ...prev]);
+    setPagination((p) => ({ ...p, total: p.total + 1 }));
     setInlineTitle("");
     setInlineAdding(false);
 
     try {
       const res = await axiosInstance.post("/moms", payload);
       toast.success("MOM point created");
+      invalidatePageCache();
       if (res.data?.data) {
         setMoms((prev) =>
           prev.map((m) => (m._id === tempId ? res.data.data : m))
@@ -965,54 +1085,37 @@ const MomPoints = () => {
     } catch (err) {
       toast.error("Failed to create MOM point");
       setMoms((prev) => prev.filter((m) => m._id !== tempId));
+      setPagination((p) => ({ ...p, total: Math.max(p.total - 1, 0) }));
     }
   };
 
-  const filteredMoms = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return moms.filter((mom) => {
-      if (isCurrentUserSocialMediaManager && mom.client && clientsMap.size > 0) {
-        const clientId = (
-          typeof mom.client === "object" ? mom.client?._id : mom.client
-        )?.toString();
-        if (clientId && !clientsMap.has(clientId)) return false;
-      }
-      if (
-        filterCreatedBy &&
-        (mom.createdBy?._id || mom.createdBy) !== filterCreatedBy
-      )
-        return false;
-      if (
-        filterAssignedTo &&
-        (mom.assignedTo?._id || mom.assignedTo) !== filterAssignedTo
-      )
-        return false;
-      if (filterStatus && mom.status !== filterStatus) return false;
-      if (query) {
-        const titleMatch = mom.title?.toLowerCase().includes(query);
-        const clientMatch = mom.client?.companyName
-          ?.toLowerCase()
-          .includes(query);
-        if (!titleMatch && !clientMatch) return false;
-      }
-      return true;
-    });
-  }, [
-    moms,
-    clientsMap,
-    isCurrentUserSocialMediaManager,
-    filterCreatedBy,
-    filterAssignedTo,
-    filterStatus,
-    searchQuery,
-  ]);
+  // Filtering & pagination happen on the server; `moms` is already the current page.
+  const totalItems = pagination.total;
+  const totalPages = Math.max(pagination.totalPages || 1, 1);
+  const indexOfFirstItem = (pagination.page - 1) * pagination.limit;
+  const indexOfLastItem = Math.min(indexOfFirstItem + moms.length, totalItems);
 
-  const totalPages = Math.ceil(filteredMoms.length / itemsPerPage);
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentMoms = useMemo(
-    () => filteredMoms.slice(indexOfFirstItem, indexOfLastItem),
-    [filteredMoms, indexOfFirstItem, indexOfLastItem]
+  const pageNumbers = useMemo(() => {
+    // e.g. [1, "…", 4, 5, 6, "…", 20]
+    const pages = [];
+    const add = (p) => pages.push(p);
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) add(i);
+      return pages;
+    }
+    const start = Math.max(2, currentPage - 1);
+    const end = Math.min(totalPages - 1, currentPage + 1);
+    add(1);
+    if (start > 2) add("start-ellipsis");
+    for (let i = start; i <= end; i++) add(i);
+    if (end < totalPages - 1) add("end-ellipsis");
+    add(totalPages);
+    return pages;
+  }, [currentPage, totalPages]);
+
+  const goToPage = useCallback(
+    (p) => setCurrentPage(Math.min(Math.max(1, p), totalPages)),
+    [totalPages]
   );
 
   const hasActiveFilters = Boolean(
@@ -1021,15 +1124,35 @@ const MomPoints = () => {
 
   const clearAllFilters = useCallback(() => {
     setSearchQuery("");
+    setDebouncedSearch("");
     setFilterCreatedBy("");
     setFilterAssignedTo("");
     setFilterStatus("");
+    setCurrentPage(1);
   }, []);
 
-  const handleDownloadExcel = () => {
-    if (filteredMoms.length === 0) {
+  const [exporting, setExporting] = useState(false);
+
+  const handleDownloadExcel = async () => {
+    if (totalItems === 0) {
       toast.error("No MOM points to download.");
       return;
+    }
+
+    // Export every row matching the current filters, not just the visible page
+    let exportMoms;
+    setExporting(true);
+    try {
+      const filters = buildQueryParams(1);
+      delete filters.page; // no page => server returns all matching rows
+      delete filters.limit;
+      const res = await axiosInstance.get("/moms", { params: filters });
+      exportMoms = res.data.data || [];
+    } catch (error) {
+      toast.error("Failed to export MOM points");
+      return;
+    } finally {
+      setExporting(false);
     }
 
     const headers = [
@@ -1051,7 +1174,7 @@ const MomPoints = () => {
 
     const csvRows = [headers.join(",")];
 
-    filteredMoms.forEach((mom) => {
+    exportMoms.forEach((mom) => {
       csvRows.push(
         [
           escapeCSV(mom.title),
@@ -1132,10 +1255,11 @@ const MomPoints = () => {
             <button
               type="button"
               onClick={handleDownloadExcel}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 text-[12px] font-bold cursor-pointer transition-all shadow-sm hover:bg-emerald-100 active:scale-95 shrink-0"
+              disabled={exporting}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 text-[12px] font-bold cursor-pointer transition-all shadow-sm hover:bg-emerald-100 active:scale-95 shrink-0 disabled:opacity-60 disabled:cursor-wait"
             >
               <FiDownload size={14} className="stroke-[3]" />
-              <span>Download to Excel</span>
+              <span>{exporting ? "Preparing..." : "Download to Excel"}</span>
             </button>
 
             <button
@@ -1193,7 +1317,7 @@ const MomPoints = () => {
 
                 <select
                   value={filterCreatedBy}
-                  onChange={(e) => setFilterCreatedBy(e.target.value)}
+                  onChange={(e) => withPageReset(setFilterCreatedBy)(e.target.value)}
                   className="text-xs border theme-border rounded-lg px-2.5 py-1.5 theme-bg-element theme-text-primary outline-none cursor-pointer"
                 >
                   <option value="">All Creators</option>
@@ -1206,7 +1330,7 @@ const MomPoints = () => {
 
                 <select
                   value={filterAssignedTo}
-                  onChange={(e) => setFilterAssignedTo(e.target.value)}
+                  onChange={(e) => withPageReset(setFilterAssignedTo)(e.target.value)}
                   className="text-xs border theme-border rounded-lg px-2.5 py-1.5 theme-bg-element theme-text-primary outline-none cursor-pointer"
                 >
                   <option value="">All Assignees</option>
@@ -1221,7 +1345,7 @@ const MomPoints = () => {
 
             <select
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
+              onChange={(e) => withPageReset(setFilterStatus)(e.target.value)}
               className="text-xs border theme-border rounded-lg px-2.5 py-1.5 theme-bg-element theme-text-primary outline-none cursor-pointer"
             >
               <option value="">All Statuses</option>
@@ -1244,9 +1368,18 @@ const MomPoints = () => {
           </div>
 
           {/* TABLE */}
-          <div className="min-h-[400px] relative">
+          {/* Card = scrollable table + pagination pinned at the bottom (always visible) */}
+          <div className="relative flex flex-col h-[calc(100vh-230px)] min-h-[400px] bg-white dark:bg-[#111115] border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+            {/* Thin progress bar for background page/filter fetches */}
+            {fetching && !loading && (
+              <div className="absolute top-0 left-0 right-0 h-0.5 z-30 overflow-hidden rounded-t-xl">
+                <div className="h-full w-1/3 bg-indigo-500 animate-[momProgress_1s_ease-in-out_infinite]" />
+                <style>{`@keyframes momProgress{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
+              </div>
+            )}
             <div
-              className={`overflow-x-auto overflow-y-auto h-[calc(100vh-230px)] min-h-[400px] w-full bg-white dark:bg-[#111115] border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm relative scrollbar-thin ${
+              ref={tableScrollRef}
+              className={`flex-1 min-h-0 overflow-x-auto overflow-y-auto w-full relative scrollbar-thin ${
                 openAssigneeDropdown ? "pb-[250px]" : ""
               }`}
             >
@@ -1285,7 +1418,11 @@ const MomPoints = () => {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="text-[10.5px]">
+                <tbody
+                  className={`text-[10.5px] transition-opacity duration-150 ${
+                    fetching && !loading ? "opacity-60" : "opacity-100"
+                  }`}
+                >
                   {/* Inline Add Row */}
                   <tr className="border-b border-slate-200 dark:border-white/5 bg-white dark:bg-[#111115] hover:bg-slate-50/50">
                     <td
@@ -1347,7 +1484,7 @@ const MomPoints = () => {
 
                   {loading ? (
                     <MomTableSkeleton />
-                  ) : filteredMoms.length === 0 ? (
+                  ) : moms.length === 0 && !fetching ? (
                     <tr>
                       <td colSpan="10" className="text-center py-12">
                         <div className="flex flex-col items-center justify-center gap-2">
@@ -1373,7 +1510,7 @@ const MomPoints = () => {
                       </td>
                     </tr>
                   ) : (
-                    currentMoms.map((mom, index, arr) => {
+                    moms.map((mom, index, arr) => {
                       const isUnread = Boolean(
                         mom.isRead === false &&
                           (mom.assignedTo?._id === currentUserId ||
@@ -1412,65 +1549,84 @@ const MomPoints = () => {
               </table>
             </div>
 
-            {/* Pagination UI */}
-            {!loading && filteredMoms.length > 0 && (
-              <div className="flex items-center justify-between px-4 py-3 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111115] rounded-xl mt-4 shadow-sm">
-                <div className="flex items-center text-[11.5px] text-slate-500 dark:text-slate-400 font-medium tabular-nums">
-                  Showing{" "}
-                  <span className="font-bold text-slate-700 dark:text-slate-200 mx-1">
-                    {indexOfFirstItem + 1}
-                  </span>{" "}
-                  to{" "}
-                  <span className="font-bold text-slate-700 dark:text-slate-200 mx-1">
-                    {Math.min(indexOfLastItem, filteredMoms.length)}
-                  </span>{" "}
-                  of{" "}
-                  <span className="font-bold text-slate-700 dark:text-slate-200 mx-1">
-                    {filteredMoms.length}
-                  </span>{" "}
-                  entries
+            {/* Pagination UI (server-driven) */}
+            {!loading && totalItems > 0 && (
+              <div className="shrink-0 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#16161b]">
+                <div className="flex items-center gap-3 text-[11.5px] text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+                  <span>
+                    Showing
+                    <span className="font-bold text-slate-700 dark:text-slate-200 mx-1">
+                      {moms.length ? indexOfFirstItem + 1 : 0}
+                    </span>
+                    –
+                    <span className="font-bold text-slate-700 dark:text-slate-200 mx-1">
+                      {indexOfLastItem}
+                    </span>
+                    of
+                    <span className="font-bold text-slate-700 dark:text-slate-200 mx-1">
+                      {totalItems}
+                    </span>
+                  </span>
+                  <select
+                    value={itemsPerPage}
+                    onChange={(e) => withPageReset(setItemsPerPage)(Number(e.target.value))}
+                    className="text-[11px] border border-slate-200 dark:border-slate-700 rounded-md px-1.5 py-1 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
+                    title="Rows per page"
+                  >
+                    {[10, 25, 50].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / page
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={currentPage === 1}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
+                    onClick={() => goToPage(currentPage - 1)}
+                    disabled={currentPage <= 1}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
                   >
                     Previous
                   </button>
 
-                  <div className="hidden sm:flex items-center gap-1.5 px-2">
-                    {totalPages <= 7 ? (
-                      [...Array(totalPages)].map((_, i) => (
+                  <div className="hidden sm:flex items-center gap-1 px-1">
+                    {pageNumbers.map((p) =>
+                      typeof p === "string" ? (
+                        <span
+                          key={p}
+                          className="w-6 text-center text-[11px] text-slate-400 select-none"
+                        >
+                          …
+                        </span>
+                      ) : (
                         <button
                           type="button"
-                          key={i + 1}
-                          onClick={() => setCurrentPage(i + 1)}
-                          className={`w-7 h-7 flex items-center justify-center rounded-lg text-[11.5px] font-bold transition-all cursor-pointer tabular-nums ${
-                            currentPage === i + 1
+                          key={p}
+                          onClick={() => goToPage(p)}
+                          aria-current={currentPage === p ? "page" : undefined}
+                          className={`min-w-7 h-7 px-1.5 flex items-center justify-center rounded-lg text-[11.5px] font-bold transition-all cursor-pointer tabular-nums ${
+                            currentPage === p
                               ? "bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-600"
                               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                           }`}
                         >
-                          {i + 1}
+                          {p}
                         </button>
-                      ))
-                    ) : (
-                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-                        Page {currentPage} of {totalPages}
-                      </span>
+                      )
                     )}
                   </div>
 
+                  <span className="sm:hidden text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums px-1">
+                    {currentPage} / {totalPages}
+                  </span>
+
                   <button
                     type="button"
-                    onClick={() =>
-                      setCurrentPage((p) => Math.min(totalPages, p + 1))
-                    }
-                    disabled={currentPage === totalPages || totalPages === 0}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
+                    onClick={() => goToPage(currentPage + 1)}
+                    disabled={currentPage >= totalPages}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
                   >
                     Next
                   </button>

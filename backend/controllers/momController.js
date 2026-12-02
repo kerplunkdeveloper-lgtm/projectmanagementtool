@@ -110,10 +110,20 @@ const sendMomNotification = async (app, userId, mom, isNew) => {
 // @desc    Get all MOMs
 // @route   GET /api/moms
 // @access  Private
+const MOM_LIST_FIELDS = 'title client momType createdBy assignedTo startDate endDate status createdAt isRead';
+const MAX_PAGE_SIZE = 200;
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const isObjectId = (v) => typeof v === 'string' && /^[a-f\d]{24}$/i.test(v);
+
+// @desc    Get MOMs (server-side filtered + paginated)
+// @route   GET /api/moms?page=1&limit=50&search=&createdBy=&assignedTo=&status=
+// @access  Private
+// Without `page`, returns every matching MOM (used for Excel export).
 exports.getMoms = async (req, res, next) => {
   try {
-    let queryOptions = {};
+    const conditions = [];
 
+    // ── Access scope ──
     if (isSocialMediaHeadUser(req.user)) {
       const [chennaiClients, chennaiUsers] = await Promise.all([
         Client.find({ branch: new RegExp('^chennai$', 'i') }).select('_id').lean(),
@@ -122,37 +132,64 @@ exports.getMoms = async (req, res, next) => {
       const chennaiClientIds = chennaiClients.map((c) => c._id);
       const chennaiUserIds = chennaiUsers.map((u) => u._id);
       const myId = req.user.id || req.user._id;
+      const people = [...chennaiUserIds, myId].filter(Boolean);
 
-      queryOptions = {
+      conditions.push({
         $or: [
           { client: { $in: chennaiClientIds } },
-          { createdBy: { $in: [...chennaiUserIds, myId].filter(Boolean) } },
-          { assignedTo: { $in: [...chennaiUserIds, myId].filter(Boolean) } },
+          { createdBy: { $in: people } },
+          { assignedTo: { $in: people } },
           { client: null },
         ],
-      };
-    } else {
-      const isCurrentUserAdminOrOp =
-        req.user.role === 'admin' ||
-        req.user.role === 'operationmanager';
-
-      if (!isCurrentUserAdminOrOp) {
-        queryOptions = {
-          $or: [
-            { createdBy: req.user.id },
-            { assignedTo: req.user.id }
-          ]
-        };
-      }
+      });
+      // Never show MOMs tied to non-Chennai clients (previously filtered on the client)
+      conditions.push({ $or: [{ client: null }, { client: { $in: chennaiClientIds } }] });
+    } else if (req.user.role !== 'admin' && req.user.role !== 'operationmanager') {
+      conditions.push({ $or: [{ createdBy: req.user.id }, { assignedTo: req.user.id }] });
     }
 
-    const moms = await Mom.find(queryOptions)
-      .select('title client momType createdBy assignedTo startDate endDate status createdAt isRead')
-      .populate('client', 'companyName name')
-      .populate({ path: 'createdBy', select: 'name email department profile', populate: { path: 'profile', select: 'profileImage' } })
-      .populate({ path: 'assignedTo', select: 'name email department profile', populate: { path: 'profile', select: 'profileImage' } })
-      .sort({ createdAt: -1 })
-      .lean();
+    // ── Filters ──
+    const { search, createdBy, assignedTo, status } = req.query;
+    if (isObjectId(createdBy)) conditions.push({ createdBy });
+    if (isObjectId(assignedTo)) conditions.push({ assignedTo });
+    if (status && typeof status === 'string') conditions.push({ status });
+
+    const term = typeof search === 'string' ? search.trim().slice(0, 100) : '';
+    if (term) {
+      const rx = new RegExp(escapeRegex(term), 'i');
+      const matchingClients = await Client.find({ companyName: rx }).select('_id').lean();
+      conditions.push({
+        $or: [{ title: rx }, { client: { $in: matchingClients.map((c) => c._id) } }],
+      });
+    }
+
+    const filter = conditions.length ? { $and: conditions } : {};
+
+    const buildQuery = () =>
+      Mom.find(filter)
+        .select(MOM_LIST_FIELDS)
+        .populate('client', 'companyName name')
+        .populate({ path: 'createdBy', select: 'name email department profile', populate: { path: 'profile', select: 'profileImage' } })
+        .populate({ path: 'assignedTo', select: 'name email department profile', populate: { path: 'profile', select: 'profileImage' } })
+        .sort({ createdAt: -1, _id: -1 });
+
+    const paginate = req.query.page !== undefined;
+    let moms;
+    let pagination = null;
+
+    if (paginate) {
+      const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), MAX_PAGE_SIZE);
+      let page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
+      const total = await Mom.countDocuments(filter);
+      const totalPages = Math.max(Math.ceil(total / limit), 1);
+      if (page > totalPages) page = totalPages; // e.g. last item on last page was deleted
+
+      moms = await buildQuery().skip((page - 1) * limit).limit(limit).lean();
+      pagination = { page, limit, total, totalPages };
+    } else {
+      moms = await buildQuery().lean();
+    }
 
     moms.forEach((m) => {
       sanitizeUserDept(m.createdBy);
@@ -162,6 +199,7 @@ exports.getMoms = async (req, res, next) => {
     res.status(200).json({
       success: true,
       count: moms.length,
+      ...(pagination && { pagination }),
       data: moms,
     });
   } catch (error) {
