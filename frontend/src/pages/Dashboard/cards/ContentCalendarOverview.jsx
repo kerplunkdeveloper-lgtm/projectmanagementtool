@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate, Link } from "react-router-dom";
 import { getUsers } from "../../../features/users/userSlice";
@@ -34,6 +34,11 @@ import toast from "react-hot-toast";
 import { format, isToday, isTomorrow, isThisWeek, parseISO, isSameMonth, addMonths, subMonths } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import axiosInstance from "../../../services/axiosInstance";
+import {
+  monthCacheKey,
+  readCachedMonth,
+  fetchContentCalendarMonth,
+} from "../../../utils/contentCalendarMonthCache";
 
 // Status styles helper
 const getStatusStyles = (status = "") => {
@@ -180,6 +185,34 @@ const extractAvatarUrl = (target) => {
   return null;
 };
 
+// Workflow order for the overview list: Not started first … Published Live last.
+const STATUS_SORT_ORDER = {
+  "not started": 0,
+  draft: 0,
+  overdue: 1,
+  "in progress": 2,
+  inprogress: 2,
+  "waiting for response": 3,
+  "in qc": 4,
+  qc: 4,
+  scheduled: 5,
+  "completed and wait client approval": 6,
+  completed: 7,
+  published: 8,
+  live: 9,
+  "published live": 10,
+};
+const statusRank = (status) => {
+  const r = STATUS_SORT_ORDER[(status || "not started").trim().toLowerCase()];
+  return r === undefined ? 5 : r;
+};
+
+// Pagination sizing: list rows are fitted to the height the card is given.
+const TABLE_ROW_FALLBACK_PX = 52;
+const TABLE_HEAD_PX = 30;
+const GRID_CARD_FALLBACK_PX = 120;
+const MIN_PAGE_SIZE = 3;
+
 const ContentCalendarOverview = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -267,9 +300,18 @@ const ContentCalendarOverview = () => {
     [getSingleUserInfo]
   );
 
-  const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [selectedMonthDate, setSelectedMonthDate] = useState(new Date());
+  const currentUserId = String(currentUser?._id || currentUser?.id || "anon");
+  const latestRequestRef = useRef(0);
+  const [fetching, setFetching] = useState(false); // background refresh indicator
+  // Raw month data from the API. Seeded from cache so the card renders instantly
+  // on revisits; a background refresh then updates it (stale-while-revalidate).
+  const [rawTasks, setRawTasks] = useState(
+    () => readCachedMonth(monthCacheKey(selectedMonthDate, currentUserId)) || []
+  );
+  const [loading, setLoading] = useState(
+    () => !readCachedMonth(monthCacheKey(selectedMonthDate, currentUserId))
+  );
   const [selectedClient, setSelectedClient] = useState("all");
   const [selectedContentType, setSelectedContentType] = useState("all");
   const [selectedExecutive, setSelectedExecutive] = useState("all");
@@ -404,16 +446,38 @@ const ContentCalendarOverview = () => {
         (window.location.pathname.includes("/cinematographer") ||
           window.location.pathname.includes("/videographer"))));
 
+  // Fetch depends only on the month, so the clients/users store loading later
+  // no longer triggers a second request. Client-based filtering is done below in useMemo.
   const fetchTasks = useCallback(async () => {
     if (isCinematographer) return;
-    try {
+    const key = monthCacheKey(selectedMonthDate, currentUserId);
+    const cached = readCachedMonth(key);
+    if (cached) {
+      setRawTasks(cached);
+      setLoading(false); // show cached data immediately, refresh silently
+    } else {
+      setRawTasks([]);
       setLoading(true);
-      const m = selectedMonthDate.getMonth() + 1;
-      const y = selectedMonthDate.getFullYear();
-      const { data } = await axiosInstance.get(
-        `/socialmedia-task-calendar?commitment=true&month=${m}&year=${y}`
-      );
-      const list = (data.data || []).filter(
+    }
+    const reqId = ++latestRequestRef.current;
+    setFetching(true);
+    try {
+      const list = await fetchContentCalendarMonth(selectedMonthDate, currentUserId);
+      if (reqId !== latestRequestRef.current) return; // user switched month meanwhile
+      setRawTasks(list);
+    } catch (error) {
+      console.error("Failed to fetch content calendar tasks:", error);
+    } finally {
+      if (reqId === latestRequestRef.current) {
+        setLoading(false);
+        setFetching(false);
+      }
+    }
+  }, [isCinematographer, selectedMonthDate, currentUserId]);
+
+  const tasks = useMemo(
+    () =>
+      rawTasks.filter(
         (t) =>
           (t.commitment === true || t.commitment === "true" || t.commitment === "Yes") &&
           isAllowedContentType(t.contentType) &&
@@ -429,14 +493,9 @@ const ContentCalendarOverview = () => {
               return false;
             }
           })()
-      );
-      setTasks(list);
-    } catch (error) {
-      console.error("Failed to fetch content calendar tasks:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [isCinematographer, selectedMonthDate, isSocialMediaHead, isTaskFromChennaiClient, isTaskFromInactiveClient]);
+      ),
+    [rawTasks, selectedMonthDate, isSocialMediaHead, isTaskFromChennaiClient, isTaskFromInactiveClient]
+  );
 
   useEffect(() => {
     if (!isCinematographer) {
@@ -544,8 +603,6 @@ const ContentCalendarOverview = () => {
   const filteredTasks = useMemo(() => {
     let list = tasks.filter(
       (t) => {
-        const st = (t.status || "").toLowerCase().trim();
-        if (st.includes("live") || st.includes("published")) return false;
         return (
           (t.commitment === true || t.commitment === "true" || t.commitment === "Yes") &&
           (!isSocialMediaHead || isTaskFromChennaiClient(t)) &&
@@ -621,8 +678,10 @@ const ContentCalendarOverview = () => {
       });
     }
 
-    // Sort chronologically
+    // Sort by workflow status (Not started first, Published Live last), then by date
     list.sort((a, b) => {
+      const rankDiff = statusRank(a.status) - statusRank(b.status);
+      if (rankDiff !== 0) return rankDiff;
       const dateA = new Date(a.publishDate || a.dueDate || 0);
       const dateB = new Date(b.publishDate || b.dueDate || 0);
       return dateA - dateB;
@@ -637,6 +696,56 @@ const ContentCalendarOverview = () => {
     selectedContentType !== "all" ||
     selectedExecutive !== "all" ||
     searchQuery.trim() !== "";
+
+  // ─── Pagination fitted to the available height ───────────────────────────
+  const listAreaRef = useRef(null);
+  const [listAreaHeight, setListAreaHeight] = useState(0);
+  const [itemHeight, setItemHeight] = useState({ table: TABLE_ROW_FALLBACK_PX, grid: GRID_CARD_FALLBACK_PX });
+  const [gridCols, setGridCols] = useState(1);
+
+  useEffect(() => {
+    const el = listAreaRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const h = Math.floor(entries[0].contentRect.height);
+      setListAreaHeight((prev) => (prev === h ? prev : h));
+      setGridCols(window.matchMedia("(min-width: 640px)").matches ? 2 : 1);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Measure a real rendered row/card once so the fit is exact
+  const measureItem = useCallback(
+    (node) => {
+      if (!node) return;
+      const h = node.offsetHeight;
+      if (!h) return;
+      setItemHeight((prev) => (Math.abs(prev[viewMode] - h) <= 1 ? prev : { ...prev, [viewMode]: h }));
+    },
+    [viewMode]
+  );
+
+  const pageSize = useMemo(() => {
+    if (!listAreaHeight) return viewMode === "table" ? 6 : 4;
+    if (viewMode === "table") {
+      return Math.max(MIN_PAGE_SIZE, Math.floor((listAreaHeight - TABLE_HEAD_PX) / itemHeight.table));
+    }
+    const rows = Math.max(1, Math.floor((listAreaHeight + 10) / (itemHeight.grid + 10)));
+    return Math.max(MIN_PAGE_SIZE, rows * gridCols);
+  }, [listAreaHeight, itemHeight, viewMode, gridCols]);
+
+  // Page resets to 1 whenever the filters / data / view change (derived, no effect needed)
+  const pageSignature = `${filteredTasks.length}|${selectedClient}|${selectedContentType}|${selectedExecutive}|${searchQuery}|${viewMode}|${selectedMonthDate.getTime()}`;
+  const [pageState, setPageState] = useState({ sig: pageSignature, page: 1 });
+  const totalPages = Math.max(1, Math.ceil(filteredTasks.length / pageSize));
+  const currentPage = Math.min(pageState.sig === pageSignature ? pageState.page : 1, totalPages);
+  const goToPage = (p) => setPageState({ sig: pageSignature, page: Math.min(Math.max(1, p), totalPages) });
+  const pageStart = (currentPage - 1) * pageSize;
+  const pagedTasks = useMemo(
+    () => filteredTasks.slice(pageStart, pageStart + pageSize),
+    [filteredTasks, pageStart, pageSize]
+  );
 
   const clearFilters = () => {
     setSelectedMonthDate(new Date());
@@ -736,9 +845,9 @@ const ContentCalendarOverview = () => {
   }
 
   return (
-    <div className="w-full sidebar-bg rounded-2xl border border-slate-200 dark:border-[#223149] shadow-xs p-4 sm:p-5 transition-all flex flex-col justify-between">
+    <div className="w-full sidebar-bg rounded-2xl border border-slate-200 dark:border-[#223149] shadow-xs p-3.5 sm:p-4 transition-all flex flex-col">
       {/* ─── Top Section: Header, Metrics, Actions ─────────────────── */}
-      <div>
+      <div className="flex-1 flex flex-col min-h-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-white/10">
           {/* Title & Description */}
           <div className="flex items-center gap-2.5">
@@ -747,19 +856,17 @@ const ContentCalendarOverview = () => {
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
+                <h2 className="text-[13px] sm:text-sm font-black text-slate-900 dark:text-white tracking-tight">
                   Content Calendar Overview
                 </h2>
                 {metrics.today > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-500 text-white shadow-xs animate-pulse">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8.5px] font-black bg-emerald-500 text-white shadow-xs animate-pulse">
                     <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
                     {metrics.today} Today
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                Committed client publishing deliverables • <span className="font-bold text-slate-700 dark:text-slate-300">{format(selectedMonthDate, "MMMM yyyy")}</span>
-              </p>
+              
             </div>
           </div>
 
@@ -775,7 +882,7 @@ const ContentCalendarOverview = () => {
               >
                 <FiChevronLeft size={13} />
               </button>
-              <span className="text-[11px] font-extrabold text-slate-800 dark:text-slate-200 px-1.5 flex items-center gap-1 whitespace-nowrap">
+              <span className="text-[10px] font-extrabold text-slate-800 dark:text-slate-200 px-1.5 flex items-center gap-1 whitespace-nowrap">
                 <FiCalendar size={11} className="theme-text-accent shrink-0" />
                 {format(selectedMonthDate, "MMM yyyy")}
               </span>
@@ -792,7 +899,7 @@ const ContentCalendarOverview = () => {
                   type="button"
                   onClick={goToCurrentMonth}
                   title="Return to Present Month"
-                  className="text-[9.5px] font-black px-1.5 py-0.5 rounded bg-indigo-500 text-white hover:bg-indigo-600 transition-colors cursor-pointer ml-0.5"
+                  className="text-[9px] font-black px-1.5 py-0.5 rounded bg-indigo-500 text-white hover:bg-indigo-600 transition-colors cursor-pointer ml-0.5"
                 >
                   This Month
                 </button>
@@ -829,17 +936,17 @@ const ContentCalendarOverview = () => {
 
             <button
               type="button"
-              onClick={fetchTasks}
+              onClick={() => fetchTasks()}
               title="Refresh Content Tasks"
               className="p-1.5 rounded-lg border border-slate-200/90 dark:border-white/10 bg-slate-50 dark:bg-[#131d2e] hover:bg-slate-100 dark:hover:bg-[#1a2538] text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-2xs"
             >
-              <FiRefreshCw size={13} className={loading ? "animate-spin" : ""} />
+              <FiRefreshCw size={13} className={loading || fetching ? "animate-spin" : ""} />
             </button>
 
             {!isReadOnly && (
               <Link
                 to={calendarPath}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg theme-bg-accent text-white shadow-2xs hover:opacity-95 transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold rounded-lg theme-bg-accent text-white shadow-2xs hover:opacity-95 transition-all cursor-pointer"
               >
                 <FiPlus size={12} /> Create
               </Link>
@@ -847,7 +954,7 @@ const ContentCalendarOverview = () => {
 
             <Link
               to={calendarPath}
-              className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131d2e] hover:bg-slate-100 dark:hover:bg-[#1a2538] text-slate-700 dark:text-slate-200 transition-all cursor-pointer group"
+              className="flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131d2e] hover:bg-slate-100 dark:hover:bg-[#1a2538] text-slate-700 dark:text-slate-200 transition-all cursor-pointer group"
             >
               <span>Full View</span>
               <FiChevronRight size={12} className="group-hover:translate-x-0.5 transition-transform theme-text-accent" />
@@ -862,7 +969,7 @@ const ContentCalendarOverview = () => {
             <select
               value={selectedClient}
               onChange={(e) => setSelectedClient(e.target.value)}
-              className="w-full text-[11px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[10px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">🏢 All Clients</option>
               {clientOptions.map((cName) => (
@@ -878,7 +985,7 @@ const ContentCalendarOverview = () => {
             <select
               value={selectedContentType}
               onChange={(e) => setSelectedContentType(e.target.value)}
-              className="w-full text-[11px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[10px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">🎬 All Types</option>
               {contentTypeOptions.map((type) => (
@@ -894,7 +1001,7 @@ const ContentCalendarOverview = () => {
             <select
               value={selectedExecutive}
               onChange={(e) => setSelectedExecutive(e.target.value)}
-              className="w-full text-[11px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[10px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">👤 All Executives</option>
               {socialMediaExecutiveOptions.map((exec) => (
@@ -912,7 +1019,7 @@ const ContentCalendarOverview = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search post, client, creator..."
-              className="w-full pl-7 pr-6 py-1.5 text-[11px] bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+              className="w-full pl-7 pr-6 py-1.5 text-[10px] bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
             />
             {searchQuery && (
               <button
@@ -929,7 +1036,7 @@ const ContentCalendarOverview = () => {
             <button
               type="button"
               onClick={clearFilters}
-              className="px-2 py-1.5 rounded-lg text-[10px] font-bold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 border border-slate-200 dark:border-white/10 shrink-0 transition-colors cursor-pointer"
+              className="px-2 py-1.5 rounded-lg text-[9px] font-bold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 border border-slate-200 dark:border-white/10 shrink-0 transition-colors cursor-pointer"
             >
               Reset
             </button>
@@ -939,7 +1046,7 @@ const ContentCalendarOverview = () => {
           <button
             type="button"
             onClick={handleExportExcel}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all cursor-pointer shrink-0"
             title="Export content calendar table to Excel"
           >
             <FiDownload size={13} />
@@ -948,6 +1055,10 @@ const ContentCalendarOverview = () => {
         </div>
 
         {/* ─── Content Body: Table or Cards ──────────────────────────── */}
+        {/* Fills the height given by the row (matches the Pending Commitments card).
+            Inner box is absolute so the list never pushes the card taller. */}
+        <div ref={listAreaRef} className="relative flex-1 min-h-[420px] mt-0.5">
+        <div className="absolute inset-0 overflow-hidden">
         {loading ? (
           <div className="space-y-2 py-2">
             {Array.from({ length: 4 }).map((_, idx) => (
@@ -967,10 +1078,10 @@ const ContentCalendarOverview = () => {
             <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-2 border border-indigo-500/20">
               <FiCalendar size={18} />
             </div>
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
+            <h4 className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
               No Commitment Posts for Today
             </h4>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs mt-0.5 mb-3 font-medium">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 max-w-xs mt-0.5 mb-3 font-medium">
               {hasActiveFilters
                 ? "No commitment posts match your current search or filters."
                 : `No committed client calendar posts scheduled for today (${format(new Date(), "MMM d, yyyy")}).`}
@@ -979,7 +1090,7 @@ const ContentCalendarOverview = () => {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="px-3 py-1 text-[11px] font-bold rounded-lg bg-slate-100 dark:bg-[#162033] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#1a2538] transition-all cursor-pointer"
+                className="px-3 py-1 text-[10px] font-bold rounded-lg bg-slate-100 dark:bg-[#162033] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#1a2538] transition-all cursor-pointer"
               >
                 Clear Filters
               </button>
@@ -990,16 +1101,16 @@ const ContentCalendarOverview = () => {
           <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10 scrollbar-thin">
             <table className="w-full text-left border-collapse dashboard-overview-table">
               <thead>
-                <tr className="bg-slate-50/90 dark:bg-[#111927] border-b border-slate-200/80 dark:border-white/10 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 select-none">
-                  <th className="py-2 px-3">Date</th>
-                  <th className="py-2 px-3">Post & Client</th>
-                  <th className="py-2 px-3 hidden sm:table-cell">Type</th>
-                  <th className="py-2 px-3 hidden md:table-cell">Creator / Assignee</th>
-                  <th className="py-2 px-3 text-right">Status</th>
+                <tr className="bg-slate-50/90 dark:bg-[#111927] border-b border-slate-200/80 dark:border-white/10 text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 select-none">
+                  <th className="py-1.5 px-2.5">Date</th>
+                  <th className="py-1.5 px-2.5">Post & Client</th>
+                  <th className="py-1.5 px-2.5 hidden sm:table-cell">Type</th>
+                  <th className="py-1.5 px-2.5 hidden md:table-cell">Creator / Assignee</th>
+                  <th className="py-1.5 px-2.5 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-xs">
-                {filteredTasks.slice(0, 5).map((task) => {
+              <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-[11px]">
+                {pagedTasks.map((task, rowIdx) => {
                   const statusStyle = getStatusStyles(task.status);
                   const dateStr = task.publishDate || task.dueDate;
                   const relativeDate = getRelativeDateLabel(dateStr, task.status);
@@ -1012,57 +1123,58 @@ const ContentCalendarOverview = () => {
                   return (
                     <tr
                       key={task._id}
+                      ref={rowIdx === 0 ? measureItem : undefined}
                       onClick={() => setSelectedTaskForModal(task)}
                       className={`${statusStyle.rowBg || "hover:bg-slate-50/80 dark:hover:bg-[#162235]"} transition-colors cursor-pointer group`}
                     >
                       {/* Date */}
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 whitespace-nowrap">
                         <div className="flex flex-col">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-slate-800 dark:text-slate-200 text-[11.5px]">
+                            <span className="font-bold text-slate-800 dark:text-slate-200 text-[10.5px]">
                               {formattedDate}
                             </span>
                             {relativeDate && (
                               <span
-                                className={`px-1.5 py-0.2 rounded text-[8.5px] font-black uppercase ${relativeDate.color}`}
+                                className={`px-1.5 py-0.2 rounded text-[8px] font-black uppercase ${relativeDate.color}`}
                               >
                                 {relativeDate.text}
                               </span>
                             )}
                           </div>
-                          <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                          <span className="text-[9px] text-slate-400 dark:text-slate-500 font-medium">
                             {task.publishDate ? "Publish Date" : "Due Date"}
                           </span>
                         </div>
                       </td>
 
                       {/* Post & Client */}
-                      <td className="py-2 px-3">
+                      <td className="py-1.5 px-2.5">
                         <div className="flex flex-col min-w-0 max-w-[180px] sm:max-w-[220px]">
                           <div className="flex items-center gap-1">
-                            <span className="font-bold text-slate-900 dark:text-white text-[11.5px] truncate group-hover:text-indigo-500 transition-colors">
+                            <span className="font-bold text-slate-900 dark:text-white text-[10.5px] truncate group-hover:text-indigo-500 transition-colors">
                               {task.taskTitle}
                             </span>
                             {task.commitment && (
                               <FiStar size={10} className="fill-amber-500 text-amber-500 shrink-0" title="Commitment" />
                             )}
                           </div>
-                          <span className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                          <span className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate">
                             {clientName}
                           </span>
                         </div>
                       </td>
 
                       {/* Content Type */}
-                      <td className="py-2 px-3 hidden sm:table-cell whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-[#1a2538] text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10">
+                      <td className="py-1.5 px-2.5 hidden sm:table-cell whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-bold bg-slate-100 dark:bg-[#1a2538] text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10">
                           {getContentTypeIcon(task.contentType)}
                           <span>{getNormalizedContentType(task.contentType)}</span>
                         </span>
                       </td>
 
                       {/* Creator / Assignee */}
-                      <td className="py-2 px-3 hidden md:table-cell whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 hidden md:table-cell whitespace-nowrap">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <div className="relative shrink-0 w-5 h-5 rounded-full overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#131d2e] shadow-2xs">
                             {creatorOrAssignee.avatarUrl ? (
@@ -1079,23 +1191,23 @@ const ContentCalendarOverview = () => {
                               />
                             ) : null}
                             <div
-                              className={`cal-avatar-fallback w-full h-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold flex items-center justify-center text-[9px] ${
+                              className={`cal-avatar-fallback w-full h-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold flex items-center justify-center text-[8.5px] ${
                                 creatorOrAssignee.avatarUrl ? "hidden" : "flex"
                               }`}
                             >
                               {creatorOrAssignee.initials}
                             </div>
                           </div>
-                          <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[90px]" title={creatorOrAssignee.name}>
+                          <span className="text-[10px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[90px]" title={creatorOrAssignee.name}>
                             {creatorOrAssignee.name}
                           </span>
                         </div>
                       </td>
 
                       {/* Status */}
-                      <td className="py-2 px-3 text-right whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 text-right whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border shadow-2xs ${statusStyle.badge}`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold border shadow-2xs ${statusStyle.badge}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
                           <span>{task.status || "Not started"}</span>
@@ -1110,7 +1222,7 @@ const ContentCalendarOverview = () => {
         ) : (
           /* ─── FALLBACK GRID VIEW ─── */
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {filteredTasks.slice(0, 4).map((task) => {
+            {pagedTasks.map((task, cardIdx) => {
               const statusStyle = getStatusStyles(task.status);
               const dateStr = task.publishDate || task.dueDate;
               const formattedDate = dateStr
@@ -1122,26 +1234,27 @@ const ContentCalendarOverview = () => {
               return (
                 <div
                   key={task._id}
+                  ref={cardIdx === 0 ? measureItem : undefined}
                   onClick={() => setSelectedTaskForModal(task)}
-                  className={`p-3 rounded-xl border ${statusStyle.cardBg || "border-slate-200/80 bg-slate-50/50 dark:bg-[#111927]/60"} hover:shadow-xs transition-all cursor-pointer group flex flex-col justify-between`}
+                  className={`p-2.5 rounded-xl border ${statusStyle.cardBg || "border-slate-200/80 bg-slate-50/50 dark:bg-[#111927]/60"} hover:shadow-xs transition-all cursor-pointer group flex flex-col justify-between`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                    <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400">
                       {formattedDate}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold border shadow-2xs ${statusStyle.badge}`}
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[8.5px] font-bold border shadow-2xs ${statusStyle.badge}`}
                     >
                       {task.status || "Not started"}
                     </span>
                   </div>
-                  <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate group-hover:text-indigo-500 transition-colors">
+                  <h4 className="font-bold text-slate-900 dark:text-white text-[11px] truncate group-hover:text-indigo-500 transition-colors">
                     {task.taskTitle}
                   </h4>
-                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate mb-2">
+                  <p className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate mb-2">
                     {clientName}
                   </p>
-                  <div className="flex items-center justify-between text-[10px] pt-1.5 border-t border-slate-100 dark:border-white/10">
+                  <div className="flex items-center justify-between text-[9px] pt-1.5 border-t border-slate-100 dark:border-white/10">
                     <span className="inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300">
                       {getContentTypeIcon(task.contentType)}
                       <span>{getNormalizedContentType(task.contentType)}</span>
@@ -1169,7 +1282,7 @@ const ContentCalendarOverview = () => {
                           {creatorOrAssignee.initials}
                         </div>
                       </div>
-                      <span className="font-medium text-slate-500 dark:text-slate-400 truncate text-[10px]" title={creatorOrAssignee.name}>
+                      <span className="font-medium text-slate-500 dark:text-slate-400 truncate text-[9px]" title={creatorOrAssignee.name}>
                         {creatorOrAssignee.name}
                       </span>
                     </div>
@@ -1179,13 +1292,68 @@ const ContentCalendarOverview = () => {
             })}
           </div>
         )}
+        </div>
+        </div>
       </div>
 
       {/* ─── Bottom Footer: Count & Calendar Link ─────────────────────── */}
-      <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-slate-100 dark:border-white/10 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 mt-2.5 border-t border-slate-100 dark:border-white/10 text-[10px]">
         <span className="text-slate-400 dark:text-slate-500 font-medium">
-          Showing {Math.min(viewMode === "table" ? 5 : 4, filteredTasks.length)} of {filteredTasks.length} posts (Today · {format(new Date(), "MMM d, yyyy")})
+          {filteredTasks.length > 0
+            ? `Showing ${pageStart + 1}–${pageStart + pagedTasks.length} of ${filteredTasks.length} posts`
+            : "0 posts"}{" "}
+          (Today · {format(new Date(), "MMM d, yyyy")})
         </span>
+
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1" role="navigation" aria-label="Content calendar pages">
+            <button
+              type="button"
+              onClick={() => goToPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              aria-label="Previous page"
+            >
+              <FiChevronLeft size={13} />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+              .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
+              .reduce((acc, p, i, arr) => {
+                if (i > 0 && p - arr[i - 1] > 1) acc.push(`gap-${p}`);
+                acc.push(p);
+                return acc;
+              }, [])
+              .map((p) =>
+                typeof p === "string" ? (
+                  <span key={p} className="px-1 text-slate-400 dark:text-slate-500 font-bold">…</span>
+                ) : (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => goToPage(p)}
+                    aria-current={p === currentPage ? "page" : undefined}
+                    className={`min-w-7 h-7 px-1.5 rounded-lg text-[10px] font-black transition-colors ${
+                      p === currentPage
+                        ? "theme-bg-accent text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+            <button
+              type="button"
+              onClick={() => goToPage(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              aria-label="Next page"
+            >
+              <FiChevronRight size={13} />
+            </button>
+          </div>
+        )}
+
         <Link
           to={calendarPath}
           className="font-bold theme-text-accent hover:underline flex items-center gap-0.5"

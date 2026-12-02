@@ -1452,6 +1452,21 @@ const getPriorityStyle = (priority) => {
 
 export { GraphicDesignerDashboardSkeleton };
 
+// Metric card colours: Total, Assigned, Not Started, In Progress, On Hold, In Review, Completed, Due.
+// Inline hex gradients (not Tailwind classes) because the app's dark-mode CSS remaps
+// several Tailwind colour classes (blue/slate), which broke these cards in dark mode.
+const METRIC_CARD_TONES = [
+  { from: "#3b82f6", to: "#1d4ed8", glow: "59,130,246" },   // Total – blue
+  { from: "#8b5cf6", to: "#5b21b6", glow: "139,92,246" },   // Assigned – violet
+  { from: "#64748b", to: "#334155", glow: "100,116,139" },  // Not Started – slate
+  { from: "#0ea5e9", to: "#0e7490", glow: "14,165,233" },   // In Progress – sky/cyan
+  { from: "#d946ef", to: "#86198f", glow: "217,70,239" },   // On Hold – fuchsia
+  { from: "#f59e0b", to: "#c2410c", glow: "245,158,11" },   // In Review – amber/orange
+  { from: "#10b981", to: "#047857", glow: "16,185,129" },   // Completed – emerald
+  { from: "#f43f5e", to: "#be123c", glow: "244,63,94" },    // Due – rose
+];
+
+
 const GraphicDesignerDashboard = ({
   targetDept = "Graphic Designer",
   parentTasks = null,
@@ -3457,6 +3472,8 @@ const GraphicDesignerDashboard = ({
           },
         ].map((m, i) => {
           const IconComponent = m.icon;
+          // Full-colour gradient tone per card (same order as the cards above)
+          const tone = METRIC_CARD_TONES[i % METRIC_CARD_TONES.length];
           return (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -3464,21 +3481,26 @@ const GraphicDesignerDashboard = ({
               transition={{ delay: i * 0.05 }}
               key={i}
               onClick={m.onClick}
-              className={`flex flex-col text-left p-3 rounded-2xl ${m.bg} ${m.glow} relative overflow-hidden group hover:scale-[1.03] transition-all duration-300 backdrop-blur-md shadow-2xs ${m.onClick ? "cursor-pointer" : ""}`}
+              style={{
+                backgroundImage: `linear-gradient(135deg, ${tone.from} 0%, ${tone.to} 100%)`,
+                boxShadow: `0 6px 16px -6px rgba(${tone.glow},0.55)`,
+              }}
+              className={`flex flex-col text-left p-3 rounded-2xl ring-1 ring-inset ring-white/15 relative overflow-hidden group hover:-translate-y-1 hover:scale-[1.02] hover:brightness-110 transition-all duration-300 ${m.onClick ? "cursor-pointer" : ""}`}
             >
-              {/* Decorative light reflection overlay */}
-              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-white/20 dark:from-white/5 to-transparent rounded-full -mr-6 -mt-6 blur-md pointer-events-none" />
+              {/* Decorative glossy circles */}
+              <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full bg-white/15 pointer-events-none" />
+              <div className="absolute -bottom-8 -left-4 w-16 h-16 rounded-full bg-black/5 pointer-events-none" />
 
               <div className="flex items-center justify-between mb-2 relative z-10">
                 <div className="flex items-baseline gap-1.5 flex-wrap">
                   <span
-                    className={`text-2xl lg:text-3xl font-black ${m.valueColor} tracking-tight`}
+                    className="text-2xl lg:text-3xl font-black text-white tracking-tight drop-shadow-sm"
                   >
                     {m.value}
                   </span>
                   {m.cf !== undefined && m.cf !== null && (
                     <span
-                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wide border shadow-2xs ${m.cfBadge || "bg-slate-100 dark:bg-[#1a2538] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#2a3850]"}`}
+                      className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-wide bg-white/25 text-white border border-white/30 backdrop-blur-sm"
                       title={`${m.cf} Carry Forward`}
                     >
                       {m.cf} CF
@@ -3486,14 +3508,14 @@ const GraphicDesignerDashboard = ({
                   )}
                 </div>
                 <div
-                  className={`p-2 rounded-xl ${m.iconBg} group-hover:scale-110 transition-transform duration-300 shadow-2xs`}
+                  className="p-2 rounded-xl bg-white/20 border border-white/30 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300"
                 >
-                  <IconComponent size={14} className={m.iconColor} />
+                  <IconComponent size={14} className="text-white" />
                 </div>
               </div>
 
               <span
-                className={`text-[10px] font-black tracking-wider uppercase mt-1 leading-tight relative z-10 ${m.labelColor}`}
+                className="text-[10px] font-black tracking-wider uppercase mt-1 leading-tight relative z-10 text-white/90"
               >
                 {m.label}
               </span>

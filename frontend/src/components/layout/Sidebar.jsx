@@ -1280,7 +1280,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                 title="Sorted - Go to Dashboard"
               >
                 <img
-                  src="/sorted.png"
+                  src="/favicon.png"
                   alt="Sorted Logo"
                   className="w-7 h-7 object-contain drop-shadow-md transition-transform duration-200 group-hover/logo:scale-110 active:scale-95"
                 />

@@ -128,7 +128,11 @@ exports.getSocialmediaTasks = async (req, res) => {
       month,
       year,
       createdBy,
+      lite,
     } = req.query;
+    // lite=true: dashboard widgets that only need the task list — skip the
+    // collection-wide count queries (totalCount / commitmentsCount).
+    const isLite = lite === 'true' || lite === true;
 
     const userRole = (req.user?.role || '').toLowerCase().replace(/[\s_]/g, '');
     const deptLower = (req.user?.department || '').toLowerCase();
@@ -329,8 +333,10 @@ exports.getSocialmediaTasks = async (req, res) => {
       })
       .sort({ publishDate: 1, dueDate: 1, createdAt: -1 })
       .lean(),
-      SocialmediaTaskCalendor.countDocuments(baseCountFilter),
-      SocialmediaTaskCalendor.countDocuments({ $and: [...countClauses, { commitment: true }] }),
+      isLite ? Promise.resolve(null) : SocialmediaTaskCalendor.countDocuments(baseCountFilter),
+      isLite
+        ? Promise.resolve(null)
+        : SocialmediaTaskCalendor.countDocuments({ $and: [...countClauses, { commitment: true }] }),
     ]);
 
     const now = new Date();

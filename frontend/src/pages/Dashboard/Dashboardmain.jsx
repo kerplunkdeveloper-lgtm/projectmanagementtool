@@ -6,6 +6,7 @@ import WelcomeUser from "../admin/partnerhub/components/WelcomeUser";
 import DashboardCards from "./cards/DashboardCards";
 import ShootCalendarOverview from "./cards/ShootCalendarOverview";
 import ContentCalendarOverview from "./cards/ContentCalendarOverview";
+import PendingCommitmentChart from "./cards/PendingCommitmentChart";
 import GraphicDesignerDashboardSkeleton from "./cards/GraphicDesignerDashboardSkeleton";
 const GraphicDesignerDashboard = React.lazy(
   () => import("./cards/GraphicDesignerDashboard"),
@@ -1893,38 +1894,12 @@ const Dashboardmain = () => {
       );
     };
 
-    const isSocialMedia = (d) => {
-      const lower = (d || "").trim().toLowerCase();
-      return lower.includes("social media") || lower.includes("social");
-    };
-
-    const isWebDev = (d) => {
-      const lower = (d || "").trim().toLowerCase();
-      return lower.includes("web");
-    };
-
-    const isMobileDev = (d) => {
-      const lower = (d || "").trim().toLowerCase();
-      return (
-        lower.includes("mobile") ||
-        lower.includes("flutter") ||
-        lower.includes("react native") ||
-        lower.includes("android") ||
-        lower.includes("ios") ||
-        lower.includes("app")
-      );
-    };
-
     // Find actual department key present in database or fallback to formatted default name
     const graphicKey = unique.find(isGraphic) || "Graphic Designer";
     const cinemaKey = unique.find(isCinema) || "Cinematographer";
-    const socialKey = unique.find(isSocialMedia) || "Social Media Executive";
-    const webKey = unique.find(isWebDev) || "Web Developer";
-    const mobileKey = unique.find(isMobileDev) || "Mobile Developer";
 
-    // Only show the 5 specified departments:
-    // 1. Graphic Designer, 2. Cinematographer, 3. Social Media Executive, 4. Web Developer, 5. Mobile Developer
-    return [graphicKey, cinemaKey, socialKey, webKey, mobileKey];
+    // Only Graphic Designer and Cinematographer tabs are shown on this dashboard
+    return [graphicKey, cinemaKey];
   }, [users]);
 
   const getInitials = (name) => {
@@ -2797,8 +2772,32 @@ const Dashboardmain = () => {
         )}
       </div>
 
-      {/* ─── CALENDAR OVERVIEW SECTION (Left: Shoot Calendar Overview, Right: Content Calendar Overview) ─── */}
-      {!isFinance && (canShowShootCalendar || showContentCalendar) && (
+      {/* ─── CALENDAR OVERVIEW SECTION ───
+          Admin & Operation Manager: row 1 = Content Calendar (left) + Pending Commitments chart (right),
+          row 2 = Shoot Calendar full width.
+          Others: two columns (Left: Shoot, Right: Content). */}
+      {!isFinance && (canShowShootCalendar || showContentCalendar) && (roleNorm === "admin" || isOperationManager) && (
+        <div className="flex flex-col gap-4 mt-4 mb-4">
+          {showContentCalendar && (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+              <div className="w-full flex min-w-0">
+                <ContentCalendarOverview />
+              </div>
+              <div className="w-full flex min-w-0">
+                <PendingCommitmentChart />
+              </div>
+            </div>
+          )}
+
+          {canShowShootCalendar && (
+            <div className="w-full flex">
+              <ShootCalendarOverview />
+            </div>
+          )}
+        </div>
+      )}
+
+      {!isFinance && (canShowShootCalendar || showContentCalendar) && !(roleNorm === "admin" || isOperationManager) && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4 mb-4 items-stretch">
           {canShowShootCalendar && (
             <div className={`w-full flex ${!showContentCalendar ? "xl:col-span-2" : ""}`}>
