@@ -1,8 +1,8 @@
 import axiosInstance from "./axiosInstance";
 
 // type: "errors" | "escalations" | "qc-reviews"
-export const listQualityRecords = async (type, params = {}) => {
-  const res = await axiosInstance.get(`/quality/${type}`, { params });
+export const listQualityRecords = async (type, params = {}, signal) => {
+  const res = await axiosInstance.get(`/quality/${type}`, { params, signal });
   return res.data;
 };
 
@@ -24,15 +24,26 @@ export const deleteQualityRecord = async (type, id) => {
 let metaCache = null;
 let metaCacheTime = 0;
 
+let metaInFlight = null;
+
+// Cached for 5 minutes; concurrent callers share one request
 export const getQualityMeta = async ({ force = false } = {}) => {
   if (!force && metaCache && Date.now() - metaCacheTime < 5 * 60 * 1000) return metaCache;
-  const res = await axiosInstance.get("/quality/meta");
-  metaCache = res.data;
-  metaCacheTime = Date.now();
-  return metaCache;
+  if (metaInFlight) return metaInFlight;
+  metaInFlight = axiosInstance
+    .get("/quality/meta")
+    .then((res) => {
+      metaCache = res.data;
+      metaCacheTime = Date.now();
+      return metaCache;
+    })
+    .finally(() => {
+      metaInFlight = null;
+    });
+  return metaInFlight;
 };
 
-export const getQualityReports = async (params = {}) => {
-  const res = await axiosInstance.get("/quality/reports", { params });
+export const getQualityReports = async (params = {}, signal) => {
+  const res = await axiosInstance.get("/quality/reports", { params, signal });
   return res.data;
 };

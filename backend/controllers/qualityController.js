@@ -25,6 +25,25 @@ const isQualityAdmin = (user) => {
 exports.isQualityAdmin = isQualityAdmin;
 
 // Social Media Manager / Head (not Executive)
+// People a quality record can be assigned to:
+// Social Media Executive / Manager / Head, Graphic Designer and Cinematographer
+const isQualityMember = (u) => {
+  const dept = (u?.department || "").toLowerCase();
+  const role = (u?.role || "").toLowerCase();
+  return (
+    dept.includes("social media") ||
+    role === "socialmediamanager" ||
+    role === "socialmediahead" ||
+    dept.includes("graphic") ||
+    dept.includes("design") ||
+    dept.includes("cinema") ||
+    dept.includes("video") ||
+    dept.includes("edit") ||
+    dept.includes("shoot") ||
+    dept.includes("camera")
+  );
+};
+
 const isSmManager = (user) => {
   const role = (user?.role || "").toLowerCase();
   const dept = (user?.department || "").toLowerCase();
@@ -67,7 +86,20 @@ const scopeFilter = (ownerIds) => (ownerIds ? { createdBy: { $in: ownerIds } } :
  * Executive / Manager also sees anything logged by Admin, Ops or a Manager against
  * a client that is assigned to them (or their team).
  */
+const ACCESS_TTL_MS = 60 * 1000;
+const accessCache = new Map();
+
 const getAccess = async (user) => {
+  const key = String(user._id);
+  const hit = accessCache.get(key);
+  if (hit && Date.now() - hit.at < ACCESS_TTL_MS) return hit.value;
+  const value = await computeAccess(user);
+  accessCache.set(key, { at: Date.now(), value });
+  if (accessCache.size > 1000) accessCache.delete(accessCache.keys().next().value);
+  return value;
+};
+
+const computeAccess = async (user) => {
   const ownerIds = await getOwnerIds(user);
   if (!ownerIds) return { ownerIds: null, clientIds: null, chennaiOnly: false };
   if (isSmManager(user)) {
@@ -109,7 +141,10 @@ const assertClientAllowed = async (ownerIds, user, clientId) => {
   return Boolean(await Client.exists({ _id: clientId, ...allowedClientFilter(ownerIds, user) }));
 };
 
+const reportCache = new Map();
+
 const emitQualitySync = (req, type) => {
+  reportCache.clear();
   const io = req.app.get("io");
   if (io) io.emit("quality_updated", { type });
 };
@@ -223,7 +258,7 @@ const makeCrud = (Model, { type, searchFields }) => ({
           .sort({ date: -1, createdAt: -1 })
           .skip((pageNum - 1) * limitNum)
           .limit(limitNum)
-          .populate("createdBy", "name department")
+          .populate("createdBy", "name")
           .lean(),
         Model.countDocuments(queryFilter),
         Model.aggregate([{ $match: baseFilter }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
@@ -250,7 +285,7 @@ const makeCrud = (Model, { type, searchFields }) => ({
   create: async (req, res) => {
     try {
       const data = await resolveRefs(pickEditable(Model, req.body));
-      if (!(await assertClientAllowed(await getOwnerIds(req.user), req.user, data.client))) {
+      if (!(await assertClientAllowed((await getAccess(req.user)).ownerIds, req.user, data.client))) {
         return res.status(403).json({ success: false, message: "You can only add records for your assigned active clients" });
       }
       const doc = new Model({ ...data, createdBy: req.user?._id });
@@ -331,7 +366,7 @@ exports.qcReviews = makeCrud(QcReview, {
 // @route GET /api/quality/meta
 exports.getMeta = async (req, res) => {
   try {
-    const ownerIds = await getOwnerIds(req.user);
+    const { ownerIds } = await getAccess(req.user);
     const [clients, users] = await Promise.all([
       Client.find(allowedClientFilter(ownerIds, req.user)).select("companyName").sort({ companyName: 1 }).lean(),
       User.find({ employmentStatus: { $ne: "relieved" } })
@@ -345,6 +380,8 @@ exports.getMeta = async (req, res) => {
       data: {
         // Admin / Ops see every team member's entries (and can filter by Owner)
         isAdminView: !ownerIds,
+        // "Responsible Team Member" / "Created By" / "Assigned To" pickers
+        members: users.filter(isQualityMember),
         // Owner filter: Admin / Ops (everyone) and SM Manager (their team)
         canFilterOwner: !ownerIds || ownerIds.length > 1,
         owners: ownerIds ? users.filter((u) => ownerIds.some((id) => String(id) === String(u._id))) : users,
@@ -376,131 +413,142 @@ exports.getMeta = async (req, res) => {
   }
 };
 
-const groupCount = (Model, match, field, limit = 20) =>
-  Model.aggregate([
-    { $match: match },
-    { $group: { _id: { $ifNull: [`$${field}`, ""] }, count: { $sum: 1 } } },
-    { $sort: { count: -1 } },
-    { $limit: limit },
-  ]).then((rows) => rows.map((r) => ({ label: r._id || "Unassigned", count: r.count })));
+// $facet helpers: one aggregation per collection instead of one query per metric
+const facetGroup = (field, limit = 20) => [
+  { $group: { _id: { $ifNull: [`$${field}`, ""] }, count: { $sum: 1 } } },
+  { $sort: { count: -1 } },
+  { $limit: limit },
+];
+const facetMonthly = [
+  { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$date" } }, count: { $sum: 1 } } },
+  { $sort: { _id: 1 } },
+];
+const facetCount = (cond) => [{ $match: cond }, { $count: "n" }];
+const num = (rows) => rows?.[0]?.n || 0;
+const labelled = (rows = []) => rows.map((r) => ({ label: r._id || "Unassigned", count: r.count }));
 
-const monthlyCounts = (Model, match) =>
-  Model.aggregate([
-    { $match: match },
-    { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$date" } }, count: { $sum: 1 } } },
-    { $sort: { _id: 1 } },
-  ]);
+// Short-lived cache so switching presets back and forth does not re-run the aggregations
+const REPORT_TTL_MS = 30 * 1000;
 
 // @desc  Combined quality analytics for a date range
 // @route GET /api/quality/reports?from=&to=
 exports.getReports = async (req, res) => {
   try {
     const { from, to } = req.query;
+    const cacheKey = `${req.user._id}|${from || ""}|${to || ""}`;
+    const hit = reportCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < REPORT_TTL_MS) {
+      return res.json({ success: true, data: hit.data, cached: true });
+    }
+
     const match = buildDateFilter(from, to);
     Object.assign(match, visibleFilter(await getAccess(req.user)));
 
-    const [
-      errTotal,
-      errOpen,
-      errClientCaught,
-      errByCategory,
-      errBySeverity,
-      errByEmployee,
-      escTotal,
-      escOpen,
-      escByCategory,
-      escByClient,
-      escResolution,
-      qcTotal,
-      qcByResult,
-      qcAvg,
-      qcByEmployee,
-      errMonthly,
-      escMonthly,
-      qcMonthly,
-    ] = await Promise.all([
-      QualityErrorLog.countDocuments(match),
-      QualityErrorLog.countDocuments({ ...match, status: { $ne: "Resolved" } }),
-      QualityErrorLog.countDocuments({ ...match, caughtBy: "Client" }),
-      groupCount(QualityErrorLog, match, "category"),
-      groupCount(QualityErrorLog, match, "severity"),
-      groupCount(QualityErrorLog, match, "employeeName", 10),
-      ClientEscalation.countDocuments(match),
-      ClientEscalation.countDocuments({ ...match, status: { $nin: CLOSED_STATUSES } }),
-      groupCount(ClientEscalation, match, "category"),
-      groupCount(ClientEscalation, match, "clientName", 10),
-      ClientEscalation.aggregate([
-        { $match: { ...match, resolvedAt: { $ne: null } } },
-        { $project: { hrs: { $divide: [{ $subtract: ["$resolvedAt", "$date"] }, 3600000] } } },
-        { $group: { _id: null, avg: { $avg: "$hrs" }, count: { $sum: 1 } } },
+    const [[err = {}], [esc = {}], [qc = {}]] = await Promise.all([
+      QualityErrorLog.aggregate([
+        { $match: match },
+        {
+          $facet: {
+            total: [{ $count: "n" }],
+            open: facetCount({ status: { $ne: "Resolved" } }),
+            clientCaught: facetCount({ caughtBy: "Client" }),
+            byCategory: facetGroup("category"),
+            bySeverity: facetGroup("severity"),
+            byEmployee: facetGroup("employeeName", 10),
+            monthly: facetMonthly,
+          },
+        },
       ]),
-      QcReview.countDocuments(match),
-      groupCount(QcReview, match, "status"),
-      QcReview.aggregate([{ $match: match }, { $group: { _id: null, avg: { $avg: "$overallScore" } } }]),
+      ClientEscalation.aggregate([
+        { $match: match },
+        {
+          $facet: {
+            total: [{ $count: "n" }],
+            open: facetCount({ status: { $nin: CLOSED_STATUSES } }),
+            byCategory: facetGroup("category"),
+            byClient: facetGroup("clientName", 10),
+            resolution: [
+              { $match: { resolvedAt: { $ne: null } } },
+              { $group: { _id: null, avg: { $avg: { $divide: [{ $subtract: ["$resolvedAt", "$date"] }, 3600000] } } } },
+            ],
+            monthly: facetMonthly,
+          },
+        },
+      ]),
       QcReview.aggregate([
         { $match: match },
         {
-          $group: {
-            _id: { $ifNull: ["$employeeName", ""] },
-            reviews: { $sum: 1 },
-            avgScore: { $avg: "$overallScore" },
-            passed: { $sum: { $cond: [{ $eq: ["$status", "Pass"] }, 1, 0] } },
+          $facet: {
+            total: [{ $count: "n" }],
+            byResult: facetGroup("status"),
+            avg: [{ $group: { _id: null, avg: { $avg: "$overallScore" } } }],
+            byEmployee: [
+              {
+                $group: {
+                  _id: { $ifNull: ["$employeeName", ""] },
+                  reviews: { $sum: 1 },
+                  avgScore: { $avg: "$overallScore" },
+                  passed: { $sum: { $cond: [{ $eq: ["$status", "Pass"] }, 1, 0] } },
+                },
+              },
+              { $sort: { reviews: -1 } },
+              { $limit: 15 },
+            ],
+            monthly: facetMonthly,
           },
         },
-        { $sort: { reviews: -1 } },
-        { $limit: 15 },
       ]),
-      monthlyCounts(QualityErrorLog, match),
-      monthlyCounts(ClientEscalation, match),
-      monthlyCounts(QcReview, match),
     ]);
 
+    const qcTotal = num(qc.total);
+    const qcByResult = labelled(qc.byResult);
     const passed = qcByResult.find((r) => r.label === "Pass")?.count || 0;
 
     // Merge the three monthly series into one timeline
     const months = new Map();
-    const addSeries = (rows, key) =>
+    const addSeries = (rows = [], key) =>
       rows.forEach((r) => {
         if (!months.has(r._id)) months.set(r._id, { month: r._id, errors: 0, escalations: 0, qc: 0 });
         months.get(r._id)[key] = r.count;
       });
-    addSeries(errMonthly, "errors");
-    addSeries(escMonthly, "escalations");
-    addSeries(qcMonthly, "qc");
+    addSeries(err.monthly, "errors");
+    addSeries(esc.monthly, "escalations");
+    addSeries(qc.monthly, "qc");
 
-    res.json({
-      success: true,
-      data: {
-        errors: {
-          total: errTotal,
-          open: errOpen,
-          clientCaught: errClientCaught,
-          byCategory: errByCategory,
-          bySeverity: errBySeverity,
-          byEmployee: errByEmployee,
-        },
-        escalations: {
-          total: escTotal,
-          open: escOpen,
-          byCategory: escByCategory,
-          byClient: escByClient,
-          avgResolutionHours: escResolution[0] ? Math.round(escResolution[0].avg * 10) / 10 : null,
-        },
-        qc: {
-          total: qcTotal,
-          passRate: qcTotal ? Math.round((passed / qcTotal) * 100) : null,
-          avgScore: qcAvg[0] ? Math.round(qcAvg[0].avg) : null,
-          byResult: qcByResult,
-          byEmployee: qcByEmployee.map((r) => ({
-            label: r._id || "Unassigned",
-            reviews: r.reviews,
-            avgScore: Math.round(r.avgScore || 0),
-            passRate: r.reviews ? Math.round((r.passed / r.reviews) * 100) : 0,
-          })),
-        },
-        monthly: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)),
+    const data = {
+      errors: {
+        total: num(err.total),
+        open: num(err.open),
+        clientCaught: num(err.clientCaught),
+        byCategory: labelled(err.byCategory),
+        bySeverity: labelled(err.bySeverity),
+        byEmployee: labelled(err.byEmployee),
       },
-    });
+      escalations: {
+        total: num(esc.total),
+        open: num(esc.open),
+        byCategory: labelled(esc.byCategory),
+        byClient: labelled(esc.byClient),
+        avgResolutionHours: esc.resolution?.[0] ? Math.round(esc.resolution[0].avg * 10) / 10 : null,
+      },
+      qc: {
+        total: qcTotal,
+        passRate: qcTotal ? Math.round((passed / qcTotal) * 100) : null,
+        avgScore: qc.avg?.[0] ? Math.round(qc.avg[0].avg) : null,
+        byResult: qcByResult,
+        byEmployee: (qc.byEmployee || []).map((r) => ({
+          label: r._id || "Unassigned",
+          reviews: r.reviews,
+          avgScore: Math.round(r.avgScore || 0),
+          passRate: r.reviews ? Math.round((r.passed / r.reviews) * 100) : 0,
+        })),
+      },
+      monthly: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)),
+    };
+
+    reportCache.set(cacheKey, { at: Date.now(), data });
+    if (reportCache.size > 500) reportCache.delete(reportCache.keys().next().value);
+    res.json({ success: true, data });
   } catch (err) {
     sendError(res, err);
   }

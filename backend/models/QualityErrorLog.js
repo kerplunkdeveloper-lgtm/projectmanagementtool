@@ -41,6 +41,7 @@ const qualityErrorLogSchema = new mongoose.Schema(
 qualityErrorLogSchema.index({ status: 1, date: -1 });
 qualityErrorLogSchema.index({ employee: 1, date: -1 });
 qualityErrorLogSchema.index({ client: 1, date: -1 });
+qualityErrorLogSchema.index({ createdBy: 1, date: -1 });
 
 module.exports = mongoose.model("QualityErrorLog", qualityErrorLogSchema);
 module.exports.STATUSES = ERROR_STATUSES;

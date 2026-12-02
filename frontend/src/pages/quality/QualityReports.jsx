@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Chart as ChartJS, ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend } from "chart.js";
 import { Bar, Doughnut } from "react-chartjs-2";
@@ -17,7 +17,7 @@ import {
   FiAward,
   FiPieChart,
 } from "react-icons/fi";
-import { useSocketContext } from "../../context/SocketContext";
+import useQualitySync from "./components/useQualitySync";
 import { getQualityReports } from "../../services/qualityService";
 import { Avatar, ScoreRing, TONES, cardCls, toInputDate } from "./components/qualityUi";
 
@@ -31,6 +31,23 @@ const SERIES = {
 
 const SEVERITY_ORDER = ["Critical", "High", "Medium", "Low"];
 const SEVERITY_COLOR = { Critical: TONES.red.hex, High: TONES.orange.hex, Medium: TONES.amber.hex, Low: TONES.slate.hex };
+
+// Chart options never change: create them once so chart.js is not re-configured on every render
+const AXIS = { color: "#94a3b8", font: { size: 11 } };
+const TREND_OPTIONS = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: { duration: 400 },
+  plugins: {
+    legend: { position: "top", align: "end", labels: { ...AXIS, boxWidth: 8, boxHeight: 8, usePointStyle: true } },
+    tooltip: { mode: "index", intersect: false },
+  },
+  scales: {
+    x: { grid: { display: false }, ticks: AXIS, border: { display: false } },
+    y: { beginAtZero: true, ticks: { ...AXIS, precision: 0 }, grid: { color: "rgba(148,163,184,0.15)" }, border: { display: false } },
+  },
+};
+const DONUT_OPTIONS = { responsive: true, maintainAspectRatio: false, cutout: "72%", animation: { duration: 400 }, plugins: { legend: { display: false } } };
 
 const startOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 
@@ -126,7 +143,6 @@ const BarList = ({ rows, color }) => {
 };
 
 const QualityReports = () => {
-  const { socket } = useSocketContext() || {};
   const [preset, setPreset] = useState("month");
   const [from, setFrom] = useState(() => toInputDate(startOfMonth(new Date())));
   const [to, setTo] = useState(() => toInputDate(new Date()));
@@ -140,16 +156,21 @@ const QualityReports = () => {
     setTo(t ? toInputDate(t) : "");
   };
 
+  const abortRef = useRef(null);
   const fetchReports = useCallback(
     async ({ silent = false } = {}) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
       if (!silent) setLoading(true);
       try {
-        const res = await getQualityReports({ from, to });
+        const res = await getQualityReports({ from, to }, controller.signal);
         if (res?.success) setData(res.data);
       } catch (err) {
+        if (err?.code === "ERR_CANCELED") return;
         if (!silent) toast.error(err.response?.data?.message || "Failed to load reports");
       } finally {
-        if (!silent) setLoading(false);
+        if (!silent && abortRef.current === controller) setLoading(false);
       }
     },
     [from, to]
@@ -159,12 +180,10 @@ const QualityReports = () => {
     fetchReports();
   }, [fetchReports]);
 
-  useEffect(() => {
-    if (!socket) return;
-    const onUpdate = () => fetchReports({ silent: true });
-    socket.on("quality_updated", onUpdate);
-    return () => socket.off("quality_updated", onUpdate);
-  }, [socket, fetchReports]);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const silentRefresh = useCallback(() => fetchReports({ silent: true }), [fetchReports]);
+  useQualitySync(null, silentRefresh, 800);
 
   // Merge QC performance and error counts per team member
   const teamRows = useMemo(() => {
@@ -210,21 +229,6 @@ const QualityReports = () => {
       },
     };
   }, [data]);
-
-  const axis = { color: "#94a3b8", font: { size: 11 } };
-  const trendOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: { position: "top", align: "end", labels: { ...axis, boxWidth: 8, boxHeight: 8, usePointStyle: true } },
-      tooltip: { mode: "index", intersect: false },
-    },
-    scales: {
-      x: { grid: { display: false }, ticks: axis, border: { display: false } },
-      y: { beginAtZero: true, ticks: { ...axis, precision: 0 }, grid: { color: "rgba(148,163,184,0.15)" }, border: { display: false } },
-    },
-  };
-  const donutOptions = { responsive: true, maintainAspectRatio: false, cutout: "72%", plugins: { legend: { display: false } } };
 
   const e = data?.errors;
   const esc = data?.escalations;
@@ -328,7 +332,7 @@ const QualityReports = () => {
                 <Empty text="No records in this period yet." />
               ) : (
                 <div className="h-56">
-                  <Bar data={trendData} options={trendOptions} />
+                  <Bar data={trendData} options={TREND_OPTIONS} />
                 </div>
               )}
             </Panel>
@@ -338,7 +342,7 @@ const QualityReports = () => {
               ) : (
                 <div className="flex flex-col items-center gap-5">
                   <div className="relative w-36 h-36">
-                    <Doughnut data={severity.chart} options={donutOptions} />
+                    <Doughnut data={severity.chart} options={DONUT_OPTIONS} />
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                       <span className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums">{e.total}</span>
                       <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">errors</span>

@@ -36,6 +36,7 @@ const clientEscalationSchema = new mongoose.Schema(
 
 clientEscalationSchema.index({ status: 1, date: -1 });
 clientEscalationSchema.index({ client: 1, date: -1 });
+clientEscalationSchema.index({ createdBy: 1, date: -1 });
 
 module.exports = mongoose.model("ClientEscalation", clientEscalationSchema);
 module.exports.STATUSES = ESCALATION_STATUSES;

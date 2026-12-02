@@ -46,6 +46,8 @@ const qcReviewSchema = new mongoose.Schema(
 
 qcReviewSchema.index({ status: 1, date: -1 });
 qcReviewSchema.index({ employee: 1, date: -1 });
+qcReviewSchema.index({ client: 1, date: -1 });
+qcReviewSchema.index({ createdBy: 1, date: -1 });
 
 module.exports = mongoose.model("QcReview", qcReviewSchema);
 module.exports.STATUSES = QC_RESULTS;

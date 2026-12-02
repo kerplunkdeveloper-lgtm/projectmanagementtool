@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   FiPlus,
@@ -23,7 +23,8 @@ import {
   FiMessageSquare,
   FiLayers,
 } from "react-icons/fi";
-import { useSocketContext } from "../../../context/SocketContext";
+import useQualitySync from "./useQualitySync";
+import SearchInput from "./SearchInput";
 import {
   listQualityRecords,
   createQualityRecord,
@@ -66,7 +67,6 @@ const ownerName = (row) => row.createdBy?.name || "—";
  * }
  */
 const QualityModulePage = ({ config }) => {
-  const { socket } = useSocketContext() || {};
   const accent = TONES[config.accent] || TONES.green;
   const HeaderIcon = config.icon;
 
@@ -80,8 +80,8 @@ const QualityModulePage = ({ config }) => {
   const [loading, setLoading] = useState(true);
 
   const [activeStatus, setActiveStatus] = useState("All");
-  const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [searchKey, setSearchKey] = useState(0); // remounts SearchInput to clear it
   const [clientFilter, setClientFilter] = useState("");
   const [employeeFilter, setEmployeeFilter] = useState("");
   const [ownerFilter, setOwnerFilter] = useState("");
@@ -115,17 +115,21 @@ const QualityModulePage = ({ config }) => {
     return () => window.removeEventListener("keydown", onKey);
   }, [confirmDelete, modalOpen]);
 
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), 350);
-    return () => clearTimeout(t);
-  }, [search]);
+  const clearSearch = useCallback(() => {
+    setDebouncedSearch("");
+    setSearchKey((k) => k + 1);
+  }, []);
 
   useEffect(() => {
     setPage(1);
   }, [activeStatus, debouncedSearch, clientFilter, employeeFilter, ownerFilter, from, to]);
 
+  const abortRef = useRef(null);
   const fetchRows = useCallback(
     async ({ silent = false } = {}) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
       if (!silent) setLoading(true);
       try {
         const res = await listQualityRecords(config.type, {
@@ -138,16 +142,17 @@ const QualityModulePage = ({ config }) => {
           to,
           page,
           limit: PAGE_SIZE,
-        });
+        }, controller.signal);
         if (res?.success) {
           setRows(res.data || []);
           setCounts(res.counts || { all: 0 });
           setTotal(res.pagination?.total || 0);
         }
       } catch (err) {
+        if (err?.code === "ERR_CANCELED") return; // superseded by a newer request
         if (!silent) toast.error(err.response?.data?.message || "Failed to load records");
       } finally {
-        if (!silent) setLoading(false);
+        if (!silent && abortRef.current === controller) setLoading(false);
       }
     },
     [config.type, activeStatus, debouncedSearch, clientFilter, employeeFilter, ownerFilter, from, to, page]
@@ -157,12 +162,11 @@ const QualityModulePage = ({ config }) => {
     fetchRows();
   }, [fetchRows]);
 
-  useEffect(() => {
-    if (!socket) return;
-    const onUpdate = () => fetchRows({ silent: true });
-    socket.on("quality_updated", onUpdate);
-    return () => socket.off("quality_updated", onUpdate);
-  }, [socket, fetchRows]);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const syncTypes = useMemo(() => [config.type === "qc-reviews" ? "qc" : config.type], [config.type]);
+  const silentRefresh = useCallback(() => fetchRows({ silent: true }), [fetchRows]);
+  useQualitySync(syncTypes, silentRefresh);
 
   const tableColumns = useMemo(() => config.columns.filter((c) => !c.csvOnly), [config.columns]);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -170,7 +174,7 @@ const QualityModulePage = ({ config }) => {
   const canFilterOwner = Boolean(meta.canFilterOwner);
 
   const clearFilters = () => {
-    setSearch("");
+    clearSearch();
     setClientFilter("");
     setEmployeeFilter("");
     setOwnerFilter("");
@@ -353,7 +357,7 @@ const QualityModulePage = ({ config }) => {
         return (
           <select className={inputCls} value={value} onChange={(e) => setField("employee", e.target.value)}>
             <option value="">— Select team member —</option>
-            {meta.users.map((u) => (
+            {(meta.members || []).map((u) => (
               <option key={u._id} value={u._id}>
                 {u.name}
                 {u.department ? ` · ${u.department}` : ""}
@@ -456,7 +460,7 @@ const QualityModulePage = ({ config }) => {
 
   // Active filter chips (removable)
   const filterChips = [
-    debouncedSearch && { key: "search", label: `"${debouncedSearch}"`, clear: () => setSearch("") },
+    debouncedSearch && { key: "search", label: `"${debouncedSearch}"`, clear: clearSearch },
     clientFilter && {
       key: "client",
       label: `Client: ${meta.clients.find((c) => c._id === clientFilter)?.companyName || "—"}`,
@@ -464,7 +468,7 @@ const QualityModulePage = ({ config }) => {
     },
     employeeFilter && {
       key: "employee",
-      label: `Member: ${meta.users.find((u) => u._id === employeeFilter)?.name || "—"}`,
+      label: `Member: ${(meta.members || []).find((u) => u._id === employeeFilter)?.name || "—"}`,
       clear: () => setEmployeeFilter(""),
     },
     ownerFilter && {
@@ -635,7 +639,7 @@ const QualityModulePage = ({ config }) => {
         <div className="q-toolbar p-3 sm:p-4 q-divider border-b space-y-3">
           <div className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
-              <input className={inputCls} placeholder={`Search ${config.title.toLowerCase()}…`} value={search} onChange={(e) => setSearch(e.target.value)} />
+              <SearchInput key={searchKey} className={inputCls} placeholder={`Search ${config.title.toLowerCase()}…`} onSearch={setDebouncedSearch} />
             </div>
             <button
               type="button"
@@ -671,7 +675,7 @@ const QualityModulePage = ({ config }) => {
                 <span className="block text-[11px] font-semibold q-subtle mb-1">Team Member</span>
                 <select className={inputCls} value={employeeFilter} onChange={(e) => setEmployeeFilter(e.target.value)}>
                   <option value="">All Team Members</option>
-                  {meta.users.map((u) => (
+                  {(meta.members || []).map((u) => (
                     <option key={u._id} value={u._id}>
                       {u.name}
                     </option>
