@@ -269,14 +269,21 @@ const ChatPage = () => {
   const isGroupType =
     activeChat === "group" || rooms.some((r) => r._id === activeChat);
 
+  const isActiveChatUser = (u) => {
+    if (!u || u.isDeleted) return false;
+    if ((u.employmentStatus || "").toLowerCase().trim() === "relieved") return false;
+    if ((u.accountStatus || "").toLowerCase().trim() === "inactive") return false;
+    return true;
+  };
+
   // Group Members calculation
   const currentGroupMembers = React.useMemo(() => {
     if (!isGroupType) return [];
     if (activeChat === "group") {
-      return users || [];
+      return (users || []).filter(isActiveChatUser);
     }
     const room = rooms.find((r) => r._id === activeChat);
-    return room?.members || [];
+    return (room?.members || []).filter(isActiveChatUser);
   }, [isGroupType, activeChat, users, rooms]);
 
   // Local filter for @mentions (Group chat only, zero API calls)
@@ -1113,6 +1120,7 @@ const ChatPage = () => {
     if (!users) return [];
     const depts = new Set();
     users.forEach((u) => {
+      if (!isActiveChatUser(u)) return;
       if (u.department && u.department.trim() !== "") {
         depts.add(u.department.trim());
       }
@@ -1124,6 +1132,7 @@ const ChatPage = () => {
     if (!users) return [];
     const lowerSearch = searchTerm.toLowerCase();
     return users.filter((u) => {
+      if (!isActiveChatUser(u)) return false;
       if (u._id === currentUserId) return false;
       if (!u.name.toLowerCase().includes(lowerSearch)) return false;
       if (selectedDept !== "All") {

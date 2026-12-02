@@ -272,6 +272,7 @@ const ContentCalendarOverview = () => {
   const [selectedMonthDate, setSelectedMonthDate] = useState(new Date());
   const [selectedClient, setSelectedClient] = useState("all");
   const [selectedContentType, setSelectedContentType] = useState("all");
+  const [selectedExecutive, setSelectedExecutive] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTaskForModal, setSelectedTaskForModal] = useState(null);
   const [viewMode, setViewMode] = useState("table"); // "table" | "grid"
@@ -471,6 +472,33 @@ const ContentCalendarOverview = () => {
   // Content types list for filter dropdown - strictly Post, Reels, Stories
   const contentTypeOptions = useMemo(() => ["Post", "Reels", "Stories"], []);
 
+  // All Social Media Executives for filter dropdown
+  const socialMediaExecutiveOptions = useMemo(() => {
+    const list = [];
+    const seen = new Set();
+    (usersFromStore || []).forEach((u) => {
+      if (!u || u.isDeleted) return;
+      if ((u.status || "Active").toLowerCase() === "inactive") return;
+      const dept = (u.department || u.profile?.department || "").toLowerCase().trim();
+      const desig = (u.designation || u.profile?.designation || "").toLowerCase().trim();
+      const roleStr = (u.role?.name || u.role || "").toLowerCase().trim();
+      const isExec =
+        dept.includes("social media executive") ||
+        dept.includes("socialmediaexecutive") ||
+        desig.includes("social media executive") ||
+        desig.includes("socialmediaexecutive") ||
+        roleStr.includes("socialmediaexecutive") ||
+        roleStr.includes("social media executive");
+      if (!isExec) return;
+      const id = String(u._id || u.id || "");
+      const name = (u.name || "").trim();
+      if (!id || !name || seen.has(id)) return;
+      seen.add(id);
+      list.push({ id, name });
+    });
+    return list.sort((a, b) => a.name.localeCompare(b.name));
+  }, [usersFromStore]);
+
   // Metrics calculation
   const metrics = useMemo(() => {
     const total = tasks.length;
@@ -512,23 +540,46 @@ const ContentCalendarOverview = () => {
     };
   }, [tasks]);
 
-  // Filtered tasks based on Today's date, client, content type, and search query
+  // Filtered tasks based on Today's date, excluding Published/Live, client, content type, executive, and search query
   const filteredTasks = useMemo(() => {
     let list = tasks.filter(
-      (t) =>
-        (t.commitment === true || t.commitment === "true" || t.commitment === "Yes") &&
-        (!isSocialMediaHead || isTaskFromChennaiClient(t)) &&
-        (() => {
-          const dateStr = t.publishDate || t.dueDate;
-          if (!dateStr) return false;
-          try {
-            const d = typeof dateStr === "string" ? parseISO(dateStr) : new Date(dateStr);
-            return isToday(d);
-          } catch {
-            return false;
-          }
-        })()
+      (t) => {
+        const st = (t.status || "").toLowerCase().trim();
+        if (st.includes("live") || st.includes("published")) return false;
+        return (
+          (t.commitment === true || t.commitment === "true" || t.commitment === "Yes") &&
+          (!isSocialMediaHead || isTaskFromChennaiClient(t)) &&
+          (() => {
+            const dateStr = t.publishDate || t.dueDate;
+            if (!dateStr) return false;
+            try {
+              const d = typeof dateStr === "string" ? parseISO(dateStr) : new Date(dateStr);
+              return isToday(d);
+            } catch {
+              return false;
+            }
+          })()
+        );
+      }
     );
+
+    // Social Media Executive filter
+    if (selectedExecutive !== "all") {
+      const execObj = socialMediaExecutiveOptions.find((e) => e.id === selectedExecutive);
+      const execId = selectedExecutive;
+      const execName = (execObj?.name || "").toLowerCase();
+      list = list.filter((t) => {
+        const aId = String(typeof t.assignee === "object" ? t.assignee?._id || "" : t.assignee || "");
+        const cId = String(typeof t.createdBy === "object" ? t.createdBy?._id || "" : t.createdBy || "");
+        const aName = (t.assignee?.name || t.assigneeName || "").trim().toLowerCase();
+        const cName = (t.createdBy?.name || t.createdByName || "").trim().toLowerCase();
+        return (
+          aId === execId ||
+          cId === execId ||
+          (execName && (aName === execName || cName === execName))
+        );
+      });
+    }
 
     // Client filter
     if (selectedClient !== "all") {
@@ -578,18 +629,20 @@ const ContentCalendarOverview = () => {
     });
 
     return list;
-  }, [tasks, selectedClient, selectedContentType, searchQuery, selectedMonthDate, isSocialMediaHead, isTaskFromChennaiClient]);
+  }, [tasks, selectedClient, selectedContentType, selectedExecutive, socialMediaExecutiveOptions, searchQuery, selectedMonthDate, isSocialMediaHead, isTaskFromChennaiClient]);
 
   const hasActiveFilters =
     !isCurrentMonthSelected ||
     selectedClient !== "all" ||
     selectedContentType !== "all" ||
+    selectedExecutive !== "all" ||
     searchQuery.trim() !== "";
 
   const clearFilters = () => {
     setSelectedMonthDate(new Date());
     setSelectedClient("all");
     setSelectedContentType("all");
+    setSelectedExecutive("all");
     setSearchQuery("");
   };
 
@@ -831,6 +884,22 @@ const ContentCalendarOverview = () => {
               {contentTypeOptions.map((type) => (
                 <option key={type} value={type}>
                   {type}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Social Media Executive Selector Filter */}
+          <div className="relative shrink-0 sm:max-w-[155px] w-full">
+            <select
+              value={selectedExecutive}
+              onChange={(e) => setSelectedExecutive(e.target.value)}
+              className="w-full text-[11px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+            >
+              <option value="all">👤 All Executives</option>
+              {socialMediaExecutiveOptions.map((exec) => (
+                <option key={exec.id} value={exec.id}>
+                  {exec.name}
                 </option>
               ))}
             </select>
