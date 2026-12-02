@@ -306,15 +306,27 @@ const ContentCalendar = () => {
         resolvedName =
           targetUser?.name ||
           cName ||
-          (typeof createdBy === "string" ? createdBy : null) ||
-          "Admin";
+          (typeof createdBy === "string" && !/^[0-9a-fA-F]{24}$/.test(createdBy) ? createdBy : null) ||
+          "";
         isAssignee = false;
+
+        // Bulk imports record the importing Admin / Operation Manager as creator. Showing that
+        // person on every unassigned post is misleading, so treat those as "Unassigned".
+        const creatorRole = (targetUser?.role?.name || targetUser?.role || "")
+          .toString()
+          .toLowerCase()
+          .replace(/[\s_]/g, "");
+        if (!resolvedName || creatorRole === "admin" || creatorRole === "operationmanager") {
+          targetUser = null;
+          resolvedName = "Unassigned";
+        }
       }
 
+      // Avatar must belong to the person whose name is shown — never borrow the creator's
+      // photo for the assignee (that showed the Admin's photo next to the assignee's name).
       const avatarUrl =
         extractAvatarUrl(targetUser) ||
-        extractAvatarUrl(hasValidAssignee ? assignee : null) ||
-        extractAvatarUrl(createdBy) ||
+        (isAssignee ? extractAvatarUrl(assignee) : targetUser ? extractAvatarUrl(createdBy) : null) ||
         null;
 
       const initials = (resolvedName || "U")

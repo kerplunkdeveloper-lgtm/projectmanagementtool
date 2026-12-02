@@ -282,7 +282,9 @@ const ContentCalendarOverview = () => {
       if (hasValidAssignee) {
         return {
           name: assigneeInfo.name,
-          avatarUrl: assigneeInfo.avatarUrl || creatorInfo.avatarUrl,
+          // Only the assignee's own photo — borrowing the creator's (often the importing
+          // Admin) showed the wrong person's face next to the assignee's name.
+          avatarUrl: assigneeInfo.avatarUrl,
           initials: assigneeInfo.initials,
         };
       }
