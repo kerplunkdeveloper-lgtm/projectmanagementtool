@@ -489,7 +489,7 @@ const AnnouncementsManager = () => {
       {/* Page header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <span className="w-11 h-11 rounded-2xl theme-bg-accent text-white flex items-center justify-center shadow-lg">
             <LuMegaphone size={22} />
           </span>
           <div>
@@ -503,7 +503,7 @@ const AnnouncementsManager = () => {
         </div>
         <div className="grid grid-cols-3 gap-2 sm:gap-3">
           {[
-            ["Sent", stats.total, "text-indigo-600 dark:text-indigo-300"],
+            ["Sent", stats.total, "theme-text-accent"],
             ["Watched", stats.watched, "text-emerald-600 dark:text-emerald-400"],
             ["Pending", stats.pending, "text-amber-600 dark:text-amber-400"],
           ].map(([label, value, tone]) => (
@@ -549,7 +549,7 @@ const AnnouncementsManager = () => {
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search name or department..."
-                    className="announce-field w-full pl-8! pr-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! focus:outline-none focus:border-indigo-500"
+                    className="announce-field w-full pl-8! pr-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! focus:outline-none focus:border-[var(--accent-color)]"
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -557,7 +557,7 @@ const AnnouncementsManager = () => {
                   <span className="flex gap-3">
                     <button
                       type="button"
-                      className="text-indigo-500 cursor-pointer"
+                      className="theme-text-accent cursor-pointer"
                       onClick={() =>
                         setSelected((s) => [...new Set([...s, ...visibleUsers.map((u) => u._id)])])
                       }
@@ -579,13 +579,13 @@ const AnnouncementsManager = () => {
                         onClick={() => toggle(u._id)}
                         className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs font-bold border cursor-pointer transition-colors ${
                           on
-                            ? "bg-indigo-50 dark:bg-indigo-500/20 border-indigo-300 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-200"
+                            ? "theme-bg-accent-subtle theme-border-accent theme-text-accent"
                             : "border-transparent hover:bg-white dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
                         }`}
                       >
                         <span
                           className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                            on ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-400 dark:border-slate-400 bg-white dark:bg-[#16223c]"
+                            on ? "theme-bg-accent theme-border-accent text-white" : "border-slate-400 dark:border-slate-400 bg-white dark:bg-[#16223c]"
                           }`}
                         >
                           {on && <FiCheck size={11} />}
@@ -625,7 +625,7 @@ const AnnouncementsManager = () => {
                     value={scheduledAt}
                     min={toLocalInput(new Date(Date.now() + 60 * 1000))}
                     onChange={(e) => setScheduledAt(e.target.value)}
-                    className="announce-field w-full rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-indigo-500"
+                    className="announce-field w-full rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-[var(--accent-color)]"
                   />
                   <p className="text-[11px] font-semibold text-slate-400">
                     Popup will appear to the audience at this time
@@ -647,7 +647,7 @@ const AnnouncementsManager = () => {
                 onChange={(e) => setMessage(e.target.value.slice(0, MAX))}
                 rows={6}
                 placeholder="Type your announcement..."
-                className="announce-field w-full resize-none rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-indigo-500"
+                className="announce-field w-full resize-none rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-[var(--accent-color)]"
               />
               <p className="mt-1 text-right text-[11px] font-bold text-slate-400">
                 {message.length}/{MAX}
@@ -686,7 +686,7 @@ const AnnouncementsManager = () => {
               <div key={a._id} className={`${card} p-4 space-y-3`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-full theme-bg-accent text-white text-xs font-black flex items-center justify-center shrink-0">
                       {(a.senderName || "U").split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}
                     </span>
                     <div className="min-w-0">
@@ -704,7 +704,7 @@ const AnnouncementsManager = () => {
                   <span
                     className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black border ${
                       a.audience === "all"
-                        ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30"
+                        ? "theme-bg-accent-subtle theme-text-accent theme-border-accent"
                         : "bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30"
                     }`}
                   >

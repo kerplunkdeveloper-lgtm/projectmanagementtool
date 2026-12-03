@@ -3754,7 +3754,7 @@ html textarea.announce-field,
 html input.announce-field {
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a !important;
-  caret-color: #4f46e5;
+  caret-color: var(--accent-color);
   opacity: 1;
 }
 html.dark textarea.announce-field,
@@ -3767,8 +3767,8 @@ html.dark input.announce-field {
 }
 html.dark textarea.announce-field:focus,
 html.dark input.announce-field:focus {
-  border-color: #818cf8 !important;
-  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.25) !important;
+  border-color: var(--accent-color-dark) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color-dark) 30%, transparent) !important;
 }
 html textarea.announce-field::placeholder,
 html input.announce-field::placeholder {
@@ -3794,24 +3794,37 @@ html.dark button.announce-tab {
   border-color: rgba(148, 163, 184, 0.45) !important;
 }
 html button.announce-tab.is-active {
-  background: #4f46e5 !important;
+  background: var(--accent-color) !important;
   color: #ffffff !important;
-  border-color: #4f46e5 !important;
-  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35) !important;
+  border-color: var(--accent-color) !important;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-color) 40%, transparent) !important;
+}
+html.dark button.announce-tab.is-active {
+  background: var(--accent-color-dark) !important;
+  border-color: var(--accent-color-dark) !important;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-color-dark) 40%, transparent) !important;
+}
+html textarea.announce-field:focus,
+html input.announce-field:focus {
+  border-color: var(--accent-color) !important;
 }
 html button.announce-tab *,
 html button.announce-send * {
   color: inherit !important;
 }
 html button.announce-send {
-  background: #4f46e5 !important;
+  background: var(--accent-color) !important;
   background-image: none !important;
   color: #ffffff !important;
-  border: 1px solid #6366f1 !important;
+  border: 1px solid var(--accent-color) !important;
   text-shadow: none !important;
 }
+html.dark button.announce-send {
+  background: var(--accent-color-dark) !important;
+  border-color: var(--accent-color-dark) !important;
+}
 html button.announce-send:hover:not(:disabled) {
-  background: #6366f1 !important;
+  filter: brightness(1.12);
 }
 html button.announce-send:disabled {
   opacity: 0.55;

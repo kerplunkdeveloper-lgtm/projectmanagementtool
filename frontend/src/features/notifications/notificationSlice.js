@@ -1,5 +1,8 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axiosInstance from '../../services/axiosInstance';
+import { markChatAsReadAction } from '../chat/chatSlice';
+
+const CHAT_NOTIFICATION_TYPES = ['message_received', 'mention_received'];
 
 export const getNotifications = createAsyncThunk(
   'notifications/getNotifications',
@@ -100,7 +103,21 @@ const notificationSlice = createSlice({
       })
       .addCase(markAllChatAsRead.fulfilled, (state) => {
         state.notifications.forEach(n => {
-          if (n.type === 'message_received') {
+          if (CHAT_NOTIFICATION_TYPES.includes(n.type)) {
+            n.isRead = true;
+          }
+        });
+      })
+      // Keep this slice in sync when a single chat is marked read, so the
+      // sidebar badge (which also reads from here) doesn't get stuck.
+      .addCase(markChatAsReadAction.fulfilled, (state, action) => {
+        const { chatRoomId } = action.payload || {};
+        if (!chatRoomId) return;
+        state.notifications.forEach((n) => {
+          if (
+            CHAT_NOTIFICATION_TYPES.includes(n.type) &&
+            String(n.chatRoomId) === String(chatRoomId)
+          ) {
             n.isRead = true;
           }
         });

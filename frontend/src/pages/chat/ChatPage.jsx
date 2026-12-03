@@ -554,20 +554,43 @@ const ChatPage = () => {
     if (!ctxSocket) return; // wait until socket is ready (state-based)
     socketRef.current = ctxSocket;
 
+    // A message that lands in the chat the user is looking at is read on arrival.
+    // Debounced + delayed so the server has finished creating the Notification doc.
+    let readTimer = null;
+    const markActiveChatReadSoon = (chatId) => {
+      if (document.visibilityState !== "visible") return;
+      clearTimeout(readTimer);
+      readTimer = setTimeout(() => {
+        if (activeChatRef.current === chatId) {
+          dispatch(markChatAsReadAction(chatId));
+        }
+      }, 800);
+    };
+
     const onDirectMessage = (msg) => {
       if (msg?.sender?._id !== currentUserId && activeChatRef.current === msg?.sender?._id) {
         playDirectMessageSound();
+        markActiveChatReadSoon(msg.sender._id);
       }
     };
     const onGroupMessage = (msg) => {
       if (msg?.sender?._id !== currentUserId && activeChatRef.current === msg?.chatRoom) {
         playGroupMessageSound();
+        markActiveChatReadSoon(msg.chatRoom);
       }
     };
     const onMessageDeleted = ({ messageId }) => dispatch(removeMessage(messageId));
     const onChatCleared = ({ otherUserId }) => dispatch(clearChatLocal(otherUserId));
     const onMessageSeen = (data) => dispatch(updateMessageSeen(data));
     const onMessageReaction = (data) => dispatch(updateMessageReaction(data));
+
+    // Messages that arrived while the tab was hidden are read once the user comes back
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && activeChatRef.current) {
+        markActiveChatReadSoon(activeChatRef.current);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
     ctxSocket.on("direct_message",    onDirectMessage);
     ctxSocket.on("group_message",     onGroupMessage);
@@ -577,6 +600,8 @@ const ChatPage = () => {
     ctxSocket.on("message:reaction",  onMessageReaction);
 
     return () => {
+      clearTimeout(readTimer);
+      document.removeEventListener("visibilitychange", onVisible);
       // Remove only our listeners — don't disconnect shared socket
       ctxSocket.off("direct_message",    onDirectMessage);
       ctxSocket.off("group_message",     onGroupMessage);

@@ -1010,7 +1010,7 @@ const AdminEodReports = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-6">
           {/* Left: Department Tabs (Graphic Designer & Cinematographer) */}
           <div className="flex items-center">
-            <div className="flex items-center bg-slate-100/80 dark:bg-slate-900/80 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 shadow-xs">
+            <div className="flex items-center bg-slate-100/80 dark:bg-[#0b1220] p-1 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-xs">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -1026,8 +1026,8 @@ const AdminEodReports = () => {
                     }}
                     className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer select-none h-[38px] ${
                       isActive
-                        ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm font-extrabold"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50"
+                        ? "bg-white dark:bg-[#1e293b] text-blue-600 dark:text-blue-400 shadow-sm font-extrabold"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-white/5"
                     }`}
                   >
                     <Icon
@@ -1043,7 +1043,7 @@ const AdminEodReports = () => {
                       className={`text-[10px] px-2 py-0.5 rounded-full font-bold transition-colors ${
                         isActive
                           ? "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
-                          : "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                          : "bg-slate-200/70 text-slate-600 dark:bg-white/10 dark:text-slate-300"
                       }`}
                     >
                       {count}
@@ -1056,14 +1056,14 @@ const AdminEodReports = () => {
 
 
           {/* Right: Date Navigation Filter (Reference Image Style) */}
-          <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-slate-200/50 dark:border-slate-800/80 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-[#0b1220] p-1.5 rounded-2xl border border-slate-200/50 dark:border-white/10 w-full sm:w-auto">
             {/* Today Button */}
             <button
               type="button"
               onClick={handleSetToday}
               className={`px-3.5 py-2 text-xs font-black rounded-xl transition-all cursor-pointer h-[38px] ${
                 selectedDate === getLocalDateStr()
-                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                  ? "bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white shadow-xs"
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
             >
@@ -1076,7 +1076,7 @@ const AdminEodReports = () => {
               onClick={handleSetYesterday}
               className={`px-3.5 py-2 text-xs font-black rounded-xl transition-all cursor-pointer h-[38px] ${
                 selectedDate === getYesterdayDateStr()
-                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                  ? "bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white shadow-xs"
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
             >
@@ -1089,7 +1089,7 @@ const AdminEodReports = () => {
               onClick={handleSetAllDate}
               className={`px-3.5 py-2 text-xs font-black rounded-xl transition-all cursor-pointer h-[38px] ${
                 !selectedDate || selectedDate === "all"
-                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                  ? "bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white shadow-xs"
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
             >
@@ -1100,7 +1100,7 @@ const AdminEodReports = () => {
             <div className="relative">
               <button 
                 type="button"
-                className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-750 rounded-xl flex items-center gap-2 text-xs font-black text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 shadow-xs cursor-pointer h-[38px]"
+                className="px-4 py-2 bg-white dark:bg-[#1e293b] border border-slate-200/80 dark:border-white/10 rounded-xl flex items-center gap-2 text-xs font-black text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#273449] shadow-xs cursor-pointer h-[38px]"
               >
                 <FiCalendar className="text-emerald-500 dark:text-emerald-400" size={14} />
                 <span>
@@ -1125,18 +1125,18 @@ const AdminEodReports = () => {
             </div>
 
             {/* Prev / Next buttons group */}
-            <div className="flex items-center bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-750 rounded-xl overflow-hidden divide-x divide-slate-200 dark:divide-slate-750 shadow-xs h-[38px]">
+            <div className="flex items-center bg-white dark:bg-[#1e293b] border border-slate-200/80 dark:border-white/10 rounded-xl overflow-hidden divide-x divide-slate-200 dark:divide-white/10 shadow-xs h-[38px]">
               <button
                 type="button"
                 onClick={handlePrevDay}
-                className="px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-355 cursor-pointer transition-all active:scale-95"
+                className="px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-[#273449] text-slate-600 dark:text-slate-355 cursor-pointer transition-all active:scale-95"
               >
                 <FiChevronLeft size={14} />
               </button>
               <button
                 type="button"
                 onClick={handleNextDay}
-                className="px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-355 cursor-pointer transition-all active:scale-95"
+                className="px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-[#273449] text-slate-600 dark:text-slate-355 cursor-pointer transition-all active:scale-95"
               >
                 <FiChevronRight size={14} />
               </button>
@@ -1335,7 +1335,7 @@ const AdminEodReports = () => {
         {/* TABLE SECTION */}
         <div className="bg-white dark:bg-[#111827] shadow-sm overflow-hidden transition-colors rounded-xl border border-slate-200/80 dark:border-slate-800">
           <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-290px)] custom-scrollbar">
-            <table className="w-full text-left border-collapse border border-slate-200 dark:border-slate-850 [&_th]:border [&_th]:border-slate-200 [&_th]:dark:border-slate-850 [&_td]:border [&_td]:border-slate-200 [&_td]:dark:border-slate-850 text-[11px]">
+            <table className="w-full text-left border-collapse border border-slate-200 dark:border-white/10 [&_th]:border [&_th]:border-slate-200 [&_th]:dark:border-white/10 [&_td]:border [&_td]:border-slate-200 [&_td]:dark:border-white/10 text-[11px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-slate-50 dark:bg-[#0f172a] shadow-2xs">
                   <th className="px-2.5 py-2 text-center w-10 min-w-[40px]">
@@ -1394,7 +1394,7 @@ const AdminEodReports = () => {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+              <tbody className="divide-y divide-slate-100 dark:divide-white/10">
                 {loading ? (
                   Array.from({ length: 8 }).map((_, idx) => (
                     <tr key={`eod-skel-${idx}`}>
@@ -1476,11 +1476,11 @@ const AdminEodReports = () => {
                       key={report._id}
                       className={`transition-colors group no-hover-row ${
                         report.overallStatus?.trim() === "On Track"
-                          ? "bg-yellow-300 dark:bg-yellow-600"
+                          ? "bg-yellow-300 dark:bg-[rgba(234,179,8,0.10)]"
                           : report.overallStatus?.trim() === "Completed"
-                            ? "bg-emerald-200 dark:bg-emerald-600"
+                            ? "bg-emerald-200 dark:bg-[rgba(16,185,129,0.10)]"
                             : report.overallStatus?.trim() === "Delayed"
-                              ? "bg-rose-200 dark:bg-rose-200"
+                              ? "bg-rose-200 dark:bg-[rgba(244,63,94,0.10)]"
                               : ""
                       }`}
                     >
@@ -1554,7 +1554,7 @@ const AdminEodReports = () => {
                               return (
                                 <div
                                   key={idx}
-                                  className="group flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg bg-slate-50/70 hover:bg-slate-100/90 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 transition-all shadow-2xs"
+                                  className="group flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg bg-slate-50/70 hover:bg-slate-100/90 dark:bg-[#111c2e] dark:hover:bg-[#182742] border border-slate-200/60 dark:border-white/10 transition-all shadow-2xs"
                                 >
                                   {/* Left: Task Name + CF + Content Type */}
                                   <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -1597,7 +1597,7 @@ const AdminEodReports = () => {
                                     {clientObj ? (
                                       <ClientBadge client={clientObj} size="sm" />
                                     ) : t.client ? (
-                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/15">
                                         {t.client}
                                       </span>
                                     ) : (
@@ -1606,7 +1606,7 @@ const AdminEodReports = () => {
                                   </div>
 
                                   {/* Right: Social Media Executive */}
-                                  <div className="shrink-0 flex items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-slate-700/70">
+                                  <div className="shrink-0 flex items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-white/15">
                                     {reviewer ? (
                                       <div
                                         className="flex items-center gap-1.5"
@@ -1637,7 +1637,7 @@ const AdminEodReports = () => {
                             })}
                           </div>
                         ) : report.projectsWorkedOn || report.clientName ? (
-                          <div className="flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/60">
+                          <div className="flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg bg-slate-50/70 dark:bg-[#111c2e] border border-slate-200/60 dark:border-white/10">
                             <span
                               className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate flex-1"
                               title={report.projectsWorkedOn}

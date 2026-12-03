@@ -212,13 +212,18 @@ exports.sendMessage = async (req, res) => {
       if (io) {
         io.to("group_chat").emit("group_message", populatedMessage);
 
-        const allUsers = await User.find({ _id: { $ne: req.user.id }, accountStatus: { $ne: 'inactive' } });
-        
-        for (const otherUser of allUsers) {
-          const otherUserIdStr = otherUser._id.toString();
-          const isMentioned = isMentionAll || mentionedUserIds.has(otherUserIdStr);
+        // insertMany skips the Notification pre-save hook, so replicate its
+        // "no notifications for relieved/inactive users" rule in the query.
+        const allUsers = await User.find({
+          _id: { $ne: req.user.id },
+          accountStatus: { $ne: 'inactive' },
+          employmentStatus: { $ne: 'relieved' },
+        }).select('_id').lean();
 
-          const notification = await Notification.create({
+        // Bulk path: one insertMany + one sender lookup instead of 2 DB calls per user.
+        const notificationDocs = allUsers.map((otherUser) => {
+          const isMentioned = isMentionAll || mentionedUserIds.has(otherUser._id.toString());
+          return {
             recipient: otherUser._id,
             sender: req.user.id,
             type: isMentioned ? "mention_received" : "message_received",
@@ -237,13 +242,21 @@ exports.sendMessage = async (req, res) => {
               sticker: sticker || "",
             },
             messageId: message._id,
-          });
+          };
+        });
 
-          const populatedNotification = await Notification.findById(notification._id).populate({
-            path: "sender",
-            select: "name profile role department profileImage",
-            populate: { path: "profile", select: "profileImage" }
-          });
+        const createdNotifications = notificationDocs.length
+          ? await Notification.insertMany(notificationDocs)
+          : [];
+        const senderDoc = await User.findById(req.user.id)
+          .select("name profile role department profileImage")
+          .populate({ path: "profile", select: "profileImage" })
+          .lean();
+
+        for (const created of createdNotifications) {
+          const otherUserIdStr = created.recipient.toString();
+          const isMentioned = isMentionAll || mentionedUserIds.has(otherUserIdStr);
+          const populatedNotification = { ...created.toObject(), sender: senderDoc };
 
           io.to(otherUserIdStr).emit("notification", populatedNotification);
 
@@ -263,41 +276,57 @@ exports.sendMessage = async (req, res) => {
       // Custom Group Chat Room
       const room = await ChatRoom.findById(chatRoom);
       if (room && io) {
+        const senderIdStr = req.user.id.toString();
+
+        // Deliver the message to every member first (no DB work in between)
         for (const memberId of room.members) {
-          const memberIdStr = memberId.toString();
-          io.to(memberIdStr).emit("group_message", populatedMessage);
-          
-          if (memberIdStr !== req.user.id.toString()) {
+          io.to(memberId.toString()).emit("group_message", populatedMessage);
+        }
+
+        // Bulk path: one insertMany + one sender lookup instead of 2 DB calls per member.
+        // Same relieved/inactive rule as the Notification pre-save hook (skipped by insertMany).
+        const eligibleUsers = await User.find({
+          _id: { $in: room.members.filter((m) => m.toString() !== senderIdStr) },
+          accountStatus: { $ne: 'inactive' },
+          employmentStatus: { $ne: 'relieved' },
+        }).select('_id').lean();
+        const recipients = eligibleUsers.map((u) => u._id);
+        const notificationDocs = recipients.map((memberId) => {
+          const isMentioned = isMentionAll || mentionedUserIds.has(memberId.toString());
+          return {
+            recipient: memberId,
+            sender: req.user.id,
+            type: isMentioned ? "mention_received" : "message_received",
+            message: isMentionAll
+              ? `📢 ${req.user.name} mentioned @all in ${room.name}: "${notificationText}"`
+              : isMentioned
+              ? `${req.user.name} mentioned you in ${room.name}: "${notificationText}"`
+              : `New message in ${room.name} from ${req.user.name}: "${notificationText}"`,
+            chatRoomId: room._id.toString(),
+            chatRoomType: "group",
+            roomName: room.name,
+            messageData: {
+              text: notificationText,
+              messageType: messageType || "text",
+              filename: file?.filename || "",
+              sticker: sticker || "",
+            },
+            messageId: message._id,
+          };
+        });
+
+        if (notificationDocs.length) {
+          const createdNotifications = await Notification.insertMany(notificationDocs);
+          const senderDoc = await User.findById(req.user.id)
+            .select("name profile role department profileImage")
+            .populate({ path: "profile", select: "profileImage" })
+            .lean();
+
+          for (const created of createdNotifications) {
+            const memberIdStr = created.recipient.toString();
             const isMentioned = isMentionAll || mentionedUserIds.has(memberIdStr);
 
-            const notification = await Notification.create({
-              recipient: memberId,
-              sender: req.user.id,
-              type: isMentioned ? "mention_received" : "message_received",
-              message: isMentionAll
-                ? `📢 ${req.user.name} mentioned @all in ${room.name}: "${notificationText}"`
-                : isMentioned
-                ? `${req.user.name} mentioned you in ${room.name}: "${notificationText}"`
-                : `New message in ${room.name} from ${req.user.name}: "${notificationText}"`,
-              chatRoomId: room._id.toString(),
-              chatRoomType: "group",
-              roomName: room.name,
-              messageData: {
-                text: notificationText,
-                messageType: messageType || "text",
-                filename: file?.filename || "",
-                sticker: sticker || "",
-              },
-              messageId: message._id,
-            });
-
-            const populatedNotification = await Notification.findById(notification._id).populate({
-              path: "sender",
-              select: "name profile role department profileImage",
-              populate: { path: "profile", select: "profileImage" }
-            });
-
-            io.to(memberIdStr).emit("notification", populatedNotification);
+            io.to(memberIdStr).emit("notification", { ...created.toObject(), sender: senderDoc });
 
             if (isMentioned) {
               io.to(memberIdStr).emit("mention:notification", {
