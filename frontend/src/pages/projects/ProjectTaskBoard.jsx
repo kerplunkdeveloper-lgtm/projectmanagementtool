@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+} from "react";
 import { createPortal } from "react-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -1612,6 +1618,157 @@ const ContentCopyInput = ({
   );
 };
 
+// "Add Task | Add Task List" controls shown at the bottom of each section.
+// The open/closed mode and the typed text live here (not in ProjectTaskBoard),
+// so opening an input and typing only re-render this small component instead
+// of the whole task table.
+const InlineCreateControls = React.memo(
+  ({
+    sectionName,
+    isAdminOrManager,
+    onCreateTask,
+    onCreateSection,
+    registerOpenTask,
+  }) => {
+    const [mode, setMode] = useState(null); // null | "task" | "section"
+    const [text, setTextState] = useState("");
+    // Mirror of `text` readable synchronously from blur/escape handlers
+    const textRef = useRef("");
+    const inputRef = useRef(null);
+
+    const setText = (value) => {
+      textRef.current = value;
+      setTextState(value);
+    };
+
+    const openTaskInput = useCallback(() => {
+      textRef.current = "";
+      setTextState("");
+      setMode("task");
+    }, []);
+
+    // Let the board open this row's task input (e.g. Enter in a task title).
+    useEffect(
+      () => registerOpenTask(sectionName, openTaskInput),
+      [registerOpenTask, sectionName, openTaskInput],
+    );
+
+    useEffect(() => {
+      if (mode && inputRef.current) inputRef.current.focus();
+    }, [mode]);
+
+    const close = () => {
+      setText("");
+      setMode(null);
+    };
+
+    if (mode === "task") {
+      return (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const title = text.trim();
+            if (!title) return;
+            // Clear immediately and stay open for fast consecutive entry
+            setText("");
+            onCreateTask(title, sectionName);
+          }}
+          className="w-full"
+        >
+          <input
+            ref={inputRef}
+            type="text"
+            placeholder="Type task name and press Enter..."
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={() => {
+              const title = textRef.current.trim();
+              setTimeout(() => {
+                if (title) onCreateTask(title, sectionName);
+                close();
+              }, 150);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                // Discard the text so the blur handler does not create a task
+                setText("");
+                setMode(null);
+              }
+            }}
+            className="w-full bg-transparent text-[11px] font-semibold text-slate-800 dark:text-white outline-none border-b-2 border-blue-500 dark:border-[#3b82f6] pb-1 placeholder-slate-450 dark:placeholder-slate-550 transition-all focus:border-blue-600 dark:focus:border-blue-400"
+          />
+        </form>
+      );
+    }
+
+    if (mode === "section") {
+      return (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const name = text.trim();
+            close();
+            if (name) onCreateSection(name);
+          }}
+          className="w-full"
+        >
+          <input
+            ref={inputRef}
+            type="text"
+            placeholder="Add Task List (Type section name & Enter)..."
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={() => {
+              const name = textRef.current.trim();
+              setTimeout(() => {
+                if (name) onCreateSection(name);
+                close();
+              }, 150);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setText("");
+                setMode(null);
+              }
+            }}
+            className="w-full bg-transparent text-[10px] font-semibold text-slate-800 dark:text-white outline-none border-b-2 border-indigo-500 dark:border-indigo-400 pb-0.5 placeholder-slate-450 dark:placeholder-slate-555 transition-all focus:border-indigo-650"
+          />
+        </form>
+      );
+    }
+
+    if (!isAdminOrManager) return null;
+
+    return (
+      <div className="flex items-center gap-2 text-[12px] font-bold text-slate-450 dark:text-slate-400 select-none">
+        <button
+          type="button"
+          onClick={() => {
+            setText("");
+            setMode("task");
+          }}
+          className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-blue-50 dark:hover:bg-blue-955/30 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-[#3b82f6] transition-all cursor-pointer font-bold"
+        >
+          <FiPlus size={12} className="stroke-[3]" />
+          <span>Add Task</span>
+        </button>
+        <span className="mx-1.5 text-slate-350 dark:text-slate-705">|</span>
+        <button
+          type="button"
+          onClick={() => {
+            setText("");
+            setMode("section");
+          }}
+          className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-indigo-50 dark:hover:bg-indigo-955/30 text-slate-500 hover:text-indigo-650 dark:text-slate-400 dark:hover:text-indigo-400 transition-all cursor-pointer font-bold"
+        >
+          <FiPlus size={12} className="stroke-[3]" />
+          <span>Add Task List</span>
+        </button>
+      </div>
+    );
+  },
+);
+
 const RejectionModal = ({
   isOpen,
   onClose,
@@ -1768,6 +1925,2697 @@ const RejectionModal = ({
     document.body,
   );
 };
+
+// Colors cycled through for section borders (module-level so each section's
+// color object keeps the same identity between renders).
+const SECTION_COLORS = [
+  { hex: "#6366f1", borderClass: "border-indigo-500 dark:border-indigo-400" }, // Indigo
+  { hex: "#0ea5e9", borderClass: "border-sky-500 dark:border-sky-400" }, // Sky
+  { hex: "#10b981", borderClass: "border-emerald-500 dark:border-emerald-400" }, // Emerald
+  { hex: "#f59e0b", borderClass: "border-amber-500 dark:border-amber-400" }, // Amber
+  { hex: "#f43f5e", borderClass: "border-rose-500 dark:border-rose-400" }, // Rose
+  { hex: "#a855f7", borderClass: "border-purple-500 dark:border-purple-400" }, // Purple
+];
+
+// Board handlers a <TaskRow> may call. ProjectTaskBoard passes them in one
+// stable `actions` object whose functions always forward to its latest handlers.
+const TASK_ROW_ACTION_NAMES = [
+  "getAvatarColor",
+  "getInitials",
+  "handleAddSubtaskViaButton",
+  "handleDeleteSubtask",
+  "handleParentTaskDelete",
+  "handleSubtaskEnterKey",
+  "handleSubtaskFieldChange",
+  "handleTaskFieldChange",
+  "requestInlineAddTask",
+  "setAutoFocusSubtaskIdx",
+  "setFocusedTaskId",
+  "setSelectedTaskId",
+  "setSelectedTasks",
+  "toggleTaskExpanded",
+];
+
+// One task row (plus its subtask rows when expanded) of the task table.
+// Memoized: adding or editing one task re-renders only the affected rows, not
+// every row on the board. Per-row state comes in as plain props.
+const TaskRow = React.memo(function TaskRow({
+  task,
+  taskIndex,
+  displayId,
+  isExpanded,
+  isSelected,
+  isHighlighted,
+  isChecked,
+  isFocusTarget,
+  autoFocusSubtaskIdx,
+  isSelectionMode,
+  sColor,
+  showSelectionColumn,
+  hiddenColumns,
+  isAdminOrManager,
+  currentUser,
+  users,
+  clients,
+  activeProject,
+  effectiveAssigneeDepartment,
+  actions,
+}) {
+  const {
+    getAvatarColor,
+    getInitials,
+    handleAddSubtaskViaButton,
+    handleDeleteSubtask,
+    handleParentTaskDelete,
+    handleSubtaskEnterKey,
+    handleSubtaskFieldChange,
+    handleTaskFieldChange,
+    requestInlineAddTask,
+    setAutoFocusSubtaskIdx,
+    setFocusedTaskId,
+    setSelectedTaskId,
+    setSelectedTasks,
+    toggleTaskExpanded,
+  } = actions;
+
+  const isCompleted =
+    task.status === "Completed";
+  const canToggle =
+    isAdminOrManager ||
+    task.assignedTo?._id ===
+      currentUser?._id ||
+    task.assignedTo ===
+      currentUser?._id;
+
+  const isRejected =
+    task.status === "Rejected";
+  const isInReview =
+    task.status === "In Review";
+  const isInProgress =
+    task.status === "In Progress";
+  const rowBg = isSelected
+    ? "bg-blue-50 dark:bg-[#1e293b]"
+    : isRejected
+      ? "!bg-[#fde8e8] text-rose-950 dark:!bg-[#2c1214] dark:text-rose-200 opacity-80 pointer-events-none !border-rose-300 dark:!border-rose-800/60"
+      : taskIndex % 2 === 0
+        ? "bg-white dark:bg-[#111115] text-slate-800 dark:text-slate-100"
+        : "bg-slate-50 dark:bg-[#111115] text-slate-800 dark:text-slate-100";
+
+  return (
+    <React.Fragment>
+      {/* Parent Task Row */}
+      <tr
+        id={`task-row-${task._id}`}
+        onClick={() =>
+          setSelectedTaskId(
+            task._id,
+          )
+        }
+        className={`group cursor-pointer transition-colors ${
+          isHighlighted
+            ? "bg-indigo-100/80 dark:bg-indigo-900/40"
+            : rowBg
+        } ${
+          task.priority ===
+            "Top High" &&
+          task.status !==
+            "Completed"
+            ? "row-priority-top-high"
+            : ""
+        }`}
+      >
+        {showSelectionColumn && (
+          <td
+            onClick={(e) =>
+              e.stopPropagation()
+            }
+            className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center w-10 md:sticky md:left-0 z-30 ${rowBg}`}
+            style={{
+              width: "40px",
+              minWidth: "40px",
+              maxWidth: "40px",
+              borderLeft: `2.5px solid ${sColor.hex}`,
+            }}
+          >
+            {isSelectionMode && (
+              <input
+                type="checkbox"
+                className="rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                checked={
+                  isChecked
+                }
+                onChange={(e) => {
+                  const checked =
+                    e.target
+                      .checked;
+                  setSelectedTasks(
+                    (prev) => ({
+                      ...prev,
+                      [task._id]:
+                        checked,
+                    }),
+                  );
+                }}
+              />
+            )}
+          </td>
+        )}
+        {/* Dropdown Chevron Column */}
+        <td
+          className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center w-10 md:sticky z-30 ${rowBg}`}
+          style={{
+            left: showSelectionColumn
+              ? "40px"
+              : "0px",
+            width: "40px",
+            minWidth: "40px",
+            maxWidth: "40px",
+            borderLeft:
+              !showSelectionColumn
+                ? `2.5px solid ${sColor.hex}`
+                : undefined,
+          }}
+        >
+          <div className="flex items-center justify-center">
+            {task.subtasks?.length >
+              0 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleTaskExpanded(
+                    task._id,
+                  );
+                }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded shrink-0 cursor-pointer"
+                title={
+                  isExpanded
+                    ? "Collapse Subtasks"
+                    : "Expand Subtasks"
+                }
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className={`w-3.5 h-3.5 text-slate-550 transition-transform duration-200 ${isExpanded ? "rotate-90" : ""}`}
+                  fill="currentColor"
+                >
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              </button>
+            )}
+          </div>
+        </td>
+        {/* ID Column */}
+        <td
+          className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap md:sticky z-30 ${rowBg}`}
+          style={{
+            left: showSelectionColumn
+              ? "80px"
+              : "40px",
+            minWidth: "60px",
+            maxWidth: "60px",
+            width: "60px",
+          }}
+        >
+          {displayId}
+        </td>
+        {/* Name Field with Circle Checkbox */}
+        <td
+          onClick={(e) =>
+            e.stopPropagation()
+          }
+          className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-semibold md:sticky z-30 min-w-[250px] md:min-w-[400px] ${rowBg}`}
+          style={{
+            left: showSelectionColumn
+              ? "140px"
+              : "100px",
+          }}
+        >
+          <div className="flex items-center gap-2.5 w-full">
+            {/* Circular Complete Checkbox */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (canToggle) {
+                  handleTaskFieldChange(
+                    task._id,
+                    {
+                      status:
+                        isCompleted
+                          ? "Not Started"
+                          : "Completed",
+                    },
+                  );
+                }
+              }}
+              disabled={!canToggle}
+              className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-all shrink-0 ${
+                !canToggle
+                  ? "cursor-not-allowed opacity-50"
+                  : "cursor-pointer"
+              } ${
+                isCompleted
+                  ? "bg-emerald-500 border-emerald-500 text-white"
+                  : "border-slate-300 dark:border-slate-600 hover:border-blue-500 dark:hover:border-[#3b82f6] text-transparent hover:text-slate-400 dark:hover:text-slate-400 dark:hover:text-[#3b82f6]"
+              }`}
+            >
+              <FiCheck size={9} />
+            </button>
+
+            {/* Task Title contentEditable Span */}
+            <div className="flex-grow min-w-0 flex items-center gap-1.5">
+              {isHighlighted && (
+                <FiLoader
+                  size={12}
+                  className="animate-spin text-indigo-500 dark:text-indigo-400 shrink-0"
+                />
+              )}
+              <span
+                ref={(el) => {
+                  if (
+                    el &&
+                    isFocusTarget
+                  ) {
+                    el.focus();
+                    setFocusedTaskId(
+                      null,
+                    );
+                  }
+                }}
+                contentEditable={
+                  canToggle
+                }
+                suppressContentEditableWarning={
+                  true
+                }
+                placeholder="Write a task here..."
+                onBlur={(e) => {
+                  const val =
+                    e.target.innerText.trim();
+                  if (
+                    val !==
+                    task.title
+                  ) {
+                    handleTaskFieldChange(
+                      task._id,
+                      {
+                        title: val,
+                      },
+                    );
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    e.key ===
+                    "Enter"
+                  ) {
+                    e.preventDefault();
+                    e.target.blur();
+                    requestInlineAddTask(
+                      task.section ||
+                        "General",
+                    );
+                  }
+                }}
+                className={`font-semibold text-slate-800 dark:text-white text-[11px] cursor-text outline-none block min-h-[16px] w-full ${
+                  isCompleted
+                    ? "line-through text-slate-450 dark:text-slate-555 font-bold"
+                    : ""
+                }`}
+              >
+                {task.title}
+              </span>
+            </div>
+
+            {/* Subtask Count Badge (static, click opens drawer) */}
+            {task.subtasks?.length >
+              0 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedTaskId(
+                    task._id,
+                  );
+                }}
+                title={`${task.subtasks.length} subtask${task.subtasks.length !== 1 ? "s" : ""} — open details`}
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-slate-550 dark:text-slate-400 border border-slate-200 dark:border-white/5 text-[8.5px] font-bold shrink-0 bg-blue-50 bg-[#3b82f6]/10 hover:text-blue-600 dark:hover:text-[#3b82f6] hover:border-blue-200 dark:hover:border-[#3b82f6]/20 transition-all cursor-pointer"
+              >
+                <FiCornerDownRight
+                  size={8}
+                />
+                {
+                  task.subtasks
+                    .length
+                }
+              </button>
+            )}
+
+            {/* Detail Drawer Open Arrow */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedTaskId(
+                  task._id,
+                );
+              }}
+              className="ml-auto shrink-0 text-slate-300 dark:text-slate-600 hover:text-blue-500 dark:hover:text-[#3b82f6] p-0.5 rounded hover:bg-slate-100/50 dark:hover:bg-white/5 transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
+              title="Open Task Details"
+            >
+              <FiChevronRight
+                size={14}
+              />
+            </button>
+          </div>
+        </td>
+
+        {/* Content Copy */}
+        <td
+          className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 ${hiddenColumns.contentCopy ? "hidden" : ""} min-w-[240px] w-[260px]`}
+        >
+          <div
+            onClick={(e) =>
+              e.stopPropagation()
+            }
+            className="w-full"
+          >
+            <ContentCopyInput
+              value={
+                task.contentCopy
+              }
+              onChange={(newVal) =>
+                handleTaskFieldChange(
+                  task._id,
+                  {
+                    contentCopy:
+                      newVal,
+                  },
+                )
+              }
+              className="w-full"
+            />
+          </div>
+        </td>
+        {/* Client Column */}
+        {!hiddenColumns.client && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-medium">
+            <div
+              onClick={(e) =>
+                e.stopPropagation()
+              }
+            >
+              {(() => {
+                const clientId =
+                  task.project
+                    ?.client?._id ||
+                  task.project
+                    ?.client ||
+                  task.client
+                    ?._id ||
+                  task.client ||
+                  activeProject
+                    ?.client?._id ||
+                  activeProject?.client;
+                const clientObj =
+                  clients?.find(
+                    (c) =>
+                      c._id ===
+                      clientId,
+                  );
+                if (!clientObj)
+                  return (
+                    <span className="text-slate-400 text-[10px] italic">
+                      No Client
+                    </span>
+                  );
+                return (
+                  <ClientBadge
+                    client={
+                      clientObj
+                    }
+                    size="sm"
+                  />
+                );
+              })()}
+            </div>
+          </td>
+        )}
+
+        {/* Created By Column */}
+        {!hiddenColumns.createdBy && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+            {task.createdBy ? (
+              <div className="flex items-center gap-2">
+                <div className="relative w-4 h-4 rounded-full overflow-hidden shrink-0 border border-slate-250 dark:border-white/10">
+                  <div
+                    className={`w-full h-full flex items-center justify-center text-white text-[7.5px] font-bold bg-gradient-to-br shrink-0 ${getAvatarColor(
+                      task.createdBy
+                        ?.name ||
+                        "U",
+                    )}`}
+                  >
+                    {getInitials(
+                      task.createdBy
+                        ?.name ||
+                        "U",
+                    )}
+                  </div>
+                  {(task.createdBy
+                    ?.profile
+                    ?.profileImage
+                    ?.url ||
+                    task.createdBy
+                      ?.profileImage
+                      ?.url ||
+                    task.createdBy
+                      ?.profile
+                      ?.avatar ||
+                    task.createdBy
+                      ?.avatar) && (
+                    <img
+                      src={
+                        task
+                          .createdBy
+                          ?.profile
+                          ?.profileImage
+                          ?.url ||
+                        task
+                          .createdBy
+                          ?.profileImage
+                          ?.url ||
+                        task
+                          .createdBy
+                          ?.profile
+                          ?.avatar ||
+                        task
+                          .createdBy
+                          ?.avatar
+                      }
+                      alt={
+                        task
+                          .createdBy
+                          ?.name ||
+                        "User"
+                      }
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onError={(
+                        e,
+                      ) => {
+                        e.currentTarget.style.display =
+                          "none";
+                      }}
+                    />
+                  )}
+                </div>
+                <span
+                  className="text-[9.5px] font-semibold text-slate-605 dark:text-slate-400 truncate max-w-[85px]"
+                  title={
+                    task.createdBy
+                      .name
+                  }
+                >
+                  {
+                    task.createdBy
+                      .name
+                  }
+                </span>
+              </div>
+            ) : (
+              <span className="text-slate-400 dark:text-slate-550 text-[9px] font-normal">
+                N/A
+              </span>
+            )}
+          </td>
+        )}
+
+        {/* Start Date */}
+        {!hiddenColumns.startDate && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+            <div
+              className={`relative h-6 flex items-center justify-start transition-all ${
+                task.startDate
+                  ? "cursor-not-allowed"
+                  : "cursor-pointer"
+              }`}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (
+                  !task.startDate
+                ) {
+                  const input =
+                    e.currentTarget.querySelector(
+                      'input[type="date"]',
+                    );
+                  if (
+                    input &&
+                    typeof input.showPicker ===
+                      "function"
+                  ) {
+                    input.showPicker();
+                  }
+                }
+              }}
+            >
+              {task.startDate ? (
+                <div
+                  className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded-md border border-blue-300 dark:border-blue-800/85 text-blue-855 dark:text-blue-300 text-[9.5px] font-bold bg-blue-100 dark:bg-blue-900 transition-all shadow-2xs opacity-90 cursor-not-allowed select-none"
+                  title="🔒 Start Date — Locked"
+                >
+                  <FiLock
+                    size={9.5}
+                    className="text-amber-600 dark:text-amber-400 shrink-0"
+                  />
+                  <span className="whitespace-nowrap">
+                    {new Date(
+                      task.startDate,
+                    ).toLocaleDateString(
+                      undefined,
+                      {
+                        month:
+                          "short",
+                        day: "numeric",
+                      },
+                    )}
+                  </span>
+                  <span className="ml-0.5 text-[8px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest shrink-0">
+                    🔒
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-dashed border-blue-600 dark:border-blue-800/80 text-white dark:text-blue-400/90 bg-blue-400 dark:bg-blue-400 transition-all text-[8px] font-bold">
+                  <FiCalendar
+                    size={9.5}
+                  />
+                  <span>
+                    + Start Date
+                  </span>
+                </div>
+              )}
+              {isAdminOrManager &&
+                !task.startDate && (
+                  <input
+                    type="date"
+                    value=""
+                    onChange={(e) =>
+                      handleTaskFieldChange(
+                        task._id,
+                        {
+                          startDate:
+                            e.target
+                              .value ||
+                            null,
+                        },
+                      )
+                    }
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                )}
+            </div>
+          </td>
+        )}
+
+        {/* End Date */}
+        {!hiddenColumns.endDate && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+            <div
+              className={`relative h-6 flex items-center justify-start transition-all ${
+                task.dueDate
+                  ? "cursor-not-allowed"
+                  : "cursor-pointer"
+              }`}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!task.dueDate) {
+                  const input =
+                    e.currentTarget.querySelector(
+                      'input[type="date"]',
+                    );
+                  if (
+                    input &&
+                    typeof input.showPicker ===
+                      "function"
+                  ) {
+                    input.showPicker();
+                  }
+                }
+              }}
+            >
+              {task.dueDate ? (
+                <div
+                  className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded-md border border-rose-300 dark:border-rose-700/80 text-rose-855 dark:text-rose-100 text-[9.5px] font-bold bg-rose-100 dark:bg-rose-800 transition-all shadow-2xs opacity-90 cursor-not-allowed select-none"
+                  title="🔒 End Date — Locked"
+                >
+                  <FiLock
+                    size={9.5}
+                    className="text-amber-600 dark:text-amber-400 shrink-0"
+                  />
+                  <span className="whitespace-nowrap">
+                    {new Date(
+                      task.dueDate,
+                    ).toLocaleDateString(
+                      undefined,
+                      {
+                        month:
+                          "short",
+                        day: "numeric",
+                      },
+                    )}
+                  </span>
+                  <span className="ml-0.5 text-[8px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest shrink-0">
+                    🔒
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-dashed border-rose-300 dark:border-rose-800/80 text-rose-605 dark:text-rose-400/90 hover:border-rose-400 hover:text-rose-750 dark:hover:text-rose-300 dark:hover:border-rose-600/85 bg-rose-50/50 dark:bg-rose-955/20 hover:bg-rose-100 dark:hover:bg-rose-955/50 transition-all text-[8px] font-bold">
+                  <FiCalendar
+                    size={9.5}
+                  />
+                  <span>
+                    + End Date
+                  </span>
+                </div>
+              )}
+              {isAdminOrManager &&
+                !task.dueDate && (
+                  <input
+                    type="date"
+                    value=""
+                    min={
+                      task.startDate
+                        ? new Date(
+                            task.startDate,
+                          )
+                            .toISOString()
+                            .split(
+                              "T",
+                            )[0]
+                        : ""
+                    }
+                    onChange={(e) =>
+                      handleTaskFieldChange(
+                        task._id,
+                        {
+                          dueDate:
+                            e.target
+                              .value ||
+                            null,
+                        },
+                      )
+                    }
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                )}
+            </div>
+          </td>
+         )}
+
+        {/* Content Type Column */}
+        {!hiddenColumns.contentType && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 min-w-[160px] w-[180px]">
+            <div
+              onClick={(e) =>
+                e.stopPropagation()
+              }
+            >
+              {isAdminOrManager ? (
+                <select
+                  value={
+                    typeof task.contentType === "string"
+                      ? task.contentType
+                      : ""
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (
+                      val ===
+                      "__ADD_CUSTOM__"
+                    ) {
+                      const customVal =
+                        prompt(
+                          "Enter custom content type:",
+                        );
+                      if (
+                        customVal &&
+                        customVal.trim() !==
+                          ""
+                      ) {
+                        const updates =
+                          {
+                            contentType:
+                              customVal.trim(),
+                          };
+                        handleTaskFieldChange(
+                          task._id,
+                          updates,
+                        );
+                      }
+                    } else {
+                      const updates =
+                        {
+                          contentType:
+                            val,
+                        };
+                      handleTaskFieldChange(
+                        task._id,
+                        updates,
+                        );
+                    }
+                  }}
+                  className={`badge-select ${
+                    task.contentType ===
+                    "VIDEO"
+                      ? "badge-type-video"
+                      : task.contentType ===
+                          "IMAGE"
+                        ? "badge-type-image"
+                        : task.contentType ===
+                            "CAROUSEL"
+                          ? "badge-type-carousel"
+                          : task.contentType ===
+                              "REEL"
+                            ? "badge-type-reel"
+                            : task.contentType ===
+                                "POST"
+                              ? "badge-type-post"
+                              : task.contentType ===
+                                  "STORY"
+                                ? "badge-type-story"
+                                : task.contentType ===
+                                    "Website"
+                                  ? "badge-type-video"
+                                  : task.contentType ===
+                                      "SEO"
+                                    ? "badge-type-image"
+                                    : task.contentType ===
+                                        "Video shoot"
+                                      ? "badge-type-carousel"
+                                      : "badge-type-none"
+                  }`}
+                >
+                  <option value="">
+                    NONE
+                  </option>
+                  <option value="VIDEO">
+                    VIDEO
+                  </option>
+                  <option value="IMAGE">
+                    IMAGE
+                  </option>
+                  <option value="CAROUSEL">
+                    CAROUSEL
+                  </option>
+                  <option value="REEL">
+                    REEL
+                  </option>
+                  <option value="POST">
+                    POST
+                  </option>
+                  <option value="STORY">
+                    STORY
+                  </option>
+                  <option value="Website">
+                    Website
+                  </option>
+                  <option value="SEO">
+                    SEO
+                  </option>
+                  <option value="Video shoot">
+                    Video shoot
+                  </option>
+                  {task.contentType &&
+                    typeof task.contentType === "string" &&
+                    ![
+                      "VIDEO",
+                      "IMAGE",
+                      "CAROUSEL",
+                      "REEL",
+                      "POST",
+                      "STORY",
+                      "Website",
+                      "SEO",
+                      "Video shoot",
+                    ].includes(
+                      task.contentType,
+                    ) && (
+                      <option
+                        value={
+                          task.contentType
+                        }
+                      >
+                        {
+                          task.contentType
+                        }
+                      </option>
+                    )}
+                  {currentUser?.role ===
+                    "admin" && (
+                    <option value="__ADD_CUSTOM__">
+                      ➕ Custom...
+                    </option>
+                  )}
+                </select>
+              ) : (
+                <span
+                  className={`badge-span ${
+                    task.contentType ===
+                    "VIDEO"
+                      ? "badge-type-video"
+                      : task.contentType ===
+                          "IMAGE"
+                        ? "badge-type-image"
+                        : task.contentType ===
+                            "CAROUSEL"
+                          ? "badge-type-carousel"
+                          : task.contentType ===
+                              "REEL"
+                            ? "badge-type-reel"
+                            : task.contentType ===
+                                "POST"
+                              ? "badge-type-post"
+                              : task.contentType ===
+                                  "STORY"
+                                ? "badge-type-story"
+                                : task.contentType ===
+                                    "Website"
+                                  ? "badge-type-video"
+                                  : task.contentType ===
+                                      "SEO"
+                                    ? "badge-type-image"
+                                    : task.contentType ===
+                                        "Video shoot"
+                                      ? "badge-type-carousel"
+                                      : "badge-type-none"
+                  }`}
+                >
+                  {typeof task.contentType === "string"
+                    ? task.contentType || "NONE"
+                    : "NONE"}
+                </span>
+              )}
+            </div>
+          </td>
+        )}
+
+        {/* Assignee Selection */}
+        {!hiddenColumns.assignee && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+            <div
+              className="flex items-center gap-1.5"
+              onClick={(e) =>
+                e.stopPropagation()
+              }
+            >
+              <AssigneeDropdown
+                selectedUser={
+                  task.assignedTo
+                }
+                users={users}
+                filterDepartment={
+                  effectiveAssigneeDepartment
+                }
+                onChange={(
+                  userId,
+                ) => {
+                  if (
+                    !task.title ||
+                    task.title.trim() ===
+                      ""
+                  ) {
+                    toast.error(
+                      "Please fill the task name first",
+                    );
+                    return;
+                  }
+                  handleTaskFieldChange(
+                    task._id,
+                    {
+                      assignedTo:
+                        userId,
+                    },
+                  );
+                }}
+                isAdminOrManager={
+                  isAdminOrManager
+                }
+                currentUser={
+                  currentUser
+                }
+                getAvatarColor={
+                  getAvatarColor
+                }
+                size="md"
+              />
+            </div>
+          </td>
+        )}
+
+        {/* Department Column */}
+        {!hiddenColumns.department && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-medium">
+            <div
+              onClick={(e) =>
+                e.stopPropagation()
+              }
+              className="flex items-center gap-1.5"
+            >
+              {(() => {
+                const assignedId =
+                  typeof task.assignedTo ===
+                    "object" &&
+                  task.assignedTo
+                    ? task.assignedTo._id ||
+                      task.assignedTo.id
+                    : task.assignedTo;
+                const assignedObj =
+                  (users || []).find(
+                    (u) =>
+                      u &&
+                      (u._id === assignedId ||
+                        u.id === assignedId),
+                  ) ||
+                  (typeof task.assignedTo ===
+                  "object"
+                    ? task.assignedTo
+                    : null);
+                const dept =
+                  assignedObj?.department ||
+                  assignedObj
+                    ?.profile
+                    ?.department ||
+                    effectiveAssigneeDepartment ||
+                    "";
+                if (!dept) {
+                  return (
+                    <span className="text-slate-400 dark:text-slate-500 text-[10px] italic">
+                      —
+                    </span>
+                  );
+                }
+                const isCinemaBadge =
+                  dept.toLowerCase().includes("cinema") ||
+                  dept.toLowerCase().includes("video");
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap ${
+                      isCinemaBadge
+                        ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200/50 dark:border-amber-500/20"
+                        : "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-500/20"
+                    }`}
+                  >
+                     {dept}
+                  </span>
+                );
+              })()}
+            </div>
+          </td>
+        )}
+
+        {/* Priority */}
+        {!hiddenColumns.priority && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+            <div
+              onClick={(e) =>
+                e.stopPropagation()
+              }
+            >
+              {isSameDate(
+                task.startDate,
+                task.dueDate,
+              ) ? (
+                <span className="badge-span badge-priority-top-high">
+                  🔴 Top High
+                </span>
+              ) : isAdminOrManager ? (
+                <select
+                  value={
+                    task.priority ||
+                    "Medium"
+                  }
+                  onChange={(e) =>
+                    handleTaskFieldChange(
+                      task._id,
+                      {
+                        priority:
+                          e.target
+                            .value,
+                      },
+                    )
+                  }
+                  className={`badge-select ${
+                    task.priority ===
+                    "Top High"
+                      ? "badge-priority-top-high"
+                      : task.priority ===
+                          "High"
+                        ? "badge-priority-high"
+                        : task.priority ===
+                            "Medium"
+                          ? "badge-priority-medium"
+                          : "badge-priority-low"
+                  }`}
+                >
+                  <option value="Low">
+                    Low
+                  </option>
+                  <option value="Medium">
+                    Medium
+                  </option>
+                  <option value="High">
+                    High
+                  </option>
+                  <option value="Top High">
+                    Top High
+                  </option>
+                </select>
+              ) : (
+                <span
+                  className={`badge-span ${
+                    task.priority ===
+                    "Top High"
+                      ? "badge-priority-top-high"
+                      : task.priority ===
+                          "High"
+                        ? "badge-priority-high"
+                        : task.priority ===
+                            "Medium"
+                          ? "badge-priority-medium"
+                          : "badge-priority-low"
+                  }`}
+                >
+                  {task.priority ||
+                    "Medium"}
+                </span>
+              )}
+            </div>
+          </td>
+        )}
+
+        {/* Status Column */}
+        {!hiddenColumns.status && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+            <div
+              onClick={(e) =>
+                e.stopPropagation()
+              }
+            >
+              {isAdminOrManager &&
+              task.status !==
+                "Completed" &&
+              task.status !==
+                "Rejected" ? (
+                <select
+                  value={
+                    task.status ||
+                    "Not Started"
+                  }
+                  onChange={(e) =>
+                    handleTaskFieldChange(
+                      task._id,
+                      {
+                        status:
+                          e.target
+                            .value,
+                      },
+                    )
+                  }
+                  className={`badge-select ${
+                    task.status ===
+                    "Completed"
+                      ? "badge-status-completed"
+                      : task.status ===
+                          "In Progress"
+                        ? "badge-status-in-progress"
+                        : task.status ===
+                              "IN-REVIEW" ||
+                            task.status ===
+                              "In Review" ||
+                            task.status ===
+                              "IN-Review"
+                          ? "badge-status-in-review"
+                          : task.status ===
+                              "Correction"
+                            ? "badge-status-correction"
+                            : task.status ===
+                                "On Hold"
+                              ? "badge-status-on-hold"
+                              : task.status ===
+                                  "Rejected"
+                                ? "badge-status-rejected"
+                                : "badge-status-not-started"
+                  }`}
+                >
+                  <option value="Not Started">
+                    Not Started
+                  </option>
+                  {[
+                    "In Progress",
+                    "On Hold",
+                    "In Review",
+                  ].includes(
+                    task.status,
+                  ) && (
+                    <option
+                      value={
+                        task.status
+                      }
+                    >
+                      {
+                        task.status
+                      }
+                    </option>
+                  )}
+                  <option value="Correction">
+                    Correction
+                  </option>
+                  <option value="Completed">
+                    Completed
+                  </option>
+                  <option value="Rejected">
+                    Rejected
+                  </option>
+                </select>
+              ) : (
+                <span
+                  className={`badge-span ${
+                    task.status ===
+                    "Completed"
+                      ? "badge-status-completed"
+                      : task.status ===
+                          "In Progress"
+                        ? "badge-status-in-progress"
+                        : task.status ===
+                            "In Review"
+                          ? "badge-status-in-review"
+                          : task.status ===
+                              "On Hold"
+                            ? "badge-status-on-hold"
+                            : task.status ===
+                                "Rejected"
+                              ? "badge-status-rejected"
+                              : "badge-status-not-started"
+                  }`}
+                >
+                  {getStatusWithEmoji(
+                    task.status,
+                  )}
+                </span>
+              )}
+            </div>
+          </td>
+        )}
+        {/* Productivity Column */}
+        {!hiddenColumns.productivity && (
+          <td
+            className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center whitespace-nowrap"
+            onClick={(e) =>
+              e.stopPropagation()
+            }
+          >
+            <ProductivityCell
+              task={task}
+            />
+          </td>
+        )}
+        {/* Hold Reason Column (Tasks) */}
+        {!hiddenColumns.holdReason && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+            {task.status ===
+              "On Hold" &&
+              (() => {
+                const hEntry = [
+                  ...(task.statusHistory ||
+                    []),
+                ]
+                  .reverse()
+                  .find(
+                    (x) =>
+                      x.status ===
+                      "On Hold",
+                  );
+                if (
+                  hEntry &&
+                  hEntry.reason
+                ) {
+                  return (
+                    <span
+                      className="text-[10px] font-bold text-fuchsia-600 dark:text-fuchsia-400"
+                      title={
+                        hEntry.reason
+                      }
+                    >
+                      {
+                        hEntry.reason
+                      }
+                    </span>
+                  );
+                }
+                return null;
+              })()}
+          </td>
+        )}
+
+        {/* Revision Column */}
+        {!hiddenColumns.revision && (
+          <td
+            className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5"
+            onClick={(e) =>
+              e.stopPropagation()
+            }
+          >
+            <div className="flex justify-center items-center gap-1.5">
+              <span className="font-extrabold text-xs text-slate-800 dark:text-yellow-50 text-center">
+                {task.revisions ||
+                  0}
+              </span>
+              {(task.revisions ||
+                0) > 3 && (
+                <span
+                  className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.7)] animate-pulse"
+                  title="More than 3 revisions"
+                />
+              )}
+            </div>
+          </td>
+        )}
+
+        {/* Approval Info */}
+        {!hiddenColumns.approvalInfo && (
+          <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-xs text-slate-800 dark:text-slate-200 text-center whitespace-nowrap">
+            <ApprovalTimeDisplay
+              reviewStartedAt={
+                task.reviewStartedAt
+              }
+              completedAt={
+                task.completedAt
+              }
+              approvalWaitingMs={
+                task.approvalWaitingMs
+              }
+              status={task.status}
+              lastReviewStartedAt={
+                task.lastReviewStartedAt
+              }
+              reviewCycles={
+                task.reviewCycles
+              }
+            />
+          </td>
+        )}
+
+        {/* Action Controls */}
+        <td
+          className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center"
+          style={{
+            borderRight: `2.5px solid ${sColor.hex}`,
+          }}
+        >
+          <div
+            className="flex items-center justify-center gap-2.5"
+            onClick={(e) =>
+              e.stopPropagation()
+            }
+          >
+            {isAdminOrManager && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleAddSubtaskViaButton(
+                      task,
+                    )
+                  }
+                  className="text-slate-455 hover:text-blue-500 dark:hover:text-[#3b82f6] transition-colors p-1 flex items-center gap-0.5 text-[9px] font-bold cursor-pointer"
+                  title="Add Subtask"
+                >
+                  <FiPlus
+                    size={11}
+                  />
+                  <span>
+                    Subtask
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleParentTaskDelete(
+                      task._id,
+                    )
+                  }
+                  className="text-slate-455 hover:text-red-505 transition-colors p-1 cursor-pointer"
+                  title="Delete Task"
+                >
+                  <FiTrash2
+                    size={12}
+                  />
+                </button>
+              </>
+            )}
+          </div>
+        </td>
+      </tr>
+
+      {isExpanded && (
+        <>
+          {(
+            task.subtasks || []
+          ).map((sub, subIdx) => {
+            const isSubCompleted =
+              sub.status ===
+              "Completed";
+            const canToggleSub =
+              isAdminOrManager ||
+              sub.assignedTo
+                ?._id ===
+                currentUser?._id ||
+              sub.assignedTo ===
+                currentUser?._id;
+            const isSubRejected =
+              sub.status ===
+              "Rejected";
+            const isSubInReview =
+              sub.status ===
+              "In Review";
+            const isSubInProgress =
+              sub.status ===
+              "In Progress";
+            const rowBgSub =
+              isSubRejected
+                ? "!bg-[#fde8e8] text-rose-950 dark:!bg-[#2c1214] dark:text-rose-200 opacity-80 pointer-events-none !border-rose-300 dark:!border-rose-800/60 shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)]"
+                : "bg-amber-50 dark:bg-[#16161b] text-slate-855 dark:text-slate-100 shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)]";
+
+            return (
+              <tr
+                key={
+                  sub._id || subIdx
+                }
+                className={`group/subrow transition-colors ${rowBgSub} hover:bg-blue-50/10 dark:hover:bg-[#3b82f6]/5`}
+              >
+                {showSelectionColumn && (
+                  <td
+                    className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center w-10 md:sticky md:left-0 z-30 ${rowBgSub}`}
+                    style={{
+                      width: "40px",
+                      minWidth:
+                        "40px",
+                      maxWidth:
+                        "40px",
+                      borderLeft: `2.5px solid ${sColor.hex}`,
+                    }}
+                  />
+                )}
+                {/* Empty Chevron Column for Subtask */}
+                <td
+                  className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 md:sticky z-30 ${rowBgSub}`}
+                  style={{
+                    left: showSelectionColumn
+                      ? "40px"
+                      : "0px",
+                    width: "40px",
+                    minWidth:
+                      "40px",
+                    maxWidth:
+                      "40px",
+                    borderLeft:
+                      !showSelectionColumn
+                        ? `2.5px solid ${sColor.hex}`
+                        : undefined,
+                  }}
+                />
+                {/* Subtask ID Column */}
+                <td
+                  className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-bold text-slate-500 dark:text-slate-500 whitespace-nowrap md:sticky z-30 ${rowBgSub}`}
+                  style={{
+                    left: showSelectionColumn
+                      ? "80px"
+                      : "40px",
+                    minWidth:
+                      "60px",
+                    maxWidth:
+                      "60px",
+                    width: "60px",
+                  }}
+                >
+                  {displayId}
+                  .{subIdx + 1}
+                </td>
+                {/* 1. Name Column */}
+                <td
+                  className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-semibold md:sticky z-30 min-w-[250px] md:min-w-[400px] ${rowBgSub}`}
+                  style={{
+                    left: showSelectionColumn
+                      ? "140px"
+                      : "100px",
+                  }}
+                  onClick={(e) =>
+                    e.stopPropagation()
+                  }
+                >
+                  <div className="flex items-center gap-2 w-full pl-4 border-l border-slate-150 dark:border-slate-850">
+                    <FiCornerDownRight
+                      className="text-slate-450 shrink-0"
+                      size={11}
+                    />
+
+                    {/* Subtask Checkbox */}
+                    <button
+                      type="button"
+                      onClick={(
+                        e,
+                      ) => {
+                        e.stopPropagation();
+                        if (
+                          canToggleSub
+                        ) {
+                          handleSubtaskFieldChange(
+                            task,
+                            sub._id,
+                            {
+                              status:
+                                isSubCompleted
+                                  ? "Not Started"
+                                  : "Completed",
+                            },
+                          );
+                        }
+                      }}
+                      disabled={
+                        !canToggleSub
+                      }
+                      className={`w-4.5 h-4.5 rounded-full border flex items-center justify-center transition-all shrink-0 ${
+                        !canToggleSub
+                          ? "cursor-not-allowed opacity-50"
+                          : "cursor-pointer"
+                      } ${
+                        isSubCompleted
+                          ? "bg-emerald-500 border-emerald-500 text-white"
+                          : "border-slate-300 dark:border-slate-600 hover:border-blue-500 dark:hover:border-[#3b82f6] text-transparent hover:text-slate-400 dark:hover:text-[#3b82f6]"
+                      }`}
+                    >
+                      <FiCheck
+                        size={8}
+                      />
+                    </button>
+
+                    {/* Subtask Title Input */}
+                    <span
+                      ref={(el) => {
+                        if (
+                          autoFocusSubtaskIdx ===
+                            subIdx &&
+                          el
+                        ) {
+                          el.focus();
+                          const range =
+                            document.createRange();
+                          range.selectNodeContents(
+                            el,
+                          );
+                          const sel =
+                            window.getSelection();
+                          sel.removeAllRanges();
+                          sel.addRange(
+                            range,
+                          );
+                          setAutoFocusSubtaskIdx(
+                            null,
+                          );
+                        }
+                      }}
+                      contentEditable={
+                        canToggleSub
+                      }
+                      suppressContentEditableWarning={
+                        true
+                      }
+                      placeholder="Write a subtask..."
+                      onBlur={(
+                        e,
+                      ) => {
+                        const val =
+                          e.target.innerText.trim();
+                        if (
+                          val !==
+                          sub.title
+                        ) {
+                          handleSubtaskFieldChange(
+                            task,
+                            sub._id,
+                            {
+                              title:
+                                val,
+                            },
+                          );
+                        }
+                      }}
+                      onKeyDown={(
+                        e,
+                      ) => {
+                        if (
+                          e.key ===
+                          "Enter"
+                        ) {
+                          e.preventDefault();
+                          handleSubtaskEnterKey(
+                            task,
+                            subIdx,
+                            e.target
+                              .innerText,
+                            false,
+                          );
+                        }
+                      }}
+                      className={`outline-none w-full font-bold text-slate-705 dark:text-white text-[11px] block min-h-[16px] cursor-text ${
+                        isSubCompleted
+                          ? "line-through text-slate-450 dark:text-slate-550"
+                          : ""
+                      }`}
+                    >
+                      {sub.title}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(
+                        e,
+                      ) => {
+                        e.stopPropagation();
+                        setSelectedTaskId(
+                          task._id,
+                        );
+                        setTimeout(
+                          () => {
+                            const el =
+                              document.getElementById(
+                                "drawer-subtasks-section",
+                              );
+                            if (
+                              el
+                            ) {
+                              el.scrollIntoView(
+                                {
+                                  behavior:
+                                    "smooth",
+                                  block:
+                                    "start",
+                                },
+                              );
+                            }
+                          },
+                          350,
+                        );
+                      }}
+                      className="shrink-0 text-slate-400 dark:text-slate-555 hover:text-blue-500 dark:hover:text-[#3b82f6] p-0.5 rounded hover:bg-slate-100 dark:hover:bg-white/5 transition-all opacity-0 group-hover/subrow:opacity-100 cursor-pointer ml-auto"
+                      title="Open Details & View Subtasks"
+                    >
+                      <FiChevronRight
+                        size={12}
+                      />
+                    </button>
+                  </div>
+                </td>
+
+                {/* Content Copy Column */}
+                <td
+                  className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 ${hiddenColumns.contentCopy ? "hidden" : ""} min-w-[240px] w-[260px]`}
+                >
+                  <div
+                    onClick={(e) =>
+                      e.stopPropagation()
+                    }
+                    className="w-full"
+                  >
+                    <ContentCopyInput
+                      value={
+                        sub.contentCopy
+                      }
+                      onChange={(
+                        newVal,
+                      ) =>
+                        handleSubtaskFieldChange(
+                          task,
+                          sub._id,
+                          {
+                            contentCopy:
+                              newVal,
+                          },
+                        )
+                      }
+                      className="w-full"
+                    />
+                  </div>
+                </td>
+                {/* 2. Client Column */}
+                {!hiddenColumns.client && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+                    <div
+                      onClick={(
+                        e,
+                      ) =>
+                        e.stopPropagation()
+                      }
+                    >
+                      <ClientDropdown
+                        selectedClient={
+                          sub.client
+                            ?._id ||
+                          sub.client ||
+                          task
+                            .project
+                            ?.client
+                            ?._id ||
+                          task
+                            .project
+                            ?.client ||
+                          task
+                            .client
+                            ?._id ||
+                          task.client ||
+                          activeProject
+                            ?.client
+                            ?._id ||
+                          activeProject?.client
+                        }
+                        clients={
+                          clients
+                        }
+                        onChange={(
+                          clientId,
+                        ) =>
+                          handleSubtaskFieldChange(
+                            task,
+                            sub._id,
+                            {
+                              client:
+                                clientId,
+                            },
+                          )
+                        }
+                        isAdminOrManager={
+                          isAdminOrManager
+                        }
+                      />
+                    </div>
+                  </td>
+                )}
+
+                {/* Created By Column */}
+                {!hiddenColumns.createdBy && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 opacity-60">
+                    {task.createdBy ? (
+                      <div className="flex items-center gap-2">
+                        <div className="relative w-4 h-4 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-white/10">
+                          <div
+                            className={`w-full h-full flex items-center justify-center text-white text-[7.5px] font-bold bg-gradient-to-br shrink-0 ${getAvatarColor(
+                              task
+                                .createdBy
+                                ?.name ||
+                                "U",
+                            )}`}
+                          >
+                            {getInitials(
+                              task
+                                .createdBy
+                                ?.name ||
+                                "U",
+                            )}
+                          </div>
+                          {(task
+                            .createdBy
+                            ?.profile
+                            ?.profileImage
+                            ?.url ||
+                            task
+                              .createdBy
+                              ?.profileImage
+                              ?.url ||
+                            task
+                              .createdBy
+                              ?.profile
+                              ?.avatar ||
+                            task
+                              .createdBy
+                              ?.avatar) && (
+                            <img
+                              src={
+                                task
+                                  .createdBy
+                                  ?.profile
+                                  ?.profileImage
+                                  ?.url ||
+                                task
+                                  .createdBy
+                                  ?.profileImage
+                                  ?.url ||
+                                task
+                                  .createdBy
+                                  ?.profile
+                                  ?.avatar ||
+                                task
+                                  .createdBy
+                                  ?.avatar
+                              }
+                              alt={
+                                task
+                                  .createdBy
+                                  ?.name ||
+                                "User"
+                              }
+                              className="absolute inset-0 w-full h-full object-cover"
+                              onError={(
+                                e,
+                              ) => {
+                                e.currentTarget.style.display =
+                                  "none";
+                              }}
+                            />
+                          )}
+                        </div>
+                        <span
+                          className="text-[9.5px] font-semibold text-slate-705 dark:text-slate-400 truncate max-w-[85px]"
+                          title={
+                            task
+                              .createdBy
+                              .name
+                          }
+                        >
+                          {
+                            task
+                              .createdBy
+                              .name
+                          }
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-550 text-[9px] font-normal">
+                        N/A
+                      </span>
+                    )}
+                  </td>
+                )}
+
+                {/* 3. Start Date Column */}
+                {!hiddenColumns.startDate && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+                    <div
+                      className={`relative h-7 flex items-center justify-start transition-all ${
+                        sub.startDate
+                          ? "cursor-not-allowed"
+                          : "cursor-pointer"
+                      }`}
+                      onClick={(
+                        e,
+                      ) => {
+                        e.stopPropagation();
+                        if (
+                          !sub.startDate
+                        ) {
+                          const input =
+                            e.currentTarget.querySelector(
+                              'input[type="date"]',
+                            );
+                          if (
+                            input &&
+                            typeof input.showPicker ===
+                              "function"
+                          ) {
+                            input.showPicker();
+                          }
+                        }
+                      }}
+                    >
+                      {sub.startDate ? (
+                        <div
+                          className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded-md border border-blue-300 dark:border-blue-800/80 text-blue-855 dark:text-blue-200 text-[9.5px] font-bold bg-blue-100/90 dark:bg-blue-955/75 transition-all shadow-2xs opacity-90 cursor-not-allowed select-none"
+                          title="🔒 Start Date — Locked"
+                        >
+                          <FiLock
+                            size={
+                              9.5
+                            }
+                            className="text-amber-600 dark:text-amber-400 shrink-0"
+                          />
+                          <span className="whitespace-nowrap">
+                            {new Date(
+                              sub.startDate,
+                            ).toLocaleDateString(
+                              undefined,
+                              {
+                                month:
+                                  "short",
+                                day: "numeric",
+                              },
+                            )}
+                          </span>
+                          <span className="ml-0.5 text-[8px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest shrink-0">
+                            🔒
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md border border-dashed border-blue-300 dark:border-blue-800/80 text-blue-605 dark:text-blue-400/90 hover:border-blue-400 hover:text-blue-755 dark:hover:text-blue-305 dark:hover:border-blue-600/80 bg-blue-50/50 dark:bg-blue-950/20 hover:bg-blue-100 dark:hover:bg-blue-955/50 transition-all text-[8px] font-bold">
+                          <FiCalendar
+                            size={
+                              9.5
+                            }
+                          />
+                          <span>
+                            + Start
+                            Date
+                          </span>
+                        </div>
+                      )}
+                      {isAdminOrManager &&
+                        !sub.startDate && (
+                          <input
+                            type="date"
+                            value=""
+                            onChange={(
+                              e,
+                            ) =>
+                              handleSubtaskFieldChange(
+                                task,
+                                sub._id,
+                                {
+                                  startDate:
+                                    e
+                                      .target
+                                      .value ||
+                                    null,
+                                },
+                              )
+                            }
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          />
+                        )}
+                    </div>
+                  </td>
+                )}
+
+                {/* 4. End Date Column */}
+                {!hiddenColumns.endDate && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+                    <div
+                      className={`relative h-7 flex items-center justify-start transition-all ${
+                        sub.dueDate
+                          ? "cursor-not-allowed"
+                          : "cursor-pointer"
+                      }`}
+                      onClick={(
+                        e,
+                      ) => {
+                        e.stopPropagation();
+                        if (
+                          !sub.dueDate
+                        ) {
+                          const input =
+                            e.currentTarget.querySelector(
+                              'input[type="date"]',
+                            );
+                          if (
+                            input &&
+                            typeof input.showPicker ===
+                              "function"
+                          ) {
+                            input.showPicker();
+                          }
+                        }
+                      }}
+                    >
+                      {sub.dueDate ? (
+                        <div
+                          className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded-md border border-rose-300 dark:border-rose-750/80 text-rose-850 dark:text-rose-200 text-[9.5px] font-bold bg-rose-100/90 dark:bg-rose-955/75 transition-all shadow-2xs opacity-90 cursor-not-allowed select-none"
+                          title="🔒 End Date — Locked"
+                        >
+                          <FiLock
+                            size={
+                              9.5
+                            }
+                            className="text-amber-600 dark:text-amber-400 shrink-0"
+                          />
+                          <span className="whitespace-nowrap">
+                            {new Date(
+                              sub.dueDate,
+                            ).toLocaleDateString(
+                              undefined,
+                              {
+                                month:
+                                  "short",
+                                day: "numeric",
+                              },
+                            )}
+                          </span>
+                          <span className="ml-0.5 text-[8px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest shrink-0">
+                            🔒
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md border border-dashed border-rose-300 dark:border-rose-800/80 text-rose-605 dark:text-rose-400/90 hover:border-rose-400 hover:text-rose-750 dark:hover:text-rose-300 dark:hover:border-rose-600/80 bg-rose-50/50 dark:bg-rose-955/20 hover:bg-rose-100 dark:hover:bg-rose-955/50 transition-all text-[8px] font-bold">
+                          <FiCalendar
+                            size={
+                              9.5
+                            }
+                          />
+                          <span>
+                            + End
+                            Date
+                          </span>
+                        </div>
+                      )}
+                      {isAdminOrManager &&
+                        !sub.dueDate && (
+                          <input
+                            type="date"
+                            value=""
+                            min={
+                              sub.startDate
+                                ? new Date(
+                                    sub.startDate,
+                                  )
+                                    .toISOString()
+                                    .split(
+                                      "T",
+                                    )[0]
+                                : ""
+                            }
+                            onChange={(
+                              e,
+                            ) =>
+                              handleSubtaskFieldChange(
+                                task,
+                                sub._id,
+                                {
+                                  dueDate:
+                                    e
+                                      .target
+                                      .value ||
+                                    null,
+                                },
+                              )
+                            }
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          />
+                        )}
+                    </div>
+                  </td>
+                )}
+
+                {/* 5. Content Type Column */}
+                {!hiddenColumns.contentType && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 min-w-[160px] w-[180px]">
+                    <div
+                      onClick={(
+                        e,
+                      ) =>
+                        e.stopPropagation()
+                      }
+                    >
+                      {isAdminOrManager ? (
+                        <select
+                          value={
+                            typeof sub.contentType === "string"
+                              ? sub.contentType
+                              : ""
+                          }
+                          onChange={(
+                            e,
+                          ) => {
+                            const val =
+                              e
+                                .target
+                                .value;
+                            const creatorId =
+                              sub
+                                .createdBy
+                                ?._id ||
+                              sub
+                                .createdBy
+                                ?.id ||
+                              (typeof sub.createdBy ===
+                              "string"
+                                ? sub.createdBy
+                                : null) ||
+                              task
+                                .createdBy
+                                ?._id ||
+                              task
+                                .createdBy
+                                ?.id ||
+                              (typeof task.createdBy ===
+                              "string"
+                                ? task.createdBy
+                                : null) ||
+                              currentUser?._id ||
+                              currentUser?.id;
+                            if (
+                              val ===
+                              "__ADD_CUSTOM__"
+                            ) {
+                              const customVal =
+                                prompt(
+                                  "Enter custom content type:",
+                                );
+                              if (
+                                customVal &&
+                                customVal.trim() !==
+                                  ""
+                              ) {
+                                const updates =
+                                  {
+                                    contentType:
+                                      customVal.trim(),
+                                  };
+                                handleSubtaskFieldChange(
+                                  task,
+                                  sub._id,
+                                  updates,
+                                );
+                              }
+                            } else {
+                              const updates =
+                                {
+                                  contentType:
+                                    val,
+                                };
+                              handleSubtaskFieldChange(
+                                task,
+                                sub._id,
+                                updates,
+                              );
+                            }
+                          }}
+                          className={`badge-select w-full min-w-[140px] ${
+                            sub.contentType ===
+                            "VIDEO"
+                              ? "badge-type-video"
+                              : sub.contentType ===
+                                  "IMAGE"
+                                ? "badge-type-image"
+                                : sub.contentType ===
+                                    "CAROUSEL"
+                                  ? "badge-type-carousel"
+                                  : sub.contentType ===
+                                      "REEL"
+                                    ? "badge-type-reel"
+                                    : sub.contentType ===
+                                        "POST"
+                                      ? "badge-type-post"
+                                      : sub.contentType ===
+                                          "STORY"
+                                        ? "badge-type-story"
+                                        : sub.contentType ===
+                                            "Website"
+                                          ? "badge-type-video"
+                                          : sub.contentType ===
+                                              "SEO"
+                                            ? "badge-type-image"
+                                            : sub.contentType ===
+                                                "Video shoot"
+                                              ? "badge-type-carousel"
+                                              : "badge-type-none"
+                          }`}
+                        >
+                          <option value="">
+                            NONE
+                          </option>
+                          <option value="VIDEO">
+                            VIDEO
+                          </option>
+                          <option value="IMAGE">
+                            IMAGE
+                          </option>
+                          <option value="CAROUSEL">
+                            CAROUSEL
+                          </option>
+                          <option value="REEL">
+                            REEL
+                          </option>
+                          <option value="POST">
+                            POST
+                          </option>
+                          <option value="STORY">
+                            STORY
+                          </option>
+                          <option value="Website">
+                            Website
+                          </option>
+                          <option value="SEO">
+                            SEO
+                          </option>
+                          <option value="Video shoot">
+                            Video
+                            shoot
+                          </option>
+                          {sub.contentType &&
+                            typeof sub.contentType === "string" &&
+                            ![
+                              "VIDEO",
+                              "IMAGE",
+                              "CAROUSEL",
+                              "REEL",
+                              "POST",
+                              "STORY",
+                              "Website",
+                              "SEO",
+                              "Video shoot",
+                            ].includes(
+                              sub.contentType,
+                            ) && (
+                              <option
+                                value={
+                                  sub.contentType
+                                }
+                              >
+                                {
+                                  sub.contentType
+                                }
+                              </option>
+                            )}
+                          {currentUser?.role ===
+                            "admin" && (
+                            <option value="__ADD_CUSTOM__">
+                              ➕
+                              Custom...
+                            </option>
+                          )}
+                        </select>
+                      ) : (
+                        <span
+                          className={`badge-span ${
+                            sub.contentType ===
+                            "VIDEO"
+                              ? "badge-type-video"
+                              : sub.contentType ===
+                                  "IMAGE"
+                                ? "badge-type-image"
+                                : sub.contentType ===
+                                    "CAROUSEL"
+                                  ? "badge-type-carousel"
+                                  : sub.contentType ===
+                                      "REEL"
+                                    ? "badge-type-reel"
+                                    : sub.contentType ===
+                                        "POST"
+                                      ? "badge-type-post"
+                                      : sub.contentType ===
+                                          "STORY"
+                                        ? "badge-type-story"
+                                        : sub.contentType ===
+                                            "Website"
+                                          ? "badge-type-video"
+                                          : sub.contentType ===
+                                              "SEO"
+                                            ? "badge-type-image"
+                                            : sub.contentType ===
+                                                "Video shoot"
+                                              ? "badge-type-carousel"
+                                              : "badge-type-none"
+                          }`}
+                        >
+                          {typeof sub.contentType === "string"
+                            ? sub.contentType || "NONE"
+                            : "NONE"}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                )}
+
+                {/* 6. Assignee Column */}
+                {!hiddenColumns.assignee && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+                    <div
+                      className="flex items-center gap-1.5"
+                      onClick={(
+                        e,
+                      ) =>
+                        e.stopPropagation()
+                      }
+                    >
+                      <AssigneeDropdown
+                        selectedUser={
+                          sub.assignedTo
+                        }
+                        users={
+                          users
+                        }
+                        filterDepartment={
+                          effectiveAssigneeDepartment
+                        }
+                        onChange={(
+                          userId,
+                        ) => {
+                          if (
+                            !sub.title ||
+                            sub.title.trim() ===
+                              ""
+                          ) {
+                            toast.error(
+                              "Please fill the subtask name first",
+                            );
+                            return;
+                          }
+                          handleSubtaskFieldChange(
+                            task,
+                            sub._id,
+                            {
+                              assignedTo:
+                                userId,
+                            },
+                          );
+                        }}
+                        isAdminOrManager={
+                          isAdminOrManager
+                        }
+                        currentUser={
+                          currentUser
+                        }
+                        getAvatarColor={
+                          getAvatarColor
+                        }
+                        size="md"
+                      />
+                    </div>
+                  </td>
+                )}
+
+                {/* Department Column */}
+                {!hiddenColumns.department && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-medium">
+                    <div
+                      onClick={(
+                        e,
+                      ) =>
+                        e.stopPropagation()
+                      }
+                      className="flex items-center gap-1.5"
+                    >
+                      {(() => {
+                        const assignedId =
+                          typeof sub.assignedTo ===
+                            "object" &&
+                          sub.assignedTo
+                            ? sub.assignedTo._id ||
+                              sub.assignedTo.id
+                            : sub.assignedTo;
+                        const assignedObj =
+                          (users || []).find(
+                            (u) =>
+                              u &&
+                              (u._id === assignedId ||
+                                u.id === assignedId),
+                          ) ||
+                          (typeof sub.assignedTo ===
+                          "object"
+                            ? sub.assignedTo
+                            : null);
+                        const dept =
+                          assignedObj?.department ||
+                          assignedObj
+                            ?.profile
+                            ?.department ||
+                          effectiveAssigneeDepartment ||
+                          "";
+                        if (!dept) {
+                          return (
+                            <span className="text-slate-400 dark:text-slate-500 text-[10px] italic">
+                              —
+                            </span>
+                          );
+                        }
+                        const isCinemaBadge =
+                          dept.toLowerCase().includes("cinema") ||
+                          dept.toLowerCase().includes("video");
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-bold whitespace-nowrap ${
+                              isCinemaBadge
+                                ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200/50 dark:border-amber-500/20"
+                                : "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-500/20"
+                            }`}
+                          >
+                            {" "}
+                            {dept}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                  </td>
+                )}
+
+                {/* 8. Priority Column */}
+                {!hiddenColumns.priority && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+                    <div
+                      onClick={(
+                        e,
+                      ) =>
+                        e.stopPropagation()
+                      }
+                    >
+                      {isSameDate(
+                        sub.startDate ||
+                          task.startDate,
+                        sub.dueDate ||
+                          task.dueDate,
+                      ) ? (
+                        <span className="badge-span badge-priority-top-high">
+                          🔴 Top
+                          High
+                        </span>
+                      ) : isAdminOrManager ? (
+                        <select
+                          value={
+                            sub.priority ||
+                            "Medium"
+                          }
+                          onChange={(
+                            e,
+                          ) =>
+                            handleSubtaskFieldChange(
+                              task,
+                              sub._id,
+                              {
+                                priority:
+                                  e
+                                    .target
+                                    .value,
+                              },
+                            )
+                          }
+                          className={`badge-select ${
+                            sub.priority ===
+                            "Top High"
+                              ? "badge-priority-top-high"
+                              : sub.priority ===
+                                  "High"
+                                ? "badge-priority-high"
+                                : sub.priority ===
+                                    "Medium"
+                                  ? "badge-priority-medium"
+                                  : "badge-priority-low"
+                          }`}
+                        >
+                          <option value="Low">
+                            Low
+                          </option>
+                          <option value="Medium">
+                            Medium
+                          </option>
+                          <option value="High">
+                            High
+                          </option>
+                          <option value="Top High">
+                            Top High
+                          </option>
+                        </select>
+                      ) : (
+                        <span
+                          className={`badge-span ${
+                            sub.priority ===
+                            "Top High"
+                              ? "badge-priority-top-high"
+                              : sub.priority ===
+                                  "High"
+                                ? "badge-priority-high"
+                                : sub.priority ===
+                                    "Medium"
+                                  ? "badge-priority-medium"
+                                  : "badge-priority-low"
+                          }`}
+                        >
+                          {sub.priority ||
+                            "Medium"}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                )}
+
+                {/* 8. Status Column */}
+                {!hiddenColumns.status && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+                    <div
+                      onClick={(
+                        e,
+                      ) =>
+                        e.stopPropagation()
+                      }
+                    >
+                      {isAdminOrManager &&
+                      sub.status !==
+                        "Completed" &&
+                      sub.status !==
+                        "Rejected" ? (
+                        <select
+                          value={
+                            sub.status ||
+                            "Not Started"
+                          }
+                          onChange={(
+                            e,
+                          ) =>
+                            handleSubtaskFieldChange(
+                              task,
+                              sub._id,
+                              {
+                                status:
+                                  e
+                                    .target
+                                    .value,
+                              },
+                            )
+                          }
+                          className={`badge-select ${
+                            sub.status ===
+                            "Completed"
+                              ? "badge-status-completed"
+                              : sub.status ===
+                                  "In Progress"
+                                ? "badge-status-in-progress"
+                                : sub.status ===
+                                    "In Review"
+                                  ? "badge-status-in-review"
+                                  : sub.status ===
+                                      "Correction"
+                                    ? "badge-status-correction"
+                                    : sub.status ===
+                                        "On Hold"
+                                      ? "badge-status-on-hold"
+                                      : sub.status ===
+                                          "Rejected"
+                                        ? "badge-status-rejected"
+                                        : "badge-status-not-started"
+                          }`}
+                        >
+                            <option value="Not Started">
+                              Not
+                              Started
+                            </option>
+                            {[
+                              "In Progress",
+                              "On Hold",
+                              "In Review",
+                            ].includes(
+                              sub.status,
+                            ) && (
+                              <option
+                                value={
+                                  sub.status
+                                }
+                              >
+                                {
+                                  sub.status
+                                }
+                              </option>
+                            )}
+                            <option value="Correction">
+                              Correction
+                            </option>
+                            <option value="Completed">
+                              Completed
+                            </option>
+                            <option value="Rejected">
+                              Rejected
+                            </option>
+                        </select>
+                      ) : (
+                        <span
+                          className={`badge-span ${
+                            sub.status ===
+                            "Completed"
+                              ? "badge-status-completed"
+                              : sub.status ===
+                                  "In Progress"
+                                ? "badge-status-in-progress"
+                                : sub.status ===
+                                      "IN-REVIEW" ||
+                                    sub.status ===
+                                      "In Review" ||
+                                    sub.status ===
+                                      "IN-Review"
+                                  ? "badge-status-in-review"
+                                  : sub.status ===
+                                      "On Hold"
+                                    ? "badge-status-on-hold"
+                                    : sub.status ===
+                                        "Rejected"
+                                      ? "badge-status-rejected"
+                                      : "badge-status-not-started"
+                          }`}
+                        >
+                          {getStatusWithEmoji(
+                            sub.status,
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                )}
+
+                {/* Subtask Productivity Column */}
+                  {!hiddenColumns.productivity && (
+                    <td
+                      className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center whitespace-nowrap"
+                      onClick={(e) =>
+                        e.stopPropagation()
+                      }
+                    >
+                      <ProductivityCell
+                        task={sub}
+                      />
+                    </td>
+                  )}
+
+                  {/* Hold Reason Column (Subtasks) */}
+                {!hiddenColumns.holdReason && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
+                    {sub.status ===
+                      "On Hold" &&
+                      (() => {
+                        const hEntry =
+                          [
+                            ...(sub.statusHistory ||
+                              []),
+                          ]
+                            .reverse()
+                            .find(
+                              (x) =>
+                                x.status ===
+                                "On Hold",
+                            );
+                        if (
+                          hEntry &&
+                          hEntry.reason
+                        ) {
+                          return (
+                            <span
+                              className="text-[10px] font-bold text-fuchsia-600 dark:text-fuchsia-400"
+                              title={
+                                hEntry.reason
+                              }
+                            >
+                              {
+                                hEntry.reason
+                              }
+                            </span>
+                          );
+                        }
+                        return null;
+                      })()}
+                  </td>
+                )}
+
+                {/* Subtask Revision Column */}
+                {!hiddenColumns.revision && (
+                  <td
+                    className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5"
+                    onClick={(e) =>
+                      e.stopPropagation()
+                    }
+                  >
+                    <div className="flex justify-center items-center gap-1.5">
+                      <span className="font-extrabold text-xs text-slate-800 dark:text-yellow-50 text-center">
+                        {sub.revisions ||
+                          0}
+                      </span>
+                      {(sub.revisions ||
+                        0) > 3 && (
+                        <span
+                          className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.7)] animate-pulse"
+                          title="More than 3 revisions"
+                        />
+                      )}
+                    </div>
+                  </td>
+                )}
+
+                {/* Approval Info Column */}
+                {!hiddenColumns.approvalInfo && (
+                  <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-xs text-slate-800 dark:text-slate-200 text-center whitespace-nowrap">
+                    <ApprovalTimeDisplay
+                      reviewStartedAt={
+                        sub.reviewStartedAt
+                      }
+                      completedAt={
+                        sub.completedAt
+                      }
+                      approvalWaitingMs={
+                        sub.approvalWaitingMs
+                      }
+                      status={
+                        sub.status
+                      }
+                      lastReviewStartedAt={
+                        sub.lastReviewStartedAt
+                      }
+                      reviewCycles={
+                        sub.reviewCycles
+                      }
+                    />
+                  </td>
+                )}
+
+                {/* 9. Actions Column */}
+                <td
+                  className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center"
+                  style={{
+                    borderRight: `2.5px solid ${sColor.hex}`,
+                  }}
+                >
+                  <div
+                    className="flex items-center justify-center gap-2.5 opacity-0 group-hover/subrow:opacity-100 transition-opacity"
+                    onClick={(e) =>
+                      e.stopPropagation()
+                    }
+                  >
+                    {isAdminOrManager && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDeleteSubtask(
+                            task,
+                            sub._id,
+                          )
+                        }
+                        className="text-slate-455 hover:text-red-500 transition-colors p-1 cursor-pointer"
+                        title="Delete Subtask"
+                      >
+                        <FiTrash2
+                          size={12}
+                        />
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </>
+      )}
+    </React.Fragment>
+  );
+});
 
 const ProjectTaskBoard = ({
   activeProjectId,
@@ -1947,6 +4795,49 @@ const ProjectTaskBoard = ({
     return days;
   };
 
+  // Task numbers ("T<n>" in the display ID): position by creation time within
+  // the task's project. Computed once per task-list change; previously every
+  // row re-filtered and re-sorted all tasks on every render.
+  const isAllProjectsView = activeProjectId === "all" || !activeProjectId;
+  const getTaskNumberGroupKey = (task) =>
+    isAllProjectsView ? String(task.project?._id || task.project) : "active";
+  const taskNumbersByGroup = useMemo(() => {
+    const groups = new Map(); // group key -> tasks
+    (tasks || []).forEach((t) => {
+      if (
+        !isAllProjectsView &&
+        !(t.project?._id === activeProjectId || t.project === activeProjectId)
+      ) {
+        return;
+      }
+      const key = isAllProjectsView
+        ? String(t.project?._id || t.project)
+        : "active";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(t);
+    });
+
+    const numbers = new Map(); // group key -> Map(taskId -> number)
+    groups.forEach((groupTasks, key) => {
+      // Sort stably by createdAt or _id
+      const sortedByCreation = groupTasks
+        .map((t) => ({
+          t,
+          time: t.createdAt ? new Date(t.createdAt).getTime() : 0,
+        }))
+        .sort((a, b) => {
+          if (a.time !== b.time) return a.time - b.time;
+          return (a.t._id || "").localeCompare(b.t._id || "");
+        });
+      const byId = new Map();
+      sortedByCreation.forEach(({ t }, idx) => {
+        if (!byId.has(t._id)) byId.set(t._id, idx + 1);
+      });
+      numbers.set(key, byId);
+    });
+    return numbers;
+  }, [tasks, activeProjectId, isAllProjectsView]);
+
   const getTaskDisplayId = (task) => {
     if (!task || !task._id) return "";
 
@@ -1965,28 +4856,8 @@ const ProjectTaskBoard = ({
       ? clientName.substring(0, 2).toUpperCase().padEnd(2, "X")
       : "XX";
 
-    // Get all tasks for this project
-    const projectTasks = tasks.filter((t) => {
-      if (activeProjectId === "all" || !activeProjectId) {
-        const tProjId = t.project?._id || t.project;
-        const thisProjId = task.project?._id || task.project;
-        return String(tProjId) === String(thisProjId);
-      }
-      return (
-        t.project?._id === activeProjectId || t.project === activeProjectId
-      );
-    });
-
-    // Sort stably by createdAt or _id
-    const sortedByCreation = [...projectTasks].sort((a, b) => {
-      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      if (timeA !== timeB) return timeA - timeB;
-      return (a._id || "").localeCompare(b._id || "");
-    });
-
-    const idx = sortedByCreation.findIndex((t) => t._id === task._id);
-    const num = idx !== -1 ? idx + 1 : 1;
+    const num =
+      taskNumbersByGroup.get(getTaskNumberGroupKey(task))?.get(task._id) ?? 1;
     return `${projChar}${clientChars}T${num}`;
   };
 
@@ -2021,15 +4892,42 @@ const ProjectTaskBoard = ({
   const [autoFocusDrawerSubtaskIdx, setAutoFocusDrawerSubtaskIdx] =
     useState(null);
 
-  // Inline Task / Section creation states
-  const [inlineAddingTaskSection, setInlineAddingTaskSection] = useState(null); // string (sectionName) or "__root__"
-  const [inlineAddingSectionUnder, setInlineAddingSectionUnder] =
-    useState(null); // string (sectionName) or "__root__"
-  const [inlineTaskTitle, setInlineTaskTitle] = useState("");
-  const [inlineSectionName, setInlineSectionName] = useState("");
+  // Inline Task / Section creation.
+  // The inputs' own state lives in <InlineCreateControls>. Each mounted row
+  // registers its "open task input" function here, so the board can open it
+  // (e.g. Enter in a task title) without re-rendering the whole table.
+  const inlineTaskOpenersRef = useRef(new Map()); // sectionName -> open()
+  const pendingInlineOpenRef = useRef(null); // section to open once its row mounts
+  const requestInlineAddTask = (section) => {
+    const open = inlineTaskOpenersRef.current.get(section);
+    if (open) {
+      pendingInlineOpenRef.current = null;
+      open();
+    } else {
+      pendingInlineOpenRef.current = section;
+    }
+  };
+  const registerInlineTaskOpener = useCallback((section, open) => {
+    inlineTaskOpenersRef.current.set(section, open);
+    if (pendingInlineOpenRef.current === section) {
+      pendingInlineOpenRef.current = null;
+      open();
+    }
+    return () => {
+      if (inlineTaskOpenersRef.current.get(section) === open) {
+        inlineTaskOpenersRef.current.delete(section);
+      }
+    };
+  }, []);
 
-  const inlineTaskInputRef = useRef(null);
-  const inlineSectionInputRef = useRef(null);
+  // Sections (task lists) created locally but not yet confirmed by the server,
+  // so a new task list appears instantly.
+  const [pendingSections, setPendingSections] = useState([]);
+  const pendingSectionsRef = useRef([]);
+  const updatePendingSections = (updater) => {
+    pendingSectionsRef.current = updater(pendingSectionsRef.current);
+    setPendingSections(pendingSectionsRef.current);
+  };
 
   // Status Filter State
   const [statusFilter, setStatusFilter] = useState(() => {
@@ -2416,7 +5314,12 @@ const ProjectTaskBoard = ({
     );
   };
 
+  // Cleaned copy per original task object, so a task that didn't change keeps
+  // the same object identity across refetches (lets memoized TaskRows skip it).
+  const cleanedTaskCacheRef = useRef(new WeakMap());
+
   useEffect(() => {
+    const cleanedTaskCache = cleanedTaskCacheRef.current;
     const cleanTasks = (tasks || []).map((t) => {
       let cleanTask = t;
       if (
@@ -2425,13 +5328,17 @@ const ProjectTaskBoard = ({
         t.contentType !== null &&
         t.contentType !== undefined
       ) {
-        cleanTask = {
-          ...t,
-          contentType:
-            typeof t.contentType?.value === "string"
-              ? t.contentType.value
-              : "",
-        };
+        cleanTask = cleanedTaskCache.get(t);
+        if (!cleanTask) {
+          cleanTask = {
+            ...t,
+            contentType:
+              typeof t.contentType?.value === "string"
+                ? t.contentType.value
+                : "",
+          };
+          cleanedTaskCache.set(t, cleanTask);
+        }
       }
       return cleanTask;
     });
@@ -2442,18 +5349,6 @@ const ProjectTaskBoard = ({
       return [...cleanTasks, ...pendingTemps];
     });
   }, [tasks]);
-
-  useEffect(() => {
-    if (inlineAddingTaskSection && inlineTaskInputRef.current) {
-      inlineTaskInputRef.current.focus();
-    }
-  }, [inlineAddingTaskSection, localTasks.length]);
-
-  useEffect(() => {
-    if (inlineAddingSectionUnder && inlineSectionInputRef.current) {
-      inlineSectionInputRef.current.focus();
-    }
-  }, [inlineAddingSectionUnder]);
 
   const accessibleProjIdSet = useMemo(() => {
     return new Set((projects || []).map((p) => String(p._id)));
@@ -2872,12 +5767,21 @@ const ProjectTaskBoard = ({
   const handleInlineAddSection = async (nameToCreate) => {
     if (!nameToCreate || !nameToCreate.trim()) return;
     const trimmedName = nameToCreate.trim();
-    const currentSections = activeProject.sections || [];
+    // Include lists still being saved so quick consecutive adds don't drop one
+    const currentSections = Array.from(
+      new Set([
+        ...(activeProject?.sections || []),
+        ...pendingSectionsRef.current,
+      ]),
+    );
     if (currentSections.includes(trimmedName)) {
       toast.error("Section already exists");
       return;
     }
     const updatedSections = [...currentSections, trimmedName];
+
+    // Show the new task list immediately; the server save runs in the background
+    updatePendingSections((prev) => [...prev, trimmedName]);
 
     try {
       await dispatch(
@@ -2890,19 +5794,23 @@ const ProjectTaskBoard = ({
     } catch (err) {
       console.error("Failed to add section:", err);
       toast.error("Failed to create section");
+    } finally {
+      // On success activeProject.sections now contains it; on failure it is rolled back
+      updatePendingSections((prev) => prev.filter((s) => s !== trimmedName));
     }
   };
 
-  const handleInlineAddTaskSubmit = async (e, sectionName) => {
-    if (e && e.preventDefault) e.preventDefault();
-    if (!inlineTaskTitle.trim()) return;
+  const handleInlineAddTaskSubmit = async (title, sectionName) => {
+    const titleToCreate = (title || "").trim();
+    if (!titleToCreate) return;
 
     let targetSection = sectionName === "__root__" ? "General" : sectionName;
-    const titleToCreate = inlineTaskTitle.trim();
 
-    // 1. Immediately reset input and keep focused for ultra-fast typing
-    setInlineTaskTitle("");
-    setInlineAddingTaskSection(targetSection);
+    // The "__root__" row is replaced by the General section once a task exists,
+    // so ask the General row to open its input for fast consecutive entry.
+    if (sectionName === "__root__") {
+      requestInlineAddTask(targetSection);
+    }
 
     try {
       const targetProjId =
@@ -2980,7 +5888,10 @@ const ProjectTaskBoard = ({
           });
         }
         setLocalTasks((prev) =>
-          prev.map((t) => (t._id === tempId ? realTask : t)),
+          // If the task-list refetch already brought the real task in, just drop the temp
+          prev.some((t) => t._id === realTask._id)
+            ? prev.filter((t) => t._id !== tempId)
+            : prev.map((t) => (t._id === tempId ? realTask : t)),
         );
       }
     } catch (err) {
@@ -4219,7 +7130,11 @@ const ProjectTaskBoard = ({
   const sectionsWithTasks = useMemo(() => {
     const projectSections = activeProject?.sections || [];
     const taskSections = sortedTasks.map((t) => t.section || "General");
-    const rawSections = [...projectSections, ...taskSections];
+    const rawSections = [
+      ...projectSections,
+      ...pendingSections,
+      ...taskSections,
+    ];
     const sectionsToRender = Array.from(
       new Set(rawSections.length > 0 ? rawSections : ["General"]),
     );
@@ -4242,7 +7157,55 @@ const ProjectTaskBoard = ({
         sectionTasks,
       };
     });
-  }, [sortedTasks, activeProject?.sections]);
+  }, [sortedTasks, activeProject?.sections, pendingSections]);
+
+  // Stable callbacks for <InlineCreateControls> (React.memo), always calling the
+  // latest handler without changing identity on every board render.
+  const inlineCreateHandlersRef = useRef({});
+  inlineCreateHandlersRef.current = {
+    createTask: handleInlineAddTaskSubmit,
+    createSection: handleInlineAddSection,
+  };
+  const onInlineCreateTask = useCallback(
+    (title, sectionName) =>
+      inlineCreateHandlersRef.current.createTask(title, sectionName),
+    [],
+  );
+  // Stable handler bag for <TaskRow> (React.memo). Each function forwards to the
+  // board's latest handler, so memoized rows never call a stale closure and the
+  // object itself never changes identity.
+  const taskRowActionsRef = useRef({});
+  taskRowActionsRef.current = {
+    getAvatarColor,
+    getInitials,
+    handleAddSubtaskViaButton,
+    handleDeleteSubtask,
+    handleParentTaskDelete,
+    handleSubtaskEnterKey,
+    handleSubtaskFieldChange,
+    handleTaskFieldChange,
+    requestInlineAddTask,
+    setAutoFocusSubtaskIdx,
+    setFocusedTaskId,
+    setSelectedTaskId,
+    setSelectedTasks,
+    toggleTaskExpanded,
+  };
+  const taskRowActions = useMemo(
+    () =>
+      Object.fromEntries(
+        TASK_ROW_ACTION_NAMES.map((name) => [
+          name,
+          (...args) => taskRowActionsRef.current[name](...args),
+        ]),
+      ),
+    [],
+  );
+
+  const onInlineCreateSection = useCallback(
+    (name) => inlineCreateHandlersRef.current.createSection(name),
+    [],
+  );
 
   // Dashboard calculations
   const relevantProjectTasks = useMemo(() => {
@@ -4674,9 +7637,6 @@ const ProjectTaskBoard = ({
               (showSelectionColumn ? 1 : 0) + 3 + visibleColsAfterTaskName;
 
             const renderInlineCreateRow = (sectionName, sColor = null) => {
-              const isTaskInputActive = inlineAddingTaskSection === sectionName;
-              const isSectionInputActive =
-                inlineAddingSectionUnder === sectionName;
               const rowBg =
                 "bg-white dark:bg-[#111115] hover:bg-slate-50/50 dark:hover:bg-white/[0.02]";
               const bBottom = sColor
@@ -4737,109 +7697,13 @@ const ProjectTaskBoard = ({
                     }}
                   >
                     <div className="flex items-center gap-2 w-full pl-6">
-                      {isTaskInputActive ? (
-                        <form
-                          onSubmit={(e) =>
-                            handleInlineAddTaskSubmit(e, sectionName)
-                          }
-                          className="w-full"
-                        >
-                          <input
-                            ref={inlineTaskInputRef}
-                            type="text"
-                            placeholder="Type task name and press Enter..."
-                            value={inlineTaskTitle}
-                            onChange={(e) => setInlineTaskTitle(e.target.value)}
-                            onBlur={() => {
-                              setTimeout(() => {
-                                if (inlineTaskTitle.trim()) {
-                                  handleInlineAddTaskSubmit(
-                                    { preventDefault: () => {} },
-                                    sectionName,
-                                  );
-                                } else {
-                                  setInlineAddingTaskSection(null);
-                                }
-                              }, 150);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Escape") {
-                                setInlineTaskTitle("");
-                                setInlineAddingTaskSection(null);
-                              }
-                            }}
-                            className="w-full bg-transparent text-[11px] font-semibold text-slate-800 dark:text-white outline-none border-b-2 border-blue-500 dark:border-[#3b82f6] pb-1 placeholder-slate-450 dark:placeholder-slate-550 transition-all focus:border-blue-600 dark:focus:border-blue-400"
-                          />
-                        </form>
-                      ) : isSectionInputActive ? (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            handleInlineAddSection(inlineSectionName);
-                            setInlineSectionName("");
-                            setInlineAddingSectionUnder(null);
-                          }}
-                          className="w-full"
-                        >
-                          <input
-                            ref={inlineSectionInputRef}
-                            type="text"
-                            placeholder="Add Task List (Type section name & Enter)..."
-                            value={inlineSectionName}
-                            onChange={(e) =>
-                              setInlineSectionName(e.target.value)
-                            }
-                            onBlur={() => {
-                              setTimeout(() => {
-                                if (inlineSectionName.trim()) {
-                                  handleInlineAddSection(inlineSectionName);
-                                  setInlineSectionName("");
-                                  setInlineAddingSectionUnder(null);
-                                } else {
-                                  setInlineAddingSectionUnder(null);
-                                }
-                              }, 150);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Escape") {
-                                setInlineSectionName("");
-                                setInlineAddingSectionUnder(null);
-                              }
-                            }}
-                            className="w-full bg-transparent text-[10px] font-semibold text-slate-800 dark:text-white outline-none border-b-2 border-indigo-500 dark:border-indigo-400 pb-0.5 placeholder-slate-450 dark:placeholder-slate-555 transition-all focus:border-indigo-650"
-                          />
-                        </form>
-                      ) : isAdminOrManager ? (
-                        <div className="flex items-center gap-2 text-[12px] font-bold text-slate-450 dark:text-slate-400 select-none">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setInlineAddingTaskSection(sectionName);
-                              setInlineAddingSectionUnder(null);
-                              setInlineTaskTitle("");
-                            }}
-                            className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-blue-50 dark:hover:bg-blue-955/30 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-[#3b82f6] transition-all cursor-pointer font-bold"
-                          >
-                            <FiPlus size={12} className="stroke-[3]" />
-                            <span>Add Task</span>
-                          </button>
-                          <span className="mx-1.5 text-slate-350 dark:text-slate-705">
-                            |
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setInlineAddingSectionUnder(sectionName);
-                              setInlineAddingTaskSection(null);
-                              setInlineSectionName("");
-                            }}
-                            className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-indigo-50 dark:hover:bg-indigo-955/30 text-slate-500 hover:text-indigo-650 dark:text-slate-400 dark:hover:text-indigo-400 transition-all cursor-pointer font-bold"
-                          >
-                            <FiPlus size={12} className="stroke-[3]" />
-                            <span>Add Task List</span>
-                          </button>
-                        </div>
-                      ) : null}
+                      <InlineCreateControls
+                        sectionName={sectionName}
+                        isAdminOrManager={isAdminOrManager}
+                        onCreateTask={onInlineCreateTask}
+                        onCreateSection={onInlineCreateSection}
+                        registerOpenTask={registerInlineTaskOpener}
+                      />
                     </div>
                   </td>
                   <td
@@ -5140,41 +8004,9 @@ const ProjectTaskBoard = ({
                               const isSectionCollapsed =
                                 !!collapsedSections[sectionName];
 
-                              const sectionColors = [
-                                {
-                                  hex: "#6366f1",
-                                  borderClass:
-                                    "border-indigo-500 dark:border-indigo-400",
-                                }, // Indigo
-                                {
-                                  hex: "#0ea5e9",
-                                  borderClass:
-                                    "border-sky-500 dark:border-sky-400",
-                                }, // Sky
-                                {
-                                  hex: "#10b981",
-                                  borderClass:
-                                    "border-emerald-500 dark:border-emerald-400",
-                                }, // Emerald
-                                {
-                                  hex: "#f59e0b",
-                                  borderClass:
-                                    "border-amber-500 dark:border-amber-400",
-                                }, // Amber
-                                {
-                                  hex: "#f43f5e",
-                                  borderClass:
-                                    "border-rose-500 dark:border-rose-400",
-                                }, // Rose
-                                {
-                                  hex: "#a855f7",
-                                  borderClass:
-                                    "border-purple-500 dark:border-purple-400",
-                                }, // Purple
-                              ];
                               const sColor =
-                                sectionColors[
-                                  sectionIndex % sectionColors.length
+                                SECTION_COLORS[
+                                  sectionIndex % SECTION_COLORS.length
                                 ];
 
                               return (
@@ -5682,2641 +8514,35 @@ const ProjectTaskBoard = ({
                                       {!isSectionCollapsed && (
                                         <>
                                           {sectionTasks.map(
-                                            (task, taskIndex) => {
-                                              const isExpanded =
-                                                !!expandedTasks[task._id];
-                                              const isCompleted =
-                                                task.status === "Completed";
-                                              const canToggle =
-                                                isAdminOrManager ||
-                                                task.assignedTo?._id ===
-                                                  currentUser?._id ||
-                                                task.assignedTo ===
-                                                  currentUser?._id;
-
-                                              const isSelected =
-                                                selectedTaskId === task._id;
-                                              const isRejected =
-                                                task.status === "Rejected";
-                                              const isInReview =
-                                                task.status === "In Review";
-                                              const isInProgress =
-                                                task.status === "In Progress";
-                                              const rowBg = isSelected
-                                                ? "bg-blue-50 dark:bg-[#1e293b]"
-                                                : isRejected
-                                                  ? "!bg-[#fde8e8] text-rose-950 dark:!bg-[#2c1214] dark:text-rose-200 opacity-80 pointer-events-none !border-rose-300 dark:!border-rose-800/60"
-                                                  : taskIndex % 2 === 0
-                                                    ? "bg-white dark:bg-[#111115] text-slate-800 dark:text-slate-100"
-                                                    : "bg-slate-50 dark:bg-[#111115] text-slate-800 dark:text-slate-100";
-
-                                              return (
-                                                <React.Fragment key={task._id}>
-                                                  {/* Parent Task Row */}
-                                                  <tr
-                                                    id={`task-row-${task._id}`}
-                                                    onClick={() =>
-                                                      setSelectedTaskId(
-                                                        task._id,
-                                                      )
-                                                    }
-                                                    className={`group cursor-pointer transition-colors ${
-                                                      highlightedTaskId ===
-                                                      task._id
-                                                        ? "bg-indigo-100/80 dark:bg-indigo-900/40"
-                                                        : rowBg
-                                                    } ${
-                                                      task.priority ===
-                                                        "Top High" &&
-                                                      task.status !==
-                                                        "Completed"
-                                                        ? "row-priority-top-high"
-                                                        : ""
-                                                    }`}
-                                                  >
-                                                    {showSelectionColumn && (
-                                                      <td
-                                                        onClick={(e) =>
-                                                          e.stopPropagation()
-                                                        }
-                                                        className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center w-10 md:sticky md:left-0 z-30 ${rowBg}`}
-                                                        style={{
-                                                          width: "40px",
-                                                          minWidth: "40px",
-                                                          maxWidth: "40px",
-                                                          borderLeft: `2.5px solid ${sColor.hex}`,
-                                                        }}
-                                                      >
-                                                        {selectionModeSections[
-                                                          sectionName
-                                                        ] && (
-                                                          <input
-                                                            type="checkbox"
-                                                            className="rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                                            checked={
-                                                              !!selectedTasks[
-                                                                task._id
-                                                              ]
-                                                            }
-                                                            onChange={(e) => {
-                                                              const checked =
-                                                                e.target
-                                                                  .checked;
-                                                              setSelectedTasks(
-                                                                (prev) => ({
-                                                                  ...prev,
-                                                                  [task._id]:
-                                                                    checked,
-                                                                }),
-                                                              );
-                                                            }}
-                                                          />
-                                                        )}
-                                                      </td>
-                                                    )}
-                                                    {/* Dropdown Chevron Column */}
-                                                    <td
-                                                      className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center w-10 md:sticky z-30 ${rowBg}`}
-                                                      style={{
-                                                        left: showSelectionColumn
-                                                          ? "40px"
-                                                          : "0px",
-                                                        width: "40px",
-                                                        minWidth: "40px",
-                                                        maxWidth: "40px",
-                                                        borderLeft:
-                                                          !showSelectionColumn
-                                                            ? `2.5px solid ${sColor.hex}`
-                                                            : undefined,
-                                                      }}
-                                                    >
-                                                      <div className="flex items-center justify-center">
-                                                        {task.subtasks?.length >
-                                                          0 && (
-                                                          <button
-                                                            type="button"
-                                                            onClick={(e) => {
-                                                              e.stopPropagation();
-                                                              toggleTaskExpanded(
-                                                                task._id,
-                                                              );
-                                                            }}
-                                                            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded shrink-0 cursor-pointer"
-                                                            title={
-                                                              isExpanded
-                                                                ? "Collapse Subtasks"
-                                                                : "Expand Subtasks"
-                                                            }
-                                                          >
-                                                            <svg
-                                                              viewBox="0 0 24 24"
-                                                              className={`w-3.5 h-3.5 text-slate-550 transition-transform duration-200 ${isExpanded ? "rotate-90" : ""}`}
-                                                              fill="currentColor"
-                                                            >
-                                                              <path d="M8 5v14l11-7z" />
-                                                            </svg>
-                                                          </button>
-                                                        )}
-                                                      </div>
-                                                    </td>
-                                                    {/* ID Column */}
-                                                    <td
-                                                      className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap md:sticky z-30 ${rowBg}`}
-                                                      style={{
-                                                        left: showSelectionColumn
-                                                          ? "80px"
-                                                          : "40px",
-                                                        minWidth: "60px",
-                                                        maxWidth: "60px",
-                                                        width: "60px",
-                                                      }}
-                                                    >
-                                                      {getTaskDisplayId(task)}
-                                                    </td>
-                                                    {/* Name Field with Circle Checkbox */}
-                                                    <td
-                                                      onClick={(e) =>
-                                                        e.stopPropagation()
-                                                      }
-                                                      className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-semibold md:sticky z-30 min-w-[250px] md:min-w-[400px] ${rowBg}`}
-                                                      style={{
-                                                        left: showSelectionColumn
-                                                          ? "140px"
-                                                          : "100px",
-                                                      }}
-                                                    >
-                                                      <div className="flex items-center gap-2.5 w-full">
-                                                        {/* Circular Complete Checkbox */}
-                                                        <button
-                                                          type="button"
-                                                          onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            if (canToggle) {
-                                                              handleTaskFieldChange(
-                                                                task._id,
-                                                                {
-                                                                  status:
-                                                                    isCompleted
-                                                                      ? "Not Started"
-                                                                      : "Completed",
-                                                                },
-                                                              );
-                                                            }
-                                                          }}
-                                                          disabled={!canToggle}
-                                                          className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-all shrink-0 ${
-                                                            !canToggle
-                                                              ? "cursor-not-allowed opacity-50"
-                                                              : "cursor-pointer"
-                                                          } ${
-                                                            isCompleted
-                                                              ? "bg-emerald-500 border-emerald-500 text-white"
-                                                              : "border-slate-300 dark:border-slate-600 hover:border-blue-500 dark:hover:border-[#3b82f6] text-transparent hover:text-slate-400 dark:hover:text-slate-400 dark:hover:text-[#3b82f6]"
-                                                          }`}
-                                                        >
-                                                          <FiCheck size={9} />
-                                                        </button>
-
-                                                        {/* Task Title contentEditable Span */}
-                                                        <div className="flex-grow min-w-0 flex items-center gap-1.5">
-                                                          {highlightedTaskId ===
-                                                            task._id && (
-                                                            <FiLoader
-                                                              size={12}
-                                                              className="animate-spin text-indigo-500 dark:text-indigo-400 shrink-0"
-                                                            />
-                                                          )}
-                                                          <span
-                                                            ref={(el) => {
-                                                              if (
-                                                                el &&
-                                                                focusedTaskId ===
-                                                                  task._id
-                                                              ) {
-                                                                el.focus();
-                                                                setFocusedTaskId(
-                                                                  null,
-                                                                );
-                                                              }
-                                                            }}
-                                                            contentEditable={
-                                                              canToggle
-                                                            }
-                                                            suppressContentEditableWarning={
-                                                              true
-                                                            }
-                                                            placeholder="Write a task here..."
-                                                            onBlur={(e) => {
-                                                              const val =
-                                                                e.target.innerText.trim();
-                                                              if (
-                                                                val !==
-                                                                task.title
-                                                              ) {
-                                                                handleTaskFieldChange(
-                                                                  task._id,
-                                                                  {
-                                                                    title: val,
-                                                                  },
-                                                                );
-                                                              }
-                                                            }}
-                                                            onKeyDown={(e) => {
-                                                              if (
-                                                                e.key ===
-                                                                "Enter"
-                                                              ) {
-                                                                e.preventDefault();
-                                                                e.target.blur();
-                                                                setInlineAddingTaskSection(
-                                                                  task.section ||
-                                                                    "General",
-                                                                );
-                                                                setInlineTaskTitle(
-                                                                  "",
-                                                                );
-                                                              }
-                                                            }}
-                                                            className={`font-semibold text-slate-800 dark:text-white text-[11px] cursor-text outline-none block min-h-[16px] w-full ${
-                                                              isCompleted
-                                                                ? "line-through text-slate-450 dark:text-slate-555 font-bold"
-                                                                : ""
-                                                            }`}
-                                                          >
-                                                            {task.title}
-                                                          </span>
-                                                        </div>
-
-                                                        {/* Subtask Count Badge (static, click opens drawer) */}
-                                                        {task.subtasks?.length >
-                                                          0 && (
-                                                          <button
-                                                            type="button"
-                                                            onClick={(e) => {
-                                                              e.stopPropagation();
-                                                              setSelectedTaskId(
-                                                                task._id,
-                                                              );
-                                                            }}
-                                                            title={`${task.subtasks.length} subtask${task.subtasks.length !== 1 ? "s" : ""} — open details`}
-                                                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-slate-550 dark:text-slate-400 border border-slate-200 dark:border-white/5 text-[8.5px] font-bold shrink-0 bg-blue-50 bg-[#3b82f6]/10 hover:text-blue-600 dark:hover:text-[#3b82f6] hover:border-blue-200 dark:hover:border-[#3b82f6]/20 transition-all cursor-pointer"
-                                                          >
-                                                            <FiCornerDownRight
-                                                              size={8}
-                                                            />
-                                                            {
-                                                              task.subtasks
-                                                                .length
-                                                            }
-                                                          </button>
-                                                        )}
-
-                                                        {/* Detail Drawer Open Arrow */}
-                                                        <button
-                                                          type="button"
-                                                          onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setSelectedTaskId(
-                                                              task._id,
-                                                            );
-                                                          }}
-                                                          className="ml-auto shrink-0 text-slate-300 dark:text-slate-600 hover:text-blue-500 dark:hover:text-[#3b82f6] p-0.5 rounded hover:bg-slate-100/50 dark:hover:bg-white/5 transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
-                                                          title="Open Task Details"
-                                                        >
-                                                          <FiChevronRight
-                                                            size={14}
-                                                          />
-                                                        </button>
-                                                      </div>
-                                                    </td>
-
-                                                    {/* Content Copy */}
-                                                    <td
-                                                      className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 ${hiddenColumns.contentCopy ? "hidden" : ""} min-w-[240px] w-[260px]`}
-                                                    >
-                                                      <div
-                                                        onClick={(e) =>
-                                                          e.stopPropagation()
-                                                        }
-                                                        className="w-full"
-                                                      >
-                                                        <ContentCopyInput
-                                                          value={
-                                                            task.contentCopy
-                                                          }
-                                                          onChange={(newVal) =>
-                                                            handleTaskFieldChange(
-                                                              task._id,
-                                                              {
-                                                                contentCopy:
-                                                                  newVal,
-                                                              },
-                                                            )
-                                                          }
-                                                          className="w-full"
-                                                        />
-                                                      </div>
-                                                    </td>
-                                                    {/* Client Column */}
-                                                    {!hiddenColumns.client && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-medium">
-                                                        <div
-                                                          onClick={(e) =>
-                                                            e.stopPropagation()
-                                                          }
-                                                        >
-                                                          {(() => {
-                                                            const clientId =
-                                                              task.project
-                                                                ?.client?._id ||
-                                                              task.project
-                                                                ?.client ||
-                                                              task.client
-                                                                ?._id ||
-                                                              task.client ||
-                                                              activeProject
-                                                                ?.client?._id ||
-                                                              activeProject?.client;
-                                                            const clientObj =
-                                                              clients?.find(
-                                                                (c) =>
-                                                                  c._id ===
-                                                                  clientId,
-                                                              );
-                                                            if (!clientObj)
-                                                              return (
-                                                                <span className="text-slate-400 text-[10px] italic">
-                                                                  No Client
-                                                                </span>
-                                                              );
-                                                            return (
-                                                              <ClientBadge
-                                                                client={
-                                                                  clientObj
-                                                                }
-                                                                size="sm"
-                                                              />
-                                                            );
-                                                          })()}
-                                                        </div>
-                                                      </td>
-                                                    )}
-
-                                                    {/* Created By Column */}
-                                                    {!hiddenColumns.createdBy && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                        {task.createdBy ? (
-                                                          <div className="flex items-center gap-2">
-                                                            <div className="relative w-4 h-4 rounded-full overflow-hidden shrink-0 border border-slate-250 dark:border-white/10">
-                                                              <div
-                                                                className={`w-full h-full flex items-center justify-center text-white text-[7.5px] font-bold bg-gradient-to-br shrink-0 ${getAvatarColor(
-                                                                  task.createdBy
-                                                                    ?.name ||
-                                                                    "U",
-                                                                )}`}
-                                                              >
-                                                                {getInitials(
-                                                                  task.createdBy
-                                                                    ?.name ||
-                                                                    "U",
-                                                                )}
-                                                              </div>
-                                                              {(task.createdBy
-                                                                ?.profile
-                                                                ?.profileImage
-                                                                ?.url ||
-                                                                task.createdBy
-                                                                  ?.profileImage
-                                                                  ?.url ||
-                                                                task.createdBy
-                                                                  ?.profile
-                                                                  ?.avatar ||
-                                                                task.createdBy
-                                                                  ?.avatar) && (
-                                                                <img
-                                                                  src={
-                                                                    task
-                                                                      .createdBy
-                                                                      ?.profile
-                                                                      ?.profileImage
-                                                                      ?.url ||
-                                                                    task
-                                                                      .createdBy
-                                                                      ?.profileImage
-                                                                      ?.url ||
-                                                                    task
-                                                                      .createdBy
-                                                                      ?.profile
-                                                                      ?.avatar ||
-                                                                    task
-                                                                      .createdBy
-                                                                      ?.avatar
-                                                                  }
-                                                                  alt={
-                                                                    task
-                                                                      .createdBy
-                                                                      ?.name ||
-                                                                    "User"
-                                                                  }
-                                                                  className="absolute inset-0 w-full h-full object-cover"
-                                                                  onError={(
-                                                                    e,
-                                                                  ) => {
-                                                                    e.currentTarget.style.display =
-                                                                      "none";
-                                                                  }}
-                                                                />
-                                                              )}
-                                                            </div>
-                                                            <span
-                                                              className="text-[9.5px] font-semibold text-slate-605 dark:text-slate-400 truncate max-w-[85px]"
-                                                              title={
-                                                                task.createdBy
-                                                                  .name
-                                                              }
-                                                            >
-                                                              {
-                                                                task.createdBy
-                                                                  .name
-                                                              }
-                                                            </span>
-                                                          </div>
-                                                        ) : (
-                                                          <span className="text-slate-400 dark:text-slate-550 text-[9px] font-normal">
-                                                            N/A
-                                                          </span>
-                                                        )}
-                                                      </td>
-                                                    )}
-
-                                                    {/* Start Date */}
-                                                    {!hiddenColumns.startDate && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                        <div
-                                                          className={`relative h-6 flex items-center justify-start transition-all ${
-                                                            task.startDate
-                                                              ? "cursor-not-allowed"
-                                                              : "cursor-pointer"
-                                                          }`}
-                                                          onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            if (
-                                                              !task.startDate
-                                                            ) {
-                                                              const input =
-                                                                e.currentTarget.querySelector(
-                                                                  'input[type="date"]',
-                                                                );
-                                                              if (
-                                                                input &&
-                                                                typeof input.showPicker ===
-                                                                  "function"
-                                                              ) {
-                                                                input.showPicker();
-                                                              }
-                                                            }
-                                                          }}
-                                                        >
-                                                          {task.startDate ? (
-                                                            <div
-                                                              className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded-md border border-blue-300 dark:border-blue-800/85 text-blue-855 dark:text-blue-300 text-[9.5px] font-bold bg-blue-100 dark:bg-blue-900 transition-all shadow-2xs opacity-90 cursor-not-allowed select-none"
-                                                              title="🔒 Start Date — Locked"
-                                                            >
-                                                              <FiLock
-                                                                size={9.5}
-                                                                className="text-amber-600 dark:text-amber-400 shrink-0"
-                                                              />
-                                                              <span className="whitespace-nowrap">
-                                                                {new Date(
-                                                                  task.startDate,
-                                                                ).toLocaleDateString(
-                                                                  undefined,
-                                                                  {
-                                                                    month:
-                                                                      "short",
-                                                                    day: "numeric",
-                                                                  },
-                                                                )}
-                                                              </span>
-                                                              <span className="ml-0.5 text-[8px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest shrink-0">
-                                                                🔒
-                                                              </span>
-                                                            </div>
-                                                          ) : (
-                                                            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-dashed border-blue-600 dark:border-blue-800/80 text-white dark:text-blue-400/90 bg-blue-400 dark:bg-blue-400 transition-all text-[8px] font-bold">
-                                                              <FiCalendar
-                                                                size={9.5}
-                                                              />
-                                                              <span>
-                                                                + Start Date
-                                                              </span>
-                                                            </div>
-                                                          )}
-                                                          {isAdminOrManager &&
-                                                            !task.startDate && (
-                                                              <input
-                                                                type="date"
-                                                                value=""
-                                                                onChange={(e) =>
-                                                                  handleTaskFieldChange(
-                                                                    task._id,
-                                                                    {
-                                                                      startDate:
-                                                                        e.target
-                                                                          .value ||
-                                                                        null,
-                                                                    },
-                                                                  )
-                                                                }
-                                                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                                              />
-                                                            )}
-                                                        </div>
-                                                      </td>
-                                                    )}
-
-                                                    {/* End Date */}
-                                                    {!hiddenColumns.endDate && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                        <div
-                                                          className={`relative h-6 flex items-center justify-start transition-all ${
-                                                            task.dueDate
-                                                              ? "cursor-not-allowed"
-                                                              : "cursor-pointer"
-                                                          }`}
-                                                          onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            if (!task.dueDate) {
-                                                              const input =
-                                                                e.currentTarget.querySelector(
-                                                                  'input[type="date"]',
-                                                                );
-                                                              if (
-                                                                input &&
-                                                                typeof input.showPicker ===
-                                                                  "function"
-                                                              ) {
-                                                                input.showPicker();
-                                                              }
-                                                            }
-                                                          }}
-                                                        >
-                                                          {task.dueDate ? (
-                                                            <div
-                                                              className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded-md border border-rose-300 dark:border-rose-700/80 text-rose-855 dark:text-rose-100 text-[9.5px] font-bold bg-rose-100 dark:bg-rose-800 transition-all shadow-2xs opacity-90 cursor-not-allowed select-none"
-                                                              title="🔒 End Date — Locked"
-                                                            >
-                                                              <FiLock
-                                                                size={9.5}
-                                                                className="text-amber-600 dark:text-amber-400 shrink-0"
-                                                              />
-                                                              <span className="whitespace-nowrap">
-                                                                {new Date(
-                                                                  task.dueDate,
-                                                                ).toLocaleDateString(
-                                                                  undefined,
-                                                                  {
-                                                                    month:
-                                                                      "short",
-                                                                    day: "numeric",
-                                                                  },
-                                                                )}
-                                                              </span>
-                                                              <span className="ml-0.5 text-[8px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest shrink-0">
-                                                                🔒
-                                                              </span>
-                                                            </div>
-                                                          ) : (
-                                                            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-dashed border-rose-300 dark:border-rose-800/80 text-rose-605 dark:text-rose-400/90 hover:border-rose-400 hover:text-rose-750 dark:hover:text-rose-300 dark:hover:border-rose-600/85 bg-rose-50/50 dark:bg-rose-955/20 hover:bg-rose-100 dark:hover:bg-rose-955/50 transition-all text-[8px] font-bold">
-                                                              <FiCalendar
-                                                                size={9.5}
-                                                              />
-                                                              <span>
-                                                                + End Date
-                                                              </span>
-                                                            </div>
-                                                          )}
-                                                          {isAdminOrManager &&
-                                                            !task.dueDate && (
-                                                              <input
-                                                                type="date"
-                                                                value=""
-                                                                min={
-                                                                  task.startDate
-                                                                    ? new Date(
-                                                                        task.startDate,
-                                                                      )
-                                                                        .toISOString()
-                                                                        .split(
-                                                                          "T",
-                                                                        )[0]
-                                                                    : ""
-                                                                }
-                                                                onChange={(e) =>
-                                                                  handleTaskFieldChange(
-                                                                    task._id,
-                                                                    {
-                                                                      dueDate:
-                                                                        e.target
-                                                                          .value ||
-                                                                        null,
-                                                                    },
-                                                                  )
-                                                                }
-                                                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                                              />
-                                                            )}
-                                                        </div>
-                                                      </td>
-                                                     )}
-
-                                                    {/* Content Type Column */}
-                                                    {!hiddenColumns.contentType && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 min-w-[160px] w-[180px]">
-                                                        <div
-                                                          onClick={(e) =>
-                                                            e.stopPropagation()
-                                                          }
-                                                        >
-                                                          {isAdminOrManager ? (
-                                                            <select
-                                                              value={
-                                                                typeof task.contentType === "string"
-                                                                  ? task.contentType
-                                                                  : ""
-                                                              }
-                                                              onChange={(e) => {
-                                                                const val = e.target.value;
-                                                                if (
-                                                                  val ===
-                                                                  "__ADD_CUSTOM__"
-                                                                ) {
-                                                                  const customVal =
-                                                                    prompt(
-                                                                      "Enter custom content type:",
-                                                                    );
-                                                                  if (
-                                                                    customVal &&
-                                                                    customVal.trim() !==
-                                                                      ""
-                                                                  ) {
-                                                                    const updates =
-                                                                      {
-                                                                        contentType:
-                                                                          customVal.trim(),
-                                                                      };
-                                                                    handleTaskFieldChange(
-                                                                      task._id,
-                                                                      updates,
-                                                                    );
-                                                                  }
-                                                                } else {
-                                                                  const updates =
-                                                                    {
-                                                                      contentType:
-                                                                        val,
-                                                                    };
-                                                                  handleTaskFieldChange(
-                                                                    task._id,
-                                                                    updates,
-                                                                    );
-                                                                }
-                                                              }}
-                                                              className={`badge-select ${
-                                                                task.contentType ===
-                                                                "VIDEO"
-                                                                  ? "badge-type-video"
-                                                                  : task.contentType ===
-                                                                      "IMAGE"
-                                                                    ? "badge-type-image"
-                                                                    : task.contentType ===
-                                                                        "CAROUSEL"
-                                                                      ? "badge-type-carousel"
-                                                                      : task.contentType ===
-                                                                          "REEL"
-                                                                        ? "badge-type-reel"
-                                                                        : task.contentType ===
-                                                                            "POST"
-                                                                          ? "badge-type-post"
-                                                                          : task.contentType ===
-                                                                              "STORY"
-                                                                            ? "badge-type-story"
-                                                                            : task.contentType ===
-                                                                                "Website"
-                                                                              ? "badge-type-video"
-                                                                              : task.contentType ===
-                                                                                  "SEO"
-                                                                                ? "badge-type-image"
-                                                                                : task.contentType ===
-                                                                                    "Video shoot"
-                                                                                  ? "badge-type-carousel"
-                                                                                  : "badge-type-none"
-                                                              }`}
-                                                            >
-                                                              <option value="">
-                                                                NONE
-                                                              </option>
-                                                              <option value="VIDEO">
-                                                                VIDEO
-                                                              </option>
-                                                              <option value="IMAGE">
-                                                                IMAGE
-                                                              </option>
-                                                              <option value="CAROUSEL">
-                                                                CAROUSEL
-                                                              </option>
-                                                              <option value="REEL">
-                                                                REEL
-                                                              </option>
-                                                              <option value="POST">
-                                                                POST
-                                                              </option>
-                                                              <option value="STORY">
-                                                                STORY
-                                                              </option>
-                                                              <option value="Website">
-                                                                Website
-                                                              </option>
-                                                              <option value="SEO">
-                                                                SEO
-                                                              </option>
-                                                              <option value="Video shoot">
-                                                                Video shoot
-                                                              </option>
-                                                              {task.contentType &&
-                                                                typeof task.contentType === "string" &&
-                                                                ![
-                                                                  "VIDEO",
-                                                                  "IMAGE",
-                                                                  "CAROUSEL",
-                                                                  "REEL",
-                                                                  "POST",
-                                                                  "STORY",
-                                                                  "Website",
-                                                                  "SEO",
-                                                                  "Video shoot",
-                                                                ].includes(
-                                                                  task.contentType,
-                                                                ) && (
-                                                                  <option
-                                                                    value={
-                                                                      task.contentType
-                                                                    }
-                                                                  >
-                                                                    {
-                                                                      task.contentType
-                                                                    }
-                                                                  </option>
-                                                                )}
-                                                              {currentUser?.role ===
-                                                                "admin" && (
-                                                                <option value="__ADD_CUSTOM__">
-                                                                  ➕ Custom...
-                                                                </option>
-                                                              )}
-                                                            </select>
-                                                          ) : (
-                                                            <span
-                                                              className={`badge-span ${
-                                                                task.contentType ===
-                                                                "VIDEO"
-                                                                  ? "badge-type-video"
-                                                                  : task.contentType ===
-                                                                      "IMAGE"
-                                                                    ? "badge-type-image"
-                                                                    : task.contentType ===
-                                                                        "CAROUSEL"
-                                                                      ? "badge-type-carousel"
-                                                                      : task.contentType ===
-                                                                          "REEL"
-                                                                        ? "badge-type-reel"
-                                                                        : task.contentType ===
-                                                                            "POST"
-                                                                          ? "badge-type-post"
-                                                                          : task.contentType ===
-                                                                              "STORY"
-                                                                            ? "badge-type-story"
-                                                                            : task.contentType ===
-                                                                                "Website"
-                                                                              ? "badge-type-video"
-                                                                              : task.contentType ===
-                                                                                  "SEO"
-                                                                                ? "badge-type-image"
-                                                                                : task.contentType ===
-                                                                                    "Video shoot"
-                                                                                  ? "badge-type-carousel"
-                                                                                  : "badge-type-none"
-                                                              }`}
-                                                            >
-                                                              {typeof task.contentType === "string"
-                                                                ? task.contentType || "NONE"
-                                                                : "NONE"}
-                                                            </span>
-                                                          )}
-                                                        </div>
-                                                      </td>
-                                                    )}
-
-                                                    {/* Assignee Selection */}
-                                                    {!hiddenColumns.assignee && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                        <div
-                                                          className="flex items-center gap-1.5"
-                                                          onClick={(e) =>
-                                                            e.stopPropagation()
-                                                          }
-                                                        >
-                                                          <AssigneeDropdown
-                                                            selectedUser={
-                                                              task.assignedTo
-                                                            }
-                                                            users={users}
-                                                            filterDepartment={
-                                                              effectiveAssigneeDepartment
-                                                            }
-                                                            onChange={(
-                                                              userId,
-                                                            ) => {
-                                                              if (
-                                                                !task.title ||
-                                                                task.title.trim() ===
-                                                                  ""
-                                                              ) {
-                                                                toast.error(
-                                                                  "Please fill the task name first",
-                                                                );
-                                                                return;
-                                                              }
-                                                              handleTaskFieldChange(
-                                                                task._id,
-                                                                {
-                                                                  assignedTo:
-                                                                    userId,
-                                                                },
-                                                              );
-                                                            }}
-                                                            isAdminOrManager={
-                                                              isAdminOrManager
-                                                            }
-                                                            currentUser={
-                                                              currentUser
-                                                            }
-                                                            getAvatarColor={
-                                                              getAvatarColor
-                                                            }
-                                                            size="md"
-                                                          />
-                                                        </div>
-                                                      </td>
-                                                    )}
-
-                                                    {/* Department Column */}
-                                                    {!hiddenColumns.department && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-medium">
-                                                        <div
-                                                          onClick={(e) =>
-                                                            e.stopPropagation()
-                                                          }
-                                                          className="flex items-center gap-1.5"
-                                                        >
-                                                          {(() => {
-                                                            const assignedId =
-                                                              typeof task.assignedTo ===
-                                                                "object" &&
-                                                              task.assignedTo
-                                                                ? task.assignedTo._id ||
-                                                                  task.assignedTo.id
-                                                                : task.assignedTo;
-                                                            const assignedObj =
-                                                              (users || []).find(
-                                                                (u) =>
-                                                                  u &&
-                                                                  (u._id === assignedId ||
-                                                                    u.id === assignedId),
-                                                              ) ||
-                                                              (typeof task.assignedTo ===
-                                                              "object"
-                                                                ? task.assignedTo
-                                                                : null);
-                                                            const dept =
-                                                              assignedObj?.department ||
-                                                              assignedObj
-                                                                ?.profile
-                                                                ?.department ||
-                                                                effectiveAssigneeDepartment ||
-                                                                "";
-                                                            if (!dept) {
-                                                              return (
-                                                                <span className="text-slate-400 dark:text-slate-500 text-[10px] italic">
-                                                                  —
-                                                                </span>
-                                                              );
-                                                            }
-                                                            const isCinemaBadge =
-                                                              dept.toLowerCase().includes("cinema") ||
-                                                              dept.toLowerCase().includes("video");
-                                                            return (
-                                                              <span
-                                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap ${
-                                                                  isCinemaBadge
-                                                                    ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200/50 dark:border-amber-500/20"
-                                                                    : "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-500/20"
-                                                                }`}
-                                                              >
-                                                                 {dept}
-                                                              </span>
-                                                            );
-                                                          })()}
-                                                        </div>
-                                                      </td>
-                                                    )}
-
-                                                    {/* Priority */}
-                                                    {!hiddenColumns.priority && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                        <div
-                                                          onClick={(e) =>
-                                                            e.stopPropagation()
-                                                          }
-                                                        >
-                                                          {isSameDate(
-                                                            task.startDate,
-                                                            task.dueDate,
-                                                          ) ? (
-                                                            <span className="badge-span badge-priority-top-high">
-                                                              🔴 Top High
-                                                            </span>
-                                                          ) : isAdminOrManager ? (
-                                                            <select
-                                                              value={
-                                                                task.priority ||
-                                                                "Medium"
-                                                              }
-                                                              onChange={(e) =>
-                                                                handleTaskFieldChange(
-                                                                  task._id,
-                                                                  {
-                                                                    priority:
-                                                                      e.target
-                                                                        .value,
-                                                                  },
-                                                                )
-                                                              }
-                                                              className={`badge-select ${
-                                                                task.priority ===
-                                                                "Top High"
-                                                                  ? "badge-priority-top-high"
-                                                                  : task.priority ===
-                                                                      "High"
-                                                                    ? "badge-priority-high"
-                                                                    : task.priority ===
-                                                                        "Medium"
-                                                                      ? "badge-priority-medium"
-                                                                      : "badge-priority-low"
-                                                              }`}
-                                                            >
-                                                              <option value="Low">
-                                                                Low
-                                                              </option>
-                                                              <option value="Medium">
-                                                                Medium
-                                                              </option>
-                                                              <option value="High">
-                                                                High
-                                                              </option>
-                                                              <option value="Top High">
-                                                                Top High
-                                                              </option>
-                                                            </select>
-                                                          ) : (
-                                                            <span
-                                                              className={`badge-span ${
-                                                                task.priority ===
-                                                                "Top High"
-                                                                  ? "badge-priority-top-high"
-                                                                  : task.priority ===
-                                                                      "High"
-                                                                    ? "badge-priority-high"
-                                                                    : task.priority ===
-                                                                        "Medium"
-                                                                      ? "badge-priority-medium"
-                                                                      : "badge-priority-low"
-                                                              }`}
-                                                            >
-                                                              {task.priority ||
-                                                                "Medium"}
-                                                            </span>
-                                                          )}
-                                                        </div>
-                                                      </td>
-                                                    )}
-
-                                                    {/* Status Column */}
-                                                    {!hiddenColumns.status && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                        <div
-                                                          onClick={(e) =>
-                                                            e.stopPropagation()
-                                                          }
-                                                        >
-                                                          {isAdminOrManager &&
-                                                          task.status !==
-                                                            "Completed" &&
-                                                          task.status !==
-                                                            "Rejected" ? (
-                                                            <select
-                                                              value={
-                                                                task.status ||
-                                                                "Not Started"
-                                                              }
-                                                              onChange={(e) =>
-                                                                handleTaskFieldChange(
-                                                                  task._id,
-                                                                  {
-                                                                    status:
-                                                                      e.target
-                                                                        .value,
-                                                                  },
-                                                                )
-                                                              }
-                                                              className={`badge-select ${
-                                                                task.status ===
-                                                                "Completed"
-                                                                  ? "badge-status-completed"
-                                                                  : task.status ===
-                                                                      "In Progress"
-                                                                    ? "badge-status-in-progress"
-                                                                    : task.status ===
-                                                                          "IN-REVIEW" ||
-                                                                        task.status ===
-                                                                          "In Review" ||
-                                                                        task.status ===
-                                                                          "IN-Review"
-                                                                      ? "badge-status-in-review"
-                                                                      : task.status ===
-                                                                          "Correction"
-                                                                        ? "badge-status-correction"
-                                                                        : task.status ===
-                                                                            "On Hold"
-                                                                          ? "badge-status-on-hold"
-                                                                          : task.status ===
-                                                                              "Rejected"
-                                                                            ? "badge-status-rejected"
-                                                                            : "badge-status-not-started"
-                                                              }`}
-                                                            >
-                                                              <option value="Not Started">
-                                                                Not Started
-                                                              </option>
-                                                              {[
-                                                                "In Progress",
-                                                                "On Hold",
-                                                                "In Review",
-                                                              ].includes(
-                                                                task.status,
-                                                              ) && (
-                                                                <option
-                                                                  value={
-                                                                    task.status
-                                                                  }
-                                                                >
-                                                                  {
-                                                                    task.status
-                                                                  }
-                                                                </option>
-                                                              )}
-                                                              <option value="Correction">
-                                                                Correction
-                                                              </option>
-                                                              <option value="Completed">
-                                                                Completed
-                                                              </option>
-                                                              <option value="Rejected">
-                                                                Rejected
-                                                              </option>
-                                                            </select>
-                                                          ) : (
-                                                            <span
-                                                              className={`badge-span ${
-                                                                task.status ===
-                                                                "Completed"
-                                                                  ? "badge-status-completed"
-                                                                  : task.status ===
-                                                                      "In Progress"
-                                                                    ? "badge-status-in-progress"
-                                                                    : task.status ===
-                                                                        "In Review"
-                                                                      ? "badge-status-in-review"
-                                                                      : task.status ===
-                                                                          "On Hold"
-                                                                        ? "badge-status-on-hold"
-                                                                        : task.status ===
-                                                                            "Rejected"
-                                                                          ? "badge-status-rejected"
-                                                                          : "badge-status-not-started"
-                                                              }`}
-                                                            >
-                                                              {getStatusWithEmoji(
-                                                                task.status,
-                                                              )}
-                                                            </span>
-                                                          )}
-                                                        </div>
-                                                      </td>
-                                                    )}
-                                                    {/* Productivity Column */}
-                                                    {!hiddenColumns.productivity && (
-                                                      <td
-                                                        className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center whitespace-nowrap"
-                                                        onClick={(e) =>
-                                                          e.stopPropagation()
-                                                        }
-                                                      >
-                                                        <ProductivityCell
-                                                          task={task}
-                                                        />
-                                                      </td>
-                                                    )}
-                                                    {/* Hold Reason Column (Tasks) */}
-                                                    {!hiddenColumns.holdReason && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                        {task.status ===
-                                                          "On Hold" &&
-                                                          (() => {
-                                                            const hEntry = [
-                                                              ...(task.statusHistory ||
-                                                                []),
-                                                            ]
-                                                              .reverse()
-                                                              .find(
-                                                                (x) =>
-                                                                  x.status ===
-                                                                  "On Hold",
-                                                              );
-                                                            if (
-                                                              hEntry &&
-                                                              hEntry.reason
-                                                            ) {
-                                                              return (
-                                                                <span
-                                                                  className="text-[10px] font-bold text-fuchsia-600 dark:text-fuchsia-400"
-                                                                  title={
-                                                                    hEntry.reason
-                                                                  }
-                                                                >
-                                                                  {
-                                                                    hEntry.reason
-                                                                  }
-                                                                </span>
-                                                              );
-                                                            }
-                                                            return null;
-                                                          })()}
-                                                      </td>
-                                                    )}
-
-                                                    {/* Revision Column */}
-                                                    {!hiddenColumns.revision && (
-                                                      <td
-                                                        className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5"
-                                                        onClick={(e) =>
-                                                          e.stopPropagation()
-                                                        }
-                                                      >
-                                                        <div className="flex justify-center items-center gap-1.5">
-                                                          <span className="font-extrabold text-xs text-slate-800 dark:text-yellow-50 text-center">
-                                                            {task.revisions ||
-                                                              0}
-                                                          </span>
-                                                          {(task.revisions ||
-                                                            0) > 3 && (
-                                                            <span
-                                                              className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.7)] animate-pulse"
-                                                              title="More than 3 revisions"
-                                                            />
-                                                          )}
-                                                        </div>
-                                                      </td>
-                                                    )}
-
-                                                    {/* Approval Info */}
-                                                    {!hiddenColumns.approvalInfo && (
-                                                      <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-xs text-slate-800 dark:text-slate-200 text-center whitespace-nowrap">
-                                                        <ApprovalTimeDisplay
-                                                          reviewStartedAt={
-                                                            task.reviewStartedAt
-                                                          }
-                                                          completedAt={
-                                                            task.completedAt
-                                                          }
-                                                          approvalWaitingMs={
-                                                            task.approvalWaitingMs
-                                                          }
-                                                          status={task.status}
-                                                          lastReviewStartedAt={
-                                                            task.lastReviewStartedAt
-                                                          }
-                                                          reviewCycles={
-                                                            task.reviewCycles
-                                                          }
-                                                        />
-                                                      </td>
-                                                    )}
-
-                                                    {/* Action Controls */}
-                                                    <td
-                                                      className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center"
-                                                      style={{
-                                                        borderRight: `2.5px solid ${sColor.hex}`,
-                                                      }}
-                                                    >
-                                                      <div
-                                                        className="flex items-center justify-center gap-2.5"
-                                                        onClick={(e) =>
-                                                          e.stopPropagation()
-                                                        }
-                                                      >
-                                                        {isAdminOrManager && (
-                                                          <>
-                                                            <button
-                                                              type="button"
-                                                              onClick={() =>
-                                                                handleAddSubtaskViaButton(
-                                                                  task,
-                                                                )
-                                                              }
-                                                              className="text-slate-455 hover:text-blue-500 dark:hover:text-[#3b82f6] transition-colors p-1 flex items-center gap-0.5 text-[9px] font-bold cursor-pointer"
-                                                              title="Add Subtask"
-                                                            >
-                                                              <FiPlus
-                                                                size={11}
-                                                              />
-                                                              <span>
-                                                                Subtask
-                                                              </span>
-                                                            </button>
-
-                                                            <button
-                                                              type="button"
-                                                              onClick={() =>
-                                                                handleParentTaskDelete(
-                                                                  task._id,
-                                                                )
-                                                              }
-                                                              className="text-slate-455 hover:text-red-505 transition-colors p-1 cursor-pointer"
-                                                              title="Delete Task"
-                                                            >
-                                                              <FiTrash2
-                                                                size={12}
-                                                              />
-                                                            </button>
-                                                          </>
-                                                        )}
-                                                      </div>
-                                                    </td>
-                                                  </tr>
-
-                                                  {isExpanded && (
-                                                    <>
-                                                      {(
-                                                        task.subtasks || []
-                                                      ).map((sub, subIdx) => {
-                                                        const isSubCompleted =
-                                                          sub.status ===
-                                                          "Completed";
-                                                        const canToggleSub =
-                                                          isAdminOrManager ||
-                                                          sub.assignedTo
-                                                            ?._id ===
-                                                            currentUser?._id ||
-                                                          sub.assignedTo ===
-                                                            currentUser?._id;
-                                                        const isSubRejected =
-                                                          sub.status ===
-                                                          "Rejected";
-                                                        const isSubInReview =
-                                                          sub.status ===
-                                                          "In Review";
-                                                        const isSubInProgress =
-                                                          sub.status ===
-                                                          "In Progress";
-                                                        const rowBgSub =
-                                                          isSubRejected
-                                                            ? "!bg-[#fde8e8] text-rose-950 dark:!bg-[#2c1214] dark:text-rose-200 opacity-80 pointer-events-none !border-rose-300 dark:!border-rose-800/60 shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)]"
-                                                            : "bg-amber-50 dark:bg-[#16161b] text-slate-855 dark:text-slate-100 shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)]";
-
-                                                        return (
-                                                          <tr
-                                                            key={
-                                                              sub._id || subIdx
-                                                            }
-                                                            className={`group/subrow transition-colors ${rowBgSub} hover:bg-blue-50/10 dark:hover:bg-[#3b82f6]/5`}
-                                                          >
-                                                            {showSelectionColumn && (
-                                                              <td
-                                                                className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center w-10 md:sticky md:left-0 z-30 ${rowBgSub}`}
-                                                                style={{
-                                                                  width: "40px",
-                                                                  minWidth:
-                                                                    "40px",
-                                                                  maxWidth:
-                                                                    "40px",
-                                                                  borderLeft: `2.5px solid ${sColor.hex}`,
-                                                                }}
-                                                              />
-                                                            )}
-                                                            {/* Empty Chevron Column for Subtask */}
-                                                            <td
-                                                              className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 md:sticky z-30 ${rowBgSub}`}
-                                                              style={{
-                                                                left: showSelectionColumn
-                                                                  ? "40px"
-                                                                  : "0px",
-                                                                width: "40px",
-                                                                minWidth:
-                                                                  "40px",
-                                                                maxWidth:
-                                                                  "40px",
-                                                                borderLeft:
-                                                                  !showSelectionColumn
-                                                                    ? `2.5px solid ${sColor.hex}`
-                                                                    : undefined,
-                                                              }}
-                                                            />
-                                                            {/* Subtask ID Column */}
-                                                            <td
-                                                              className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-bold text-slate-500 dark:text-slate-500 whitespace-nowrap md:sticky z-30 ${rowBgSub}`}
-                                                              style={{
-                                                                left: showSelectionColumn
-                                                                  ? "80px"
-                                                                  : "40px",
-                                                                minWidth:
-                                                                  "60px",
-                                                                maxWidth:
-                                                                  "60px",
-                                                                width: "60px",
-                                                              }}
-                                                            >
-                                                              {getTaskDisplayId(
-                                                                task,
-                                                              )}
-                                                              .{subIdx + 1}
-                                                            </td>
-                                                            {/* 1. Name Column */}
-                                                            <td
-                                                              className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-semibold md:sticky z-30 min-w-[250px] md:min-w-[400px] ${rowBgSub}`}
-                                                              style={{
-                                                                left: showSelectionColumn
-                                                                  ? "140px"
-                                                                  : "100px",
-                                                              }}
-                                                              onClick={(e) =>
-                                                                e.stopPropagation()
-                                                              }
-                                                            >
-                                                              <div className="flex items-center gap-2 w-full pl-4 border-l border-slate-150 dark:border-slate-850">
-                                                                <FiCornerDownRight
-                                                                  className="text-slate-450 shrink-0"
-                                                                  size={11}
-                                                                />
-
-                                                                {/* Subtask Checkbox */}
-                                                                <button
-                                                                  type="button"
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) => {
-                                                                    e.stopPropagation();
-                                                                    if (
-                                                                      canToggleSub
-                                                                    ) {
-                                                                      handleSubtaskFieldChange(
-                                                                        task,
-                                                                        sub._id,
-                                                                        {
-                                                                          status:
-                                                                            isSubCompleted
-                                                                              ? "Not Started"
-                                                                              : "Completed",
-                                                                        },
-                                                                      );
-                                                                    }
-                                                                  }}
-                                                                  disabled={
-                                                                    !canToggleSub
-                                                                  }
-                                                                  className={`w-4.5 h-4.5 rounded-full border flex items-center justify-center transition-all shrink-0 ${
-                                                                    !canToggleSub
-                                                                      ? "cursor-not-allowed opacity-50"
-                                                                      : "cursor-pointer"
-                                                                  } ${
-                                                                    isSubCompleted
-                                                                      ? "bg-emerald-500 border-emerald-500 text-white"
-                                                                      : "border-slate-300 dark:border-slate-600 hover:border-blue-500 dark:hover:border-[#3b82f6] text-transparent hover:text-slate-400 dark:hover:text-[#3b82f6]"
-                                                                  }`}
-                                                                >
-                                                                  <FiCheck
-                                                                    size={8}
-                                                                  />
-                                                                </button>
-
-                                                                {/* Subtask Title Input */}
-                                                                <span
-                                                                  ref={(el) => {
-                                                                    if (
-                                                                      autoFocusSubtaskIdx ===
-                                                                        subIdx &&
-                                                                      el
-                                                                    ) {
-                                                                      el.focus();
-                                                                      const range =
-                                                                        document.createRange();
-                                                                      range.selectNodeContents(
-                                                                        el,
-                                                                      );
-                                                                      const sel =
-                                                                        window.getSelection();
-                                                                      sel.removeAllRanges();
-                                                                      sel.addRange(
-                                                                        range,
-                                                                      );
-                                                                      setAutoFocusSubtaskIdx(
-                                                                        null,
-                                                                      );
-                                                                    }
-                                                                  }}
-                                                                  contentEditable={
-                                                                    canToggleSub
-                                                                  }
-                                                                  suppressContentEditableWarning={
-                                                                    true
-                                                                  }
-                                                                  placeholder="Write a subtask..."
-                                                                  onBlur={(
-                                                                    e,
-                                                                  ) => {
-                                                                    const val =
-                                                                      e.target.innerText.trim();
-                                                                    if (
-                                                                      val !==
-                                                                      sub.title
-                                                                    ) {
-                                                                      handleSubtaskFieldChange(
-                                                                        task,
-                                                                        sub._id,
-                                                                        {
-                                                                          title:
-                                                                            val,
-                                                                        },
-                                                                      );
-                                                                    }
-                                                                  }}
-                                                                  onKeyDown={(
-                                                                    e,
-                                                                  ) => {
-                                                                    if (
-                                                                      e.key ===
-                                                                      "Enter"
-                                                                    ) {
-                                                                      e.preventDefault();
-                                                                      handleSubtaskEnterKey(
-                                                                        task,
-                                                                        subIdx,
-                                                                        e.target
-                                                                          .innerText,
-                                                                        false,
-                                                                      );
-                                                                    }
-                                                                  }}
-                                                                  className={`outline-none w-full font-bold text-slate-705 dark:text-white text-[11px] block min-h-[16px] cursor-text ${
-                                                                    isSubCompleted
-                                                                      ? "line-through text-slate-450 dark:text-slate-550"
-                                                                      : ""
-                                                                  }`}
-                                                                >
-                                                                  {sub.title}
-                                                                </span>
-                                                                <button
-                                                                  type="button"
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) => {
-                                                                    e.stopPropagation();
-                                                                    setSelectedTaskId(
-                                                                      task._id,
-                                                                    );
-                                                                    setTimeout(
-                                                                      () => {
-                                                                        const el =
-                                                                          document.getElementById(
-                                                                            "drawer-subtasks-section",
-                                                                          );
-                                                                        if (
-                                                                          el
-                                                                        ) {
-                                                                          el.scrollIntoView(
-                                                                            {
-                                                                              behavior:
-                                                                                "smooth",
-                                                                              block:
-                                                                                "start",
-                                                                            },
-                                                                          );
-                                                                        }
-                                                                      },
-                                                                      350,
-                                                                    );
-                                                                  }}
-                                                                  className="shrink-0 text-slate-400 dark:text-slate-555 hover:text-blue-500 dark:hover:text-[#3b82f6] p-0.5 rounded hover:bg-slate-100 dark:hover:bg-white/5 transition-all opacity-0 group-hover/subrow:opacity-100 cursor-pointer ml-auto"
-                                                                  title="Open Details & View Subtasks"
-                                                                >
-                                                                  <FiChevronRight
-                                                                    size={12}
-                                                                  />
-                                                                </button>
-                                                              </div>
-                                                            </td>
-
-                                                            {/* Content Copy Column */}
-                                                            <td
-                                                              className={`px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 ${hiddenColumns.contentCopy ? "hidden" : ""} min-w-[240px] w-[260px]`}
-                                                            >
-                                                              <div
-                                                                onClick={(e) =>
-                                                                  e.stopPropagation()
-                                                                }
-                                                                className="w-full"
-                                                              >
-                                                                <ContentCopyInput
-                                                                  value={
-                                                                    sub.contentCopy
-                                                                  }
-                                                                  onChange={(
-                                                                    newVal,
-                                                                  ) =>
-                                                                    handleSubtaskFieldChange(
-                                                                      task,
-                                                                      sub._id,
-                                                                      {
-                                                                        contentCopy:
-                                                                          newVal,
-                                                                      },
-                                                                    )
-                                                                  }
-                                                                  className="w-full"
-                                                                />
-                                                              </div>
-                                                            </td>
-                                                            {/* 2. Client Column */}
-                                                            {!hiddenColumns.client && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                                <div
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) =>
-                                                                    e.stopPropagation()
-                                                                  }
-                                                                >
-                                                                  <ClientDropdown
-                                                                    selectedClient={
-                                                                      sub.client
-                                                                        ?._id ||
-                                                                      sub.client ||
-                                                                      task
-                                                                        .project
-                                                                        ?.client
-                                                                        ?._id ||
-                                                                      task
-                                                                        .project
-                                                                        ?.client ||
-                                                                      task
-                                                                        .client
-                                                                        ?._id ||
-                                                                      task.client ||
-                                                                      activeProject
-                                                                        ?.client
-                                                                        ?._id ||
-                                                                      activeProject?.client
-                                                                    }
-                                                                    clients={
-                                                                      clients
-                                                                    }
-                                                                    onChange={(
-                                                                      clientId,
-                                                                    ) =>
-                                                                      handleSubtaskFieldChange(
-                                                                        task,
-                                                                        sub._id,
-                                                                        {
-                                                                          client:
-                                                                            clientId,
-                                                                        },
-                                                                      )
-                                                                    }
-                                                                    isAdminOrManager={
-                                                                      isAdminOrManager
-                                                                    }
-                                                                  />
-                                                                </div>
-                                                              </td>
-                                                            )}
-
-                                                            {/* Created By Column */}
-                                                            {!hiddenColumns.createdBy && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 opacity-60">
-                                                                {task.createdBy ? (
-                                                                  <div className="flex items-center gap-2">
-                                                                    <div className="relative w-4 h-4 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-white/10">
-                                                                      <div
-                                                                        className={`w-full h-full flex items-center justify-center text-white text-[7.5px] font-bold bg-gradient-to-br shrink-0 ${getAvatarColor(
-                                                                          task
-                                                                            .createdBy
-                                                                            ?.name ||
-                                                                            "U",
-                                                                        )}`}
-                                                                      >
-                                                                        {getInitials(
-                                                                          task
-                                                                            .createdBy
-                                                                            ?.name ||
-                                                                            "U",
-                                                                        )}
-                                                                      </div>
-                                                                      {(task
-                                                                        .createdBy
-                                                                        ?.profile
-                                                                        ?.profileImage
-                                                                        ?.url ||
-                                                                        task
-                                                                          .createdBy
-                                                                          ?.profileImage
-                                                                          ?.url ||
-                                                                        task
-                                                                          .createdBy
-                                                                          ?.profile
-                                                                          ?.avatar ||
-                                                                        task
-                                                                          .createdBy
-                                                                          ?.avatar) && (
-                                                                        <img
-                                                                          src={
-                                                                            task
-                                                                              .createdBy
-                                                                              ?.profile
-                                                                              ?.profileImage
-                                                                              ?.url ||
-                                                                            task
-                                                                              .createdBy
-                                                                              ?.profileImage
-                                                                              ?.url ||
-                                                                            task
-                                                                              .createdBy
-                                                                              ?.profile
-                                                                              ?.avatar ||
-                                                                            task
-                                                                              .createdBy
-                                                                              ?.avatar
-                                                                          }
-                                                                          alt={
-                                                                            task
-                                                                              .createdBy
-                                                                              ?.name ||
-                                                                            "User"
-                                                                          }
-                                                                          className="absolute inset-0 w-full h-full object-cover"
-                                                                          onError={(
-                                                                            e,
-                                                                          ) => {
-                                                                            e.currentTarget.style.display =
-                                                                              "none";
-                                                                          }}
-                                                                        />
-                                                                      )}
-                                                                    </div>
-                                                                    <span
-                                                                      className="text-[9.5px] font-semibold text-slate-705 dark:text-slate-400 truncate max-w-[85px]"
-                                                                      title={
-                                                                        task
-                                                                          .createdBy
-                                                                          .name
-                                                                      }
-                                                                    >
-                                                                      {
-                                                                        task
-                                                                          .createdBy
-                                                                          .name
-                                                                      }
-                                                                    </span>
-                                                                  </div>
-                                                                ) : (
-                                                                  <span className="text-slate-400 dark:text-slate-550 text-[9px] font-normal">
-                                                                    N/A
-                                                                  </span>
-                                                                )}
-                                                              </td>
-                                                            )}
-
-                                                            {/* 3. Start Date Column */}
-                                                            {!hiddenColumns.startDate && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                                <div
-                                                                  className={`relative h-7 flex items-center justify-start transition-all ${
-                                                                    sub.startDate
-                                                                      ? "cursor-not-allowed"
-                                                                      : "cursor-pointer"
-                                                                  }`}
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) => {
-                                                                    e.stopPropagation();
-                                                                    if (
-                                                                      !sub.startDate
-                                                                    ) {
-                                                                      const input =
-                                                                        e.currentTarget.querySelector(
-                                                                          'input[type="date"]',
-                                                                        );
-                                                                      if (
-                                                                        input &&
-                                                                        typeof input.showPicker ===
-                                                                          "function"
-                                                                      ) {
-                                                                        input.showPicker();
-                                                                      }
-                                                                    }
-                                                                  }}
-                                                                >
-                                                                  {sub.startDate ? (
-                                                                    <div
-                                                                      className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded-md border border-blue-300 dark:border-blue-800/80 text-blue-855 dark:text-blue-200 text-[9.5px] font-bold bg-blue-100/90 dark:bg-blue-955/75 transition-all shadow-2xs opacity-90 cursor-not-allowed select-none"
-                                                                      title="🔒 Start Date — Locked"
-                                                                    >
-                                                                      <FiLock
-                                                                        size={
-                                                                          9.5
-                                                                        }
-                                                                        className="text-amber-600 dark:text-amber-400 shrink-0"
-                                                                      />
-                                                                      <span className="whitespace-nowrap">
-                                                                        {new Date(
-                                                                          sub.startDate,
-                                                                        ).toLocaleDateString(
-                                                                          undefined,
-                                                                          {
-                                                                            month:
-                                                                              "short",
-                                                                            day: "numeric",
-                                                                          },
-                                                                        )}
-                                                                      </span>
-                                                                      <span className="ml-0.5 text-[8px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest shrink-0">
-                                                                        🔒
-                                                                      </span>
-                                                                    </div>
-                                                                  ) : (
-                                                                    <div className="flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md border border-dashed border-blue-300 dark:border-blue-800/80 text-blue-605 dark:text-blue-400/90 hover:border-blue-400 hover:text-blue-755 dark:hover:text-blue-305 dark:hover:border-blue-600/80 bg-blue-50/50 dark:bg-blue-950/20 hover:bg-blue-100 dark:hover:bg-blue-955/50 transition-all text-[8px] font-bold">
-                                                                      <FiCalendar
-                                                                        size={
-                                                                          9.5
-                                                                        }
-                                                                      />
-                                                                      <span>
-                                                                        + Start
-                                                                        Date
-                                                                      </span>
-                                                                    </div>
-                                                                  )}
-                                                                  {isAdminOrManager &&
-                                                                    !sub.startDate && (
-                                                                      <input
-                                                                        type="date"
-                                                                        value=""
-                                                                        onChange={(
-                                                                          e,
-                                                                        ) =>
-                                                                          handleSubtaskFieldChange(
-                                                                            task,
-                                                                            sub._id,
-                                                                            {
-                                                                              startDate:
-                                                                                e
-                                                                                  .target
-                                                                                  .value ||
-                                                                                null,
-                                                                            },
-                                                                          )
-                                                                        }
-                                                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                                                      />
-                                                                    )}
-                                                                </div>
-                                                              </td>
-                                                            )}
-
-                                                            {/* 4. End Date Column */}
-                                                            {!hiddenColumns.endDate && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                                <div
-                                                                  className={`relative h-7 flex items-center justify-start transition-all ${
-                                                                    sub.dueDate
-                                                                      ? "cursor-not-allowed"
-                                                                      : "cursor-pointer"
-                                                                  }`}
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) => {
-                                                                    e.stopPropagation();
-                                                                    if (
-                                                                      !sub.dueDate
-                                                                    ) {
-                                                                      const input =
-                                                                        e.currentTarget.querySelector(
-                                                                          'input[type="date"]',
-                                                                        );
-                                                                      if (
-                                                                        input &&
-                                                                        typeof input.showPicker ===
-                                                                          "function"
-                                                                      ) {
-                                                                        input.showPicker();
-                                                                      }
-                                                                    }
-                                                                  }}
-                                                                >
-                                                                  {sub.dueDate ? (
-                                                                    <div
-                                                                      className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded-md border border-rose-300 dark:border-rose-750/80 text-rose-850 dark:text-rose-200 text-[9.5px] font-bold bg-rose-100/90 dark:bg-rose-955/75 transition-all shadow-2xs opacity-90 cursor-not-allowed select-none"
-                                                                      title="🔒 End Date — Locked"
-                                                                    >
-                                                                      <FiLock
-                                                                        size={
-                                                                          9.5
-                                                                        }
-                                                                        className="text-amber-600 dark:text-amber-400 shrink-0"
-                                                                      />
-                                                                      <span className="whitespace-nowrap">
-                                                                        {new Date(
-                                                                          sub.dueDate,
-                                                                        ).toLocaleDateString(
-                                                                          undefined,
-                                                                          {
-                                                                            month:
-                                                                              "short",
-                                                                            day: "numeric",
-                                                                          },
-                                                                        )}
-                                                                      </span>
-                                                                      <span className="ml-0.5 text-[8px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest shrink-0">
-                                                                        🔒
-                                                                      </span>
-                                                                    </div>
-                                                                  ) : (
-                                                                    <div className="flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md border border-dashed border-rose-300 dark:border-rose-800/80 text-rose-605 dark:text-rose-400/90 hover:border-rose-400 hover:text-rose-750 dark:hover:text-rose-300 dark:hover:border-rose-600/80 bg-rose-50/50 dark:bg-rose-955/20 hover:bg-rose-100 dark:hover:bg-rose-955/50 transition-all text-[8px] font-bold">
-                                                                      <FiCalendar
-                                                                        size={
-                                                                          9.5
-                                                                        }
-                                                                      />
-                                                                      <span>
-                                                                        + End
-                                                                        Date
-                                                                      </span>
-                                                                    </div>
-                                                                  )}
-                                                                  {isAdminOrManager &&
-                                                                    !sub.dueDate && (
-                                                                      <input
-                                                                        type="date"
-                                                                        value=""
-                                                                        min={
-                                                                          sub.startDate
-                                                                            ? new Date(
-                                                                                sub.startDate,
-                                                                              )
-                                                                                .toISOString()
-                                                                                .split(
-                                                                                  "T",
-                                                                                )[0]
-                                                                            : ""
-                                                                        }
-                                                                        onChange={(
-                                                                          e,
-                                                                        ) =>
-                                                                          handleSubtaskFieldChange(
-                                                                            task,
-                                                                            sub._id,
-                                                                            {
-                                                                              dueDate:
-                                                                                e
-                                                                                  .target
-                                                                                  .value ||
-                                                                                null,
-                                                                            },
-                                                                          )
-                                                                        }
-                                                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                                                      />
-                                                                    )}
-                                                                </div>
-                                                              </td>
-                                                            )}
-
-                                                            {/* 5. Content Type Column */}
-                                                            {!hiddenColumns.contentType && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 min-w-[160px] w-[180px]">
-                                                                <div
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) =>
-                                                                    e.stopPropagation()
-                                                                  }
-                                                                >
-                                                                  {isAdminOrManager ? (
-                                                                    <select
-                                                                      value={
-                                                                        typeof sub.contentType === "string"
-                                                                          ? sub.contentType
-                                                                          : ""
-                                                                      }
-                                                                      onChange={(
-                                                                        e,
-                                                                      ) => {
-                                                                        const val =
-                                                                          e
-                                                                            .target
-                                                                            .value;
-                                                                        const creatorId =
-                                                                          sub
-                                                                            .createdBy
-                                                                            ?._id ||
-                                                                          sub
-                                                                            .createdBy
-                                                                            ?.id ||
-                                                                          (typeof sub.createdBy ===
-                                                                          "string"
-                                                                            ? sub.createdBy
-                                                                            : null) ||
-                                                                          task
-                                                                            .createdBy
-                                                                            ?._id ||
-                                                                          task
-                                                                            .createdBy
-                                                                            ?.id ||
-                                                                          (typeof task.createdBy ===
-                                                                          "string"
-                                                                            ? task.createdBy
-                                                                            : null) ||
-                                                                          currentUser?._id ||
-                                                                          currentUser?.id;
-                                                                        if (
-                                                                          val ===
-                                                                          "__ADD_CUSTOM__"
-                                                                        ) {
-                                                                          const customVal =
-                                                                            prompt(
-                                                                              "Enter custom content type:",
-                                                                            );
-                                                                          if (
-                                                                            customVal &&
-                                                                            customVal.trim() !==
-                                                                              ""
-                                                                          ) {
-                                                                            const updates =
-                                                                              {
-                                                                                contentType:
-                                                                                  customVal.trim(),
-                                                                              };
-                                                                            handleSubtaskFieldChange(
-                                                                              task,
-                                                                              sub._id,
-                                                                              updates,
-                                                                            );
-                                                                          }
-                                                                        } else {
-                                                                          const updates =
-                                                                            {
-                                                                              contentType:
-                                                                                val,
-                                                                            };
-                                                                          handleSubtaskFieldChange(
-                                                                            task,
-                                                                            sub._id,
-                                                                            updates,
-                                                                          );
-                                                                        }
-                                                                      }}
-                                                                      className={`badge-select w-full min-w-[140px] ${
-                                                                        sub.contentType ===
-                                                                        "VIDEO"
-                                                                          ? "badge-type-video"
-                                                                          : sub.contentType ===
-                                                                              "IMAGE"
-                                                                            ? "badge-type-image"
-                                                                            : sub.contentType ===
-                                                                                "CAROUSEL"
-                                                                              ? "badge-type-carousel"
-                                                                              : sub.contentType ===
-                                                                                  "REEL"
-                                                                                ? "badge-type-reel"
-                                                                                : sub.contentType ===
-                                                                                    "POST"
-                                                                                  ? "badge-type-post"
-                                                                                  : sub.contentType ===
-                                                                                      "STORY"
-                                                                                    ? "badge-type-story"
-                                                                                    : sub.contentType ===
-                                                                                        "Website"
-                                                                                      ? "badge-type-video"
-                                                                                      : sub.contentType ===
-                                                                                          "SEO"
-                                                                                        ? "badge-type-image"
-                                                                                        : sub.contentType ===
-                                                                                            "Video shoot"
-                                                                                          ? "badge-type-carousel"
-                                                                                          : "badge-type-none"
-                                                                      }`}
-                                                                    >
-                                                                      <option value="">
-                                                                        NONE
-                                                                      </option>
-                                                                      <option value="VIDEO">
-                                                                        VIDEO
-                                                                      </option>
-                                                                      <option value="IMAGE">
-                                                                        IMAGE
-                                                                      </option>
-                                                                      <option value="CAROUSEL">
-                                                                        CAROUSEL
-                                                                      </option>
-                                                                      <option value="REEL">
-                                                                        REEL
-                                                                      </option>
-                                                                      <option value="POST">
-                                                                        POST
-                                                                      </option>
-                                                                      <option value="STORY">
-                                                                        STORY
-                                                                      </option>
-                                                                      <option value="Website">
-                                                                        Website
-                                                                      </option>
-                                                                      <option value="SEO">
-                                                                        SEO
-                                                                      </option>
-                                                                      <option value="Video shoot">
-                                                                        Video
-                                                                        shoot
-                                                                      </option>
-                                                                      {sub.contentType &&
-                                                                        typeof sub.contentType === "string" &&
-                                                                        ![
-                                                                          "VIDEO",
-                                                                          "IMAGE",
-                                                                          "CAROUSEL",
-                                                                          "REEL",
-                                                                          "POST",
-                                                                          "STORY",
-                                                                          "Website",
-                                                                          "SEO",
-                                                                          "Video shoot",
-                                                                        ].includes(
-                                                                          sub.contentType,
-                                                                        ) && (
-                                                                          <option
-                                                                            value={
-                                                                              sub.contentType
-                                                                            }
-                                                                          >
-                                                                            {
-                                                                              sub.contentType
-                                                                            }
-                                                                          </option>
-                                                                        )}
-                                                                      {currentUser?.role ===
-                                                                        "admin" && (
-                                                                        <option value="__ADD_CUSTOM__">
-                                                                          ➕
-                                                                          Custom...
-                                                                        </option>
-                                                                      )}
-                                                                    </select>
-                                                                  ) : (
-                                                                    <span
-                                                                      className={`badge-span ${
-                                                                        sub.contentType ===
-                                                                        "VIDEO"
-                                                                          ? "badge-type-video"
-                                                                          : sub.contentType ===
-                                                                              "IMAGE"
-                                                                            ? "badge-type-image"
-                                                                            : sub.contentType ===
-                                                                                "CAROUSEL"
-                                                                              ? "badge-type-carousel"
-                                                                              : sub.contentType ===
-                                                                                  "REEL"
-                                                                                ? "badge-type-reel"
-                                                                                : sub.contentType ===
-                                                                                    "POST"
-                                                                                  ? "badge-type-post"
-                                                                                  : sub.contentType ===
-                                                                                      "STORY"
-                                                                                    ? "badge-type-story"
-                                                                                    : sub.contentType ===
-                                                                                        "Website"
-                                                                                      ? "badge-type-video"
-                                                                                      : sub.contentType ===
-                                                                                          "SEO"
-                                                                                        ? "badge-type-image"
-                                                                                        : sub.contentType ===
-                                                                                            "Video shoot"
-                                                                                          ? "badge-type-carousel"
-                                                                                          : "badge-type-none"
-                                                                      }`}
-                                                                    >
-                                                                      {typeof sub.contentType === "string"
-                                                                        ? sub.contentType || "NONE"
-                                                                        : "NONE"}
-                                                                    </span>
-                                                                  )}
-                                                                </div>
-                                                              </td>
-                                                            )}
-
-                                                            {/* 6. Assignee Column */}
-                                                            {!hiddenColumns.assignee && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                                <div
-                                                                  className="flex items-center gap-1.5"
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) =>
-                                                                    e.stopPropagation()
-                                                                  }
-                                                                >
-                                                                  <AssigneeDropdown
-                                                                    selectedUser={
-                                                                      sub.assignedTo
-                                                                    }
-                                                                    users={
-                                                                      users
-                                                                    }
-                                                                    filterDepartment={
-                                                                      effectiveAssigneeDepartment
-                                                                    }
-                                                                    onChange={(
-                                                                      userId,
-                                                                    ) => {
-                                                                      if (
-                                                                        !sub.title ||
-                                                                        sub.title.trim() ===
-                                                                          ""
-                                                                      ) {
-                                                                        toast.error(
-                                                                          "Please fill the subtask name first",
-                                                                        );
-                                                                        return;
-                                                                      }
-                                                                      handleSubtaskFieldChange(
-                                                                        task,
-                                                                        sub._id,
-                                                                        {
-                                                                          assignedTo:
-                                                                            userId,
-                                                                        },
-                                                                      );
-                                                                    }}
-                                                                    isAdminOrManager={
-                                                                      isAdminOrManager
-                                                                    }
-                                                                    currentUser={
-                                                                      currentUser
-                                                                    }
-                                                                    getAvatarColor={
-                                                                      getAvatarColor
-                                                                    }
-                                                                    size="md"
-                                                                  />
-                                                                </div>
-                                                              </td>
-                                                            )}
-
-                                                            {/* Department Column */}
-                                                            {!hiddenColumns.department && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 font-medium">
-                                                                <div
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) =>
-                                                                    e.stopPropagation()
-                                                                  }
-                                                                  className="flex items-center gap-1.5"
-                                                                >
-                                                                  {(() => {
-                                                                    const assignedId =
-                                                                      typeof sub.assignedTo ===
-                                                                        "object" &&
-                                                                      sub.assignedTo
-                                                                        ? sub.assignedTo._id ||
-                                                                          sub.assignedTo.id
-                                                                        : sub.assignedTo;
-                                                                    const assignedObj =
-                                                                      (users || []).find(
-                                                                        (u) =>
-                                                                          u &&
-                                                                          (u._id === assignedId ||
-                                                                            u.id === assignedId),
-                                                                      ) ||
-                                                                      (typeof sub.assignedTo ===
-                                                                      "object"
-                                                                        ? sub.assignedTo
-                                                                        : null);
-                                                                    const dept =
-                                                                      assignedObj?.department ||
-                                                                      assignedObj
-                                                                        ?.profile
-                                                                        ?.department ||
-                                                                      effectiveAssigneeDepartment ||
-                                                                      "";
-                                                                    if (!dept) {
-                                                                      return (
-                                                                        <span className="text-slate-400 dark:text-slate-500 text-[10px] italic">
-                                                                          —
-                                                                        </span>
-                                                                      );
-                                                                    }
-                                                                    const isCinemaBadge =
-                                                                      dept.toLowerCase().includes("cinema") ||
-                                                                      dept.toLowerCase().includes("video");
-                                                                    return (
-                                                                      <span
-                                                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-bold whitespace-nowrap ${
-                                                                          isCinemaBadge
-                                                                            ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200/50 dark:border-amber-500/20"
-                                                                            : "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-500/20"
-                                                                        }`}
-                                                                      >
-                                                                        {" "}
-                                                                        {dept}
-                                                                      </span>
-                                                                    );
-                                                                  })()}
-                                                                </div>
-                                                              </td>
-                                                            )}
-
-                                                            {/* 8. Priority Column */}
-                                                            {!hiddenColumns.priority && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                                <div
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) =>
-                                                                    e.stopPropagation()
-                                                                  }
-                                                                >
-                                                                  {isSameDate(
-                                                                    sub.startDate ||
-                                                                      task.startDate,
-                                                                    sub.dueDate ||
-                                                                      task.dueDate,
-                                                                  ) ? (
-                                                                    <span className="badge-span badge-priority-top-high">
-                                                                      🔴 Top
-                                                                      High
-                                                                    </span>
-                                                                  ) : isAdminOrManager ? (
-                                                                    <select
-                                                                      value={
-                                                                        sub.priority ||
-                                                                        "Medium"
-                                                                      }
-                                                                      onChange={(
-                                                                        e,
-                                                                      ) =>
-                                                                        handleSubtaskFieldChange(
-                                                                          task,
-                                                                          sub._id,
-                                                                          {
-                                                                            priority:
-                                                                              e
-                                                                                .target
-                                                                                .value,
-                                                                          },
-                                                                        )
-                                                                      }
-                                                                      className={`badge-select ${
-                                                                        sub.priority ===
-                                                                        "Top High"
-                                                                          ? "badge-priority-top-high"
-                                                                          : sub.priority ===
-                                                                              "High"
-                                                                            ? "badge-priority-high"
-                                                                            : sub.priority ===
-                                                                                "Medium"
-                                                                              ? "badge-priority-medium"
-                                                                              : "badge-priority-low"
-                                                                      }`}
-                                                                    >
-                                                                      <option value="Low">
-                                                                        Low
-                                                                      </option>
-                                                                      <option value="Medium">
-                                                                        Medium
-                                                                      </option>
-                                                                      <option value="High">
-                                                                        High
-                                                                      </option>
-                                                                      <option value="Top High">
-                                                                        Top High
-                                                                      </option>
-                                                                    </select>
-                                                                  ) : (
-                                                                    <span
-                                                                      className={`badge-span ${
-                                                                        sub.priority ===
-                                                                        "Top High"
-                                                                          ? "badge-priority-top-high"
-                                                                          : sub.priority ===
-                                                                              "High"
-                                                                            ? "badge-priority-high"
-                                                                            : sub.priority ===
-                                                                                "Medium"
-                                                                              ? "badge-priority-medium"
-                                                                              : "badge-priority-low"
-                                                                      }`}
-                                                                    >
-                                                                      {sub.priority ||
-                                                                        "Medium"}
-                                                                    </span>
-                                                                  )}
-                                                                </div>
-                                                              </td>
-                                                            )}
-
-                                                            {/* 8. Status Column */}
-                                                            {!hiddenColumns.status && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                                <div
-                                                                  onClick={(
-                                                                    e,
-                                                                  ) =>
-                                                                    e.stopPropagation()
-                                                                  }
-                                                                >
-                                                                  {isAdminOrManager &&
-                                                                  sub.status !==
-                                                                    "Completed" &&
-                                                                  sub.status !==
-                                                                    "Rejected" ? (
-                                                                    <select
-                                                                      value={
-                                                                        sub.status ||
-                                                                        "Not Started"
-                                                                      }
-                                                                      onChange={(
-                                                                        e,
-                                                                      ) =>
-                                                                        handleSubtaskFieldChange(
-                                                                          task,
-                                                                          sub._id,
-                                                                          {
-                                                                            status:
-                                                                              e
-                                                                                .target
-                                                                                .value,
-                                                                          },
-                                                                        )
-                                                                      }
-                                                                      className={`badge-select ${
-                                                                        sub.status ===
-                                                                        "Completed"
-                                                                          ? "badge-status-completed"
-                                                                          : sub.status ===
-                                                                              "In Progress"
-                                                                            ? "badge-status-in-progress"
-                                                                            : sub.status ===
-                                                                                "In Review"
-                                                                              ? "badge-status-in-review"
-                                                                              : sub.status ===
-                                                                                  "Correction"
-                                                                                ? "badge-status-correction"
-                                                                                : sub.status ===
-                                                                                    "On Hold"
-                                                                                  ? "badge-status-on-hold"
-                                                                                  : sub.status ===
-                                                                                      "Rejected"
-                                                                                    ? "badge-status-rejected"
-                                                                                    : "badge-status-not-started"
-                                                                      }`}
-                                                                    >
-                                                                        <option value="Not Started">
-                                                                          Not
-                                                                          Started
-                                                                        </option>
-                                                                        {[
-                                                                          "In Progress",
-                                                                          "On Hold",
-                                                                          "In Review",
-                                                                        ].includes(
-                                                                          sub.status,
-                                                                        ) && (
-                                                                          <option
-                                                                            value={
-                                                                              sub.status
-                                                                            }
-                                                                          >
-                                                                            {
-                                                                              sub.status
-                                                                            }
-                                                                          </option>
-                                                                        )}
-                                                                        <option value="Correction">
-                                                                          Correction
-                                                                        </option>
-                                                                        <option value="Completed">
-                                                                          Completed
-                                                                        </option>
-                                                                        <option value="Rejected">
-                                                                          Rejected
-                                                                        </option>
-                                                                    </select>
-                                                                  ) : (
-                                                                    <span
-                                                                      className={`badge-span ${
-                                                                        sub.status ===
-                                                                        "Completed"
-                                                                          ? "badge-status-completed"
-                                                                          : sub.status ===
-                                                                              "In Progress"
-                                                                            ? "badge-status-in-progress"
-                                                                            : sub.status ===
-                                                                                  "IN-REVIEW" ||
-                                                                                sub.status ===
-                                                                                  "In Review" ||
-                                                                                sub.status ===
-                                                                                  "IN-Review"
-                                                                              ? "badge-status-in-review"
-                                                                              : sub.status ===
-                                                                                  "On Hold"
-                                                                                ? "badge-status-on-hold"
-                                                                                : sub.status ===
-                                                                                    "Rejected"
-                                                                                  ? "badge-status-rejected"
-                                                                                  : "badge-status-not-started"
-                                                                      }`}
-                                                                    >
-                                                                      {getStatusWithEmoji(
-                                                                        sub.status,
-                                                                      )}
-                                                                    </span>
-                                                                  )}
-                                                                </div>
-                                                              </td>
-                                                            )}
-
-                                                            {/* Subtask Productivity Column */}
-                                                              {!hiddenColumns.productivity && (
-                                                                <td
-                                                                  className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center whitespace-nowrap"
-                                                                  onClick={(e) =>
-                                                                    e.stopPropagation()
-                                                                  }
-                                                                >
-                                                                  <ProductivityCell
-                                                                    task={sub}
-                                                                  />
-                                                                </td>
-                                                              )}
-
-                                                              {/* Hold Reason Column (Subtasks) */}
-                                                            {!hiddenColumns.holdReason && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5">
-                                                                {sub.status ===
-                                                                  "On Hold" &&
-                                                                  (() => {
-                                                                    const hEntry =
-                                                                      [
-                                                                        ...(sub.statusHistory ||
-                                                                          []),
-                                                                      ]
-                                                                        .reverse()
-                                                                        .find(
-                                                                          (x) =>
-                                                                            x.status ===
-                                                                            "On Hold",
-                                                                        );
-                                                                    if (
-                                                                      hEntry &&
-                                                                      hEntry.reason
-                                                                    ) {
-                                                                      return (
-                                                                        <span
-                                                                          className="text-[10px] font-bold text-fuchsia-600 dark:text-fuchsia-400"
-                                                                          title={
-                                                                            hEntry.reason
-                                                                          }
-                                                                        >
-                                                                          {
-                                                                            hEntry.reason
-                                                                          }
-                                                                        </span>
-                                                                      );
-                                                                    }
-                                                                    return null;
-                                                                  })()}
-                                                              </td>
-                                                            )}
-
-                                                            {/* Subtask Revision Column */}
-                                                            {!hiddenColumns.revision && (
-                                                              <td
-                                                                className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5"
-                                                                onClick={(e) =>
-                                                                  e.stopPropagation()
-                                                                }
-                                                              >
-                                                                <div className="flex justify-center items-center gap-1.5">
-                                                                  <span className="font-extrabold text-xs text-slate-800 dark:text-yellow-50 text-center">
-                                                                    {sub.revisions ||
-                                                                      0}
-                                                                  </span>
-                                                                  {(sub.revisions ||
-                                                                    0) > 3 && (
-                                                                    <span
-                                                                      className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.7)] animate-pulse"
-                                                                      title="More than 3 revisions"
-                                                                    />
-                                                                  )}
-                                                                </div>
-                                                              </td>
-                                                            )}
-
-                                                            {/* Approval Info Column */}
-                                                            {!hiddenColumns.approvalInfo && (
-                                                              <td className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-xs text-slate-800 dark:text-slate-200 text-center whitespace-nowrap">
-                                                                <ApprovalTimeDisplay
-                                                                  reviewStartedAt={
-                                                                    sub.reviewStartedAt
-                                                                  }
-                                                                  completedAt={
-                                                                    sub.completedAt
-                                                                  }
-                                                                  approvalWaitingMs={
-                                                                    sub.approvalWaitingMs
-                                                                  }
-                                                                  status={
-                                                                    sub.status
-                                                                  }
-                                                                  lastReviewStartedAt={
-                                                                    sub.lastReviewStartedAt
-                                                                  }
-                                                                  reviewCycles={
-                                                                    sub.reviewCycles
-                                                                  }
-                                                                />
-                                                              </td>
-                                                            )}
-
-                                                            {/* 9. Actions Column */}
-                                                            <td
-                                                              className="px-3 py-1 border-b border-t border-slate-200 dark:border-white/5 text-center"
-                                                              style={{
-                                                                borderRight: `2.5px solid ${sColor.hex}`,
-                                                              }}
-                                                            >
-                                                              <div
-                                                                className="flex items-center justify-center gap-2.5 opacity-0 group-hover/subrow:opacity-100 transition-opacity"
-                                                                onClick={(e) =>
-                                                                  e.stopPropagation()
-                                                                }
-                                                              >
-                                                                {isAdminOrManager && (
-                                                                  <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                      handleDeleteSubtask(
-                                                                        task,
-                                                                        sub._id,
-                                                                      )
-                                                                    }
-                                                                    className="text-slate-455 hover:text-red-500 transition-colors p-1 cursor-pointer"
-                                                                    title="Delete Subtask"
-                                                                  >
-                                                                    <FiTrash2
-                                                                      size={12}
-                                                                    />
-                                                                  </button>
-                                                                )}
-                                                              </div>
-                                                            </td>
-                                                          </tr>
-                                                        );
-                                                      })}
-                                                    </>
-                                                  )}
-                                                </React.Fragment>
-                                              );
-                                            },
+                                            (task, taskIndex) => (
+                                              <TaskRow
+                                                key={task._id}
+                                                task={task}
+                                                taskIndex={taskIndex}
+                                                displayId={getTaskDisplayId(task)}
+                                                isExpanded={!!expandedTasks[task._id]}
+                                                isSelected={selectedTaskId === task._id}
+                                                isHighlighted={highlightedTaskId === task._id}
+                                                isChecked={!!selectedTasks[task._id]}
+                                                isFocusTarget={focusedTaskId === task._id}
+                                                autoFocusSubtaskIdx={
+                                                  // Subtask rows only exist while expanded; collapsed rows
+                                                  // get null so they don't re-render when this changes.
+                                                  expandedTasks[task._id] ? autoFocusSubtaskIdx : null
+                                                }
+                                                isSelectionMode={!!selectionModeSections[sectionName]}
+                                                sColor={sColor}
+                                                showSelectionColumn={showSelectionColumn}
+                                                hiddenColumns={hiddenColumns}
+                                                isAdminOrManager={isAdminOrManager}
+                                                currentUser={currentUser}
+                                                users={users}
+                                                clients={clients}
+                                                activeProject={activeProject}
+                                                effectiveAssigneeDepartment={effectiveAssigneeDepartment}
+                                                actions={taskRowActions}
+                                              />
+                                            ),
                                           )}
                                           {renderInlineCreateRow(
                                             sectionName,
