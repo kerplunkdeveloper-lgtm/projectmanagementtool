@@ -37,6 +37,7 @@ import {
   LuClockAlert,
 } from "react-icons/lu";
 
+import HrStatusMascot from "./HrStatusMascot";
 import hrTaskService from "../../services/hrTaskService";
 import { markAsRead } from "../../features/notifications/notificationSlice";
 
@@ -141,22 +142,24 @@ const getPriorityBadge = (priority) => {
 // Status model: Not Started -> In Progress -> Completed, any open <-> On Hold
 // ------------------------------------------------------------------
 const HR_STATUSES = ["Not Started", "In Progress", "On Hold", "Completed"];
+const PAGE_SIZE = 20;
 
 const STATUS_META = {
+  // "!" forces the colors over the global select/dark-theme overrides
   "Not Started": {
-    bg: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700",
+    bg: "bg-slate-200! dark:bg-slate-500/30! text-slate-700! dark:text-slate-100! border border-slate-300! dark:border-slate-400/40!",
     dot: "bg-slate-400",
   },
   "In Progress": {
-    bg: "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60",
+    bg: "bg-blue-100! dark:bg-blue-500/30! text-blue-700! dark:text-blue-100! border border-blue-300! dark:border-blue-400/50!",
     dot: "bg-blue-500",
   },
   "On Hold": {
-    bg: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60",
+    bg: "bg-amber-100! dark:bg-amber-500/30! text-amber-800! dark:text-amber-100! border border-amber-300! dark:border-amber-400/50!",
     dot: "bg-amber-500",
   },
   Completed: {
-    bg: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60",
+    bg: "bg-emerald-100! dark:bg-emerald-500/30! text-emerald-700! dark:text-emerald-100! border border-emerald-300! dark:border-emerald-400/50!",
     dot: "bg-emerald-500",
   },
 };
@@ -172,7 +175,6 @@ const StatusSelect = ({ task, canEdit, canReopen, onChange, size = "sm" }) => {
   const locked = !canEdit || (task.status === "Completed" && !canReopen);
   return (
     <div className="relative inline-flex items-center" onClick={(e) => e.stopPropagation()}>
-      <span className={`absolute left-2.5 w-1.5 h-1.5 rounded-full pointer-events-none ${meta.dot}`} />
       <select
         value={task.status}
         disabled={locked}
@@ -184,7 +186,7 @@ const StatusSelect = ({ task, canEdit, canReopen, onChange, size = "sm" }) => {
             ? "Only a manager can reopen a completed task"
             : "Change status"
         }
-        className={`appearance-none pl-6 pr-7 rounded-lg font-semibold focus:outline-hidden focus:ring-2 focus:ring-[var(--color-brand-primary)]/40 transition-all ${
+        className={`appearance-none pl-3 pr-7 rounded-lg font-semibold focus:outline-hidden focus:ring-2 focus:ring-[var(--color-brand-primary)]/40 transition-all ${
           size === "lg" ? "py-1.5 text-[12px]" : "py-1 text-[12px]"
         } ${meta.bg} ${locked ? "cursor-not-allowed opacity-90" : "cursor-pointer"}`}
       >
@@ -280,6 +282,12 @@ const HrTasks = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Server-side pagination
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
+  const pageMounted = useRef(false);
+  const searchMounted = useRef(false);
+
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -300,6 +308,33 @@ const HrTasks = () => {
   const [newCommentText, setNewCommentText] = useState("");
   const [submittingAction, setSubmittingAction] = useState(false);
 
+  // Keeps the latest open task id readable inside fetchData without re-creating it
+  const selectedTaskIdRef = useRef(null);
+  useEffect(() => {
+    selectedTaskIdRef.current = isDetailDrawerOpen ? selectedTask?._id || null : null;
+  }, [selectedTask, isDetailDrawerOpen]);
+
+  // Replace a task in local state after any server update
+  const applyTaskUpdate = useCallback((updated) => {
+    if (!updated) return;
+    setTasks((prev) => prev.map((t) => (t._id === updated._id ? { ...t, ...updated } : t)));
+    setSelectedTask((prev) => (prev && prev._id === updated._id ? updated : prev));
+  }, []);
+
+  // List rows are lightweight: show the row instantly, then load full details
+  const openTask = useCallback((task) => {
+    setSelectedTask(task);
+    setIsDetailDrawerOpen(true);
+    hrTaskService
+      .getHrTaskById(task._id)
+      .then((res) => {
+        if (res?.success && res.data) {
+          setSelectedTask((prev) => (prev && prev._id === task._id ? res.data : prev));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Load Data
   const fetchData = useCallback(
     async (silent = false) => {
@@ -307,7 +342,7 @@ const HrTasks = () => {
         if (!silent) setLoading(true);
         else setRefreshing(true);
 
-        const params = {};
+        const params = { page, limit: PAGE_SIZE };
         if (statusFilter !== "all") params.status = statusFilter;
         if (priorityFilter !== "all") params.priority = priorityFilter;
         if (categoryFilter !== "all") params.category = categoryFilter;
@@ -321,16 +356,26 @@ const HrTasks = () => {
           isManager ? hrTaskService.getHrUsers() : Promise.resolve({ data: [] }),
         ]);
 
-        if (tasksRes.success) setTasks(tasksRes.data || []);
+        if (tasksRes.success) {
+          setTasks(tasksRes.data || []);
+          if (tasksRes.pagination) {
+            setPagination(tasksRes.pagination);
+            // Server clamps the page (e.g. last row of last page deleted)
+            if (tasksRes.pagination.page !== page) setPage(tasksRes.pagination.page);
+          }
+        }
         if (metricsRes.success) setMetrics(metricsRes.data || null);
         if (usersRes?.success) setHrUsers(usersRes.data || []);
 
-        // If a task is currently open in detail drawer, refresh its state
-        if (selectedTask) {
-          const freshTask = (tasksRes.data || []).find(
-            (t) => t._id === selectedTask._id
-          );
-          if (freshTask) setSelectedTask(freshTask);
+        // The list rows are lightweight, so reload the open drawer's full details
+        const openId = selectedTaskIdRef.current;
+        if (openId) {
+          hrTaskService
+            .getHrTaskById(openId)
+            .then((res) => {
+              if (res?.success && res.data) applyTaskUpdate(res.data);
+            })
+            .catch(() => {});
         }
       } catch (err) {
         console.error("Failed to load HR tasks data:", err);
@@ -348,12 +393,15 @@ const HrTasks = () => {
       dueDateFilter,
       searchQuery,
       isManager,
-      selectedTask,
+      page,
+      applyTaskUpdate,
     ]
   );
 
+  // Filter change: go back to page 1 (the page effect below fetches), else fetch now
   useEffect(() => {
-    fetchData();
+    if (page !== 1) setPage(1);
+    else fetchData();
   }, [
     statusFilter,
     priorityFilter,
@@ -362,10 +410,24 @@ const HrTasks = () => {
     dueDateFilter,
   ]);
 
+  // Page change
+  useEffect(() => {
+    if (!pageMounted.current) {
+      pageMounted.current = true;
+      return;
+    }
+    fetchData(true);
+  }, [page]);
+
   // Debounced search
   useEffect(() => {
+    if (!searchMounted.current) {
+      searchMounted.current = true;
+      return;
+    }
     const handler = setTimeout(() => {
-      fetchData(true);
+      if (page !== 1) setPage(1);
+      else fetchData(true);
     }, 350);
     return () => clearTimeout(handler);
   }, [searchQuery]);
@@ -375,14 +437,13 @@ const HrTasks = () => {
     return new URLSearchParams(location.search).get("id");
   }, [location.search]);
 
+  const openedFromUrlRef = useRef(null);
   useEffect(() => {
     if (!searchTaskId) return;
 
-    const found = tasks.find((t) => t._id === searchTaskId);
-    if (found) {
-      setSelectedTask(found);
-      setIsDetailDrawerOpen(true);
-    } else if (!loading) {
+    // Always load the full task (list rows don't carry comments / history)
+    if (!loading && openedFromUrlRef.current !== searchTaskId) {
+      openedFromUrlRef.current = searchTaskId;
       hrTaskService
         .getHrTaskById(searchTaskId)
         .then((res) => {
@@ -413,13 +474,6 @@ const HrTasks = () => {
     },
     [isManager, currentUser]
   );
-
-  // Replace a task in local state after any server update
-  const applyTaskUpdate = useCallback((updated) => {
-    if (!updated) return;
-    setTasks((prev) => prev.map((t) => (t._id === updated._id ? updated : t)));
-    setSelectedTask((prev) => (prev && prev._id === updated._id ? updated : prev));
-  }, []);
 
   const refreshMetrics = useCallback(async () => {
     try {
@@ -597,7 +651,10 @@ const HrTasks = () => {
   const counts = metrics?.counts || {};
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#070b13] text-slate-800 dark:text-slate-100 p-3 sm:p-5 lg:p-6 space-y-4">
+    <div
+      style={{ zoom: 0.9 }}
+      className="min-h-screen bg-slate-50 dark:bg-[#070b13] text-slate-800 dark:text-slate-100 p-3 sm:p-4 lg:p-5 space-y-3"
+    >
       {/* 1. TOP HEADER & WORKSPACE SUMMARY */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-white/5 pb-5">
         <div>
@@ -678,7 +735,10 @@ const HrTasks = () => {
             value: counts.notStarted,
             sub: `${counts.open ?? 0} open total`,
             icon: LuListTodo,
-            tone: "text-slate-700 dark:text-slate-200",
+            mood: "notStarted",
+            tint: "from-indigo-50 to-white dark:from-indigo-950/30 dark:to-slate-900/90",
+            tone: "text-indigo-700! dark:text-indigo-300!",
+            glow: "bg-indigo-500/30",
             chip: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
             onClick: () => { setStatusFilter("Not Started"); setDueDateFilter("all"); },
           },
@@ -688,7 +748,10 @@ const HrTasks = () => {
             value: counts.inProgress,
             sub: "Ongoing",
             icon: FiClock,
-            tone: "text-blue-600 dark:text-blue-400",
+            mood: "inProgress",
+            tint: "from-blue-50 to-white dark:from-blue-950/30 dark:to-slate-900/90",
+            tone: "text-blue-600! dark:text-sky-300!",
+            glow: "bg-sky-500/30",
             chip: "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400",
             onClick: () => { setStatusFilter("In Progress"); setDueDateFilter("all"); },
           },
@@ -698,7 +761,10 @@ const HrTasks = () => {
             value: counts.onHold,
             sub: "Paused",
             icon: FiPauseCircle,
-            tone: "text-amber-600 dark:text-amber-400",
+            mood: "onHold",
+            tint: "from-amber-50 to-white dark:from-amber-950/30 dark:to-slate-900/90",
+            tone: "text-amber-600! dark:text-amber-300!",
+            glow: "bg-amber-500/30",
             chip: "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400",
             highlight: (counts.onHold ?? 0) > 0,
             onClick: () => { setStatusFilter("On Hold"); setDueDateFilter("all"); },
@@ -709,7 +775,10 @@ const HrTasks = () => {
             value: counts.overdue,
             sub: "Past due date",
             icon: LuClockAlert,
-            tone: "text-rose-600 dark:text-rose-400",
+            mood: "overdue",
+            tint: "from-rose-50 to-white dark:from-rose-950/30 dark:to-slate-900/90",
+            tone: "text-rose-600! dark:text-rose-300!",
+            glow: "bg-rose-500/30",
             chip: "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400",
             highlight: (counts.overdue ?? 0) > 0,
             onClick: () => { setStatusFilter("all"); setDueDateFilter("overdue"); },
@@ -720,39 +789,49 @@ const HrTasks = () => {
             value: counts.completed,
             sub: `${counts.completionRate ?? 0}% of all tasks`,
             icon: FiCheckCircle,
-            tone: "text-emerald-600 dark:text-emerald-400",
+            mood: "completed",
+            tint: "from-emerald-50 to-white dark:from-emerald-950/30 dark:to-slate-900/90",
+            tone: "text-emerald-600! dark:text-emerald-300!",
+            glow: "bg-emerald-500/30",
             chip: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400",
             onClick: () => { setStatusFilter("Completed"); setDueDateFilter("all"); },
           },
         ].map((card, i) => {
-          const Icon = card.icon;
           const active =
             card.key === "overdue" ? dueDateFilter === "overdue" : statusFilter === card.key;
           return (
             <div
               key={card.key}
               onClick={card.onClick}
-              className={`bg-white dark:bg-slate-900/90 rounded-2xl p-3.5 border shadow-xs transition-all cursor-pointer ${
+              className={`group relative overflow-hidden bg-linear-to-br ${card.tint} dark:bg-none! dark:bg-[#111a2e]! rounded-2xl p-3 border shadow-xs hover:shadow-md transition-all cursor-pointer ${
                 i === 4 ? "col-span-2 sm:col-span-1" : ""
               } ${
                 active
                   ? "border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]/20"
                   : card.highlight
                   ? "border-amber-300 dark:border-amber-700/60"
-                  : "border-slate-200/80 dark:border-white/5 hover:border-[var(--color-brand-primary)]"
+                  : "border-slate-200/80 dark:border-indigo-400/15 hover:border-[var(--color-brand-primary)]"
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">
-                  {card.label}
-                </span>
-                <span className={`p-2 rounded-xl ${card.chip}`}>
-                  <Icon className="w-4 h-4" />
-                </span>
-              </div>
-              <div className="mt-3 flex items-baseline gap-2">
-                <span className={`text-xl font-bold ${card.tone}`}>{card.value ?? 0}</span>
-                <span className="text-[11px] text-slate-400">{card.sub}</span>
+              <div
+                className={`pointer-events-none absolute -right-5 -top-5 w-28 h-28 rounded-full blur-2xl opacity-0 dark:opacity-100 ${card.glow}`}
+              />
+              <div className="relative flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[12px] font-semibold text-slate-600 dark:text-slate-300">
+                    {card.label}
+                  </span>
+                  <span className={`block mt-1.5 text-2xl leading-none font-extrabold ${card.tone}`}>
+                    {card.value ?? 0}
+                  </span>
+                  <span className="block mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {card.sub}
+                  </span>
+                </div>
+                <HrStatusMascot
+                  mood={card.mood}
+                  className="shrink-0 w-14 h-14 sm:w-16 sm:h-16 -mr-1 transition-transform duration-300 group-hover:scale-110 group-hover:-translate-y-0.5"
+                />
               </div>
             </div>
           );
@@ -760,18 +839,19 @@ const HrTasks = () => {
       </div>
 
       {/* 3. SEARCH & FILTER TOOLBAR */}
-      <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-3.5 border border-slate-200/80 dark:border-white/5 shadow-xs space-y-4">
-        {/* Search bar & quick filters */}
-        <div className="flex flex-col md:flex-row gap-3">
+      <div className="bg-white dark:bg-[#0f1729] rounded-2xl p-2.5 border border-slate-200/80 dark:border-indigo-400/10 shadow-xs flex flex-wrap xl:flex-nowrap items-center gap-2">
+        {/* Search bar, status tabs & filters: all in one row */}
+        <div className="contents">
           {/* Search Input */}
-          <div className="relative flex-1">
-           
+          <div className="relative flex-1 min-w-36 max-w-56 order-1">
+            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search HR tasks by title, category, description..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-hidden focus:border-[var(--color-brand-primary)] text-[12px] sm:text-[13px] transition-all"
+              style={{ paddingLeft: "2.25rem" }}
+              className="w-full pr-3 py-2 rounded-xl border border-slate-200 dark:border-indigo-400/15 bg-slate-50 dark:bg-[#151d30] text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-hidden focus:border-[var(--color-brand-primary)] text-[12px] sm:text-[13px] transition-all"
             />
             {searchQuery && (
               <button
@@ -784,13 +864,13 @@ const HrTasks = () => {
           </div>
 
           {/* Filters Group */}
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="order-3 flex items-center gap-2 flex-wrap xl:flex-nowrap">
             {/* Assignee filter for Manager */}
             {isManager && (
               <select
                 value={assigneeFilter}
                 onChange={(e) => setAssigneeFilter(e.target.value)}
-                className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 text-[12px] font-semibold focus:outline-hidden focus:border-[var(--color-brand-primary)] cursor-pointer"
+                className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-indigo-400/15 bg-slate-50 dark:bg-[#151d30] text-slate-700 dark:text-slate-200 text-[12px] font-semibold focus:outline-hidden focus:border-[var(--color-brand-primary)] cursor-pointer"
               >
                 <option value="all">All HR Assignees</option>
                 {hrUsers.map((u) => (
@@ -805,7 +885,7 @@ const HrTasks = () => {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 text-[12px] font-semibold focus:outline-hidden focus:border-[var(--color-brand-primary)] cursor-pointer"
+              className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-indigo-400/15 bg-slate-50 dark:bg-[#151d30] text-slate-700 dark:text-slate-200 text-[12px] font-semibold focus:outline-hidden focus:border-[var(--color-brand-primary)] cursor-pointer"
             >
               <option value="all">All Categories</option>
               {HR_CATEGORIES.map((cat) => (
@@ -819,7 +899,7 @@ const HrTasks = () => {
             <select
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 text-[12px] font-semibold focus:outline-hidden focus:border-[var(--color-brand-primary)] cursor-pointer"
+              className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-indigo-400/15 bg-slate-50 dark:bg-[#151d30] text-slate-700 dark:text-slate-200 text-[12px] font-semibold focus:outline-hidden focus:border-[var(--color-brand-primary)] cursor-pointer"
             >
               <option value="all">All Priorities</option>
               <option value="Low">Low</option>
@@ -832,7 +912,7 @@ const HrTasks = () => {
             <select
               value={dueDateFilter}
               onChange={(e) => setDueDateFilter(e.target.value)}
-              className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 text-[12px] font-semibold focus:outline-hidden focus:border-[var(--color-brand-primary)] cursor-pointer"
+              className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-indigo-400/15 bg-slate-50 dark:bg-[#151d30] text-slate-700 dark:text-slate-200 text-[12px] font-semibold focus:outline-hidden focus:border-[var(--color-brand-primary)] cursor-pointer"
             >
               <option value="all">All Dates</option>
               <option value="due_soon">Due Soon (&le; 3 Days)</option>
@@ -866,7 +946,7 @@ const HrTasks = () => {
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-t border-slate-100 dark:border-slate-800/60 pt-3">
+        <div className="order-2 shrink-0 flex items-center gap-0.5 overflow-x-auto p-1 rounded-xl bg-slate-100 dark:bg-[#151d30] border border-transparent dark:border-indigo-400/10">
           {[
             { id: "all", label: "All Tasks", count: counts.total },
             { id: "Not Started", label: "Not Started", count: counts.notStarted },
@@ -880,7 +960,7 @@ const HrTasks = () => {
               className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 statusFilter === tab.id
                   ? "bg-[var(--color-brand-primary)] text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-indigo-500/15"
               }`}
             >
               {tab.label}
@@ -889,7 +969,7 @@ const HrTasks = () => {
                   className={`ml-1.5 px-1.5 py-0.5 rounded-md text-[10px] ${
                     statusFilter === tab.id
                       ? "bg-white/25 text-white"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                      : "bg-white dark:bg-indigo-500/20 text-slate-600 dark:text-indigo-200"
                   }`}
                 >
                   {tab.count}
@@ -901,7 +981,7 @@ const HrTasks = () => {
       </div>
 
       {/* 4. TASK TABLE */}
-      <div className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-white/5 shadow-xs overflow-hidden">
+      <div className="bg-white dark:bg-[#0f1729] rounded-2xl border border-slate-200/80 dark:border-indigo-400/10 shadow-xs overflow-hidden">
         {loading ? (
           <div className="p-12 text-center space-y-4">
             <div className="w-10 h-10 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto" />
@@ -934,7 +1014,7 @@ const HrTasks = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="hr-task-table w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4 sm:px-6">Task</th>
@@ -947,7 +1027,7 @@ const HrTasks = () => {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-[12px] sm:text-[13px]">
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-[12px] sm:text-[13px]">
                 {tasks.map((task) => {
                   const priorityMeta = getPriorityBadge(task.priority);
                   const dueMeta = getDueDateInfo(task);
@@ -970,8 +1050,7 @@ const HrTasks = () => {
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-slate-900 dark:text-white line-clamp-1 group-hover:text-[var(--color-brand-primary)] dark:group-hover:text-[var(--color-brand-primary)] transition-colors cursor-pointer"
                               onClick={() => {
-                                setSelectedTask(task);
-                                setIsDetailDrawerOpen(true);
+                                openTask(task);
                                 if (notifications) {
                                   notifications.forEach((n) => {
                                     const nTaskId = typeof n.hrTask === "object" ? n.hrTask?._id : n.hrTask;
@@ -1002,7 +1081,7 @@ const HrTasks = () => {
                           </div>
 
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-indigo-500/15 border border-transparent dark:border-indigo-400/25 text-[10px] font-semibold text-slate-600 dark:text-indigo-200">
                               {task.category || "General HR"}
                             </span>
 
@@ -1015,10 +1094,10 @@ const HrTasks = () => {
                               </div>
                             )}
 
-                            {(task.comments || []).length > 0 && (
+                            {(task.commentsCount ?? (task.comments || []).length) > 0 && (
                               <div className="flex items-center gap-1 text-[11px] text-slate-400">
                                 <FiMessageSquare className="w-3 h-3" />
-                                <span>{(task.comments || []).length}</span>
+                                <span>{task.commentsCount ?? (task.comments || []).length}</span>
                               </div>
                             )}
                           </div>
@@ -1141,10 +1220,7 @@ const HrTasks = () => {
                         <div className="flex items-center justify-end gap-1.5">
                           {/* View Details */}
                           <button
-                            onClick={() => {
-                              setSelectedTask(task);
-                              setIsDetailDrawerOpen(true);
-                            }}
+                            onClick={() => openTask(task)}
                             className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer"
                             title="Open Task Details"
                           >
@@ -1183,6 +1259,39 @@ const HrTasks = () => {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Pagination footer */}
+        {!loading && pagination.total > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-slate-200/80 dark:border-indigo-400/10 text-[12px] text-slate-500 dark:text-slate-400">
+            <span>
+              Showing{" "}
+              <b className="text-slate-700 dark:text-slate-200">
+                {(pagination.page - 1) * pagination.limit + 1}-
+                {Math.min(pagination.page * pagination.limit, pagination.total)}
+              </b>{" "}
+              of <b className="text-slate-700 dark:text-slate-200">{pagination.total}</b> tasks
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                disabled={pagination.page <= 1 || refreshing}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-indigo-400/15 font-semibold hover:bg-slate-100 dark:hover:bg-indigo-500/15 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all"
+              >
+                Prev
+              </button>
+              <span className="px-3 font-semibold text-slate-700 dark:text-slate-200">
+                {pagination.page} / {pagination.totalPages}
+              </span>
+              <button
+                onClick={() => setPage((p) => Math.min(p + 1, pagination.totalPages))}
+                disabled={pagination.page >= pagination.totalPages || refreshing}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-indigo-400/15 font-semibold hover:bg-slate-100 dark:hover:bg-indigo-500/15 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -2224,7 +2333,7 @@ const TaskDetailsDrawer = ({
         <div className="px-5 pt-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
           {[
             { id: "checklist", label: `Checklist (${checklistDone}/${checklistTotal})` },
-            { id: "comments", label: `Notes (${(task.comments || []).length})` },
+            { id: "comments", label: `Notes (${task.comments ? task.comments.length : task.commentsCount ?? 0})` },
             { id: "attachments", label: `Files (${(task.attachments || []).length})` },
             { id: "history", label: "Timeline" },
           ].map((tab) => (

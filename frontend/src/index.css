@@ -701,6 +701,23 @@ thead tr * {
   color: #94a3b8 !important;
 }
 
+/* HR Tasks table: soft header instead of the global accent header */
+.hr-task-table thead th,
+.hr-task-table thead tr {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+.hr-task-table thead th * { color: #475569 !important; }
+.dark .hr-task-table thead th,
+.dark .hr-task-table thead tr {
+  background: #1a2336 !important;
+  color: #a5b4fc !important;
+  border-bottom: 1px solid rgba(165, 180, 252, 0.18) !important;
+}
+.dark .hr-task-table thead th * { color: #a5b4fc !important; }
+.dark .hr-task-table tbody tr:hover td { background-color: rgba(99, 102, 241, 0.08) !important; }
+
 /* Client Page Table Refinement */
 .client-page-table th,
 .client-page-table td {

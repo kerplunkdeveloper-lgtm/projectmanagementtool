@@ -182,6 +182,11 @@ HrTaskSchema.index({ createdBy: 1, status: 1 });
 HrTaskSchema.index({ dueDate: 1 });
 HrTaskSchema.index({ status: 1 });
 HrTaskSchema.index({ createdAt: -1 });
+// Paginated list: filter by assignee/status and sort newest first
+HrTaskSchema.index({ assignedTo: 1, createdAt: -1 });
+HrTaskSchema.index({ status: 1, createdAt: -1 });
+// Overdue / due-soon filters and metrics
+HrTaskSchema.index({ status: 1, dueDate: 1 });
 
 HrTaskSchema.statics.STATUSES = ["Not Started", "In Progress", "On Hold", "Completed"];
 

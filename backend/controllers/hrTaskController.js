@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const HrTask = require("../models/HrTask");
 const User = require("../models/User");
 const Notification = require("../models/Notification");
@@ -21,20 +22,12 @@ const LEGACY_STATUS_MAP = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-const startOfDay = (d = new Date()) =>
-  new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
 
 // A task is overdue once its due *day* has fully passed and it isn't completed
-const isTaskOverdue = (task, now = new Date()) =>
-  task.status !== "Completed" && new Date(task.dueDate) < startOfDay(now);
-
-const isTaskDueSoon = (task, now = new Date()) => {
-  if (task.status === "Completed") return false;
-  const due = new Date(task.dueDate);
-  const today = startOfDay(now);
-  return due >= today && due < new Date(today.getTime() + 4 * DAY_MS);
-};
+const startOfDay = (d = new Date()) =>
+  new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -84,6 +77,9 @@ const hrTaskPopulateConfig = [
     populate: { path: "profile", select: "profileImage" },
   },
 ];
+
+// Lighter populate for the paginated list (no comments / history to resolve)
+const listPopulateConfig = hrTaskPopulateConfig.slice(0, 2);
 
 const loadPopulated = (id) => HrTask.findById(id).populate(hrTaskPopulateConfig);
 
@@ -237,40 +233,82 @@ exports.getHrTasks = async (req, res) => {
 
     const allowedSort = ["createdAt", "dueDate", "lastUpdated", "priority", "title", "status"];
     const sortField = allowedSort.includes(sortBy) ? sortBy : "createdAt";
-    const sortObj = { [sortField]: sortOrder === "asc" ? 1 : -1 };
+    // _id is a tie-breaker so pages never overlap or skip rows
+    const sortObj = { [sortField]: sortOrder === "asc" ? 1 : -1, _id: -1 };
 
-    const tasks = await HrTask.find(query).populate(hrTaskPopulateConfig).sort(sortObj);
+    // Pagination (default 20 per page, max 100)
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+    const requestedPage = Math.max(parseInt(req.query.page, 10) || 1, 1);
 
-    res.status(200).json({ success: true, count: tasks.length, data: tasks });
+    // aggregate() does not cast ids like find() does
+    if (typeof query.assignedTo === "string") {
+      if (!mongoose.Types.ObjectId.isValid(query.assignedTo)) {
+        return res.status(200).json({
+          success: true,
+          count: 0,
+          data: [],
+          pagination: { page: 1, limit, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
+        });
+      }
+      query.assignedTo = new mongoose.Types.ObjectId(query.assignedTo);
+    }
+
+    const total = await HrTask.countDocuments(query);
+    const totalPages = Math.max(Math.ceil(total / limit), 1);
+    const page = Math.min(requestedPage, totalPages);
+
+    // The list only needs light rows: drop the heavy comments / activity arrays
+    // (the details drawer loads them via GET /:id) and send just a comment count.
+    const rows = await HrTask.aggregate([
+      { $match: query },
+      { $sort: sortObj },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+      { $addFields: { commentsCount: { $size: { $ifNull: ["$comments", []] } } } },
+      { $project: { comments: 0, activityHistory: 0 } },
+    ]);
+
+    const tasks = await HrTask.populate(rows, listPopulateConfig);
+
+    res.status(200).json({
+      success: true,
+      count: tasks.length,
+      data: tasks,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
+      },
+    });
   } catch (error) {
     serverError(res, "getHrTasks", error, "Server Error fetching HR tasks");
   }
 };
 
-// Count statuses / overdue / due soon for a set of tasks
-const summarize = (tasks, now) => {
-  const counts = {
-    total: tasks.length,
-    open: 0,
-    notStarted: 0,
-    inProgress: 0,
-    onHold: 0,
-    completed: 0,
-    overdue: 0,
-    dueSoon: 0,
+// Turn one aggregated group row into the counts object the UI expects
+const toCounts = (row = {}) => {
+  const notStarted = row.notStarted || 0;
+  const inProgress = row.inProgress || 0;
+  const onHold = row.onHold || 0;
+  const completed = row.completed || 0;
+  const total = row.total || 0;
+  return {
+    total,
+    open: notStarted + inProgress + onHold,
+    notStarted,
+    inProgress,
+    onHold,
+    completed,
+    overdue: row.overdue || 0,
+    dueSoon: row.dueSoon || 0,
+    completionRate: total ? Math.round((completed / total) * 100) : 0,
   };
-  tasks.forEach((t) => {
-    if (t.status === "Not Started") counts.notStarted++;
-    else if (t.status === "In Progress") counts.inProgress++;
-    else if (t.status === "On Hold") counts.onHold++;
-    else if (t.status === "Completed") counts.completed++;
-    if (OPEN_STATUSES.includes(t.status)) counts.open++;
-    if (isTaskOverdue(t, now)) counts.overdue++;
-    if (isTaskDueSoon(t, now)) counts.dueSoon++;
-  });
-  counts.completionRate = counts.total ? Math.round((counts.completed / counts.total) * 100) : 0;
-  return counts;
 };
+
+const SUM_FIELDS = ["total", "notStarted", "inProgress", "onHold", "completed", "overdue", "dueSoon"];
 
 // @desc    Dashboard counts & workload metrics
 // @route   GET /api/hr-tasks/metrics
@@ -282,32 +320,56 @@ exports.getHrTaskMetrics = async (req, res) => {
     const userId = req.user._id.toString();
 
     const scope = isManager ? {} : { assignedTo: req.user._id };
-    const tasks = await HrTask.find(scope).select("status dueDate assignedTo");
+    const today = startOfDay(now);
+    const soonEnd = new Date(today.getTime() + 4 * DAY_MS);
+    const countIf = (cond) => ({ $sum: { $cond: [cond, 1, 0] } });
+    const statusIs = (s) => countIf({ $eq: ["$status", s] });
+    const isOpen = { $ne: ["$status", "Completed"] };
 
-    const counts = summarize(tasks, now);
-    const myCounts = summarize(
-      tasks.filter((t) => idOf(t.assignedTo) === userId),
-      now
-    );
+    // One grouped query (per assignee) instead of loading every task into memory
+    const [groups, hrUsers] = await Promise.all([
+      HrTask.aggregate([
+        { $match: scope },
+        {
+          $group: {
+            _id: "$assignedTo",
+            total: { $sum: 1 },
+            notStarted: statusIs("Not Started"),
+            inProgress: statusIs("In Progress"),
+            onHold: statusIs("On Hold"),
+            completed: statusIs("Completed"),
+            overdue: countIf({ $and: [isOpen, { $lt: ["$dueDate", today] }] }),
+            dueSoon: countIf({
+              $and: [isOpen, { $gte: ["$dueDate", today] }, { $lt: ["$dueDate", soonEnd] }],
+            }),
+          },
+        },
+      ]),
+      isManager
+        ? User.find({
+            $or: [{ role: "humanresource" }, { department: { $regex: /human resource|hr/i } }],
+            employmentStatus: { $ne: "relieved" },
+            accountStatus: { $ne: "inactive" },
+          })
+            .select("name email role department profileImage profile")
+            .populate("profile", "profileImage")
+            .lean()
+        : Promise.resolve([]),
+    ]);
 
-    let workload = [];
-    if (isManager) {
-      const hrUsers = await User.find({
-        $or: [{ role: "humanresource" }, { department: { $regex: /human resource|hr/i } }],
-        employmentStatus: { $ne: "relieved" },
-        accountStatus: { $ne: "inactive" },
-      })
-        .select("name email role department profileImage profile")
-        .populate("profile", "profileImage");
+    const byAssignee = new Map(groups.map((g) => [String(g._id), g]));
+    const totals = {};
+    SUM_FIELDS.forEach((f) => {
+      totals[f] = groups.reduce((sum, g) => sum + (g[f] || 0), 0);
+    });
 
-      workload = hrUsers.map((user) => ({
-        user,
-        ...summarize(
-          tasks.filter((t) => idOf(t.assignedTo) === user._id.toString()),
-          now
-        ),
-      }));
-    }
+    const counts = toCounts(totals);
+    const myCounts = toCounts(byAssignee.get(userId));
+
+    const workload = hrUsers.map((user) => ({
+      user,
+      ...toCounts(byAssignee.get(user._id.toString())),
+    }));
 
     res.status(200).json({
       success: true,
