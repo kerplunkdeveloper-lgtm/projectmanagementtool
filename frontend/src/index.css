@@ -155,7 +155,7 @@ html {
   --color-incomplete-start: #8b5cf6;
   --color-incomplete-end: #ec4899;
   --color-completed-start: #10b981;
-  --sidebar-bg: color-mix(in srgb, var(--accent-color) 8%, rgb(255, 255, 255));
+  --sidebar-bg: color-mix(in srgb, var(--accent-color) 12%, rgb(255, 255, 255));
 }
 
 body {

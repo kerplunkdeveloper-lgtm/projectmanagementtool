@@ -1711,40 +1711,40 @@ const StatusOverview = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-100/80 dark:bg-[#131926] text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 select-none">
-                <th className="py-1.5 px-2 min-w-[240px]">Task Name</th>
-                <th className="py-1.5 px-2 min-w-[100px]">Priority</th>
-                <th className="py-1.5 px-2 min-w-[140px]">Client Name</th>
-                <th className="py-1.5 px-2 min-w-[140px]">Created By</th>
-                <th className="py-1.5 px-2 min-w-[140px]">Assignee</th>
-                <th className="py-1.5 px-2 min-w-[175px]">Start Date & End Date</th>
-                <th className="py-1.5 px-2 min-w-[140px]">Total Productivity</th>
-                <th className="py-1.5 px-2 min-w-[110px]">Status</th>
-                <th className="py-1.5 px-2 min-w-[140px]">Approval Info</th>
+              <tr className="bg-slate-100/80 dark:bg-[#131926] text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 select-none">
+                <th className="py-2 px-2.5 min-w-[240px]">Task Name</th>
+                <th className="py-2 px-2.5 min-w-[100px]">Priority</th>
+                <th className="py-2 px-2.5 min-w-[140px]">Client Name</th>
+                <th className="py-2 px-2.5 min-w-[140px]">Created By</th>
+                <th className="py-2 px-2.5 min-w-[140px]">Assignee</th>
+                <th className="py-2 px-2.5 min-w-[175px]">Start Date & End Date</th>
+                <th className="py-2 px-2.5 min-w-[140px]">Total Productivity</th>
+                <th className="py-2 px-2.5 min-w-[110px]">Status</th>
+                <th className="py-2 px-2.5 min-w-[140px]">Approval Info</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-[8.5px] font-medium">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-[11px] font-medium">
               {tasksLoading ? (
                 Array.from({ length: itemsPerPage }).map((_, i) => (
                   <tr key={`skeleton-${i}`} className="animate-pulse">
                     {/* Task name */}
-                    <td className="py-1 px-2">
+                    <td className="py-2 px-2.5">
                       <div className="h-2.5 w-40 rounded bg-slate-200 dark:bg-slate-700/70" />
                       <div className="mt-1.5 h-2 w-16 rounded bg-slate-100 dark:bg-slate-800" />
                     </td>
                     {/* Priority */}
-                    <td className="py-1 px-2">
+                    <td className="py-2 px-2.5">
                       <div className="h-4 w-16 rounded-full bg-slate-200 dark:bg-slate-700/70" />
                     </td>
                     {/* Client */}
-                    <td className="py-1 px-2">
+                    <td className="py-2 px-2.5">
                       <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-700/70" />
                     </td>
                     {/* Created by / Assignee */}
                     {[0, 1].map((k) => (
-                      <td key={k} className="py-1 px-2">
+                      <td key={k} className="py-2 px-2.5">
                         <div className="flex items-center gap-1.5">
-                          <div className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700/70 shrink-0" />
+                          <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700/70 shrink-0" />
                           <div className="space-y-1">
                             <div className="h-2.5 w-16 rounded bg-slate-200 dark:bg-slate-700/70" />
                             <div className="h-2 w-12 rounded bg-slate-100 dark:bg-slate-800" />
@@ -1753,20 +1753,20 @@ const StatusOverview = () => {
                       </td>
                     ))}
                     {/* Dates */}
-                    <td className="py-1 px-2">
+                    <td className="py-2 px-2.5">
                       <div className="h-2.5 w-24 rounded bg-slate-200 dark:bg-slate-700/70" />
                       <div className="mt-1.5 h-2.5 w-20 rounded bg-slate-100 dark:bg-slate-800" />
                     </td>
                     {/* Productivity */}
-                    <td className="py-1 px-2">
+                    <td className="py-2 px-2.5">
                       <div className="h-5 w-20 rounded-lg bg-slate-200 dark:bg-slate-700/70" />
                     </td>
                     {/* Status */}
-                    <td className="py-1 px-2">
+                    <td className="py-2 px-2.5">
                       <div className="h-4 w-16 rounded-lg bg-slate-200 dark:bg-slate-700/70" />
                     </td>
                     {/* Approval */}
-                    <td className="py-1 px-2">
+                    <td className="py-2 px-2.5">
                       <div className="h-4 w-20 rounded bg-slate-200 dark:bg-slate-700/70" />
                     </td>
                   </tr>
@@ -1849,12 +1849,12 @@ const StatusOverview = () => {
                       }`}
                     >
                       {/* 1. Task Name & Priority */}
-                      <td className="py-1 px-2">
+                      <td className="py-2 px-2.5">
                         <div className="flex items-start gap-1.5 max-w-[280px]">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
-                                className="font-bold text-slate-900 dark:text-slate-100 text-[9.5px] hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer truncate max-w-[180px]"
+                                className="font-bold text-slate-900 dark:text-slate-100 text-[11.5px] hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer truncate max-w-[180px]"
                                 title={t.title || "Untitled Task"}
                                 onClick={() => handleViewTaskInBoard(t)}
                               >
@@ -1864,12 +1864,12 @@ const StatusOverview = () => {
 
                             <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                               {t.contentType && !t.contentType.toUpperCase().includes("MOM") && (
-                                <span className="inline-block px-1.5 py-0.2 rounded text-[7.5px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-black">
+                                <span className="inline-block px-1.5 py-0.2 rounded text-[9.5px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-black">
                                   {t.contentType}
                                 </span>
                               )}
                               {t.workType && (
-                                <span className="text-[7.5px] text-slate-400 dark:text-slate-500 font-medium truncate max-w-[120px]">
+                                <span className="text-[9.5px] text-slate-400 dark:text-slate-500 font-medium truncate max-w-[120px]">
                                   {t.workType}
                                 </span>
                               )}
@@ -1879,15 +1879,15 @@ const StatusOverview = () => {
                       </td>
 
                       {/* 2. Priority */}
-                      <td className="py-1 px-2">
+                      <td className="py-2 px-2.5">
                         <PriorityBadge priority={t.priority} />
                       </td>
 
                       {/* 3. Client Name */}
-                      <td className="py-1 px-2">
+                      <td className="py-2 px-2.5">
                         {clientObj ? (
                           clientObj.isProjectFallback ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                               <LuBuilding2 size={10} className="text-slate-500" />
                               <span className="truncate max-w-[120px]">{clientObj.companyName}</span>
                             </span>
@@ -1895,21 +1895,21 @@ const StatusOverview = () => {
                             <ClientBadge client={clientObj} size="sm" />
                           )
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500 text-[8.5px] italic">
+                          <span className="text-slate-400 dark:text-slate-500 text-[11px] italic">
                             — No Client —
                           </span>
                         )}
                       </td>
 
                       {/* 4. Created By */}
-                      <td className="py-1 px-2">
+                      <td className="py-2 px-2.5">
                         <div className="flex items-center gap-1.5 max-w-[150px]">
-                          <div className="relative shrink-0 w-4 h-4">
+                          <div className="relative shrink-0 w-6 h-6">
                             {creatorAvatar ? (
                               <img
                                 src={creatorAvatar}
                                 alt={creatorObj?.name || "User"}
-                                className="w-4 h-4 rounded-full object-cover border border-purple-200 dark:border-purple-800/80 shadow-2xs"
+                                className="w-6 h-6 rounded-full object-cover border border-purple-200 dark:border-purple-800/80 shadow-2xs"
                                 onError={(e) => {
                                   e.currentTarget.style.display = "none";
                                   const fallback = e.currentTarget.parentElement?.querySelector(".avatar-fallback");
@@ -1918,7 +1918,7 @@ const StatusOverview = () => {
                               />
                             ) : null}
                             <div
-                              className="avatar-fallback w-4 h-4 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white font-extrabold text-[7px] items-center justify-center uppercase shadow-2xs"
+                              className="avatar-fallback w-6 h-6 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white font-extrabold text-[9px] items-center justify-center uppercase shadow-2xs"
                               style={{ display: creatorAvatar ? "none" : "flex" }}
                             >
                               {creatorObj?.name ? creatorObj.name.substring(0, 2) : "U"}
@@ -1926,14 +1926,14 @@ const StatusOverview = () => {
                           </div>
                           <div className="min-w-0 flex flex-col">
                             <span
-                              className="font-bold text-slate-800 dark:text-slate-200 text-[8.5px] truncate"
+                              className="font-bold text-slate-800 dark:text-slate-200 text-[11px] truncate"
                               title={creatorObj?.name || "System"}
                             >
                               {creatorObj?.name || "—"}
                             </span>
                             {creatorDept && (
                               <span
-                                className="inline-block text-[7.5px] font-semibold text-purple-600 dark:text-purple-400 bg-purple-50/80 dark:bg-purple-950/40 px-1 py-0.2 rounded border border-purple-100 dark:border-purple-900/40 truncate max-w-[110px]"
+                                className="inline-block text-[9.5px] font-semibold text-purple-600 dark:text-purple-400 bg-purple-50/80 dark:bg-purple-950/40 px-1 py-0.2 rounded border border-purple-100 dark:border-purple-900/40 truncate max-w-[110px]"
                                 title={creatorDept}
                               >
                                 {creatorDept}
@@ -1944,15 +1944,15 @@ const StatusOverview = () => {
                       </td>
 
                       {/* 5. Assignee */}
-                      <td className="py-1 px-2">
+                      <td className="py-2 px-2.5">
                         {assigneeObj ? (
                           <div className="flex items-center gap-1.5 max-w-[150px]">
-                            <div className="relative shrink-0 w-4 h-4">
+                            <div className="relative shrink-0 w-6 h-6">
                               {assigneeAvatar ? (
                                 <img
                                   src={assigneeAvatar}
                                   alt={assigneeObj?.name || "Assignee"}
-                                  className="w-4 h-4 rounded-full object-cover border border-indigo-200 dark:border-indigo-800/80 shadow-2xs"
+                                  className="w-6 h-6 rounded-full object-cover border border-indigo-200 dark:border-indigo-800/80 shadow-2xs"
                                   onError={(e) => {
                                     e.currentTarget.style.display = "none";
                                     const fallback = e.currentTarget.parentElement?.querySelector(".avatar-fallback");
@@ -1961,7 +1961,7 @@ const StatusOverview = () => {
                                 />
                               ) : null}
                               <div
-                                className="avatar-fallback w-4 h-4 rounded-full bg-gradient-to-tr from-indigo-600 to-sky-500 text-white font-extrabold text-[7px] items-center justify-center uppercase shadow-2xs"
+                                className="avatar-fallback w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-600 to-sky-500 text-white font-extrabold text-[9px] items-center justify-center uppercase shadow-2xs"
                                 style={{ display: assigneeAvatar ? "none" : "flex" }}
                               >
                                 {assigneeObj?.name ? assigneeObj.name.substring(0, 2) : "U"}
@@ -1969,14 +1969,14 @@ const StatusOverview = () => {
                             </div>
                             <div className="min-w-0 flex flex-col">
                               <span
-                                className="font-bold text-slate-800 dark:text-slate-200 text-[8.5px] truncate"
+                                className="font-bold text-slate-800 dark:text-slate-200 text-[11px] truncate"
                                 title={assigneeObj?.name}
                               >
                                 {assigneeObj?.name}
                               </span>
                               {assigneeDept && (
                                 <span
-                                  className={`inline-block text-[7.5px] font-semibold px-1 py-0.2 rounded border truncate max-w-[110px] ${
+                                  className={`inline-block text-[9.5px] font-semibold px-1 py-0.2 rounded border truncate max-w-[110px] ${
                                     activeTab === "designer"
                                       ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-100 dark:border-indigo-900/40"
                                       : "text-amber-600 dark:text-amber-400 bg-amber-50/80 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/40"
@@ -1989,27 +1989,27 @@ const StatusOverview = () => {
                             </div>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[7.5px] font-bold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                          <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9.5px] font-bold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                             Unassigned
                           </span>
                         )}
                       </td>
 
                       {/* 6. Start Date and End Date */}
-                      <td className="py-1 px-2">
+                      <td className="py-2 px-2.5">
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
-                            <span className="text-[7.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 w-7">
+                            <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 w-7">
                               Start:
                             </span>
-                            <span className="font-semibold text-[8.5px]">{formatDate(t.startDate)}</span>
+                            <span className="font-semibold text-[11px]">{formatDate(t.startDate)}</span>
                           </div>
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[7.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 w-7">
+                            <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 w-7">
                               End:
                             </span>
                             <span
-                              className={`font-semibold text-[8.5px] ${
+                              className={`font-semibold text-[11px] ${
                                 overdue
                                   ? "text-rose-600 dark:text-rose-400 font-bold"
                                   : "text-slate-600 dark:text-slate-300"
@@ -2019,7 +2019,7 @@ const StatusOverview = () => {
                             </span>
                             {overdue && (
                               <span
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[7.5px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800/80 shadow-2xs whitespace-nowrap"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800/80 shadow-2xs whitespace-nowrap"
                                 title={`Task is ${overdueInfo.text}`}
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
@@ -2031,7 +2031,7 @@ const StatusOverview = () => {
                       </td>
 
                       {/* 7. Total Productivity */}
-                      <td className="py-1 px-2">
+                      <td className="py-2 px-2.5">
                         <div className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
                           <div
                             className={`w-4.5 h-4.5 rounded flex items-center justify-center shrink-0 ${
@@ -2047,7 +2047,7 @@ const StatusOverview = () => {
                           </div>
                           <div className="flex flex-col">
                             <div className="flex items-center gap-1">
-                              <span className="font-bold text-slate-800 dark:text-slate-100 text-[8.5px] font-mono leading-tight">
+                              <span className="font-bold text-slate-800 dark:text-slate-100 text-[11px] font-mono leading-tight">
                                 {formatProductivity(totalProdMs)}
                               </span>
                               {isTaskActiveInProgress && (
@@ -2057,7 +2057,7 @@ const StatusOverview = () => {
                                 />
                               )}
                             </div>
-                            <span className="text-[7px] text-slate-400 dark:text-slate-500 font-medium leading-none">
+                            <span className="text-[9px] text-slate-400 dark:text-slate-500 font-medium leading-none">
                               {isTaskActiveInProgress
                                 ? "Live Working"
                                 : totalProdMs > 0
@@ -2069,16 +2069,16 @@ const StatusOverview = () => {
                       </td>
 
                       {/* 8. Status */}
-                      <td className="py-1 px-2">
+                      <td className="py-2 px-2.5">
                         <span
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[8.5px] font-bold border shadow-2xs ${statusBadge.classes}`}
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[11px] font-bold border shadow-2xs ${statusBadge.classes}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dotClass}`} />
                           <span>{statusBadge.label}</span>
                         </span>
                         {isHold && (
                           <div
-                            className="mt-1 max-w-40 text-[7.5px] leading-snug line-clamp-2 whitespace-normal break-words"
+                            className="mt-1 max-w-40 text-[9.5px] leading-snug line-clamp-2 whitespace-normal break-words"
                             title={holdReason ? `Reason for hold: ${holdReason}` : "No reason given"}
                           >
                             <span className="font-bold text-slate-500 dark:text-slate-400">Reason: </span>
@@ -2092,49 +2092,49 @@ const StatusOverview = () => {
                       </td>
 
                       {/* 10. Approval Info */}
-                      <td className="py-1 px-2">
+                      <td className="py-2 px-2.5">
                         {approvalInfo.type === "in_review" ? (
                           <div className="flex flex-col gap-0.5">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[7.5px] font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800/80 shadow-2xs w-fit">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800/80 shadow-2xs w-fit">
                               <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse shrink-0" />
                               <span>Awaiting Approval</span>
                             </span>
                             {approvalInfo.durationMs > 0 && (
-                              <span className="text-[7.5px] font-semibold text-purple-600/80 dark:text-purple-400/80 font-mono">
+                              <span className="text-[9.5px] font-semibold text-purple-600/80 dark:text-purple-400/80 font-mono">
                                 Waiting: {formatProductivity(approvalInfo.durationMs)}
                               </span>
                             )}
                           </div>
                         ) : approvalInfo.type === "approved" ? (
                           <div className="flex flex-col gap-0.5">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[7.5px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 shadow-2xs w-fit">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 shadow-2xs w-fit">
                               <FiCheckCircle size={10} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                               <span>Approved</span>
                             </span>
-                            <span className="text-[7.5px] text-slate-400 dark:text-slate-500 font-medium">
+                            <span className="text-[9.5px] text-slate-400 dark:text-slate-500 font-medium">
                               {approvalInfo.completedAt ? formatDate(approvalInfo.completedAt) : "Completed"}
                               {approvalInfo.durationMs > 0 ? ` · took ${formatProductivity(approvalInfo.durationMs)}` : ""}
                             </span>
                           </div>
                         ) : approvalInfo.type === "correction" ? (
                           <div className="flex flex-col gap-0.5">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[7.5px] font-bold bg-orange-50 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300 border border-orange-200 dark:border-orange-800/80 shadow-2xs w-fit">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-orange-50 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300 border border-orange-200 dark:border-orange-800/80 shadow-2xs w-fit">
                               <FiAlertCircle size={10} className="text-orange-600 dark:text-orange-400 shrink-0" />
                               <span>Correction Sent</span>
                             </span>
                             {approvalInfo.reason && (
-                              <span className="text-[7.5px] text-orange-600/80 dark:text-orange-400/80 truncate max-w-[125px]" title={approvalInfo.reason}>
+                              <span className="text-[9.5px] text-orange-600/80 dark:text-orange-400/80 truncate max-w-[125px]" title={approvalInfo.reason}>
                                 "{approvalInfo.reason}"
                               </span>
                             )}
                           </div>
                         ) : approvalInfo.type === "rejected" ? (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[7.5px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800/80 shadow-2xs w-fit">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800/80 shadow-2xs w-fit">
                             <FiX size={10} className="text-rose-600 dark:text-rose-400 shrink-0" />
                             <span>Rejected</span>
                           </span>
                         ) : approvalInfo.type === "historical" ? (
-                          <span className="text-[8px] font-medium text-slate-500 dark:text-slate-400">
+                          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                             Took {formatProductivity(approvalInfo.durationMs)}
                           </span>
                         ) : (

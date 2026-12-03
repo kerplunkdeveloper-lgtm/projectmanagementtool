@@ -179,8 +179,16 @@ const ShootCalendarOverview = () => {
   }, [hasReadPerm, socket]);
 
   // Filter shoots allowed for the user's role
+  // Hide shoots whose shoot date is over (before today); today's shoots stay visible
   const allowedShoots = useMemo(() => {
-    return shoots;
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    return shoots.filter((s) => {
+      if (!s.schedule?.shootDate) return true;
+      const d = new Date(s.schedule.shootDate);
+      if (isNaN(d.getTime())) return true;
+      return d >= startOfToday;
+    });
   }, [shoots]);
 
   // Calculate high-level metrics
@@ -288,12 +296,12 @@ const ShootCalendarOverview = () => {
       });
     }
 
-    // Sort recent date first (latest date first)
+    // Sort nearest upcoming shoot first
     list.sort((a, b) => {
       const dateA = new Date(a.schedule?.shootDate || 0).getTime();
       const dateB = new Date(b.schedule?.shootDate || 0).getTime();
-      if (dateB !== dateA) return dateB - dateA;
-      return (b.schedule?.startTime || "").localeCompare(a.schedule?.startTime || "");
+      if (dateA !== dateB) return dateA - dateB;
+      return (a.schedule?.startTime || "").localeCompare(b.schedule?.startTime || "");
     });
 
     return list;
@@ -498,26 +506,36 @@ const ShootCalendarOverview = () => {
             <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Loading shoots...</p>
           </div>
         ) : filteredShoots.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-8 px-4 text-center bg-slate-50/50 dark:bg-[#111927]/60 rounded-xl border border-dashed border-slate-200 dark:border-white/10">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 border border-emerald-500/20">
-              <FiCalendar size={18} />
+          <div className="flex flex-col items-center justify-center min-h-55 py-10 px-4 text-center bg-slate-50/50 dark:bg-[#111927]/60 rounded-xl border border-dashed border-slate-200 dark:border-white/10">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3 border border-emerald-500/20">
+              <FiCamera size={22} />
             </div>
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              No Shoots Found
+            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              {hasActiveFilters ? "No Matching Shoots" : "No Shoots Currently Assigned"}
             </h4>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs mt-0.5 mb-3 font-medium">
+            <p className="text-[11.5px] text-slate-500 dark:text-slate-400 max-w-xs mt-1 mb-4 font-medium leading-relaxed">
               {hasActiveFilters
                 ? "No shoots match your current search or filters."
-                : "No shoots scheduled right now."}
+                : "There are no upcoming shoots scheduled. Add a shoot to the calendar to get started."}
             </p>
-            {hasActiveFilters && (
+            {hasActiveFilters ? (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="px-3 py-1 text-[11px] font-bold rounded-lg bg-slate-100 dark:bg-[#162033] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#1a2538] transition-all cursor-pointer"
+                className="px-3.5 py-1.5 text-[11px] font-bold rounded-lg bg-slate-100 dark:bg-[#162033] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#1a2538] transition-all cursor-pointer"
               >
                 Clear Filters
               </button>
+            ) : (
+              canCreate && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/${currentUser?.role}/Shootcalendor`)}
+                  className="flex items-center gap-1.5 px-4 py-2 text-[11.5px] font-bold rounded-lg theme-bg-accent text-white shadow-xs hover:opacity-95 transition-all cursor-pointer"
+                >
+                  <FiPlus size={13} /> Add Shoot Calendar
+                </button>
+              )
             )}
           </div>
         ) : viewMode === "table" ? (
@@ -530,6 +548,7 @@ const ShootCalendarOverview = () => {
                   <th className="py-2 px-3">Shoot & Client</th>
                   <th className="py-2 px-3 hidden sm:table-cell">Type</th>
                   <th className="py-2 px-3 hidden md:table-cell">Lead</th>
+                  <th className="py-2 px-3 hidden sm:table-cell">Location</th>
                   <th className="py-2 px-3 text-right">Status</th>
                 </tr>
               </thead>
@@ -606,6 +625,17 @@ const ShootCalendarOverview = () => {
                         </div>
                       </td>
 
+                      {/* Location */}
+                      <td className="py-2 px-3 hidden sm:table-cell">
+                        <span
+                          className="flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 max-w-35"
+                          title={shoot.location || "Location TBD"}
+                        >
+                          <FiMapPin size={11} className="text-rose-500 shrink-0" />
+                          <span className="truncate">{shoot.location || "Location TBD"}</span>
+                        </span>
+                      </td>
+
                       {/* Status */}
                       <td className="py-2 px-3 text-right whitespace-nowrap">
                         <span
@@ -660,9 +690,18 @@ const ShootCalendarOverview = () => {
                     </p>
                   </div>
 
-                  <div className={`flex items-center justify-between gap-1 pt-2 border-t mt-2 text-[10px] ${statusStyle.divider}`}>
-                    <span className="truncate text-slate-500 dark:text-slate-400">{shoot.assignedTo?.name || "Unassigned"}</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">{shoot.shootType}</span>
+                  <div className={`flex flex-col gap-1 pt-2 border-t mt-2 text-[10px] ${statusStyle.divider}`}>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate text-slate-500 dark:text-slate-400">{shoot.assignedTo?.name || "Unassigned"}</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-200 text-right">{shoot.shootType}</span>
+                    </div>
+                    <span
+                      className="flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400 min-w-0"
+                      title={shoot.location || "Location TBD"}
+                    >
+                      <FiMapPin size={11} className="text-rose-500 shrink-0" />
+                      <span className="truncate">{shoot.location || "Location TBD"}</span>
+                    </span>
                   </div>
                 </div>
               );

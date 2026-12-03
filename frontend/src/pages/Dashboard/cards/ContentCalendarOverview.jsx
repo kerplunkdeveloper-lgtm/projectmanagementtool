@@ -28,9 +28,7 @@ import {
   FiRefreshCw,
   FiList,
   FiGrid,
-  FiDownload,
 } from "react-icons/fi";
-import toast from "react-hot-toast";
 import { format, isToday, isTomorrow, isThisWeek, parseISO, isSameMonth, addMonths, subMonths } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import axiosInstance from "../../../services/axiosInstance";
@@ -757,89 +755,6 @@ const ContentCalendarOverview = () => {
     setSearchQuery("");
   };
 
-  const handleExportExcel = () => {
-    if (!filteredTasks || filteredTasks.length === 0) {
-      toast.error("No content calendar posts to export");
-      return;
-    }
-
-    const headers = [
-      "Task Code",
-      "Task Title",
-      "Client",
-      "Category",
-      "Content Type",
-      "Status",
-      "Priority",
-      "QC Status",
-      "Commitment",
-      "Publish Date",
-      "Due Date",
-      "Creator",
-      "Assignee",
-      "Notes",
-    ];
-
-    const escapeCsv = (val) => {
-      if (val === null || val === undefined) return '""';
-      const str = String(val).replace(/"/g, '""');
-      return `"${str}"`;
-    };
-
-    const rows = filteredTasks.map((task) => {
-      const clientName = task.client?.companyName || task.clientName || "General";
-      const creator = task.createdByName || task.createdBy?.name || "Admin";
-      const assignee = task.assigneeName || task.assignee?.name || "Unassigned";
-      let publishDateStr = "-";
-      if (task.publishDate) {
-        try {
-          publishDateStr = format(new Date(task.publishDate), "yyyy-MM-dd HH:mm");
-        } catch {
-          publishDateStr = String(task.publishDate);
-        }
-      }
-      let dueDateStr = "-";
-      if (task.dueDate) {
-        try {
-          dueDateStr = format(new Date(task.dueDate), "yyyy-MM-dd");
-        } catch {
-          dueDateStr = String(task.dueDate);
-        }
-      }
-
-      return [
-        escapeCsv(task.taskCode || ""),
-        escapeCsv(task.taskTitle || ""),
-        escapeCsv(clientName),
-        escapeCsv(task.category || "Content"),
-        escapeCsv(getNormalizedContentType(task.contentType)),
-        escapeCsv(task.status || "Not started"),
-        escapeCsv(task.priority || "Medium"),
-        escapeCsv(task.qc || "-"),
-        escapeCsv(task.commitment ? "Yes" : "No"),
-        escapeCsv(publishDateStr),
-        escapeCsv(dueDateStr),
-        escapeCsv(creator),
-        escapeCsv(assignee),
-        escapeCsv(task.notes || ""),
-      ].join(",");
-    });
-
-    const csvContent = "\uFEFF" + [headers.map(escapeCsv).join(","), ...rows].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    const todayStr = new Date().toISOString().split("T")[0];
-    const fileName = `Content_Calendar_Table_${todayStr}.csv`;
-    link.setAttribute("download", fileName);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    toast.success(`Exported ${filteredTasks.length} posts to Excel!`);
-  };
-
   const calendarPath = `/${userRole || "admin"}/content-calendar`;
 
   if (isCinematographer) {
@@ -965,13 +880,13 @@ const ContentCalendarOverview = () => {
         </div>
 
         {/* ─── Minimalist Filter Bar: Client, Type & Search ───────────── */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mb-3.5">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 mb-2.5">
           {/* Client Selector Filter */}
-          <div className="relative shrink-0 sm:max-w-[140px] w-full">
+          <div className="relative shrink-0 w-full sm:w-36">
             <select
               value={selectedClient}
               onChange={(e) => setSelectedClient(e.target.value)}
-              className="w-full text-[10px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[10px]! font-semibold py-1! pl-2! pr-6! bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">🏢 All Clients</option>
               {clientOptions.map((cName) => (
@@ -983,11 +898,11 @@ const ContentCalendarOverview = () => {
           </div>
 
           {/* Content Type Selector Filter */}
-          <div className="relative shrink-0 sm:max-w-[120px] w-full">
+          <div className="relative shrink-0 w-full sm:w-32">
             <select
               value={selectedContentType}
               onChange={(e) => setSelectedContentType(e.target.value)}
-              className="w-full text-[10px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[10px]! font-semibold py-1! pl-2! pr-6! bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">🎬 All Types</option>
               {contentTypeOptions.map((type) => (
@@ -999,11 +914,11 @@ const ContentCalendarOverview = () => {
           </div>
 
           {/* Social Media Executive Selector Filter */}
-          <div className="relative shrink-0 sm:max-w-[155px] w-full">
+          <div className="relative shrink-0 w-full sm:w-38">
             <select
               value={selectedExecutive}
               onChange={(e) => setSelectedExecutive(e.target.value)}
-              className="w-full text-[10px] font-semibold py-1.5 pl-2.5 pr-6 bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[10px]! font-semibold py-1! pl-2! pr-6! bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">👤 All Executives</option>
               {socialMediaExecutiveOptions.map((exec) => (
@@ -1021,7 +936,7 @@ const ContentCalendarOverview = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search post, client, creator..."
-              className="w-full pl-7 pr-6 py-1.5 text-[10px] bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+              className="w-full pl-2.5! pr-5! py-1! text-[10px]! bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
             />
             {searchQuery && (
               <button
@@ -1038,28 +953,17 @@ const ContentCalendarOverview = () => {
             <button
               type="button"
               onClick={clearFilters}
-              className="px-2 py-1.5 rounded-lg text-[9px] font-bold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 border border-slate-200 dark:border-white/10 shrink-0 transition-colors cursor-pointer"
+              className="px-1.5 py-1 rounded-lg text-[9px] font-bold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 border border-slate-200 dark:border-white/10 shrink-0 transition-colors cursor-pointer"
             >
               Reset
             </button>
           )}
-
-          {/* Export to Excel */}
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all cursor-pointer shrink-0"
-            title="Export content calendar table to Excel"
-          >
-            <FiDownload size={13} />
-            <span>Export to Excel</span>
-          </button>
         </div>
 
         {/* ─── Content Body: Table or Cards ──────────────────────────── */}
         {/* Fills the height given by the row (matches the Pending Commitments card).
             Inner box is absolute so the list never pushes the card taller. */}
-        <div ref={listAreaRef} className="relative flex-1 min-h-[420px] mt-0.5">
+        <div ref={listAreaRef} className="relative flex-1 min-h-65 mt-0.5">
         <div className="absolute inset-0 overflow-hidden">
         {loading ? (
           <div className="space-y-2 py-2">

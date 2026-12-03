@@ -360,7 +360,7 @@ const PendingCommitmentChart = () => {
     },
   };
 
-  const barHeight = Math.max(180, creatorRows.length * 28 + 54);
+  const barHeight = Math.max(120, creatorRows.length * 17 + 36);
   const isCurrentMonth = isSameMonth(selectedMonthDate, new Date());
 
   return (
