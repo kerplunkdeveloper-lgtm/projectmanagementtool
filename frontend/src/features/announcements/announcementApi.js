@@ -8,3 +8,6 @@ export const createAnnouncementAPI = async (payload) =>
 
 export const acknowledgeAnnouncementAPI = async (id) =>
   (await axiosInstance.post(`/announcements/${id}/ack`)).data;
+
+export const deleteAnnouncementAPI = async (id) =>
+  (await axiosInstance.delete(`/announcements/${id}`)).data;

@@ -631,6 +631,9 @@ startHrTaskScheduler(app);
 const { startRoomCleanupScheduler } = require("./utils/roomCleanupScheduler");
 startRoomCleanupScheduler(app);
 
+const { startAnnouncementScheduler } = require("./utils/announcementScheduler");
+startAnnouncementScheduler(app);
+
 // Global error handler
 app.use((err, req, res, next) => {
   console.error("GLOBAL ERROR HANDLER CAUGHT:", err);

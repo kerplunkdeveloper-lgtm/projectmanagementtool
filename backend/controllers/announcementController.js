@@ -20,8 +20,34 @@ const toPayload = (a) => ({
   senderRole: a.senderRole,
   senderDesignation: a.senderDesignation,
   audience: a.audience || "all",
-  createdAt: a.createdAt,
+  status: a.status || "sent",
+  scheduledFor: a.scheduledFor || null,
+  // effective delivery time (falls back to creation time for older records)
+  createdAt: a.sentAt || a.createdAt,
 });
+
+// Deliver a stored announcement to its audience through the socket layer
+const broadcast = (io, doc) => {
+  if (!io) return;
+  const payload = toPayload(doc);
+  if ((doc.audience || "all") === "all") io.emit("new_announcement", payload);
+  else (doc.recipients || []).forEach((id) => io.to(String(id)).emit("new_announcement", payload));
+};
+exports.broadcast = broadcast;
+
+// Send every announcement whose scheduled time has arrived (atomic: once only)
+exports.dispatchDueAnnouncements = async (io) => {
+  for (let i = 0; i < 50; i += 1) {
+    const doc = await Announcement.findOneAndUpdate(
+      { status: "scheduled", scheduledFor: { $lte: new Date() } },
+      { $set: { status: "sent", sentAt: new Date() } },
+      { sort: { scheduledFor: 1 }, new: true },
+    );
+    if (!doc) break;
+    broadcast(io, doc);
+    if (io) io.emit("announcement_list_changed", {});
+  }
+};
 
 // @route POST /api/announcements  (admin / operation manager / HR)
 // body: { message, audience: "all" | "selected", recipients: [userId] }
@@ -52,7 +78,21 @@ exports.createAnnouncement = async (req, res) => {
       }
     }
 
+    let scheduledFor = null;
+    if (req.body?.scheduledFor) {
+      scheduledFor = new Date(req.body.scheduledFor);
+      if (Number.isNaN(scheduledFor.getTime())) {
+        return res.status(400).json({ message: "Invalid schedule date/time" });
+      }
+      if (scheduledFor.getTime() <= Date.now() + 15 * 1000) {
+        return res.status(400).json({ message: "Schedule time must be in the future" });
+      }
+    }
+
     const doc = await Announcement.create({
+      status: scheduledFor ? "scheduled" : "sent",
+      scheduledFor,
+      sentAt: scheduledFor ? null : new Date(),
       message,
       sender: req.user._id,
       senderName: req.user.name || "Unknown",
@@ -62,14 +102,9 @@ exports.createAnnouncement = async (req, res) => {
       recipients,
     });
 
-    const payload = toPayload(doc);
-    const io = req.app.get("io");
-    if (io) {
-      if (audience === "all") io.emit("new_announcement", payload);
-      else recipients.forEach((id) => io.to(String(id)).emit("new_announcement", payload));
-    }
+    if (!scheduledFor) broadcast(req.app.get("io"), doc);
 
-    res.status(201).json(payload);
+    res.status(201).json(toPayload(doc));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -84,11 +119,17 @@ exports.getAnnouncements = async (req, res) => {
     const limit = Math.min(parseInt(req.query.limit, 10) || 30, 100);
     const since = parseInt(req.query.sinceHours, 10);
     const filter = {};
-    if (since > 0) filter.createdAt = { $gte: new Date(Date.now() - since * 3600 * 1000) };
+    if (since > 0) {
+      const from = new Date(Date.now() - since * 3600 * 1000);
+      filter.$and = [
+        { $or: [{ sentAt: { $gte: from } }, { sentAt: null, createdAt: { $gte: from } }] },
+      ];
+    }
 
     if (req.query.mine === "true" || !canAnnounce(req.user)) {
       const list = await Announcement.find({
         ...filter,
+        status: { $ne: "scheduled" },
         sender: { $ne: req.user._id },
         $or: [{ audience: "all" }, { audience: { $exists: false } }, { recipients: req.user._id }],
         "acknowledgedBy.user": { $ne: req.user._id },
@@ -128,6 +169,15 @@ exports.getAnnouncements = async (req, res) => {
           audience === "all"
             ? activeUsers.map((u) => String(u._id)).filter((id) => id !== String(a.sender))
             : (a.recipients || []).map(String);
+        if (a.status === "scheduled") {
+          return {
+            ...toPayload(a),
+            youSent: String(a.sender) === me,
+            total: audience === "all" ? activeUsers.length : targetIds.length,
+            watched: [],
+            pending: [],
+          };
+        }
         const ackAt = new Map((a.acknowledgedBy || []).map((x) => [String(x.user), x.at]));
         const watched = targetIds
           .filter((id) => ackAt.has(id))
@@ -160,6 +210,30 @@ exports.acknowledgeAnnouncement = async (req, res) => {
     );
     const io = req.app.get("io");
     if (io) io.emit("announcement_acknowledged", { _id: req.params.id });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @route DELETE /api/announcements/:id  (sender or admin)
+exports.deleteAnnouncement = async (req, res) => {
+  try {
+    if (!canAnnounce(req.user)) {
+      return res.status(403).json({ message: "Not allowed" });
+    }
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid id" });
+    }
+    const doc = await Announcement.findById(req.params.id).select("sender").lean();
+    if (!doc) return res.status(404).json({ message: "Announcement not found" });
+    const isOwner = String(doc.sender) === String(req.user._id);
+    if (!isOwner && req.user.role !== "admin") {
+      return res.status(403).json({ message: "You can only delete your own announcements" });
+    }
+    await Announcement.deleteOne({ _id: doc._id });
+    const io = req.app.get("io");
+    if (io) io.emit("announcement_deleted", { _id: String(doc._id) });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -1,36 +1,153 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { LuMegaphone, LuSend, LuUsers, LuUser } from "react-icons/lu";
-import { FiCheck, FiClock, FiSearch } from "react-icons/fi";
+import { LuMegaphone, LuSend, LuUsers, LuUser, LuCalendarClock } from "react-icons/lu";
+import { FiCheck, FiClock, FiSearch, FiTrash2 } from "react-icons/fi";
 import {
   createAnnouncementAPI,
   getAnnouncementsAPI,
+  deleteAnnouncementAPI,
 } from "../../features/announcements/announcementApi";
 import { getUsersPageAPI } from "../../features/users/userApi";
 import { useSocketContext } from "../../context/SocketContext";
 
 const MAX = 2000;
 
-const NameChips = ({ people, tone }) =>
-  people.length === 0 ? (
-    <p className="text-[11px] font-semibold text-slate-400">Nobody</p>
-  ) : (
-    <div className="flex flex-wrap gap-1.5">
-      {people.map((p) => (
-        <span
-          key={p._id}
-          title={p.at ? new Date(p.at).toLocaleString() : p.department}
-          className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
-            tone === "ok"
-              ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
-              : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
-          }`}
-        >
-          {p.name}
-        </span>
-      ))}
+const formatDuration = (ms) => {
+  if (!(ms >= 0)) return "—";
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return "< 1 min";
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ${m % 60}m`;
+  return `${Math.floor(h / 24)}d ${h % 24}h`;
+};
+
+const fmtDateTime = (d) =>
+  new Date(d).toLocaleString([], {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+const toLocalInput = (d) => {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+const roleLabel = (r = "") =>
+  ({
+    admin: "Admin",
+    operationmanager: "Operation Manager",
+    humanresource: "HR",
+    team: "Team",
+  })[String(r).toLowerCase()] || r;
+
+// Per-recipient status table for one announcement
+const AckTable = ({ a }) => {
+  const [filter, setFilter] = useState("all");
+  const rows = useMemo(
+    () => [
+      ...a.watched.map((p) => ({ ...p, done: true })),
+      ...a.pending.map((p) => ({ ...p, done: false })),
+    ],
+    [a.watched, a.pending],
+  );
+  const shown = rows.filter(
+    (r) => filter === "all" || (filter === "watched" ? r.done : !r.done),
+  );
+  const pct = a.total ? Math.round((a.watched.length / a.total) * 100) : 0;
+
+  const pill = (key, label, count) => (
+    <button
+      type="button"
+      onClick={() => setFilter(key)}
+      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer transition-colors ${
+        filter === key
+          ? "bg-indigo-600 text-white border-indigo-600"
+          : "bg-white dark:bg-[#16223c] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/15"
+      }`}
+    >
+      {label} ({count})
+    </button>
+  );
+
+  return (
+    <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        {pill("all", "All", rows.length)}
+        {pill("watched", "Watched", a.watched.length)}
+        {pill("pending", "Pending", a.pending.length)}
+        <div className="ml-auto flex items-center gap-2 min-w-[140px]">
+          <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <span className="text-[11px] font-black text-slate-500 dark:text-slate-300">{pct}%</span>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden">
+        <div className="max-h-72 overflow-auto custom-scrollbar">
+          <table className="w-full text-left border-collapse min-w-[560px]">
+            <thead className="sticky top-0 z-10">
+              <tr className="bg-slate-50 dark:bg-[#16223c] border-b border-slate-200 dark:border-white/10">
+                {["#", "User", "Department", "Status", "Watched at", "Response time"].map((h) => (
+                  <th
+                    key={h}
+                    className="py-2 px-3 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400"
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.07]">
+              {shown.map((r, i) => (
+                <tr key={r._id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.04] transition-colors">
+                  <td className="py-2 px-3 text-[11px] font-bold text-slate-400">{i + 1}</td>
+                  <td className="py-2 px-3">
+                    <p className="text-xs font-black text-slate-900 dark:text-slate-100">{r.name}</p>
+                    <p className="text-[10px] font-semibold text-slate-400">{roleLabel(r.role)}</p>
+                  </td>
+                  <td className="py-2 px-3 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    {r.department || "—"}
+                  </td>
+                  <td className="py-2 px-3">
+                    {r.done ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30">
+                        <FiCheck size={11} /> Watched
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30">
+                        <FiClock size={11} /> Pending
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2 px-3 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    {r.done ? fmtDateTime(r.at) : "—"}
+                  </td>
+                  <td className="py-2 px-3 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    {r.done ? formatDuration(new Date(r.at) - new Date(a.createdAt)) : "—"}
+                  </td>
+                </tr>
+              ))}
+              {!shown.length && (
+                <tr>
+                  <td colSpan={6} className="py-5 text-center text-xs font-semibold text-slate-400">
+                    No users in this view
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
+};
 
 const Announcements = () => {
   const { socket } = useSocketContext() || {};
@@ -41,10 +158,18 @@ const Announcements = () => {
   const [users, setUsers] = useState([]);
   const [sending, setSending] = useState(false);
   const [history, setHistory] = useState([]);
+  const [scheduleOn, setScheduleOn] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [confirmId, setConfirmId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const load = useCallback(async () => {
     try {
-      setHistory(await getAnnouncementsAPI({ limit: 30 }));
+      const list = await getAnnouncementsAPI({ limit: 50 });
+      const sched = list
+        .filter((x) => x.status === "scheduled")
+        .sort((x, y) => new Date(x.scheduledFor) - new Date(y.scheduledFor));
+      setHistory([...sched, ...list.filter((x) => x.status !== "scheduled")]);
     } catch {
       /* ignore */
     }
@@ -59,7 +184,11 @@ const Announcements = () => {
     if (!socket) return undefined;
     socket.on("announcement_acknowledged", load);
     socket.on("new_announcement", load);
+    socket.on("announcement_deleted", load);
+    socket.on("announcement_list_changed", load);
     return () => {
+      socket.off("announcement_list_changed", load);
+      socket.off("announcement_deleted", load);
       socket.off("announcement_acknowledged", load);
       socket.off("new_announcement", load);
     };
@@ -87,6 +216,20 @@ const Announcements = () => {
   const toggle = (id) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
+  const remove = async (id) => {
+    setDeletingId(id);
+    try {
+      await deleteAnnouncementAPI(id);
+      setHistory((h) => h.filter((x) => x._id !== id));
+      toast.success("Announcement deleted");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to delete");
+    } finally {
+      setDeletingId(null);
+      setConfirmId(null);
+    }
+  };
+
   const send = async (e) => {
     e.preventDefault();
     const text = message.trim();
@@ -95,19 +238,36 @@ const Announcements = () => {
       toast.error("Select at least one user");
       return;
     }
+    let when = null;
+    if (scheduleOn) {
+      when = scheduledAt ? new Date(scheduledAt) : null;
+      if (!when || Number.isNaN(when.getTime())) {
+        toast.error("Pick a date and time");
+        return;
+      }
+      if (when.getTime() <= Date.now() + 30 * 1000) {
+        toast.error("Schedule time must be in the future");
+        return;
+      }
+    }
     setSending(true);
     try {
       await createAnnouncementAPI({
         message: text,
         audience,
         recipients: audience === "selected" ? selected : [],
+        scheduledFor: when ? when.toISOString() : undefined,
       });
       toast.success(
-        audience === "all"
-          ? "Announcement sent to all users"
-          : `Announcement sent to ${selected.length} user(s)`,
+        when
+          ? `Scheduled for ${fmtDateTime(when)}`
+          : audience === "all"
+            ? "Announcement sent to all users"
+            : `Announcement sent to ${selected.length} user(s)`,
       );
       setMessage("");
+      setScheduleOn(false);
+      setScheduledAt("");
       setSelected([]);
       load();
     } catch (err) {
@@ -124,168 +284,295 @@ const Announcements = () => {
         : "bg-white dark:bg-[#16223c] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/15"
     }`;
 
+  const stats = useMemo(() => {
+    const total = history.filter((h) => h.status !== "scheduled").length;
+    const watched = history.reduce((n, h) => n + h.watched.length, 0);
+    const pending = history.reduce((n, h) => n + h.pending.length, 0);
+    return { total, watched, pending };
+  }, [history]);
+
+  const card =
+    "rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a30] shadow-sm";
+
   return (
-    <div className="max-w-3xl mx-auto p-3 sm:p-5 space-y-5">
-      <div className="flex items-center gap-3">
-        <span className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-          <LuMegaphone size={20} />
-        </span>
-        <div>
-          <h1 className="text-lg font-black text-slate-900 dark:text-white">Announcements</h1>
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Message pops up in the center of the selected users' screens.
-          </p>
+    <div className="w-full max-w-[1500px] mx-auto p-3 sm:p-5 space-y-5">
+      {/* Page header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25">
+            <LuMegaphone size={22} />
+          </span>
+          <div>
+            <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
+              Announcements
+            </h1>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Broadcast a message and track who has seen it.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          {[
+            ["Sent", stats.total, "text-indigo-600 dark:text-indigo-300"],
+            ["Watched", stats.watched, "text-emerald-600 dark:text-emerald-400"],
+            ["Pending", stats.pending, "text-amber-600 dark:text-amber-400"],
+          ].map(([label, value, tone]) => (
+            <div key={label} className={`${card} px-4 py-2 text-center min-w-[84px]`}>
+              <p className={`text-lg font-black leading-tight ${tone}`}>{value}</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
+            </div>
+          ))}
         </div>
       </div>
 
-      <form
-        onSubmit={send}
-        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a30] p-4 space-y-3"
-      >
-        <div className="flex gap-2">
-          <button type="button" className={tabCls(audience === "all")} onClick={() => setAudience("all")}>
-            <LuUsers size={14} /> All users
-          </button>
-          <button
-            type="button"
-            className={tabCls(audience === "selected")}
-            onClick={() => setAudience("selected")}
-          >
-            <LuUser size={14} /> Specific users
-          </button>
-        </div>
-
-        {audience === "selected" && (
-          <div className="rounded-xl border border-slate-200 dark:border-white/10 p-2.5 space-y-2">
-            <div className="relative">
-              <FiSearch className="absolute left-2.5 top-2.5 text-slate-400" size={13} />
-              <input
-                type="text"
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                placeholder="Search name or department..."
-                className="w-full pl-8! pr-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              <span>{selected.length} selected</span>
-              <span className="flex gap-3">
+      <div className="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-5 items-start">
+        {/* Composer */}
+        <form onSubmit={send} className={`${card} overflow-hidden xl:sticky xl:top-20`}>
+          <div className="px-5 py-3.5 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-[#0c1526]">
+            <h2 className="text-sm font-black text-slate-900 dark:text-white">New announcement</h2>
+          </div>
+          <div className="p-5 space-y-4">
+            <div>
+              <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                Send to
+              </p>
+              <div className="flex gap-2">
+                <button type="button" className={tabCls(audience === "all")} onClick={() => setAudience("all")}>
+                  <LuUsers size={14} /> All users
+                </button>
                 <button
                   type="button"
-                  className="text-indigo-500 cursor-pointer"
-                  onClick={() =>
-                    setSelected((s) => [...new Set([...s, ...visibleUsers.map((u) => u._id)])])
-                  }
+                  className={tabCls(audience === "selected")}
+                  onClick={() => setAudience("selected")}
                 >
-                  Select shown
+                  <LuUser size={14} /> Specific users
                 </button>
-                <button type="button" className="text-rose-500 cursor-pointer" onClick={() => setSelected([])}>
-                  Clear
-                </button>
-              </span>
+              </div>
             </div>
-            <div className="max-h-52 overflow-y-auto custom-scrollbar grid sm:grid-cols-2 gap-1">
-              {visibleUsers.map((u) => {
-                const on = selected.includes(u._id);
-                return (
-                  <button
-                    type="button"
-                    key={u._id}
-                    onClick={() => toggle(u._id)}
-                    className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs font-bold border cursor-pointer transition-colors ${
-                      on
-                        ? "bg-indigo-50 dark:bg-indigo-500/20 border-indigo-300 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-200"
-                        : "border-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
-                    }`}
-                  >
-                    <span
-                      className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                        on ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-300 dark:border-white/25"
-                      }`}
+
+            {audience === "selected" && (
+              <div className="rounded-xl border border-slate-200 dark:border-white/10 p-2.5 space-y-2 bg-slate-50/50 dark:bg-[#0c1526]">
+                <div className="relative">
+                  <FiSearch className="absolute left-2.5 top-2.5 text-slate-400" size={13} />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search name or department..."
+                    className="w-full pl-8! pr-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  <span>{selected.length} selected</span>
+                  <span className="flex gap-3">
+                    <button
+                      type="button"
+                      className="text-indigo-500 cursor-pointer"
+                      onClick={() =>
+                        setSelected((s) => [...new Set([...s, ...visibleUsers.map((u) => u._id)])])
+                      }
                     >
-                      {on && <FiCheck size={11} />}
-                    </span>
-                    <span className="truncate">{u.name}</span>
-                    {u.department && (
-                      <span className="ml-auto text-[10px] font-semibold text-slate-400 truncate">
-                        {u.department}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-              {!visibleUsers.length && (
-                <p className="text-xs text-slate-400 font-semibold p-2">No users found</p>
+                      Select shown
+                    </button>
+                    <button type="button" className="text-rose-500 cursor-pointer" onClick={() => setSelected([])}>
+                      Clear
+                    </button>
+                  </span>
+                </div>
+                <div className="max-h-56 overflow-y-auto custom-scrollbar space-y-1">
+                  {visibleUsers.map((u) => {
+                    const on = selected.includes(u._id);
+                    return (
+                      <button
+                        type="button"
+                        key={u._id}
+                        onClick={() => toggle(u._id)}
+                        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs font-bold border cursor-pointer transition-colors ${
+                          on
+                            ? "bg-indigo-50 dark:bg-indigo-500/20 border-indigo-300 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-200"
+                            : "border-transparent hover:bg-white dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
+                        }`}
+                      >
+                        <span
+                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                            on ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-300 dark:border-white/25"
+                          }`}
+                        >
+                          {on && <FiCheck size={11} />}
+                        </span>
+                        <span className="truncate">{u.name}</span>
+                        {u.department && (
+                          <span className="ml-auto text-[10px] font-semibold text-slate-400 truncate max-w-[40%]">
+                            {u.department}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {!visibleUsers.length && (
+                    <p className="text-xs text-slate-400 font-semibold p-2">No users found</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                When
+              </p>
+              <div className="flex gap-2">
+                <button type="button" className={tabCls(!scheduleOn)} onClick={() => setScheduleOn(false)}>
+                  <LuSend size={14} /> Send now
+                </button>
+                <button type="button" className={tabCls(scheduleOn)} onClick={() => setScheduleOn(true)}>
+                  <LuCalendarClock size={14} /> Schedule
+                </button>
+              </div>
+              {scheduleOn && (
+                <div className="mt-2.5 space-y-1.5">
+                  <input
+                    type="datetime-local"
+                    value={scheduledAt}
+                    min={toLocalInput(new Date(Date.now() + 60 * 1000))}
+                    onChange={(e) => setScheduledAt(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-indigo-500"
+                  />
+                  <p className="text-[11px] font-semibold text-slate-400">
+                    Popup will appear to the audience at this time
+                    {scheduledAt && !Number.isNaN(new Date(scheduledAt).getTime())
+                      ? ` (${fmtDateTime(scheduledAt)})`
+                      : ""}
+                    .
+                  </p>
+                </div>
               )}
             </div>
-          </div>
-        )}
 
-        <textarea
-          value={message}
-          onChange={(e) => setMessage(e.target.value.slice(0, MAX))}
-          rows={5}
-          placeholder="Type your announcement..."
-          className="w-full resize-none rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-indigo-500"
-        />
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold text-slate-400">
-            {message.length}/{MAX}
-          </span>
-          <button
-            type="submit"
-            disabled={!message.trim() || sending}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-black cursor-pointer transition-colors"
-          >
-            <LuSend size={15} />
-            {sending ? "Sending..." : audience === "all" ? "Send to all" : "Send to selected"}
-          </button>
-        </div>
-      </form>
-
-      <div className="space-y-2">
-        <h2 className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
-          Recent announcements
-        </h2>
-        {history.length === 0 ? (
-          <p className="text-sm text-slate-400 font-semibold">No announcements yet.</p>
-        ) : (
-          history.map((a) => (
-            <div
-              key={a._id}
-              className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a30] p-3 space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-black text-slate-900 dark:text-white">
-                  {a.senderName}
-                  <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-[10px] font-bold text-slate-500 dark:text-slate-300">
-                    {a.audience === "all" ? "All users" : `${a.total} selected`}
-                  </span>
-                </span>
-                <span className="text-[11px] font-semibold text-slate-400">
-                  {new Date(a.createdAt).toLocaleString()}
-                </span>
-              </div>
-              <p className="text-sm whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200">
-                {a.message}
+            <div>
+              <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                Message
               </p>
-              <div className="grid sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-white/10">
-                <div className="space-y-1.5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-black text-emerald-600 dark:text-emerald-400">
-                    <FiCheck size={12} /> Watched ({a.watched.length}/{a.total})
-                  </p>
-                  <NameChips people={a.watched} tone="ok" />
-                </div>
-                <div className="space-y-1.5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-black text-amber-600 dark:text-amber-400">
-                    <FiClock size={12} /> Pending ({a.pending.length})
-                  </p>
-                  <NameChips people={a.pending} tone="pending" />
-                </div>
-              </div>
+              <textarea
+                value={message}
+                onChange={(e) => setMessage(e.target.value.slice(0, MAX))}
+                rows={6}
+                placeholder="Type your announcement..."
+                className="w-full resize-none rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-indigo-500"
+              />
+              <p className="mt-1 text-right text-[11px] font-bold text-slate-400">
+                {message.length}/{MAX}
+              </p>
             </div>
-          ))
-        )}
+
+            <button
+              type="submit"
+              disabled={!message.trim() || sending}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-black cursor-pointer transition-colors shadow-lg shadow-indigo-500/20"
+            >
+              <LuSend size={15} />
+              {sending
+                ? "Sending..."
+                : scheduleOn
+                  ? "Schedule announcement"
+                  : audience === "all"
+                  ? "Send to all users"
+                  : `Send to ${selected.length || ""} selected`.replace("  ", " ")}
+            </button>
+          </div>
+        </form>
+
+        {/* History */}
+        <div className="space-y-3 min-w-0">
+          <h2 className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+            Scheduled &amp; recent announcements
+          </h2>
+          {history.length === 0 ? (
+            <div className={`${card} py-14 flex flex-col items-center text-slate-400`}>
+              <LuMegaphone size={34} className="mb-2 opacity-40" />
+              <p className="text-sm font-black">No announcements yet</p>
+            </div>
+          ) : (
+            history.map((a) => (
+              <div key={a._id} className={`${card} p-4 space-y-3`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 text-white text-xs font-black flex items-center justify-center shrink-0">
+                      {(a.senderName || "U").split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-slate-900 dark:text-white truncate">
+                        {a.senderName}
+                      </p>
+                      <p className="text-[11px] font-semibold text-slate-400">
+                        {a.status === "scheduled"
+                          ? `Created by ${a.senderName}`
+                          : new Date(a.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 flex items-center gap-2">
+                  <span
+                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black border ${
+                      a.audience === "all"
+                        ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30"
+                        : "bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30"
+                    }`}
+                  >
+                    {a.status === "scheduled" ? (
+                      <LuCalendarClock size={11} />
+                    ) : a.audience === "all" ? (
+                      <LuUsers size={11} />
+                    ) : (
+                      <LuUser size={11} />
+                    )}
+                    {a.audience === "all" ? `All users (${a.total})` : `${a.total} selected`}
+                  </span>
+                    {confirmId === a._id ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={deletingId === a._id}
+                          onClick={() => remove(a._id)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-[10px] font-black cursor-pointer"
+                        >
+                          {deletingId === a._id ? "Deleting..." : "Confirm"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmId(null)}
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 text-[10px] font-black cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        title="Delete announcement"
+                        aria-label="Delete announcement"
+                        onClick={() => setConfirmId(a._id)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer"
+                      >
+                        <FiTrash2 size={15} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200 rounded-xl bg-slate-50 dark:bg-[#0c1526] border border-slate-100 dark:border-white/5 px-3.5 py-3">
+                  {a.message}
+                </p>
+                {a.status === "scheduled" ? (
+                  <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <LuCalendarClock size={15} />
+                    Scheduled for {new Date(a.scheduledFor).toLocaleString()} — delete to cancel
+                  </div>
+                ) : (
+                  <AckTable a={a} />
+                )}
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

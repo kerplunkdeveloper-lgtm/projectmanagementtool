@@ -11,6 +11,15 @@ import {
 } from "../../features/announcements/announcementApi";
 import { useSocketContext } from "../../context/SocketContext";
 
+// Custom ringtone: drop a file named announcement.mp3 (or .wav/.ogg/.m4a) into src/assets.
+// If none exists, the default chime is used.
+const ringtoneFiles = import.meta.glob("../../assets/announcement.{mp3,wav,ogg,m4a}", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+const RINGTONE_URL = Object.values(ringtoneFiles)[0] || null;
+
 const DISMISS_KEY = "pmt_dismissed_announcements";
 
 const readDismissed = () => {
@@ -79,8 +88,13 @@ const AnnouncementPopup = () => {
   useEffect(() => {
     if (!socket) return undefined;
     const onNew = (a) => enqueue([a]);
+    const onDeleted = ({ _id }) => setQueue((q) => q.filter((a) => a._id !== _id));
     socket.on("new_announcement", onNew);
-    return () => socket.off("new_announcement", onNew);
+    socket.on("announcement_deleted", onDeleted);
+    return () => {
+      socket.off("new_announcement", onNew);
+      socket.off("announcement_deleted", onDeleted);
+    };
   }, [socket, enqueue]);
 
   const current = queue[0];
@@ -90,6 +104,29 @@ const AnnouncementPopup = () => {
   const currentId = current?._id;
   useEffect(() => {
     if (!currentId || muted) return undefined;
+    if (localStorage.getItem("soundEnabled") === "false") return undefined;
+
+    if (RINGTONE_URL) {
+      const audio = new Audio(RINGTONE_URL);
+      audio.loop = true;
+      audio.volume = 1;
+      let unlock = null;
+      audio.play().catch(() => {
+        // Autoplay blocked: start on the first click/key press
+        unlock = () => audio.play().catch(() => {});
+        window.addEventListener("pointerdown", unlock, { once: true });
+        window.addEventListener("keydown", unlock, { once: true });
+      });
+      return () => {
+        audio.pause();
+        audio.src = "";
+        if (unlock) {
+          window.removeEventListener("pointerdown", unlock);
+          window.removeEventListener("keydown", unlock);
+        }
+      };
+    }
+
     playNotificationSound("announcement");
     const t = setInterval(() => playNotificationSound("announcement"), 2500);
     return () => clearInterval(t);
