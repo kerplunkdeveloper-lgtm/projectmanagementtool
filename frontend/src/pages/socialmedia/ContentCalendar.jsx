@@ -195,10 +195,13 @@ const ContentCalendar = () => {
   const [branchTab, setBranchTab] = useBranchTab();
   const { isClientInBranch, isTaskInBranch } = useBranchFilter(clients, branchTab, canSwitchBranch);
 
-  // Active clients list (filter out inactive clients, and by selected branch tab)
+  // Active clients list (filter out inactive and temporary clients, and by selected branch tab)
   const activeClients = useMemo(() => {
     return (clients || []).filter(
-      (c) => (c.status || "Active").toLowerCase() !== "inactive" && isClientInBranch(c)
+      (c) =>
+        (c.status || "Active").toLowerCase() !== "inactive" &&
+        !c.isTemporary &&
+        isClientInBranch(c)
     );
   }, [clients, isClientInBranch]);
 

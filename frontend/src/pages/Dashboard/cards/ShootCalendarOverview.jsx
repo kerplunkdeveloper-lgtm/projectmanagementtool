@@ -26,22 +26,22 @@ import {
 } from "react-icons/fi";
 import { format, isToday, isTomorrow, isThisWeek, parseISO } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
+import { isCinematographerUser } from "../../../utils/userDepartment";
 import axiosInstance from "../../../services/axiosInstance";
 import { useSocketContext } from "../../../context/SocketContext";
 
 // Status styling definitions
+// Status tabs -> shoot status value
+const TAB_STATUS = {
+  planning: "Planning",
+  inProgress: "In Progress",
+  completed: "Completed",
+  reshoot: "Reshoot",
+  cancelled: "Cancelled",
+};
+
 const getStatusStyles = (status) => {
   const s = (status || "").toLowerCase().trim();
-  if (s.includes("confirm")) {
-    return {
-      badge: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30",
-      dot: "bg-emerald-500",
-      cardBorder: "hover:border-emerald-400 dark:hover:border-emerald-500/50",
-      cardBg: "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/50 border-l-emerald-500 hover:border-emerald-400 dark:hover:border-emerald-500/60",
-      rowBg: "bg-emerald-50/70 hover:bg-emerald-100/70 dark:bg-emerald-950/25 dark:hover:bg-emerald-950/40",
-      divider: "border-emerald-200/70 dark:border-emerald-800/40",
-    };
-  }
   if (s.includes("progress")) {
     return {
       badge: "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30",
@@ -62,7 +62,7 @@ const getStatusStyles = (status) => {
       divider: "border-purple-200/70 dark:border-purple-800/40",
     };
   }
-  if (s.includes("pending") || s.includes("approval")) {
+  if (s.includes("reshoot")) {
     return {
       badge: "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30",
       dot: "bg-amber-500",
@@ -70,16 +70,6 @@ const getStatusStyles = (status) => {
       cardBg: "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/50 border-l-amber-500 hover:border-amber-400 dark:hover:border-amber-500/60",
       rowBg: "bg-amber-50/70 hover:bg-amber-100/70 dark:bg-amber-950/25 dark:hover:bg-amber-950/40",
       divider: "border-amber-200/70 dark:border-amber-800/40",
-    };
-  }
-  if (s.includes("risk")) {
-    return {
-      badge: "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30",
-      dot: "bg-rose-500",
-      cardBorder: "hover:border-rose-400 dark:hover:border-rose-500/50",
-      cardBg: "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 border-l-rose-500 hover:border-rose-400 dark:hover:border-rose-500/60",
-      rowBg: "bg-rose-50/70 hover:bg-rose-100/70 dark:bg-rose-950/25 dark:hover:bg-rose-950/40",
-      divider: "border-rose-200/70 dark:border-rose-800/40",
     };
   }
   if (s.includes("completed")) {
@@ -123,7 +113,7 @@ const ShootCalendarOverview = () => {
 
   const [shoots, setShoots] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("all"); // "all", "today", "upcoming", "thisWeek", "confirmed"
+  const [activeTab, setActiveTab] = useState("all"); // "all", "today", "upcoming", "thisWeek", or a status tab
   const [selectedClient, setSelectedClient] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedShootForModal, setSelectedShootForModal] = useState(null);
@@ -145,7 +135,8 @@ const ShootCalendarOverview = () => {
   const isLegacyTrue =
     currentUser?.permissions?.manage_shoots === true ||
     currentUser?.permissions?.shoot_calendar === true;
-  const hasReadPerm = isSuperOrAdmin || isLegacyTrue || !!shootPerms.read;
+  const hasReadPerm =
+    isSuperOrAdmin || isLegacyTrue || !!shootPerms.read || isCinematographerUser(currentUser);
 
   const fetchShoots = async () => {
     try {
@@ -213,10 +204,19 @@ const ShootCalendarOverview = () => {
       }
     }).length;
 
-    const confirmed = allowedShoots.filter((s) => s.status === "Confirmed").length;
-    const inProgress = allowedShoots.filter((s) => s.status === "In Progress").length;
+    const countOf = (status) =>
+      allowedShoots.filter((s) => s.status === status).length;
 
-    return { total, today, upcoming, confirmed, inProgress };
+    return {
+      total,
+      today,
+      upcoming,
+      planning: countOf("Planning"),
+      inProgress: countOf("In Progress"),
+      completed: countOf("Completed"),
+      reshoot: countOf("Reshoot"),
+      cancelled: countOf("Cancelled"),
+    };
   }, [allowedShoots]);
 
   // Dynamic client options
@@ -268,8 +268,8 @@ const ShootCalendarOverview = () => {
           return false;
         }
       });
-    } else if (activeTab === "confirmed") {
-      list = list.filter((s) => s.status === "Confirmed");
+    } else if (TAB_STATUS[activeTab]) {
+      list = list.filter((s) => s.status === TAB_STATUS[activeTab]);
     }
 
     // Client filter
@@ -282,7 +282,6 @@ const ShootCalendarOverview = () => {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter((shoot) => {
-        const titleMatch = shoot.shootTitle?.toLowerCase().includes(q);
         const clientMatch = shoot.client?.companyName?.toLowerCase().includes(q);
         const locationMatch = shoot.location?.toLowerCase().includes(q);
         const typeMatch = shoot.shootType?.toLowerCase().includes(q);
@@ -420,8 +419,11 @@ const ShootCalendarOverview = () => {
             { id: "all", label: "All Shoots", count: metrics.total },
             { id: "today", label: "Today", count: metrics.today },
             { id: "upcoming", label: "Upcoming", count: metrics.upcoming },
-            { id: "confirmed", label: "Confirmed", count: metrics.confirmed },
+            { id: "planning", label: "Planning", count: metrics.planning },
             { id: "inProgress", label: "In Progress", count: metrics.inProgress },
+            { id: "completed", label: "Completed", count: metrics.completed },
+            { id: "reshoot", label: "Reshoot", count: metrics.reshoot },
+            { id: "cancelled", label: "Cancelled", count: metrics.cancelled },
           ].map((pill) => {
             const isActive = activeTab === pill.id;
             return (
@@ -593,9 +595,6 @@ const ShootCalendarOverview = () => {
                       <td className="py-2 px-3">
                         <div className="flex flex-col min-w-0 max-w-[180px] sm:max-w-[220px]">
                           <span className="font-bold text-slate-900 dark:text-white text-[11.5px] truncate group-hover:text-emerald-500 transition-colors">
-                            {shoot.shootTitle}
-                          </span>
-                          <span className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
                             {shoot.client?.companyName || "Internal / General"}
                           </span>
                         </div>
@@ -683,11 +682,8 @@ const ShootCalendarOverview = () => {
                     </div>
 
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-emerald-500 transition-colors">
-                      {shoot.shootTitle}
-                    </h4>
-                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {shoot.client?.companyName || "Internal / General"}
-                    </p>
+                    </h4>
                   </div>
 
                   <div className={`flex flex-col gap-1 pt-2 border-t mt-2 text-[10px] ${statusStyle.divider}`}>
@@ -754,11 +750,8 @@ const ShootCalendarOverview = () => {
                     </span>
                   </div>
                   <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                    {selectedShootForModal.shootTitle}
+                    {selectedShootForModal.client?.companyName || "Internal / General"}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Client: <span className="font-bold text-slate-700 dark:text-slate-300">{selectedShootForModal.client?.companyName || "None"}</span>
-                  </p>
                 </div>
 
                 <button

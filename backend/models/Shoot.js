@@ -6,18 +6,9 @@ const shootSchema = new mongoose.Schema({
     ref: 'Client',
     required: true,
   },
-  shootTitle: {
-    type: String,
-    required: true,
-    trim: true,
-  },
   shootType: {
     type: String,
     required: true,
-    trim: true,
-  },
-  description: {
-    type: String,
     trim: true,
   },
   schedule: {
@@ -26,10 +17,6 @@ const shootSchema = new mongoose.Schema({
       required: true,
     },
     startTime: {
-      type: String,
-      required: true,
-    },
-    endTime: {
       type: String,
       required: true,
     },
@@ -45,24 +32,11 @@ const shootSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
   }],
-  purpose: {
-    type: String,
-  },
-  contentUse: {
-    type: String,
-  },
-  weather: {
-    type: String,
-  },
   transport: {
     type: String,
   },
   estimatedBudget: {
     type: Number,
-  },
-  clientContact: {
-    name: String,
-    phone: String,
   },
   shootSchedule: [{
     time: String,
@@ -75,6 +49,18 @@ const shootSchema = new mongoose.Schema({
       default: false
     }
   }],
+  postsPlanned: {
+    type: Number,
+    min: 0,
+  },
+  postsTaken: {
+    type: Number,
+    min: 0,
+  },
+  postsFeedback: {
+    type: String,
+    trim: true,
+  },
   notes: {
     type: String,
   },
@@ -89,16 +75,8 @@ const shootSchema = new mongoose.Schema({
   }],
   status: {
     type: String,
-    default: 'Planned',
-    enum: [
-      'Planned',
-      'Confirmed',
-      'In Progress',
-      'Completed',
-      'Pending Approval',
-      'At Risk',
-      'Cancelled'
-    ],
+    default: 'Planning',
+    enum: ['Planning', 'In Progress', 'Completed', 'Reshoot', 'Cancelled'],
   },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,

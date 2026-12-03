@@ -3847,3 +3847,165 @@ html button.announce-send:disabled {
   opacity: 0.55;
   cursor: not-allowed !important;
 }
+
+
+/* Theme-aware focus states (follow the active accent colour from settings) */
+.theme-focus:focus,
+.theme-focus-within:focus-within {
+  border-color: var(--accent-color) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-color) 14%, transparent) !important;
+}
+
+.dark .theme-focus:focus,
+.dark .theme-focus-within:focus-within {
+  border-color: var(--accent-color-dark) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-color-dark) 22%, transparent) !important;
+}
+
+
+/* ==========================================================================
+   Shoot Calendar - dark mode palette derived from the active accent colour
+   ========================================================================== */
+.dark .shoot-cal {
+  --sc-bg: color-mix(in srgb, var(--accent-color-dark) 5%, #0a0f1a);
+  --sc-surface: color-mix(in srgb, var(--accent-color-dark) 7%, #121a29);
+  --sc-surface-2: color-mix(in srgb, var(--accent-color-dark) 10%, #18223a);
+  --sc-border: color-mix(in srgb, var(--accent-color-dark) 16%, #2a364d);
+  --sc-text: #e8edf6;
+  --sc-text-2: #c4cddd;
+  --sc-muted: #8b98b1;
+  background-color: var(--sc-bg);
+  color: var(--sc-text);
+  border-radius: 1.25rem;
+}
+
+/* Surfaces (overrides hard-coded dark hex backgrounds used in the page, modal and panel) */
+.dark .shoot-cal [class*="dark:bg-[#0c1322]"],
+.dark .shoot-cal [class*="dark:bg-[#0c1322]/95"] {
+  background-color: var(--sc-surface) !important;
+}
+.dark .shoot-cal [class*="dark:bg-[#131b2e]"],
+.dark .shoot-cal [class*="dark:bg-[#0e1626]"],
+.dark .shoot-cal [class*="dark:bg-[#111a2e]"],
+.dark .shoot-cal [class*="dark:bg-[#151f33]"] {
+  background-color: var(--sc-surface-2) !important;
+}
+.dark .shoot-cal [class*="dark:bg-[#080d1a]"] {
+  background-color: var(--sc-bg) !important;
+}
+
+/* Borders: the global dark palette maps slate borders to white, so use a soft tinted border instead */
+.dark .shoot-cal [class*="border-slate-"],
+.dark .shoot-cal [class*="divide-slate-"] > * {
+  border-color: var(--sc-border) !important;
+}
+
+/* Text */
+.dark .shoot-cal [class*="dark:text-slate-100"],
+.dark .shoot-cal [class*="dark:text-slate-200"],
+.dark .shoot-cal [class*="dark:text-slate-300"] {
+  color: var(--sc-text-2) !important;
+}
+.dark .shoot-cal [class*="dark:text-slate-400"],
+.dark .shoot-cal [class*="dark:text-slate-500"] {
+  color: var(--sc-muted) !important;
+}
+.dark .shoot-cal [class*="dark:text-white"] {
+  color: var(--sc-text) !important;
+}
+
+/* Form controls inside the page: calm surface, accent focus (global focus style turns them accent-green) */
+.dark .shoot-cal input,
+.dark .shoot-cal select,
+.dark .shoot-cal textarea {
+  background-color: var(--sc-surface-2) !important;
+  border: 1px solid var(--sc-border) !important;
+  color: var(--sc-text) !important;
+}
+.dark .shoot-cal input::placeholder,
+.dark .shoot-cal textarea::placeholder {
+  color: var(--sc-muted) !important;
+}
+.dark .shoot-cal input:hover,
+.dark .shoot-cal select:hover,
+.dark .shoot-cal textarea:hover {
+  border-color: color-mix(in srgb, var(--accent-color-dark) 45%, var(--sc-border)) !important;
+}
+.dark .shoot-cal input:focus,
+.dark .shoot-cal select:focus,
+.dark .shoot-cal textarea:focus {
+  background-color: var(--sc-surface-2) !important;
+  border: 1px solid var(--accent-color-dark) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color-dark) 25%, transparent) !important;
+}
+.dark .shoot-cal input[type="date"],
+.dark .shoot-cal input[type="time"] {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color-scheme: dark;
+}
+.dark .shoot-cal option {
+  background-color: var(--sc-surface-2);
+  color: var(--sc-text);
+}
+
+/* Stat cards: one calm surface, status colour only on the icon, accent line on top */
+.dark .shoot-cal .sc-stat {
+  background: var(--sc-surface) !important;
+  border-color: var(--sc-border) !important;
+  box-shadow: none !important;
+}
+.dark .shoot-cal .sc-stat:hover {
+  border-color: color-mix(in srgb, var(--accent-color-dark) 55%, var(--sc-border)) !important;
+  background: var(--sc-surface-2) !important;
+}
+.dark .shoot-cal .sc-stat.sc-stat-active {
+  border-color: var(--accent-color-dark) !important;
+  box-shadow: 0 0 0 1px var(--accent-color-dark), 0 8px 24px -12px var(--accent-color-dark) !important;
+}
+
+/* Calendar grid */
+.dark .shoot-cal .sc-calendar-card {
+  background-color: var(--sc-surface) !important;
+  border: 1px solid var(--sc-border);
+}
+.dark .shoot-cal .rbc-month-view,
+.dark .shoot-cal .rbc-agenda-view {
+  background: var(--sc-surface) !important;
+  border: 1px solid var(--sc-border) !important;
+}
+.dark .shoot-cal .rbc-month-header,
+.dark .shoot-cal .rbc-header,
+.dark .shoot-cal .rbc-agenda-view table.rbc-agenda-table thead > tr > th {
+  background: var(--sc-surface-2) !important;
+  color: var(--sc-muted) !important;
+  border-color: var(--sc-border) !important;
+}
+.dark .shoot-cal .rbc-day-bg,
+.dark .shoot-cal .rbc-month-row,
+.dark .shoot-cal .rbc-agenda-view table.rbc-agenda-table tbody > tr > td,
+.dark .shoot-cal .rbc-agenda-date-cell,
+.dark .shoot-cal .rbc-agenda-time-cell,
+.dark .shoot-cal .rbc-agenda-event-cell {
+  border-color: var(--sc-border) !important;
+}
+.dark .shoot-cal .rbc-day-bg:hover {
+  background-color: color-mix(in srgb, var(--accent-color-dark) 6%, transparent) !important;
+}
+.dark .shoot-cal .rbc-off-range-bg {
+  background: var(--sc-bg) !important;
+  opacity: 0.7;
+}
+.dark .shoot-cal .rbc-today {
+  background-color: color-mix(in srgb, var(--accent-color-dark) 12%, transparent) !important;
+}
+.dark .shoot-cal .rbc-date-cell,
+.dark .shoot-cal .rbc-date-cell > a {
+  color: var(--sc-text-2) !important;
+}
+.dark .shoot-cal .rbc-show-more {
+  color: var(--accent-color-dark) !important;
+  background: color-mix(in srgb, var(--accent-color-dark) 14%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--accent-color-dark) 30%, transparent) !important;
+}

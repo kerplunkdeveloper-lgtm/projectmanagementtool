@@ -18,7 +18,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import { sidebarConfig } from "../../config/sidebarConfig";
-import { isFullStackDeveloper } from "../../utils/userDepartment";
+import { isFullStackDeveloper, isCinematographerUser } from "../../utils/userDepartment";
 import {
   logoutUser,
   impersonateUser,
@@ -463,6 +463,9 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
             }
 
             if (subItem.permissionKey) {
+
+
+              if (subItem.permissionKey === "manage_shoots" && isCinematographerUser(currentUser)) return true;
               if (role === "admin" || role === "operationmanager" || role === "operation manager" || isSocialMediaHeadOrManager) return true;
               if (subItem.permissionKey === "manage_clients") return true;
               const perm = currentUser?.permissions?.[subItem.permissionKey];

@@ -24,6 +24,15 @@ const parseTime = (timeStr) => {
   return 0;
 };
 
+// Cinematographer / video / camera department users: read-only access to all shoots
+const isCinematographerUser = (user) => {
+  if (!user) return false;
+  const role = String(user.role || '').toLowerCase().replace(/[\s_]+/g, '');
+  if (role === 'admin' || role === 'operationmanager') return false;
+  const text = `${user.department || ''} ${user.designation || ''}`.toLowerCase();
+  return /cinema|video|camera|shoot/.test(text);
+};
+
 // Helper to send real-time and DB notifications to assigned users for a shoot
 const sendShootAssignmentNotifications = async (io, shoot, recipientsWithRole, sender) => {
   if (!recipientsWithRole || recipientsWithRole.length === 0) return;
@@ -47,9 +56,9 @@ const sendShootAssignmentNotifications = async (io, shoot, recipientsWithRole, s
 
     let message = '';
     if (item.role === 'lead') {
-      message = `You have been assigned as Lead for shoot: "${shoot.shootTitle}"${clientName}${shootDateStr ? ` on ${shootDateStr}` : ''}${timeStr}.`;
+      message = `You have been assigned as Lead for a shoot${clientName}${shootDateStr ? ` on ${shootDateStr}` : ''}${timeStr}.`;
     } else {
-      message = `You have been added to the shoot team for: "${shoot.shootTitle}"${clientName}${shootDateStr ? ` on ${shootDateStr}` : ''}${timeStr}.`;
+      message = `You have been added to the shoot team for a shoot${clientName}${shootDateStr ? ` on ${shootDateStr}` : ''}${timeStr}.`;
     }
 
     notificationsToCreate.push({
@@ -118,20 +127,8 @@ exports.createShoot = async (req, res) => {
       });
     }
 
-    const { schedule } = req.body;
-    
-    // Validate end time > start time if schedule is provided
-    if (schedule && schedule.startTime && schedule.endTime) {
-      if (parseTime(schedule.endTime) <= parseTime(schedule.startTime)) {
-        return res.status(400).json({
-          success: false,
-          message: 'End time must be after start time'
-        });
-      }
-    }
-
     req.body.createdBy = req.user.id;
-    req.body.status = 'Planned'; // Force default
+    req.body.status = 'Planning'; // Force default
     if (!req.body.assignedTo) req.body.assignedTo = null;
     if (!Array.isArray(req.body.shootTeam)) {
       req.body.shootTeam = [];
@@ -209,6 +206,7 @@ exports.getShoots = async (req, res) => {
 
     const hasReadPerm =
       isSuperOrAdmin ||
+      isCinematographerUser(req.user) ||
       req.user?.permissions?.manage_shoots?.read ||
       req.user?.permissions?.shoot_calendar?.read ||
       req.user?.permissions?.manage_shoots === true ||
@@ -301,6 +299,7 @@ exports.getShoot = async (req, res) => {
 
     const hasReadPerm =
       isSuperOrAdmin ||
+      isCinematographerUser(req.user) ||
       req.user?.permissions?.manage_shoots?.read ||
       req.user?.permissions?.shoot_calendar?.read ||
       req.user?.permissions?.manage_shoots === true ||
@@ -382,6 +381,12 @@ exports.updateShoot = async (req, res) => {
     const userId = (req.user._id || req.user.id).toString();
 
     if (!hasUpdatePerm) {
+      if (isCinematographerUser(req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Permission denied: Cinematographers have read-only access to the shoot calendar',
+        });
+      }
       const isAssignedLead = shoot.assignedTo && (shoot.assignedTo._id || shoot.assignedTo).toString() === userId;
       const isCreator = shoot.createdBy && (shoot.createdBy._id || shoot.createdBy).toString() === userId;
 
@@ -395,24 +400,19 @@ exports.updateShoot = async (req, res) => {
 
     // Only allow updating certain fields to avoid overwriting accidentally
     const { 
-      client, shootTitle, shootType, description, schedule, status,
-      location, assignedTo, shootTeam, purpose, contentUse, weather, transport,
-      estimatedBudget, clientContact, shootSchedule, checklist, notes, specialInstructions, attachedFiles
+      client, shootType, schedule, status,
+      location, assignedTo, shootTeam, transport,
+      estimatedBudget, shootSchedule, checklist, notes, specialInstructions, postsPlanned, postsTaken, postsFeedback, attachedFiles
     } = req.body;
     
     let updateData = { updatedBy: req.user.id };
     
     if (client !== undefined) updateData.client = client;
-    if (shootTitle !== undefined) updateData.shootTitle = shootTitle;
     if (shootType !== undefined) updateData.shootType = shootType;
-    if (description !== undefined) updateData.description = description;
     if (status !== undefined) updateData.status = status;
     if (location !== undefined) updateData.location = location;
     if (assignedTo !== undefined) updateData.assignedTo = assignedTo ? assignedTo : null;
     if (shootTeam !== undefined) updateData.shootTeam = Array.isArray(shootTeam) ? shootTeam.filter(Boolean) : [];
-    if (purpose !== undefined) updateData.purpose = purpose;
-    if (contentUse !== undefined) updateData.contentUse = contentUse;
-    if (weather !== undefined) updateData.weather = weather;
     if (transport !== undefined) updateData.transport = transport;
 
     // Only Admin & Operation Manager can update estimatedBudget
@@ -420,25 +420,17 @@ exports.updateShoot = async (req, res) => {
       updateData.estimatedBudget = estimatedBudget;
     }
 
-    if (clientContact !== undefined) updateData.clientContact = clientContact;
     if (shootSchedule !== undefined) updateData.shootSchedule = shootSchedule;
     if (checklist !== undefined) updateData.checklist = checklist;
     if (notes !== undefined) updateData.notes = notes;
+    if (postsPlanned !== undefined) updateData.postsPlanned = postsPlanned;
+    if (postsTaken !== undefined) updateData.postsTaken = postsTaken;
+    if (postsFeedback !== undefined) updateData.postsFeedback = postsFeedback;
     if (specialInstructions !== undefined) updateData.specialInstructions = specialInstructions;
     if (attachedFiles !== undefined) updateData.attachedFiles = attachedFiles;
 
     if (schedule) {
       updateData.schedule = { ...shoot.schedule.toObject(), ...schedule };
-      
-      // Validate times if both are present in the final schedule
-      if (updateData.schedule.startTime && updateData.schedule.endTime) {
-        if (parseTime(updateData.schedule.endTime) <= parseTime(updateData.schedule.startTime)) {
-          return res.status(400).json({
-            success: false,
-            message: 'End time must be after start time'
-          });
-        }
-      }
     }
 
     const previousAssignedTo = shoot.assignedTo ? shoot.assignedTo.toString() : null;
@@ -494,15 +486,7 @@ exports.updateShootStatus = async (req, res) => {
   try {
     const { status } = req.body;
     
-    const validStatuses = [
-      'Planned',
-      'Confirmed',
-      'In Progress',
-      'Completed',
-      'Pending Approval',
-      'At Risk',
-      'Cancelled'
-    ];
+    const validStatuses = ['Planning', 'In Progress', 'Completed', 'Reshoot', 'Cancelled'];
 
     if (!status || !validStatuses.includes(status)) {
       return res.status(400).json({
@@ -542,6 +526,12 @@ exports.updateShootStatus = async (req, res) => {
 
     // Role-based authorization for status update
     if (!hasUpdatePerm) {
+      if (isCinematographerUser(req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Permission denied: Cinematographers have read-only access to the shoot calendar',
+        });
+      }
       const userId = (req.user._id || req.user.id).toString();
       const isAssigned = existingShoot.assignedTo && (existingShoot.assignedTo._id || existingShoot.assignedTo).toString() === userId;
       const inTeam = existingShoot.shootTeam && existingShoot.shootTeam.some(m => (m._id || m).toString() === userId);

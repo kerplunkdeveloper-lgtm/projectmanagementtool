@@ -1,7 +1,7 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { Navigate, useLocation } from "react-router-dom";
-import { isFullStackDeveloper, isMobileDeveloper } from "../../utils/userDepartment";
+import { isFullStackDeveloper, isMobileDeveloper, isCinematographerUser } from "../../utils/userDepartment";
 
 // Pages a Full Stack Developer can't open (any role prefix):
 // Shoot / Content / Event calendars and Designer / Cinematographer tasks
@@ -84,6 +84,10 @@ const ProtectedRoute = ({
   // Strict permission check based only on current viewing user role
   if (!isPrivilegedRole && requiredPermission) {
     if (requiredPermission === "manage_clients") {
+      return children;
+    }
+    // Cinematographers can open the Shoot Calendar (read-only)
+    if (requiredPermission === "manage_shoots" && isCinematographerUser(user)) {
       return children;
     }
     const deptLower = (user?.department || "").toLowerCase();

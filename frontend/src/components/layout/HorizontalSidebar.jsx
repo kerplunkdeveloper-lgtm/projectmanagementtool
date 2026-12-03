@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { FiUsers, FiX, FiSearch, FiArrowLeft, FiChevronDown } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { sidebarConfig } from "../../config/sidebarConfig";
-import { isFullStackDeveloper } from "../../utils/userDepartment";
+import { isFullStackDeveloper, isCinematographerUser } from "../../utils/userDepartment";
 import { useSocketContext } from "../../context/SocketContext";
 import useUnreadAnnouncements from "../../hooks/useUnreadAnnouncements";
 import { markAllChatAsRead } from "../../features/notifications/notificationSlice";
@@ -332,6 +332,9 @@ const HorizontalSidebar = ({ role }) => {
           }
 
           if (subItem.permissionKey) {
+
+
+            if (subItem.permissionKey === "manage_shoots" && isCinematographerUser(currentUser)) return true;
             if (role === "admin" || role === "operationmanager" || role === "operation manager" || isSocialMediaHeadOrManager) return true;
             if (subItem.permissionKey === "manage_clients") return true;
             const perm = currentUser?.permissions?.[subItem.permissionKey];

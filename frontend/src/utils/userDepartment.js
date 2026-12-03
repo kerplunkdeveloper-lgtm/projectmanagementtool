@@ -17,3 +17,13 @@ export const isMobileDeveloper = (user) => {
   const desig = (user.designation || "").toLowerCase();
   return [dept, desig].some((v) => v.includes("mobile"));
 };
+
+// Cinematographer / video / camera department (read-only access to the Shoot Calendar)
+export const isCinematographerUser = (user) => {
+  if (!user) return false;
+  const role = (user.role?.name || user.role || "").toString().toLowerCase().replace(/[\s_]+/g, "");
+  if (role === "admin" || role === "operationmanager") return false;
+  const dept = (user.department || user.profile?.department || "").toLowerCase();
+  const desig = (user.designation || "").toLowerCase();
+  return [dept, desig].some((v) => /cinema|video|camera|shoot/.test(v));
+};

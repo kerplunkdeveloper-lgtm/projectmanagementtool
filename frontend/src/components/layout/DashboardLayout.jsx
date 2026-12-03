@@ -63,6 +63,9 @@ const DashboardLayoutInner = ({ role }) => {
   const isContentCalendarPage =
     location.pathname.includes("/content-calendar") ||
     location.pathname.includes("/content-calendor");
+  const isShootCalendarPage = /\/(shootcalendor|shoot-calendar|shootcalendar)\/?$/i.test(
+    location.pathname,
+  );
   const isSmTaskPage =
     location.pathname.includes("/sm-task") ||
     location.pathname.includes("/sm-tasks");
@@ -70,6 +73,7 @@ const DashboardLayoutInner = ({ role }) => {
   const hideNavbar =
     isChatPage ||
     isContentCalendarPage ||
+    isShootCalendarPage ||
     isSmTaskPage ||
     isStatusOverviewPage;
   const [sidebarOpen, setSidebarOpen] = useState(

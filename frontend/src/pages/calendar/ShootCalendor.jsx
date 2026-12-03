@@ -2,10 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useSelector } from "react-redux";
 import io from "socket.io-client";
 import { Calendar, dateFnsLocalizer } from "react-big-calendar";
-import { format, parse, startOfWeek, getDay, isSameDay } from "date-fns";
+import { format, parse, startOfWeek, getDay, isSameDay, isSameMonth } from "date-fns";
 import { enUS } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import axiosInstance from "../../services/axiosInstance";
+import { isCinematographerUser } from "../../utils/userDepartment";
 import { toast } from "react-hot-toast";
 import {
   FiPlus,
@@ -13,61 +14,63 @@ import {
   FiTrash2,
   FiMapPin,
   FiUser,
-  FiUsers,
   FiVideo,
   FiCamera,
   FiChevronLeft,
   FiChevronRight,
   FiCalendar,
-  FiCheckCircle,
   FiClock,
   FiClipboard,
   FiCheckSquare,
   FiAlertCircle,
-  FiAlertTriangle,
+  FiXCircle,
+  FiCheck,
+  FiArrowLeft,
+  FiArrowRight,
   FiEdit2,
   FiEye,
   FiList,
-  FiRefreshCw,
 } from "react-icons/fi";
 
-// Weather code decoder for Open-Meteo free API
-const getWeatherCodeInfo = (code) => {
-  switch (code) {
-    case 0:
-      return { label: "Clear Sky", emoji: "☀️" };
-    case 1:
-    case 2:
-      return { label: "Partly Cloudy", emoji: "⛅" };
-    case 3:
-      return { label: "Overcast", emoji: "☁️" };
-    case 45:
-    case 48:
-      return { label: "Foggy / Mist", emoji: "🌫️" };
-    case 51:
-    case 53:
-    case 55:
-      return { label: "Light Drizzle", emoji: "🌦️" };
-    case 61:
-    case 63:
-    case 65:
-      return { label: "Rainy", emoji: "🌧️" };
-    case 71:
-    case 73:
-    case 75:
-      return { label: "Snow", emoji: "🌨️" };
-    case 80:
-    case 81:
-    case 82:
-      return { label: "Heavy Rain Showers", emoji: "🌧️" };
-    case 95:
-    case 96:
-    case 99:
-      return { label: "Thunderstorm", emoji: "⛈️" };
-    default:
-      return { label: "Clear / Pleasant", emoji: "☀️" };
-  }
-};
+// Shared form styling tokens for the Schedule / Edit modal
+const FIELD_CLS =
+  "w-full border border-slate-200 dark:border-slate-700/80 rounded-lg px-3 py-2 bg-white dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 hover:border-slate-300 dark:hover:border-slate-600 theme-focus outline-none transition-all shadow-2xs text-xs";
+const LABEL_CLS =
+  "block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1";
+
+const FormSection = ({ icon, title, hint, children }) => (
+  <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0c1322] shadow-xs overflow-hidden">
+    <header className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 theme-bg-accent-ultrasubtle">
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg theme-bg-accent-subtle theme-text-accent">
+          {icon}
+        </span>
+        <h3 className="text-xs font-black text-slate-900 dark:text-white tracking-tight">
+          {title}
+        </h3>
+      </div>
+      {hint && (
+        <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+          {hint}
+        </span>
+      )}
+    </header>
+    <div className="p-4 grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-3">
+      {children}
+    </div>
+  </section>
+);
+
+const ViewField = ({ label, children, className = "" }) => (
+  <div className={className}>
+    <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">
+      {label}
+    </p>
+    <div className="text-xs font-bold text-slate-800 dark:text-slate-100 break-words">
+      {children}
+    </div>
+  </div>
+);
 
 const locales = {
   "en-US": enUS,
@@ -91,13 +94,29 @@ const SHOOT_TYPES = [
   "Other",
 ];
 
+// Steps of the Schedule / Edit Shoot wizard
+const SHOOT_STEPS = [
+  { title: "Shoot Details", sub: "Client & type" },
+  { title: "Date & Time", sub: "When to shoot" },
+  { title: "Team & Resources", sub: "Lead & budget" },
+  { title: "Posts & Notes", sub: "Output & feedback" },
+];
+
+// Old status values (before the status list changed) mapped to the current ones
+const LEGACY_STATUS_MAP = {
+  Planned: "Planning",
+  Confirmed: "In Progress",
+  "Pending Approval": "Reshoot",
+  "At Risk": "Planning",
+};
+const normalizeStatus = (status) =>
+  LEGACY_STATUS_MAP[status] || status || "Planning";
+
 const SHOOT_STATUSES = [
-  "Planned",
-  "Confirmed",
+  "Planning",
   "In Progress",
   "Completed",
-  "Pending Approval",
-  "At Risk",
+  "Reshoot",
   "Cancelled",
 ];
 
@@ -168,19 +187,6 @@ const parseDateTime = (dateStr, timeStr) => {
 // Helper for status styling tokens supporting high-contrast Dark and Light modes
 const getStatusStyles = (status) => {
   switch (status) {
-    case "Confirmed":
-      return {
-        badgeBg:
-          "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-400",
-        dot: "bg-emerald-500",
-        pill: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 font-semibold",
-        borderLeft: "border-l-emerald-500",
-        cardBorder:
-          "border-emerald-300/80 dark:border-emerald-500/35 hover:border-emerald-400 dark:hover:border-emerald-400/80 shadow-emerald-500/5",
-        cardBg: "bg-emerald-50 dark:bg-emerald-500/10",
-        chipBg:
-          "bg-emerald-50/90 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-500/30 shadow-xs",
-      };
     case "In Progress":
       return {
         badgeBg:
@@ -194,7 +200,7 @@ const getStatusStyles = (status) => {
         chipBg:
           "bg-blue-50/90 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-900 dark:text-blue-200 border-blue-200 dark:border-blue-500/30 shadow-xs",
       };
-    case "Planned":
+    case "Planning":
       return {
         badgeBg:
           "bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-500/30 text-purple-800 dark:text-purple-400",
@@ -207,7 +213,7 @@ const getStatusStyles = (status) => {
         chipBg:
           "bg-purple-50/90 dark:bg-purple-500/15 hover:bg-purple-100 dark:hover:bg-purple-500/25 text-purple-900 dark:text-purple-200 border-purple-200 dark:border-purple-500/30 shadow-xs",
       };
-    case "Pending Approval":
+    case "Reshoot":
       return {
         badgeBg:
           "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-400",
@@ -219,19 +225,6 @@ const getStatusStyles = (status) => {
         cardBg: "bg-amber-50 dark:bg-amber-500/10",
         chipBg:
           "bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-500/30 shadow-xs",
-      };
-    case "At Risk":
-      return {
-        badgeBg:
-          "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-400",
-        dot: "bg-rose-500",
-        pill: "bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30 font-semibold",
-        borderLeft: "border-l-rose-500",
-        cardBorder:
-          "border-rose-300/80 dark:border-rose-500/35 hover:border-rose-400 dark:hover:border-rose-400/80 shadow-rose-500/5",
-        cardBg: "bg-rose-50 dark:bg-rose-500/10",
-        chipBg:
-          "bg-rose-50/90 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-500/30 shadow-xs",
       };
     case "Completed":
       return {
@@ -275,15 +268,21 @@ const getStatusStyles = (status) => {
   }
 };
 
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
 // Custom Toolbar with Month, Agenda, and List view switcher + Controls
 const CustomToolbar = React.memo(({
-  label,
   date,
   currentDate,
   onNavigate,
   onView,
   view,
   shoots = [],
+  canCreate = false,
+  onCreate,
 }) => {
   const activeDate = date || currentDate || new Date();
   const targetYear = activeDate.getFullYear();
@@ -311,8 +310,14 @@ const CustomToolbar = React.memo(({
 
   return (
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5 pb-4 border-b border-slate-100 dark:border-slate-800">
-      {/* Left: Navigation and Date Heading */}
+      {/* Left: Page Heading, Navigation and Date Heading */}
       <div className="flex items-center gap-3 flex-wrap">
+        <h1 className="text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5 pr-3 mr-1 border-r border-slate-200 dark:border-slate-700">
+          <span className="p-2 theme-bg-accent text-white rounded-xl shadow-md">
+            <FiCalendar size={18} />
+          </span>
+          Shoot Calendar
+        </h1>
         <div className="flex items-center bg-slate-100/80 dark:bg-[#131b2e] p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs">
           <button
             type="button"
@@ -341,9 +346,23 @@ const CustomToolbar = React.memo(({
         </div>
 
         <div className="flex items-center gap-2.5">
-          <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-            {label}
-          </h2>
+          <select
+            value={targetMonth}
+            onChange={(e) => {
+              const next = new Date(activeDate);
+              next.setDate(1);
+              next.setMonth(Number(e.target.value));
+              onNavigate(next);
+            }}
+            aria-label="Select month"
+            className="text-sm font-black text-slate-900 dark:text-white bg-slate-100/80 dark:bg-[#131b2e] border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3 py-2 shadow-xs outline-none cursor-pointer focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+          >
+            {MONTH_NAMES.map((m, i) => (
+              <option key={m} value={i} className="dark:bg-[#131b2e]">
+                {m}
+              </option>
+            ))}
+          </select>
           {monthShootsCount > 0 && (
             <span className="text-xs font-bold px-2.5 py-0.5 theme-bg-accent-subtle theme-text-accent border theme-border-accent rounded-full shadow-xs flex items-center gap-1.5 transition-all">
               <span className="w-1.5 h-1.5 rounded-full theme-bg-accent" />
@@ -395,6 +414,16 @@ const CustomToolbar = React.memo(({
             <span>List</span>
           </button>
         </div>
+
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => onCreate && onCreate()}
+            className="flex items-center gap-2 theme-bg-accent text-white px-4 py-2 rounded-xl font-bold transition-all shadow-sm hover:opacity-95 text-xs hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          >
+            <FiPlus size={16} /> Schedule Shoot
+          </button>
+        )}
       </div>
     </div>
   );
@@ -408,22 +437,8 @@ const CustomEvent = React.memo(({ event }) => {
   const canDelete = resource.canDelete;
 
   const startTime = resource.schedule?.startTime || "";
-  const endTime = resource.schedule?.endTime || "";
   const timeStr =
-    startTime && endTime ? `${startTime} - ${endTime}` : startTime || "All Day";
-
-  const leadName =
-    resource.assignedTo?.name ||
-    (typeof resource.assignedTo === "string" ? resource.assignedTo : "") ||
-    "Unassigned";
-
-  const teamNames =
-    Array.isArray(resource.shootTeam) && resource.shootTeam.length > 0
-      ? resource.shootTeam
-          .map((m) => m?.name || (typeof m === "string" ? m : ""))
-          .filter(Boolean)
-          .join(", ")
-      : "";
+    startTime || "All Day";
 
   return (
     <div
@@ -452,39 +467,9 @@ const CustomEvent = React.memo(({ event }) => {
 
       {/* Full Shoot Title View */}
       <div className="text-left">
-        <h4 className="font-black text-[11px] sm:text-xs text-slate-900 dark:text-white leading-snug break-words">
-          {resource.shootTitle}
+        <h4 className="font-bold text-[10px] sm:text-[11px] text-slate-900 dark:text-white leading-snug break-words">
+          {resource.client?.companyName || resource.shootType || "Shoot"}
         </h4>
-        {resource.client?.companyName && (
-          <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate mt-0.5">
-            {resource.client.companyName}
-          </p>
-        )}
-      </div>
-
-      {/* Team Info: Lead & Shoot Team */}
-      <div className="flex flex-col gap-0.5 pt-1 border-t border-slate-100 dark:border-slate-800/80 text-[10px]">
-        <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
-          <FiUser size={11} className="text-emerald-500 shrink-0" />
-          <span className="font-bold text-slate-400 dark:text-slate-500">
-            Lead:
-          </span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-            {leadName}
-          </span>
-        </div>
-
-        {teamNames && (
-          <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
-            <FiUsers size={11} className="text-blue-500 shrink-0" />
-            <span className="font-bold text-slate-400 dark:text-slate-500">
-              Crew:
-            </span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-              {teamNames}
-            </span>
-          </div>
-        )}
       </div>
 
       {/* Bottom Action Row: Status Pill & View/Edit/Delete Actions */}
@@ -594,9 +579,19 @@ const ShootListView = React.memo(({
 
   // Sort shoots chronologically by date
   const sortedShoots = [...shoots].sort((a, b) => {
-    const dateA = new Date(a.schedule?.shootDate || 0);
-    const dateB = new Date(b.schedule?.shootDate || 0);
-    return dateA - dateB;
+    const dateStrA = a.schedule?.shootDate
+      ? new Date(a.schedule.shootDate).toISOString().split("T")[0]
+      : "";
+    const dateStrB = b.schedule?.shootDate
+      ? new Date(b.schedule.shootDate).toISOString().split("T")[0]
+      : "";
+    const timeA = dateStrA
+      ? parseDateTime(dateStrA, a.schedule?.startTime)
+      : new Date(0);
+    const timeB = dateStrB
+      ? parseDateTime(dateStrB, b.schedule?.startTime)
+      : new Date(0);
+    return timeA - timeB;
   });
 
   return (
@@ -633,7 +628,7 @@ const ShootListView = React.memo(({
                 {/* Date & Time */}
                 <td className="py-3.5 px-4 whitespace-nowrap">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                    <div className="p-2 rounded-xl theme-bg-accent-subtle theme-text-accent shrink-0">
                       <FiCalendar size={14} />
                     </div>
                     <div>
@@ -643,23 +638,15 @@ const ShootListView = React.memo(({
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                         <FiClock size={10} />
                         {shoot.schedule?.startTime || "Time TBD"}
-                        {shoot.schedule?.endTime &&
-                          ` - ${shoot.schedule.endTime}`}
                       </p>
                     </div>
                   </div>
                 </td>
 
-                {/* Title & Client */}
+                {/* Client */}
                 <td className="py-3.5 px-4 max-w-[220px]">
                   <p className="font-bold text-slate-900 dark:text-white truncate group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors">
-                    {shoot.shootTitle}
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                    Client:{" "}
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">
-                      {shoot.client?.companyName || "Unknown"}
-                    </span>
+                    {shoot.client?.companyName || shoot.shootType || "Shoot"}
                   </p>
                 </td>
 
@@ -686,7 +673,7 @@ const ShootListView = React.memo(({
                 {/* Lead Assignee */}
                 <td className="py-3.5 px-4 whitespace-nowrap">
                   <div className="flex items-center gap-1.5">
-                    <div className="w-6 h-6 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold flex items-center justify-center text-[10px]">
+                    <div className="w-6 h-6 rounded-full theme-bg-accent-subtle theme-text-accent font-bold flex items-center justify-center text-[10px]">
                       {shoot.assignedTo?.name
                         ? shoot.assignedTo.name.charAt(0).toUpperCase()
                         : "U"}
@@ -695,12 +682,6 @@ const ShootListView = React.memo(({
                       <span className="font-medium text-slate-800 dark:text-slate-200 block">
                         {shoot.assignedTo?.name || "Unassigned"}
                       </span>
-                      {shoot.shootTeam && shoot.shootTeam.length > 0 && (
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                          +{shoot.shootTeam.length} team{" "}
-                          {shoot.shootTeam.length === 1 ? "member" : "members"}
-                        </span>
-                      )}
                     </div>
                   </div>
                 </td>
@@ -807,6 +788,14 @@ const ShootCalendor = () => {
   const currentUser = useSelector((state) => state.auth?.user);
   const [shoots, setShoots] = useState([]);
   const [clients, setClients] = useState([]);
+  // Only Active, non-temporary clients are listed in the client filter
+  const activeClients = useMemo(
+    () =>
+      clients.filter(
+        (c) => (c.status || "Active").toLowerCase() !== "inactive" && !c.isTemporary,
+      ),
+    [clients],
+  );
   const [users, setUsers] = useState([]);
   const [currentView, setCurrentView] = useState("month");
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -815,11 +804,11 @@ const ShootCalendor = () => {
   const [selectedShootTypeFilter, setSelectedShootTypeFilter] = useState("");
   const [selectedClientFilter, setSelectedClientFilter] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [step, setStep] = useState(0);
   const [selectedShoot, setSelectedShoot] = useState(null);
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [viewShoot, setViewShoot] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [isFetchingWeather, setIsFetchingWeather] = useState(false);
   const [isCustomShootType, setIsCustomShootType] = useState(false);
 
   // Dynamically compute all shoot types including custom types from existing shoots
@@ -835,106 +824,34 @@ const ShootCalendor = () => {
 
   const [formData, setFormData] = useState({
     client: "",
-    shootTitle: "",
     shootType: "Food Shoot",
-    description: "",
     shootDate: "",
     startTime: "09:00",
-    endTime: "13:00",
-    status: "Planned",
+    status: "Planning",
     location: "",
     assignedTo: "",
     shootTeam: [],
-    purpose: "",
-    contentUse: "",
-    weather: "",
     transport: "",
     estimatedBudget: "",
-    clientContactName: "",
-    clientContactPhone: "",
     shootSchedule: [{ time: "", task: "" }],
     checklist: [{ task: "", isCompleted: false }],
     notes: "",
     specialInstructions: "",
+    postsPlanned: "",
+    postsTaken: "",
+    postsFeedback: "",
   });
 
-  const fetchLiveWeather = async (customLoc = null) => {
-    setIsFetchingWeather(true);
-    try {
-      let lat = 13.0827; // Default Chennai latitude
-      let lon = 80.2707; // Default Chennai longitude
-      let locName = "Current Location";
-
-      const searchLoc = customLoc || formData.location;
-
-      if (searchLoc && searchLoc.trim()) {
-        try {
-          const geoRes = await fetch(
-            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-              searchLoc.trim(),
-            )}&count=1&language=en&format=json`,
-          );
-          const geoData = await geoRes.json();
-          if (geoData.results && geoData.results.length > 0) {
-            lat = geoData.results[0].latitude;
-            lon = geoData.results[0].longitude;
-            locName = geoData.results[0].name;
-          }
-        } catch (geoErr) {
-          console.warn("Geocoding failed, using fallback coordinates", geoErr);
-        }
-      } else if (navigator.geolocation) {
-        try {
-          const pos = await new Promise((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(resolve, reject, {
-              timeout: 5000,
-            });
-          });
-          lat = pos.coords.latitude;
-          lon = pos.coords.longitude;
-          locName = "Your GPS Location";
-        } catch {
-          // fallback
-        }
-      }
-
-      const weatherRes = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`,
-      );
-      const weatherData = await weatherRes.json();
-
-      if (weatherData && weatherData.current) {
-        const {
-          temperature_2m,
-          relative_humidity_2m,
-          weather_code,
-          wind_speed_10m,
-        } = weatherData.current;
-        const info = getWeatherCodeInfo(weather_code);
-        const weatherString = `${info.emoji} ${Math.round(
-          temperature_2m,
-        )}°C ${info.label} (${locName} - Hum: ${relative_humidity_2m}%, Wind: ${Math.round(
-          wind_speed_10m,
-        )} km/h)`;
-
-
-        setFormData((prev) => ({
-          ...prev,
-          weather: weatherString,
-        }));
-        toast.success(
-          `Live weather: ${info.emoji} ${Math.round(temperature_2m)}°C ${info.label}`,
-        );
-      }
-    } catch (err) {
-      console.error("Failed to fetch live weather", err);
-      toast.error(
-        "Could not fetch real-time weather. Please check connection.",
-      );
-    } finally {
-      setIsFetchingWeather(false);
-    }
-  };
+  // Form client list: Active, non-temporary clients, plus the edited shoot's current client
+  const formClients = useMemo(
+    () =>
+      clients.filter(
+        (c) =>
+          ((c.status || "Active").toLowerCase() !== "inactive" && !c.isTemporary) ||
+          String(c._id) === String(formData.client || ""),
+      ),
+    [clients, formData.client],
+  );
 
   const fetchShoots = useCallback(async () => {
     try {
@@ -1016,6 +933,19 @@ const ShootCalendor = () => {
     return String(entity);
   };
 
+  // Lead dropdown: only Cinematographer users (keep current assignee visible when editing)
+  const cinematographers = useMemo(
+    () =>
+      users.filter((u) => {
+        const text = `${u.department || ""} ${u.designation || ""} ${u.role?.name || u.role || ""}`.toLowerCase();
+        return (
+          /cinema|video|camera|shoot/.test(text) ||
+          String(u._id) === String(formData.assignedTo)
+        );
+      }),
+    [users, formData.assignedTo],
+  );
+
   const currentUserId = String(currentUser?._id || currentUser?.id || "");
   const userRole = (currentUser?.role?.name || currentUser?.role || "")
     .toString()
@@ -1053,6 +983,7 @@ const ShootCalendor = () => {
 
   const hasReadPerm =
     hasFullShootsPerm ||
+    isCinematographerUser(currentUser) ||
     Boolean(shootPerms?.read) ||
     Boolean(shootPerms?.write) ||
     Boolean(shootPerms?.update) ||
@@ -1118,25 +1049,17 @@ const ShootCalendor = () => {
       );
       setFormData({
         client: shoot.client?._id || shoot.client || "",
-        shootTitle: shoot.shootTitle,
         shootType: shoot.shootType || "Food Shoot",
-        description: shoot.description || "",
         shootDate: shoot.schedule?.shootDate
           ? new Date(shoot.schedule.shootDate).toISOString().split("T")[0]
           : "",
         startTime: to24Hour(shoot.schedule?.startTime || "09:00"),
-        endTime: to24Hour(shoot.schedule?.endTime || "13:00"),
-        status: shoot.status || "Planned",
+        status: normalizeStatus(shoot.status),
         location: shoot.location || "",
         assignedTo: shoot.assignedTo?._id || shoot.assignedTo || "",
         shootTeam: shoot.shootTeam?.map((u) => u._id || u) || [],
-        purpose: shoot.purpose || "",
-        contentUse: shoot.contentUse || "",
-        weather: shoot.weather || "",
         transport: shoot.transport || "",
         estimatedBudget: shoot.estimatedBudget || "",
-        clientContactName: shoot.clientContact?.name || "",
-        clientContactPhone: shoot.clientContact?.phone || "",
         shootSchedule: shoot.shootSchedule?.length
           ? shoot.shootSchedule
           : [{ time: "", task: "" }],
@@ -1144,6 +1067,9 @@ const ShootCalendor = () => {
           ? shoot.checklist
           : [{ task: "", isCompleted: false }],
         notes: shoot.notes || "",
+        postsPlanned: shoot.postsPlanned ?? "",
+        postsTaken: shoot.postsTaken ?? "",
+        postsFeedback: shoot.postsFeedback || "",
         specialInstructions: shoot.specialInstructions || "",
       });
     } else {
@@ -1157,33 +1083,29 @@ const ShootCalendor = () => {
       setIsCustomShootType(false);
       const defaultDateStr = prefilledDate
         ? format(prefilledDate, "yyyy-MM-dd")
-        : new Date().toISOString().split("T")[0];
+        : format(new Date(), "yyyy-MM-dd");
 
       setFormData({
         client: "",
-        shootTitle: "",
         shootType: "Food Shoot",
-        description: "",
         shootDate: defaultDateStr,
         startTime: "09:00",
-        endTime: "13:00",
-        status: "Planned",
+        status: "Planning",
         location: "",
         assignedTo: "",
         shootTeam: [],
-        purpose: "",
-        contentUse: "",
-        weather: "",
         transport: "",
         estimatedBudget: "",
-        clientContactName: "",
-        clientContactPhone: "",
         shootSchedule: [{ time: "", task: "" }],
         checklist: [{ task: "", isCompleted: false }],
         notes: "",
         specialInstructions: "",
+        postsPlanned: "",
+        postsTaken: "",
+        postsFeedback: "",
       });
     }
+    setStep(0);
     setIsModalOpen(true);
   }, [canEditShoot, canCreate]);
 
@@ -1203,8 +1125,54 @@ const ShootCalendor = () => {
     openModal(null, start);
   }, [canCreate, openModal]);
 
+  // Validate the fields of one wizard step; returns an error message or ""
+  const validateStep = (i) => {
+    if (i === 0) {
+      if (!formData.client) return "Please select a client for this shoot";
+      if (!formData.shootType || !formData.shootType.trim())
+        return "Please choose a shoot type";
+    }
+    if (i === 1) {
+      if (!formData.shootDate) return "Please select a shoot date";
+      if (!formData.startTime) return "Please select a start time";
+    }
+    return "";
+  };
+
+  const goToStep = (target) => {
+    if (target <= step) {
+      setStep(target);
+      return;
+    }
+    for (let i = step; i < target; i++) {
+      const err = validateStep(i);
+      if (err) {
+        setStep(i);
+        toast.error(err);
+        return;
+      }
+    }
+    setStep(target);
+  };
+
+  const goNext = () => goToStep(Math.min(step + 1, SHOOT_STEPS.length - 1));
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    // Pressing Enter on an earlier step moves forward instead of saving
+    if (step < SHOOT_STEPS.length - 1) {
+      goNext();
+      return;
+    }
+    // On save, jump back to the first step that has a problem
+    for (let i = 0; i < SHOOT_STEPS.length; i++) {
+      const err = validateStep(i);
+      if (err) {
+        setStep(i);
+        toast.error(err);
+        return;
+      }
+    }
     if (selectedShoot && !canEditShoot(selectedShoot)) {
       toast.error(
         "Permission denied: You do not have permission to edit this shoot",
@@ -1223,11 +1191,6 @@ const ShootCalendor = () => {
       return;
     }
 
-    if (!formData.shootTitle || !formData.shootTitle.trim()) {
-      toast.error("Please enter a shoot title");
-      return;
-    }
-
     if (!formData.shootDate) {
       toast.error("Please select a shoot date");
       return;
@@ -1237,39 +1200,31 @@ const ShootCalendor = () => {
 
     const formattedStartTime =
       formatTimeTo12Hour(formData.startTime) || "09:00 AM";
-    const formattedEndTime =
-      formatTimeTo12Hour(formData.endTime) || "01:00 PM";
 
     const payload = {
       client: formData.client,
-      shootTitle: formData.shootTitle.trim(),
       shootType: formData.shootType || "Food Shoot",
-      description: formData.description || "",
       schedule: {
         shootDate: formData.shootDate,
         startTime: formattedStartTime,
-        endTime: formattedEndTime,
       },
-      status: formData.status || "Planned",
+      status: formData.status || "Planning",
       location: formData.location || "",
       assignedTo: formData.assignedTo ? formData.assignedTo : null,
       shootTeam: Array.isArray(formData.shootTeam)
         ? formData.shootTeam.filter(Boolean)
         : [],
-      purpose: formData.purpose || "",
-      contentUse: formData.contentUse || "",
-      weather: formData.weather || "",
       transport: formData.transport || "",
       estimatedBudget: isSuperOrAdmin
         ? (formData.estimatedBudget !== "" && formData.estimatedBudget !== undefined ? Number(formData.estimatedBudget) : undefined)
         : selectedShoot?.estimatedBudget,
-      clientContact: {
-        name: formData.clientContactName || "",
-        phone: formData.clientContactPhone || "",
-      },
       shootSchedule: (formData.shootSchedule || []).filter((s) => s.time || s.task),
       checklist: (formData.checklist || []).filter((c) => c.task),
       notes: formData.notes || "",
+      postsPlanned:
+        formData.postsPlanned !== "" ? Number(formData.postsPlanned) : null,
+      postsTaken: formData.postsTaken !== "" ? Number(formData.postsTaken) : null,
+      postsFeedback: formData.postsFeedback || "",
       specialInstructions: formData.specialInstructions || "",
       createdBy: currentUser?._id || currentUser?.id,
     };
@@ -1380,7 +1335,6 @@ const ShootCalendor = () => {
 
       // Search query filter (matches title, client, location, type, lead, or team members)
       if (q) {
-        const titleMatch = shoot.shootTitle?.toLowerCase().includes(q);
         const clientMatch = shoot.client?.companyName?.toLowerCase().includes(q);
         const locationMatch = shoot.location?.toLowerCase().includes(q);
         const typeMatch = shoot.shootType?.toLowerCase().includes(q);
@@ -1393,7 +1347,6 @@ const ShootCalendor = () => {
               .includes(q),
           );
         if (
-          !titleMatch &&
           !clientMatch &&
           !locationMatch &&
           !typeMatch &&
@@ -1420,7 +1373,7 @@ const ShootCalendor = () => {
 
       if (dateStr) {
         start = parseDateTime(dateStr, shoot.schedule?.startTime);
-        end = parseDateTime(dateStr, shoot.schedule?.endTime);
+        end = new Date(start.getTime() + 60 * 60 * 1000);
       }
 
       const canEdit = canEditShoot(shoot);
@@ -1428,7 +1381,7 @@ const ShootCalendor = () => {
 
       return {
         id: shoot._id,
-        title: shoot.shootTitle,
+        title: shoot.client?.companyName || shoot.shootType || "Shoot",
         start,
         end,
         allDay: currentView === "month",
@@ -1466,29 +1419,38 @@ const ShootCalendor = () => {
     return t;
   }, []);
 
+  // Stats cards follow the month currently shown in the calendar
+  const monthShoots = useMemo(
+    () =>
+      userAllowedShoots.filter((s) => {
+        if (!s.schedule?.shootDate) return false;
+        return isSameMonth(new Date(s.schedule.shootDate), currentDate);
+      }),
+    [userAllowedShoots, currentDate],
+  );
+
   const statusCounts = useMemo(() => {
     const counts = {
-      Confirmed: 0,
+      Planning: 0,
       "In Progress": 0,
-      Planned: 0,
       Completed: 0,
-      "Pending Approval": 0,
-      "At Risk": 0,
+      Reshoot: 0,
+      Cancelled: 0,
     };
-    userAllowedShoots.forEach((s) => {
+    monthShoots.forEach((s) => {
       if (counts[s.status] !== undefined) {
         counts[s.status]++;
       }
     });
     return counts;
-  }, [userAllowedShoots]);
+  }, [monthShoots]);
 
   const getCount = useCallback(
     (status) => statusCounts[status] || 0,
     [statusCounts]
   );
 
-  const totalShoots = userAllowedShoots.length;
+  const totalShoots = monthShoots.length;
 
   // Premium Gradient Metric cards with glowing top accents and interactive status filtering
   const statsCards = useMemo(() => {
@@ -1515,22 +1477,22 @@ const ShootCalendor = () => {
         activeRing: "ring-2 ring-indigo-500/90 shadow-md shadow-indigo-500/15",
       },
       {
-        title: "Confirmed",
-        value: statusCounts["Confirmed"] || 0,
-        statusKey: "Confirmed",
-        subtitle: getPercentage(statusCounts["Confirmed"] || 0),
-        icon: <FiCheckCircle size={18} />,
+        title: "Planning",
+        value: statusCounts["Planning"] || 0,
+        statusKey: "Planning",
+        subtitle: getPercentage(statusCounts["Planning"] || 0),
+        icon: <FiClipboard size={18} />,
         gradientLight:
-          "from-emerald-500/10 via-teal-500/5 to-white/95 border-emerald-200/80 hover:border-emerald-400/80",
+          "from-purple-500/10 via-fuchsia-500/5 to-white/95 border-purple-200/80 hover:border-purple-400/80",
         gradientDark:
-          "dark:from-emerald-950/45 dark:via-teal-950/25 dark:to-[#0c1322] dark:border-emerald-500/30 dark:hover:border-emerald-400/60",
-        topHighlight: "before:via-emerald-400/70",
+          "dark:from-purple-950/45 dark:via-fuchsia-950/25 dark:to-[#0c1322] dark:border-purple-500/30 dark:hover:border-purple-400/60",
+        topHighlight: "before:via-purple-400/70",
         iconContainer:
-          "bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+          "bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 border-purple-500/20",
         badgeClass:
-          "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-500/30",
-        glowHover: "hover:shadow-lg hover:shadow-emerald-500/10",
-        activeRing: "ring-2 ring-emerald-500/90 shadow-md shadow-emerald-500/15",
+          "bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-200/70 dark:border-purple-500/30",
+        glowHover: "hover:shadow-lg hover:shadow-purple-500/10",
+        activeRing: "ring-2 ring-purple-500/90 shadow-md shadow-purple-500/15",
       },
       {
         title: "In Progress",
@@ -1551,24 +1513,6 @@ const ShootCalendor = () => {
         activeRing: "ring-2 ring-sky-500/90 shadow-md shadow-sky-500/15",
       },
       {
-        title: "Planned",
-        value: statusCounts["Planned"] || 0,
-        statusKey: "Planned",
-        subtitle: getPercentage(statusCounts["Planned"] || 0),
-        icon: <FiClipboard size={18} />,
-        gradientLight:
-          "from-purple-500/10 via-fuchsia-500/5 to-white/95 border-purple-200/80 hover:border-purple-400/80",
-        gradientDark:
-          "dark:from-purple-950/45 dark:via-fuchsia-950/25 dark:to-[#0c1322] dark:border-purple-500/30 dark:hover:border-purple-400/60",
-        topHighlight: "before:via-purple-400/70",
-        iconContainer:
-          "bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 border-purple-500/20",
-        badgeClass:
-          "bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-200/70 dark:border-purple-500/30",
-        glowHover: "hover:shadow-lg hover:shadow-purple-500/10",
-        activeRing: "ring-2 ring-purple-500/90 shadow-md shadow-purple-500/15",
-      },
-      {
         title: "Completed",
         value: statusCounts["Completed"] || 0,
         statusKey: "Completed",
@@ -1587,10 +1531,10 @@ const ShootCalendor = () => {
         activeRing: "ring-2 ring-teal-500/90 shadow-md shadow-teal-500/15",
       },
       {
-        title: "Pending Approval",
-        value: statusCounts["Pending Approval"] || 0,
-        statusKey: "Pending Approval",
-        subtitle: getPercentage(statusCounts["Pending Approval"] || 0),
+        title: "Reshoot",
+        value: statusCounts["Reshoot"] || 0,
+        statusKey: "Reshoot",
+        subtitle: getPercentage(statusCounts["Reshoot"] || 0),
         icon: <FiAlertCircle size={18} />,
         gradientLight:
           "from-amber-500/10 via-orange-500/5 to-white/95 border-amber-200/80 hover:border-amber-400/80",
@@ -1605,22 +1549,22 @@ const ShootCalendor = () => {
         activeRing: "ring-2 ring-amber-500/90 shadow-md shadow-amber-500/15",
       },
       {
-        title: "At Risk",
-        value: statusCounts["At Risk"] || 0,
-        statusKey: "At Risk",
-        subtitle: getPercentage(statusCounts["At Risk"] || 0),
-        icon: <FiAlertTriangle size={18} />,
+        title: "Cancelled",
+        value: statusCounts["Cancelled"] || 0,
+        statusKey: "Cancelled",
+        subtitle: getPercentage(statusCounts["Cancelled"] || 0),
+        icon: <FiXCircle size={18} />,
         gradientLight:
-          "from-rose-500/10 via-red-500/5 to-white/95 border-rose-200/80 hover:border-rose-400/80",
+          "from-slate-500/10 via-gray-500/5 to-white/95 border-slate-200/80 hover:border-slate-400/80",
         gradientDark:
-          "dark:from-rose-950/45 dark:via-red-950/25 dark:to-[#0c1322] dark:border-rose-500/30 dark:hover:border-rose-400/60",
-        topHighlight: "before:via-rose-400/70",
+          "dark:from-slate-950/45 dark:via-gray-950/25 dark:to-[#0c1322] dark:border-slate-500/30 dark:hover:border-slate-400/60",
+        topHighlight: "before:via-slate-400/70",
         iconContainer:
-          "bg-rose-500/10 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/20",
+          "bg-slate-500/10 dark:bg-slate-500/20 text-slate-600 dark:text-slate-400 border-slate-500/20",
         badgeClass:
-          "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200/70 dark:border-rose-500/30",
-        glowHover: "hover:shadow-lg hover:shadow-rose-500/10",
-        activeRing: "ring-2 ring-rose-500/90 shadow-md shadow-rose-500/15",
+          "bg-slate-50 dark:bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-200/70 dark:border-slate-500/30",
+        glowHover: "hover:shadow-lg hover:shadow-slate-500/10",
+        activeRing: "ring-2 ring-slate-500/90 shadow-md shadow-slate-500/15",
       },
     ];
   }, [totalShoots, statusCounts]);
@@ -1639,7 +1583,9 @@ const ShootCalendor = () => {
   }, []);
 
   const handleToolbarNavigate = useCallback((action) => {
-    if (action === "TODAY") {
+    if (action instanceof Date) {
+      setCurrentDate(action);
+    } else if (action === "TODAY") {
       setCurrentDate(new Date());
     } else if (action === "PREV") {
       setCurrentDate((prev) => {
@@ -1658,14 +1604,7 @@ const ShootCalendor = () => {
 
   const calendarComponents = useMemo(
     () => ({
-      toolbar: (toolbarProps) => (
-        <CustomToolbar
-          {...toolbarProps}
-          currentDate={currentDate}
-          shoots={filteredShoots}
-          onView={(v) => setCurrentView(v)}
-        />
-      ),
+      toolbar: () => null,
       event: (eventProps) => <CustomEvent {...eventProps} />,
       month: {
         dateHeader: (dateHeaderProps) => (
@@ -1677,36 +1616,27 @@ const ShootCalendor = () => {
         ),
       },
     }),
-    [currentDate, filteredShoots, canCreate, openModal]
+    [canCreate, openModal]
   );
 
   return (
-    <div className="max-w-8xl mx-auto min-h-[calc(100vh-64px)] flex flex-col pt-5 pb-6 text-slate-900 dark:text-slate-100">
-      {/* Top Header & Global Actions */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-5 px-5 shrink-0">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
-            <span className="p-2.5 theme-bg-accent text-white rounded-xl shadow-md transition-all">
-              <FiCalendar size={22} />
-            </span>
-            Shoot Calendar
-          </h1>
-        </div>
-
-        {canCreate && (
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-end flex-wrap">
-            <button
-              onClick={() => openModal()}
-              className="flex items-center gap-2 theme-bg-accent text-white px-4 py-2.5 rounded-xl font-bold transition-all shadow-sm hover:opacity-95 text-sm hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-            >
-              <FiPlus size={18} /> Schedule Shoot
-            </button>
-          </div>
-        )}
+    <div className="shoot-cal max-w-8xl mx-auto min-h-[calc(100vh-64px)] flex flex-col pt-5 pb-6 text-slate-900 dark:text-slate-100">
+      {/* Header Toolbar: Title, Month Navigation, Views & Actions */}
+      <div className="px-5 shrink-0">
+        <CustomToolbar
+          date={currentDate}
+          currentDate={currentDate}
+          onNavigate={handleToolbarNavigate}
+          onView={(v) => setCurrentView(v)}
+          view={currentView}
+          shoots={filteredShoots}
+          canCreate={canCreate}
+          onCreate={() => openModal()}
+        />
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-5 px-5 shrink-0">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mb-5 px-5 shrink-0">
         {statsCards.map((card, idx) => {
           const isSelected =
             card.statusKey && selectedStatusFilter === card.statusKey;
@@ -1723,7 +1653,7 @@ const ShootCalendor = () => {
                   setSelectedStatusFilter("");
                 }
               }}
-              className={`relative overflow-hidden text-left rounded-2xl p-3.5 border transition-all duration-300 cursor-pointer bg-gradient-to-br ${card.gradientLight} ${card.gradientDark} ${card.glowHover} hover:-translate-y-0.5 before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r before:from-transparent ${card.topHighlight} before:to-transparent ${
+              className={`sc-stat ${isSelected ? "sc-stat-active" : ""} relative overflow-hidden text-left rounded-2xl p-3.5 border transition-all duration-300 cursor-pointer bg-gradient-to-br ${card.gradientLight} ${card.gradientDark} ${card.glowHover} hover:-translate-y-0.5 before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r before:from-transparent ${card.topHighlight} before:to-transparent ${
                 isSelected ? card.activeRing : "hover:shadow-sm"
               }`}
             >
@@ -1767,7 +1697,7 @@ const ShootCalendor = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search shoots, clients, locations..."
-              className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-[#131b2e] hover:bg-slate-100/70 dark:hover:bg-[#162038] focus:bg-white dark:focus:bg-[#131b2e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-400 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all"
+              className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-[#131b2e] hover:bg-slate-100/70 dark:hover:bg-[#162038] focus:bg-white dark:focus:bg-[#131b2e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-400 theme-focus outline-none transition-all"
             />
             {searchQuery && (
               <button
@@ -1783,12 +1713,12 @@ const ShootCalendor = () => {
           <select
             value={selectedClientFilter}
             onChange={(e) => setSelectedClientFilter(e.target.value)}
-            className="border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131b2e] hover:bg-slate-100/70 dark:hover:bg-[#162038] focus:bg-white dark:focus:bg-[#131b2e] text-slate-900 dark:text-slate-100 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all min-w-[150px] cursor-pointer"
+            className="border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131b2e] hover:bg-slate-100/70 dark:hover:bg-[#162038] focus:bg-white dark:focus:bg-[#131b2e] text-slate-900 dark:text-slate-100 rounded-xl px-3 py-2 text-xs font-semibold theme-focus outline-none transition-all min-w-[150px] cursor-pointer"
           >
             <option value="" className="dark:bg-[#131b2e] dark:text-slate-100">
               All Clients
             </option>
-            {clients.map((client) => (
+            {activeClients.map((client) => (
               <option
                 key={client._id}
                 value={client._id}
@@ -1803,7 +1733,7 @@ const ShootCalendor = () => {
           <select
             value={selectedShootTypeFilter}
             onChange={(e) => setSelectedShootTypeFilter(e.target.value)}
-            className="border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131b2e] hover:bg-slate-100/70 dark:hover:bg-[#162038] focus:bg-white dark:focus:bg-[#131b2e] text-slate-900 dark:text-slate-100 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all min-w-[140px] cursor-pointer"
+            className="border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131b2e] hover:bg-slate-100/70 dark:hover:bg-[#162038] focus:bg-white dark:focus:bg-[#131b2e] text-slate-900 dark:text-slate-100 rounded-xl px-3 py-2 text-xs font-semibold theme-focus outline-none transition-all min-w-[140px] cursor-pointer"
           >
             <option value="" className="dark:bg-[#131b2e] dark:text-slate-100">
               All Shoot Types
@@ -1823,7 +1753,7 @@ const ShootCalendor = () => {
           <select
             value={selectedStatusFilter}
             onChange={(e) => setSelectedStatusFilter(e.target.value)}
-            className="border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131b2e] hover:bg-slate-100/70 dark:hover:bg-[#162038] focus:bg-white dark:focus:bg-[#131b2e] text-slate-900 dark:text-slate-100 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all min-w-[130px] cursor-pointer"
+            className="border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131b2e] hover:bg-slate-100/70 dark:hover:bg-[#162038] focus:bg-white dark:focus:bg-[#131b2e] text-slate-900 dark:text-slate-100 rounded-xl px-3 py-2 text-xs font-semibold theme-focus outline-none transition-all min-w-[130px] cursor-pointer"
           >
             <option value="" className="dark:bg-[#131b2e] dark:text-slate-100">
               All Statuses
@@ -1851,7 +1781,7 @@ const ShootCalendor = () => {
       </div>
 
       {/* Main Calendar Card */}
-      <div className="flex-1 bg-white dark:bg-[#0c1322] p-5 rounded-2xl flex flex-col mx-5 mb-5 min-h-[1300px]">
+      <div className="sc-calendar-card flex-1 bg-white dark:bg-[#0c1322] p-5 rounded-2xl flex flex-col mx-5 mb-5 min-h-[1300px]">
         <div className="w-full flex flex-col flex-1 h-auto">
           <style
             dangerouslySetInnerHTML={{
@@ -1905,15 +1835,6 @@ const ShootCalendor = () => {
 
           {currentView === "list" ? (
             <div className="flex flex-col h-full">
-              <CustomToolbar
-                label={format(currentDate, "MMMM yyyy")}
-                date={currentDate}
-                currentDate={currentDate}
-                onNavigate={handleToolbarNavigate}
-                onView={(v) => setCurrentView(v)}
-                view={currentView}
-                shoots={filteredShoots}
-              />
               <ShootListView
                 shoots={filteredShoots}
                 onView={openViewOffcanvas}
@@ -1961,17 +1882,17 @@ const ShootCalendor = () => {
                 type="button"
                 onClick={() =>
                   setSelectedStatusFilter((prev) =>
-                    prev === "Confirmed" ? "" : "Confirmed",
+                    prev === "Planning" ? "" : "Planning",
                   )
                 }
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                  selectedStatusFilter === "Confirmed"
-                    ? "bg-emerald-50 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-600 font-bold text-emerald-900 dark:text-emerald-200"
+                  selectedStatusFilter === "Planning"
+                    ? "bg-purple-50 dark:bg-purple-950/80 border-purple-300 dark:border-purple-600 font-bold text-purple-900 dark:text-purple-200"
                     : "bg-slate-50 dark:bg-[#131b2e] border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
-                <div className="w-2 h-2 rounded-full bg-emerald-500"></div>{" "}
-                Confirmed ({getCount("Confirmed")})
+                <div className="w-2 h-2 rounded-full bg-purple-500"></div>{" "}
+                Planning ({getCount("Planning")})
               </button>
               <button
                 type="button"
@@ -1986,56 +1907,8 @@ const ShootCalendor = () => {
                     : "bg-slate-50 dark:bg-[#131b2e] border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
-                <div className="w-2 h-2 rounded-full bg-blue-500"></div> In
-                Progress ({getCount("In Progress")})
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setSelectedStatusFilter((prev) =>
-                    prev === "Planned" ? "" : "Planned",
-                  )
-                }
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                  selectedStatusFilter === "Planned"
-                    ? "bg-purple-50 dark:bg-purple-950/80 border-purple-300 dark:border-purple-600 font-bold text-purple-900 dark:text-purple-200"
-                    : "bg-slate-50 dark:bg-[#131b2e] border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
-              >
-                <div className="w-2 h-2 rounded-full bg-purple-500"></div>{" "}
-                Planned ({getCount("Planned")})
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setSelectedStatusFilter((prev) =>
-                    prev === "Pending Approval" ? "" : "Pending Approval",
-                  )
-                }
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                  selectedStatusFilter === "Pending Approval"
-                    ? "bg-amber-50 dark:bg-amber-950/80 border-amber-300 dark:border-amber-600 font-bold text-amber-900 dark:text-amber-200"
-                    : "bg-slate-50 dark:bg-[#131b2e] border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
-              >
-                <div className="w-2 h-2 rounded-full bg-amber-500"></div>{" "}
-                Pending Approval ({getCount("Pending Approval")})
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setSelectedStatusFilter((prev) =>
-                    prev === "At Risk" ? "" : "At Risk",
-                  )
-                }
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                  selectedStatusFilter === "At Risk"
-                    ? "bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-600 font-bold text-rose-900 dark:text-rose-200"
-                    : "bg-slate-50 dark:bg-[#131b2e] border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
-              >
-                <div className="w-2 h-2 rounded-full bg-rose-500"></div> At Risk
-                ({getCount("At Risk")})
+                <div className="w-2 h-2 rounded-full bg-blue-500"></div>{" "}
+                In Progress ({getCount("In Progress")})
               </button>
               <button
                 type="button"
@@ -2053,6 +1926,38 @@ const ShootCalendor = () => {
                 <div className="w-2 h-2 rounded-full bg-teal-500"></div>{" "}
                 Completed ({getCount("Completed")})
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedStatusFilter((prev) =>
+                    prev === "Reshoot" ? "" : "Reshoot",
+                  )
+                }
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                  selectedStatusFilter === "Reshoot"
+                    ? "bg-amber-50 dark:bg-amber-950/80 border-amber-300 dark:border-amber-600 font-bold text-amber-900 dark:text-amber-200"
+                    : "bg-slate-50 dark:bg-[#131b2e] border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <div className="w-2 h-2 rounded-full bg-amber-500"></div>{" "}
+                Reshoot ({getCount("Reshoot")})
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedStatusFilter((prev) =>
+                    prev === "Cancelled" ? "" : "Cancelled",
+                  )
+                }
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                  selectedStatusFilter === "Cancelled"
+                    ? "bg-slate-50 dark:bg-slate-950/80 border-slate-300 dark:border-slate-600 font-bold text-slate-900 dark:text-slate-200"
+                    : "bg-slate-50 dark:bg-[#131b2e] border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <div className="w-2 h-2 rounded-full bg-slate-500"></div>{" "}
+                Cancelled ({getCount("Cancelled")})
+              </button>
             </div>
 
             <div className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
@@ -2065,576 +1970,434 @@ const ShootCalendor = () => {
 
       {/* Schedule / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-[#0c1322] border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl max-w-3xl w-full max-h-[94vh] sm:max-h-[90vh] flex flex-col shadow-2xl overflow-hidden sm:my-auto">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+          <div className="bg-slate-50 dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-4xl w-full max-h-[94vh] sm:max-h-[90vh] flex flex-col shadow-2xl shadow-slate-900/30 overflow-hidden sm:my-auto">
             {/* Header */}
-            <div className="px-4 sm:px-6 py-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-[#0c1322] shrink-0">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                <span className="p-1.5 bg-emerald-500/10 text-emerald-500 rounded-lg border border-emerald-500/20">
-                  <FiCalendar size={15} />
+            <div className="relative px-5 sm:px-6 py-3 flex justify-between items-center gap-4 shrink-0 theme-bg-accent text-white">
+              <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top_right,white,transparent_55%)] pointer-events-none" />
+              <div className="relative flex items-center gap-3.5 min-w-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur border border-white/30 shadow-inner">
+                  <FiCamera size={17} />
                 </span>
-                {selectedShoot ? "Edit Shoot Details" : "Schedule New Shoot"}
-              </h2>
+                <div className="min-w-0">
+                  <h2 className="text-base sm:text-lg font-black tracking-tight leading-tight truncate">
+                    {selectedShoot ? "Edit Shoot Details" : "Schedule New Shoot"}
+                  </h2>
+                  <p className="text-[11px] text-white/85 font-medium mt-0.5 truncate">
+                    {selectedShoot
+                      ? selectedShoot.client?.companyName || "Update the shoot information"
+                      : "Fill in the details to add a shoot to the calendar"}
+                  </p>
+                </div>
+              </div>
               <button
+                type="button"
                 onClick={closeModal}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-[#131b2e] hover:bg-slate-200 dark:hover:bg-slate-800 rounded-full p-1.5 transition-all cursor-pointer"
+                aria-label="Close"
+                className="relative shrink-0 text-white bg-white/15 hover:bg-white/30 border border-white/25 rounded-full p-2 transition-all cursor-pointer"
               >
                 <FiX size={18} />
               </button>
             </div>
 
+            {/* Stepper */}
+            <div className="px-5 sm:px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] shrink-0">
+              <ol className="flex items-center">
+                {SHOOT_STEPS.map((st, i) => {
+                  const isDone = i < step;
+                  const isActive = i === step;
+                  return (
+                    <li
+                      key={st.title}
+                      className={`flex items-center ${i < SHOOT_STEPS.length - 1 ? "flex-1" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => goToStep(i)}
+                        className="flex items-center gap-2 cursor-pointer group text-left"
+                        aria-current={isActive ? "step" : undefined}
+                      >
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black transition-all ${
+                            isActive
+                              ? "theme-bg-accent text-white shadow-md scale-105"
+                              : isDone
+                                ? "theme-bg-accent-subtle theme-text-accent"
+                                : "bg-slate-100 dark:bg-[#131b2e] text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700"
+                          }`}
+                        >
+                          {isDone ? <FiCheck size={14} /> : i + 1}
+                        </span>
+                        <span className="hidden md:block leading-tight">
+                          <span
+                            className={`block text-[11px] font-bold ${
+                              isActive
+                                ? "text-slate-900 dark:text-white"
+                                : "text-slate-500 dark:text-slate-400"
+                            }`}
+                          >
+                            {st.title}
+                          </span>
+                          <span className="block text-[10px] text-slate-400 dark:text-slate-500">
+                            {st.sub}
+                          </span>
+                        </span>
+                      </button>
+                      {i < SHOOT_STEPS.length - 1 && (
+                        <span className="mx-3 h-0.5 flex-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                          <span
+                            className={`block h-full theme-bg-accent transition-all duration-300 ${
+                              isDone ? "w-full" : "w-0"
+                            }`}
+                          />
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
             {/* Body */}
-            <div className="px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto flex-1 bg-slate-50/50 dark:bg-[#080d1a]">
+            <div className="px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto flex-1">
               <form
                 id="shoot-form"
                 onSubmit={handleSubmit}
                 className="space-y-5"
               >
-                {/* Core Details */}
-                <div>
-                  <h3 className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                    <div className="w-6 h-[2px] bg-emerald-500 rounded-full"></div>{" "}
-                    Core Details
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Client <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        name="client"
-                        required
-                        value={formData.client}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm cursor-pointer"
-                      >
-                        <option value="" className="dark:bg-[#131b2e]">
-                          Select a client
+                {step === 0 && (
+                <>
+                <FormSection
+                  icon={<FiVideo size={15} />}
+                  title="Shoot Details"
+                  hint="Fields marked * are required"
+                >
+                  <div className="md:col-span-6">
+                    <label className={LABEL_CLS}>
+                      Client <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      name="client"
+                      required
+                      value={formData.client}
+                      onChange={handleInputChange}
+                      className={`${FIELD_CLS} cursor-pointer`}
+                    >
+                      <option value="" className="dark:bg-[#131b2e]">
+                        Select a client
+                      </option>
+                      {formClients.map((client) => (
+                        <option
+                          key={client._id}
+                          value={client._id}
+                          className="dark:bg-[#131b2e]"
+                        >
+                          {client.companyName}
                         </option>
-                        {clients.map((client) => (
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-6">
+                    <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[16px]">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Shoot Type <span className="text-red-500">*</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsCustomShootType(!isCustomShootType);
+                          if (
+                            !isCustomShootType &&
+                            (!formData.shootType ||
+                              SHOOT_TYPES.includes(formData.shootType))
+                          ) {
+                            setFormData((prev) => ({
+                              ...prev,
+                              shootType: "",
+                            }));
+                          }
+                        }}
+                        className="text-[10px] font-bold theme-text-accent hover:underline flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        {isCustomShootType
+                          ? "← Choose from list"
+                          : "+ Add Custom Type"}
+                      </button>
+                    </div>
+
+                    {isCustomShootType ? (
+                      <input
+                        type="text"
+                        name="shootType"
+                        required
+                        value={formData.shootType}
+                        onChange={handleInputChange}
+                        className={FIELD_CLS}
+                        placeholder="Enter custom shoot type (e.g. Reels Shoot, Podcast, Drone)"
+                        autoFocus
+                      />
+                    ) : (
+                      <select
+                        name="shootType"
+                        required
+                        value={formData.shootType}
+                        onChange={(e) => {
+                          if (e.target.value === "__CUSTOM__") {
+                            setIsCustomShootType(true);
+                            setFormData((prev) => ({
+                              ...prev,
+                              shootType: "",
+                            }));
+                          } else {
+                            handleInputChange(e);
+                          }
+                        }}
+                        className={`${FIELD_CLS} cursor-pointer`}
+                      >
+                        {allShootTypes.map((type) => (
                           <option
-                            key={client._id}
-                            value={client._id}
+                            key={type}
+                            value={type}
                             className="dark:bg-[#131b2e]"
                           >
-                            {client.companyName}
+                            {type}
+                          </option>
+                        ))}
+                        <option
+                          value="__CUSTOM__"
+                          className="dark:bg-[#131b2e] font-bold text-emerald-600 dark:text-emerald-400"
+                        >
+                          + Custom Shoot Type...
+                        </option>
+                      </select>
+                    )}
+                  </div>
+
+                  <div className="md:col-span-6">
+                    <label className={LABEL_CLS}>Status</label>
+                    {selectedShoot ? (
+                      <select
+                        name="status"
+                        value={formData.status}
+                        onChange={handleInputChange}
+                        className={`${FIELD_CLS} cursor-pointer`}
+                      >
+                        {SHOOT_STATUSES.map((status) => (
+                          <option
+                            key={status}
+                            value={status}
+                            className="dark:bg-[#131b2e]"
+                          >
+                            {status}
                           </option>
                         ))}
                       </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Shoot Title <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="shootTitle"
-                        required
-                        value={formData.shootTitle}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                        placeholder="e.g. Diwali Special Video"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-1 min-h-[18px]">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Shoot Type <span className="text-red-500">*</span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsCustomShootType(!isCustomShootType);
-                            if (
-                              !isCustomShootType &&
-                              (!formData.shootType ||
-                                SHOOT_TYPES.includes(formData.shootType))
-                            ) {
-                              setFormData((prev) => ({
-                                ...prev,
-                                shootType: "",
-                              }));
-                            }
-                          }}
-                          className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline flex items-center gap-1 cursor-pointer transition-colors"
-                        >
-                          {isCustomShootType
-                            ? "← Choose from list"
-                            : "+ Add Custom Type"}
-                        </button>
-                      </div>
-
-                      {isCustomShootType ? (
-                        <div className="relative">
-                          <input
-                            type="text"
-                            name="shootType"
-                            required
-                            value={formData.shootType}
-                            onChange={handleInputChange}
-                            className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                            placeholder="Enter custom shoot type (e.g. Reels Shoot, Podcast, Drone)"
-                            autoFocus
-                          />
-                        </div>
-                      ) : (
-                        <select
-                          name="shootType"
-                          required
-                          value={formData.shootType}
-                          onChange={(e) => {
-                            if (e.target.value === "__CUSTOM__") {
-                              setIsCustomShootType(true);
-                              setFormData((prev) => ({
-                                ...prev,
-                                shootType: "",
-                              }));
-                            } else {
-                              handleInputChange(e);
-                            }
-                          }}
-                          className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm cursor-pointer"
-                        >
-                          {allShootTypes.map((type) => (
-                            <option
-                              key={type}
-                              value={type}
-                              className="dark:bg-[#131b2e]"
-                            >
-                              {type}
-                            </option>
-                          ))}
-                          <option
-                            value="__CUSTOM__"
-                            className="dark:bg-[#131b2e] font-bold text-emerald-600 dark:text-emerald-400"
-                          >
-                            + Custom Shoot Type...
-                          </option>
-                        </select>
-                      )}
-                    </div>
-
-                    {selectedShoot && (
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                          Status
-                        </label>
-                        <select
-                          name="status"
-                          value={formData.status}
-                          onChange={handleInputChange}
-                          className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm cursor-pointer"
-                        >
-                          {SHOOT_STATUSES.map((status) => (
-                            <option
-                              key={status}
-                              value={status}
-                              className="dark:bg-[#131b2e]"
-                            >
-                              {status}
-                            </option>
-                          ))}
-                        </select>
+                    ) : (
+                      <div
+                        className={`${FIELD_CLS} flex items-center gap-2 bg-slate-50 dark:bg-[#0e1626] cursor-default`}
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full ${getStatusStyles("Planning").dot}`}
+                        />
+                        <span className="font-bold">Planning</span>
+                        <span className="ml-auto text-[10px] font-semibold text-slate-400">
+                          Default
+                        </span>
                       </div>
                     )}
                   </div>
-                </div>
+                </FormSection>
+                </>
+                )}
 
-                {/* Schedule & Location */}
-                <div>
-                  <h3 className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                    <div className="w-6 h-[2px] bg-emerald-500 rounded-full"></div>{" "}
-                    Schedule & Location
-                  </h3>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3">
-                    <div className="col-span-2 md:col-span-1">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Date <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="date"
-                        name="shootDate"
-                        required
-                        value={formData.shootDate}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Start Time <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="time"
-                        name="startTime"
-                        required
-                        value={formData.startTime}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        End Time <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="time"
-                        name="endTime"
-                        required
-                        value={formData.endTime}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                      />
-                    </div>
-
-                    <div className="col-span-2 md:col-span-3">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Location
-                      </label>
-                      <input
-                        type="text"
-                        name="location"
-                        value={formData.location}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                        placeholder="e.g. Studio A, ECR Road, Chennai"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Team & Resources */}
-                <div>
-                  <h3 className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                    <div className="w-6 h-[2px] bg-emerald-500 rounded-full"></div>{" "}
-                    Team & Resources
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Assigned To (Lead)
-                      </label>
-                      <select
-                        name="assignedTo"
-                        value={formData.assignedTo}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm cursor-pointer"
-                      >
-                        <option value="" className="dark:bg-[#131b2e]">
-                          Select Assignee
-                        </option>
-                        {users.map((user) => (
-                          <option
-                            key={user._id}
-                            value={user._id}
-                            className="dark:bg-[#131b2e]"
-                          >
-                            {user.name} {user.department ? `(${user.department})` : user.role ? `(${user.role})` : ""}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex justify-between items-center">
-                        Shoot Team
-                        <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
-                          Hold Ctrl/Cmd for multiple
+                {step === 1 && (
+                <>
+                <FormSection
+                  icon={<FiCalendar size={15} />}
+                  title="Shoot Date & Time"
+                >
+                  {[
+                    {
+                      key: "shootDate",
+                      label: "Shoot Date",
+                      type: "date",
+                      icon: <FiCalendar size={14} />,
+                    },
+                    {
+                      key: "startTime",
+                      label: "Start Time",
+                      type: "time",
+                      icon: <FiClock size={14} />,
+                    },
+                  ].map((f) => (
+                    <label
+                      key={f.key}
+                      className="md:col-span-6 group flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#131b2e] px-3 py-2 shadow-2xs transition-all hover:border-slate-300 dark:hover:border-slate-600 theme-focus-within"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg theme-bg-accent-subtle theme-text-accent">
+                        {f.icon}
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          {f.label} <span className="text-red-500">*</span>
                         </span>
+                        <input
+                          type={f.type}
+                          name={f.key}
+                          required
+                          value={formData[f.key]}
+                          onChange={handleInputChange}
+                          className="w-full bg-transparent text-slate-900 dark:text-slate-100 font-bold text-xs outline-none cursor-pointer"
+                        />
+                      </span>
+                    </label>
+                  ))}
+                </FormSection>
+                </>
+                )}
+
+                {step === 2 && (
+                <>
+                <FormSection
+                  icon={<FiUser size={15} />}
+                  title="Team & Resources"
+                >
+                  <div className="md:col-span-4">
+                    <label className={LABEL_CLS}>Assigned To (Lead)</label>
+                    <select
+                      name="assignedTo"
+                      value={formData.assignedTo}
+                      onChange={handleInputChange}
+                      className={`${FIELD_CLS} cursor-pointer`}
+                    >
+                      <option value="" className="dark:bg-[#131b2e]">
+                        Select Assignee
+                      </option>
+                      {cinematographers.map((user) => (
+                        <option
+                          key={user._id}
+                          value={user._id}
+                          className="dark:bg-[#131b2e]"
+                        >
+                          {user.name} {user.department ? `(${user.department})` : user.role ? `(${user.role})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-4">
+                    <label className={LABEL_CLS}>Transport Needs</label>
+                    <input
+                      type="text"
+                      name="transport"
+                      value={formData.transport}
+                      onChange={handleInputChange}
+                      className={FIELD_CLS}
+                      placeholder="e.g. Agency Vehicle required"
+                    />
+                  </div>
+
+                  <div className="md:col-span-4">
+                    <div className="flex items-center justify-between gap-1 mb-1.5 min-h-[16px]">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Estimated Budget (₹)
                       </label>
-                      <select
-                        name="shootTeam"
-                        multiple
-                        value={formData.shootTeam}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm custom-scrollbar"
-                        size="3"
-                      >
-                        {users.map((user) => (
-                          <option
-                            key={user._id}
-                            value={user._id}
-                            className="p-1.5 mb-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 dark:bg-[#131b2e]"
-                          >
-                            {user.name} {user.department ? `(${user.department})` : user.role ? `(${user.role})` : ""}
-                          </option>
-                        ))}
-                      </select>
-                      {formData.shootTeam?.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-2">
-                          {formData.shootTeam.map((userId) => {
-                            const u = users.find(
-                              (usr) =>
-                                String(usr._id || usr.id) === String(userId),
-                            );
-                            return (
-                              <span
-                                key={userId}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 shadow-2xs"
-                              >
-                                <span>{u ? u.name : "Member"}</span>
-                                {u?.department && (
-                                  <span className="text-[10px] font-normal opacity-80">
-                                    ({u.department})
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setFormData((prev) => ({
-                                      ...prev,
-                                      shootTeam: prev.shootTeam.filter(
-                                        (id) => String(id) !== String(userId),
-                                      ),
-                                    }))
-                                  }
-                                  className="text-emerald-700/60 dark:text-emerald-400 hover:text-rose-600 dark:hover:text-rose-400 ml-0.5 cursor-pointer font-bold"
-                                  title="Remove member"
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            );
-                          })}
-                        </div>
+                      {!isSuperOrAdmin && (
+                        <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+                          Admin only
+                        </span>
                       )}
                     </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Transport Needs
-                      </label>
-                      <input
-                        type="text"
-                        name="transport"
-                        value={formData.transport}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                        placeholder="e.g. Agency Vehicle required"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between gap-1 mb-1 min-h-[18px]">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Estimated Budget (₹)
-                        </label>
-                        {!isSuperOrAdmin && (
-                          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-                            (Admin / Op. Manager Only)
-                          </span>
-                        )}
-                      </div>
-                      <input
-                        type="number"
-                        name="estimatedBudget"
-                        value={formData.estimatedBudget}
-                        onChange={handleInputChange}
-                        disabled={!isSuperOrAdmin}
-                        className={`w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm ${
-                          !isSuperOrAdmin
-                            ? "opacity-60 cursor-not-allowed bg-slate-100/90 dark:bg-slate-800/80"
-                            : ""
-                        }`}
-                        placeholder="8500"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Scope & Details */}
-                <div>
-                  <h3 className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                    <div className="w-6 h-[2px] bg-emerald-500 rounded-full"></div>{" "}
-                    Scope & Details
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Purpose
-                      </label>
-                      <input
-                        type="text"
-                        name="purpose"
-                        value={formData.purpose}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                        placeholder="e.g. Menu Photos & Reels"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Content Use
-                      </label>
-                      <input
-                        type="text"
-                        name="contentUse"
-                        value={formData.contentUse}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                        placeholder="e.g. Instagram, Facebook"
-                      />
-                    </div>
-
-                    {/* Weather / Environment with Live Weather integration */}
-                    <div className="sm:col-span-2">
-                      <div className="flex items-center justify-between gap-2 mb-1 min-h-[18px]">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Weather / Environment
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => fetchLiveWeather()}
-                          disabled={isFetchingWeather}
-                          className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200/70 dark:border-amber-800/60 px-2 py-0.5 rounded-lg transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-60"
-                          title="Fetch current live weather for your location"
-                        >
-                          <FiRefreshCw
-                            size={12}
-                            className={isFetchingWeather ? "animate-spin" : ""}
-                          />
-                          <span>
-                            {isFetchingWeather
-                              ? "Detecting Live Weather..."
-                              : "Detect Live Weather"}
-                          </span>
-                        </button>
-                      </div>
-
-                      <div className="relative">
-                        <input
-                          type="text"
-                          name="weather"
-                          value={formData.weather}
-                          onChange={handleInputChange}
-                          className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                          placeholder="e.g. ☀️ 32°C Clear Sky (Indoor AC / Outdoor Clear)"
-                        />
-                      </div>
-
-                      {/* Quick Weather Preset Chips */}
-                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                        <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 mr-1">
-                          Quick Presets:
-                        </span>
-                        {[
-                          {
-                            label: "☀️ Sunny / Clear",
-                            val: "☀️ Clear & Sunny (Outdoor)",
-                          },
-                          {
-                            label: "⛅ Partly Cloudy",
-                            val: "⛅ Partly Cloudy (Soft Light)",
-                          },
-                          {
-                            label: "🌧️ Rainy / Drizzle",
-                            val: "🌧️ Rainy / Overcast (Cover Needed)",
-                          },
-                          { label: "🏢 Studio AC", val: "🏢 Indoor AC Studio" },
-                          {
-                            label: "🌅 Golden Hour",
-                            val: "🌅 Golden Hour Outdoor (5 PM - 6:30 PM)",
-                          },
-                        ].map((preset) => (
-                          <button
-                            key={preset.label}
-                            type="button"
-                            onClick={() =>
-                              setFormData((prev) => ({
-                                ...prev,
-                                weather: preset.val,
-                              }))
-                            }
-                            className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-[#151f33] dark:hover:bg-[#1e2a44] text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60 transition-all cursor-pointer shadow-2xs active:scale-95"
-                          >
-                            {preset.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Client Contact */}
-                <div>
-                  <h3 className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                    <div className="w-6 h-[2px] bg-emerald-500 rounded-full"></div>{" "}
-                    Client Contact
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Contact Name
-                      </label>
-                      <input
-                        type="text"
-                        name="clientContactName"
-                        value={formData.clientContactName}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                        placeholder="Name of SPOC"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Contact Phone
-                      </label>
-                      <input
-                        type="text"
-                        name="clientContactPhone"
-                        value={formData.clientContactPhone}
-                        onChange={handleInputChange}
-                        className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-2xs text-sm"
-                        placeholder="+91 9876543210"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Descriptions */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Description
-                    </label>
-                    <textarea
-                      name="description"
-                      value={formData.description}
+                    <input
+                      type="number"
+                      name="estimatedBudget"
+                      value={formData.estimatedBudget}
                       onChange={handleInputChange}
-                      rows="3"
-                      className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none resize-none transition-all shadow-2xs text-sm"
-                      placeholder="Additional details about the shoot..."
+                      disabled={!isSuperOrAdmin}
+                      className={`${FIELD_CLS} ${
+                        !isSuperOrAdmin
+                          ? "opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800/80"
+                          : ""
+                      }`}
+                      placeholder="8500"
+                    />
+                  </div>
+                </FormSection>
+                </>
+                )}
+
+                {step === 3 && (
+                <>
+                <FormSection
+                  icon={<FiClipboard size={15} />}
+                  title="Posts & Feedback"
+                >
+                  <div className="md:col-span-3">
+                    <label className={LABEL_CLS}>Posts Planned</label>
+                    <input
+                      type="number"
+                      min="0"
+                      name="postsPlanned"
+                      value={formData.postsPlanned}
+                      onChange={handleInputChange}
+                      className={FIELD_CLS}
+                      placeholder="e.g. 10"
+                    />
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className={LABEL_CLS}>Posts Taken</label>
+                    <input
+                      type="number"
+                      min="0"
+                      name="postsTaken"
+                      value={formData.postsTaken}
+                      onChange={handleInputChange}
+                      className={FIELD_CLS}
+                      placeholder="e.g. 8"
+                    />
+                  </div>
+                  <div className="md:col-span-6">
+                    <label className={LABEL_CLS}>Reason / Feedback</label>
+                    <textarea
+                      name="postsFeedback"
+                      value={formData.postsFeedback}
+                      onChange={handleInputChange}
+                      rows="2"
+                      className={`${FIELD_CLS} resize-none`}
+                      placeholder="e.g. 2 posts missed due to rain."
                     ></textarea>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Special Instructions / Notes
-                    </label>
+                </FormSection>
+
+                {/* Notes */}
+                <FormSection
+                  icon={<FiEdit2 size={15} />}
+                  title="Special Instructions / Notes"
+                >
+                  <div className="md:col-span-12">
                     <textarea
                       name="notes"
                       value={formData.notes}
                       onChange={handleInputChange}
                       rows="3"
-                      className="w-full border border-slate-200/90 dark:border-slate-700/80 rounded-xl px-3 py-2 bg-slate-50/60 dark:bg-[#131b2e] text-slate-900 dark:text-slate-100 font-medium placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#131b2e] focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none resize-none transition-all shadow-2xs text-sm"
+                      className={`${FIELD_CLS} resize-none`}
                       placeholder="e.g. Focus on new menu items. Capture close-ups for reels."
                     ></textarea>
                   </div>
-                </div>
+                </FormSection>
+                </>
+                )}
               </form>
             </div>
 
             {/* Footer */}
-            <div className="px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] flex flex-wrap justify-between items-center gap-2 shrink-0">
+            <div className="px-5 sm:px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-[#0c1322]/95 backdrop-blur flex flex-wrap justify-between items-center gap-2 shrink-0">
               {selectedShoot && canDeleteShoot(selectedShoot) ? (
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200/50 dark:border-rose-800/50 px-3 py-2 rounded-xl transition-colors flex items-center gap-1.5 text-xs sm:text-sm font-bold cursor-pointer"
+                  className="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200/60 dark:border-rose-800/50 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5 text-xs font-bold cursor-pointer"
                 >
                   <FiTrash2 size={14} /> Delete Shoot
                 </button>
@@ -2646,18 +2409,37 @@ const ShootCalendor = () => {
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="px-4 py-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#131b2e] rounded-xl font-bold transition-colors text-sm cursor-pointer"
+                  className="px-4 py-2 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-[#131b2e] rounded-xl font-bold transition-colors text-xs cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  form="shoot-form"
-                  disabled={loading}
-                  className="px-4 sm:px-5 py-2 theme-bg-accent text-white rounded-xl font-bold transition-all shadow-md hover:opacity-95 disabled:opacity-70 flex items-center gap-2 text-sm cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-                >
-                  {loading ? "Saving..." : "Save Shoot Details"}
-                </button>
+                {step > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setStep((n) => Math.max(0, n - 1))}
+                    className="px-4 py-2 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-[#131b2e] rounded-xl font-bold transition-colors text-xs cursor-pointer flex items-center gap-1.5"
+                  >
+                    <FiArrowLeft size={13} /> Back
+                  </button>
+                )}
+                {step < SHOOT_STEPS.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    className="px-5 py-2 theme-bg-accent text-white rounded-xl font-bold transition-all shadow-lg hover:opacity-95 flex items-center gap-2 text-xs cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    Next <FiArrowRight size={13} />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    form="shoot-form"
+                    disabled={loading}
+                    className="px-5 py-2 theme-bg-accent text-white rounded-xl font-bold transition-all shadow-lg hover:opacity-95 disabled:opacity-70 flex items-center gap-2 text-xs cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    {loading ? "Saving..." : "Save Shoot Details"}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -2666,184 +2448,156 @@ const ShootCalendor = () => {
 
       {/* View Offcanvas */}
       {isViewOpen && viewShoot && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs transition-opacity">
-          <div className="bg-white dark:bg-[#0c1322] border-l border-slate-200 dark:border-slate-800 w-full max-w-md h-full overflow-y-auto shadow-2xl flex flex-col transform transition-transform duration-300 translate-x-0 text-slate-900 dark:text-slate-100">
-            <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-[#0c1322] sticky top-0 z-10">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="p-1.5 bg-emerald-500/10 text-emerald-500 rounded-lg border border-emerald-500/20">
-                  <FiCalendar size={18} />
-                </span>
-                Shoot Details
-              </h2>
-              <button
-                onClick={closeViewOffcanvas}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-[#131b2e] hover:bg-slate-200 dark:hover:bg-slate-800 rounded-full p-2 transition-all cursor-pointer"
-              >
-                <FiX size={20} />
-              </button>
-            </div>
-
-            <div className="p-6 flex-1 space-y-6">
-              {/* Status and Title */}
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs font-bold rounded-md">
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/70 backdrop-blur-sm transition-opacity">
+          <div className="bg-slate-50 dark:bg-[#080d1a] border-l border-slate-200 dark:border-slate-800 w-full max-w-lg h-full overflow-hidden shadow-2xl shadow-slate-900/30 flex flex-col text-slate-900 dark:text-slate-100">
+            {/* Header */}
+            <div className="relative px-5 pt-4 pb-5 shrink-0 theme-bg-accent text-white overflow-hidden">
+              <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top_right,white,transparent_55%)] pointer-events-none" />
+              <div className="relative flex items-start justify-between gap-4">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/20 backdrop-blur border border-white/30 text-xs font-bold rounded-full">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${getStatusStyles(viewShoot.status).dot} ring-2 ring-white/70`}
+                    />
                     {viewShoot.status}
                   </span>
-                  <span className="px-2.5 py-1 bg-slate-100 dark:bg-[#131b2e] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 text-xs font-bold rounded-md">
-                    {viewShoot.shootType}
-                  </span>
-                </div>
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">
-                  {viewShoot.shootTitle}
-                </h1>
-                <p className="text-slate-500 dark:text-slate-400 text-sm">
-                  Client:{" "}
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    {viewShoot.client?.companyName || "Unknown"}
-                  </span>
-                </p>
-              </div>
-
-              {/* Schedule */}
-              <div className="bg-slate-50 dark:bg-[#131b2e] rounded-xl p-4 border border-slate-200/80 dark:border-slate-700/80">
-                <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2">
-                  <FiClock className="text-emerald-500 dark:text-emerald-400" />{" "}
-                  Schedule
-                </h3>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-slate-500 dark:text-slate-400 text-xs mb-0.5">
-                      Date
-                    </p>
-                    <p className="font-semibold text-slate-800 dark:text-slate-100">
-                      {viewShoot.schedule?.shootDate
-                        ? new Date(
-                            viewShoot.schedule.shootDate,
-                          ).toLocaleDateString()
-                        : "N/A"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 dark:text-slate-400 text-xs mb-0.5">
-                      Time
-                    </p>
-                    <p className="font-semibold text-slate-800 dark:text-slate-100">
-                      {viewShoot.schedule?.startTime} -{" "}
-                      {viewShoot.schedule?.endTime}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Location & Contact */}
-              <div className="space-y-4">
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 bg-slate-100 dark:bg-[#131b2e] p-2 rounded-lg text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/80">
-                    <FiMapPin size={16} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mb-0.5">
-                      Location
-                    </p>
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                      {viewShoot.location || "TBD"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 bg-slate-100 dark:bg-[#131b2e] p-2 rounded-lg text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/80">
-                    <FiUser size={16} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mb-0.5">
-                      Client Contact
-                    </p>
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                      {viewShoot.clientContact?.name || "N/A"}
-                      {viewShoot.clientContact?.phone &&
-                        ` (${viewShoot.clientContact.phone})`}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Team */}
-              <div>
-                <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 border-b border-slate-200 dark:border-slate-800 pb-2">
-                  Team
-                </h3>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-slate-500 dark:text-slate-400">
-                      Assigned To (Lead)
+                  {viewShoot.shootType && (
+                    <span className="px-2.5 py-1 bg-white/10 border border-white/25 text-xs font-bold rounded-full">
+                      {viewShoot.shootType}
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={closeViewOffcanvas}
+                  aria-label="Close"
+                  className="shrink-0 text-white bg-white/15 hover:bg-white/30 border border-white/25 rounded-full p-2 transition-all cursor-pointer"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+              <h1 className="relative text-xl font-black tracking-tight mt-3 leading-tight">
+                {viewShoot.client?.companyName || viewShoot.shootType || "Shoot"}
+              </h1>
+            </div>
+
+            {/* Body */}
+            <div className="p-4 flex-1 overflow-y-auto space-y-3">
+              {/* Schedule */}
+              <FormSection
+                icon={<FiCalendar size={15} />}
+                title="Shoot Date & Time"
+              >
+                <ViewField label="Date" className="md:col-span-6">
+                  {viewShoot.schedule?.shootDate
+                    ? new Date(viewShoot.schedule.shootDate).toLocaleDateString(
+                        undefined,
+                        {
+                          weekday: "short",
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        },
+                      )
+                    : "N/A"}
+                </ViewField>
+                <ViewField label="Start Time" className="md:col-span-6">
+                  {viewShoot.schedule?.startTime || "N/A"}
+                </ViewField>
+              </FormSection>
+
+              {/* Team & Resources */}
+              <FormSection
+                icon={<FiUser size={15} />}
+                title="Team & Resources"
+              >
+                <ViewField label="Lead" className="md:col-span-6">
+                  <span className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full theme-bg-accent-subtle theme-text-accent text-xs font-black">
+                      {(viewShoot.assignedTo?.name || "?")
+                        .charAt(0)
+                        .toUpperCase()}
+                    </span>
+                    <span>
                       {viewShoot.assignedTo?.name || "Unassigned"}
                       {viewShoot.assignedTo?.department && (
-                        <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                          ({viewShoot.assignedTo.department})
+                        <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          {viewShoot.assignedTo.department}
                         </span>
                       )}
                     </span>
-                  </div>
-                  {viewShoot.shootTeam?.length > 0 && (
-                    <div className="text-sm">
-                      <span className="text-slate-500 dark:text-slate-400 block mb-1">
-                        Shoot Team
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        {viewShoot.shootTeam.map((member, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2.5 py-1 bg-slate-100 dark:bg-[#131b2e] border border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 rounded-full text-xs font-medium inline-flex items-center gap-1"
-                          >
-                            <span>{member.name || member}</span>
-                            {member.department && (
-                              <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                                ({member.department})
-                              </span>
-                            )}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
+                  </span>
+                </ViewField>
+                <ViewField label="Location" className="md:col-span-6">
+                  <span className="flex items-center gap-1.5">
+                    <FiMapPin size={13} className="text-slate-400 shrink-0" />
+                    {viewShoot.location || "TBD"}
+                  </span>
+                </ViewField>
+                {viewShoot.transport && (
+                  <ViewField label="Transport" className="md:col-span-6">
+                    {viewShoot.transport}
+                  </ViewField>
+                )}
+                {isSuperOrAdmin && viewShoot.estimatedBudget ? (
+                  <ViewField label="Estimated Budget" className="md:col-span-6">
+                    ₹{viewShoot.estimatedBudget}
+                  </ViewField>
+                ) : null}
+              </FormSection>
 
-              {/* Details */}
-              {(viewShoot.description || viewShoot.notes) && (
-                <div>
-                  <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 border-b border-slate-200 dark:border-slate-800 pb-2">
-                    Additional Details
-                  </h3>
-                  {viewShoot.description && (
-                    <div className="mb-3">
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mb-1">
-                        Description
+              {/* Posts & Feedback */}
+              {(viewShoot.postsPlanned != null ||
+                viewShoot.postsTaken != null ||
+                viewShoot.postsFeedback) && (
+                <FormSection
+                  icon={<FiClipboard size={15} />}
+                  title="Posts & Feedback"
+                >
+                  <div className="md:col-span-6 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131b2e] p-3.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">
+                      Posts Planned
+                    </p>
+                    <p className="text-xl font-black text-slate-800 dark:text-slate-100">
+                      {viewShoot.postsPlanned ?? "-"}
+                    </p>
+                  </div>
+                  <div className="md:col-span-6 rounded-xl border theme-border-accent theme-bg-accent-subtle p-3.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider theme-text-accent mb-1 opacity-80">
+                      Posts Taken
+                    </p>
+                    <p className="text-xl font-black theme-text-accent">
+                      {viewShoot.postsTaken ?? "-"}
+                    </p>
+                  </div>
+                  {viewShoot.postsFeedback && (
+                    <div className="md:col-span-12">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
+                        Reason / Feedback
                       </p>
-                      <p className="text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#131b2e] p-3 rounded-lg border border-slate-200/80 dark:border-slate-700/80 whitespace-pre-wrap">
-                        {viewShoot.description}
+                      <p className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#131b2e] p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 whitespace-pre-wrap">
+                        {viewShoot.postsFeedback}
                       </p>
                     </div>
                   )}
-                  {viewShoot.notes && (
-                    <div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mb-1">
-                        Special Instructions
-                      </p>
-                      <p className="text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#131b2e] p-3 rounded-lg border border-slate-200/80 dark:border-slate-700/80 whitespace-pre-wrap">
-                        {viewShoot.notes}
-                      </p>
-                    </div>
-                  )}
-                </div>
+                </FormSection>
+              )}
+
+              {/* Notes */}
+              {viewShoot.notes && (
+                <FormSection
+                  icon={<FiEdit2 size={15} />}
+                  title="Special Instructions / Notes"
+                >
+                  <p className="md:col-span-12 text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#131b2e] p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 whitespace-pre-wrap">
+                    {viewShoot.notes}
+                  </p>
+                </FormSection>
               )}
             </div>
 
-            <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c1322] flex gap-3 sticky bottom-0">
+            {/* Footer */}
+            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-[#0c1322]/95 backdrop-blur flex gap-3 shrink-0">
               {canEditShoot(viewShoot) ? (
                 <button
                   onClick={() => {
@@ -2851,7 +2605,7 @@ const ShootCalendor = () => {
                     closeViewOffcanvas();
                     openModal(s);
                   }}
-                  className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-emerald-500/20"
+                  className="flex-1 theme-bg-accent hover:opacity-95 text-white py-2 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg hover:scale-[1.01] active:scale-[0.99]"
                 >
                   <FiEdit2 size={16} /> Edit Shoot
                 </button>

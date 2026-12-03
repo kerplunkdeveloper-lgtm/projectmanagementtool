@@ -79,7 +79,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import ProjectIcon from "../../components/common/ProjectIcon";
 import ClientBadge from "../../components/common/ClientBadge";
 import { useTheme } from "../../context/ThemeContext";
-import { isMobileDeveloper } from "../../utils/userDepartment";
+import { isMobileDeveloper, isCinematographerUser } from "../../utils/userDepartment";
 
 const ACCENT_COLOR_MAP = {
   default: "bg-blue-600 dark:bg-blue-500",
@@ -1079,7 +1079,8 @@ const Dashboardmain = () => {
   const isLegacyTrue =
     user?.permissions?.manage_shoots === true ||
     user?.permissions?.shoot_calendar === true;
-  const canReadShootCalendar = isSuperOrAdmin || isLegacyTrue || !!shootPerms.read;
+  const canReadShootCalendar =
+    isSuperOrAdmin || isLegacyTrue || !!shootPerms.read || isCinematographerUser(user);
 
   // Goals logic
   const {
