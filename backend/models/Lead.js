@@ -2,75 +2,33 @@ const mongoose = require("mongoose");
 
 const LEAD_STATUSES = ["New", "Contacted", "Qualified", "Proposal", "Won", "Lost"];
 
+// Fields mirror the Leads sheet:
+// Date | Company Name | Client Name | Industry Type | Contact Number | Location |
+// Requirements | Lead Source | Status | Column 12 | Remarks
 const leadSchema = new mongoose.Schema(
   {
-    name: {
-      type: String,
-      required: [true, "Lead name is required"],
-      trim: true,
-    },
-    countryCode: {
-      type: String,
-      trim: true,
-      default: "+91",
-    },
+    date: { type: Date, default: Date.now },
+    clientName: { type: String, trim: true, default: "" }, // Company Name
+    name: { type: String, trim: true, default: "" }, // Client Name
+    industry: { type: String, trim: true, default: "" }, // Industry Type
     phone: {
       type: String,
-      required: [true, "Phone number is required"],
+      required: [true, "Contact number is required"],
       trim: true,
-    },
-    email: {
-      type: String,
-      trim: true,
-      lowercase: true,
-      default: "",
-    },
-    source: {
-      type: String,
-      trim: true,
-      default: "Manual",
-    },
-    status: {
-      type: String,
-      enum: LEAD_STATUSES,
-      default: "New",
-    },
-    interest: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-    value: {
-      type: Number,
-      min: [0, "Value cannot be negative"],
-      default: 0,
-    },
-    notes: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-    client: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Client",
-      default: null,
-    },
-    clientName: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-    createdBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-    },
+    }, // Contact Number
+    location: { type: String, trim: true, default: "" },
+    interest: { type: String, trim: true, default: "" }, // Requirements
+    source: { type: String, trim: true, default: "Manual" }, // Lead Source
+    status: { type: String, enum: LEAD_STATUSES, default: "New" },
+    column12: { type: String, trim: true, default: "" }, // Column 12
+    notes: { type: String, trim: true, default: "" }, // Remarks
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true }
 );
 
-leadSchema.index({ status: 1, createdAt: -1 });
+leadSchema.index({ status: 1, date: -1 });
 leadSchema.index({ source: 1 });
-leadSchema.index({ client: 1 });
 leadSchema.index({ phone: 1 });
 
 module.exports = mongoose.model("Lead", leadSchema);

@@ -115,10 +115,13 @@ export const relativeLabel = (d) => {
 export const computeStatus = (f) =>
   f.status === "Completed" ? "Completed" : new Date(f.scheduledAt) < new Date() ? "Overdue" : "Scheduled";
 
-export const leadCompany = (lead) =>
-  (lead && typeof lead.client === "object" && lead.client?.companyName) || lead?.clientName || "";
-export const leadPhone = (lead) => [lead?.countryCode, lead?.phone].filter(Boolean).join(" ");
-export const digits = (lead) => `${lead?.countryCode || ""}${lead?.phone || ""}`.replace(/\D/g, "");
+export const leadCompany = (lead) => lead?.clientName || "";
+export const leadPhone = (lead) => lead?.phone || "";
+// 10-digit numbers are assumed Indian (+91) for tel:/wa.me links
+export const digits = (lead) => {
+  const d = String(lead?.phone || "").replace(/\D/g, "");
+  return d.length === 10 ? `91${d}` : d;
+};
 
 export const errMsg = (err, fallback) => err?.response?.data?.message || fallback;
 

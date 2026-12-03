@@ -3,6 +3,8 @@ const Client = require("../models/Client");
 const FollowUp = require("../models/FollowUp");
 const { LEAD_STATUSES } = Lead;
 
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const normalizeStatus = (val) => {
   if (!val) return "New";
   const match = LEAD_STATUSES.find(
@@ -11,10 +13,26 @@ const normalizeStatus = (val) => {
   return match || "New";
 };
 
-const normalizeValue = (v) => {
-  const n = Number(String(v ?? "").replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : 0;
+const normalizeDate = (v) => {
+  if (!v) return new Date();
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? new Date() : d;
 };
+
+const str = (v) => String(v ?? "").trim();
+
+// Writable lead fields (sheet columns)
+const TEXT_FIELDS = [
+  "clientName",
+  "name",
+  "industry",
+  "phone",
+  "location",
+  "interest",
+  "source",
+  "column12",
+  "notes",
+];
 
 const emitLeadSync = (req, action, lead = null) => {
   const io = req.app.get("io");
@@ -23,26 +41,11 @@ const emitLeadSync = (req, action, lead = null) => {
   }
 };
 
-const resolveClientFields = async (clientId, clientName) => {
-  const cleanId = clientId && String(clientId).trim() ? String(clientId).trim() : null;
-  let cleanName = String(clientName || "").trim();
-
-  if (cleanId && !cleanName) {
-    const found = await Client.findById(cleanId).select("companyName").lean();
-    if (found?.companyName) cleanName = found.companyName;
-  }
-
-  return { client: cleanId, clientName: cleanName };
-};
-
-// @desc    All clients (id + company name only) for lead dropdowns, visible to every CRM user
+// @desc    Kept for backward compatibility with existing route
 // @route   GET /api/leads/client-options
 exports.getClientOptions = async (req, res) => {
   try {
-    const clients = await Client.find({})
-      .select("companyName")
-      .sort({ companyName: 1 })
-      .lean();
+    const clients = await Client.find({}).select("companyName").sort({ companyName: 1 }).lean();
     res.status(200).json({ success: true, data: clients });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -53,30 +56,22 @@ exports.getClientOptions = async (req, res) => {
 // @route   GET /api/leads
 exports.getLeads = async (req, res) => {
   try {
-    const {
-      search = "",
-      status = "",
-      source = "",
-      client = "",
-      page = 1,
-      limit = 50,
-    } = req.query;
+    const { search = "", status = "", source = "", page = 1, limit = 50 } = req.query;
 
     const baseFilter = {};
     if (source && source !== "All" && source !== "All Sources") {
       baseFilter.source = source;
     }
-    if (client && client !== "All" && client !== "All Clients") {
-      baseFilter.client = client;
-    }
     if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), "i");
+      const regex = new RegExp(escapeRegex(search.trim()), "i");
       baseFilter.$or = [
-        { name: regex },
-        { phone: regex },
-        { email: regex },
-        { interest: regex },
         { clientName: regex },
+        { name: regex },
+        { industry: regex },
+        { phone: regex },
+        { location: regex },
+        { interest: regex },
+        { notes: regex },
       ];
     }
 
@@ -91,36 +86,21 @@ exports.getLeads = async (req, res) => {
 
     const [leads, total, statusAgg] = await Promise.all([
       Lead.find(queryFilter)
-        .sort({ createdAt: -1 })
+        .sort({ date: -1, createdAt: -1 })
         .skip(skip)
         .limit(limitNum)
-        .populate("client", "companyName")
-        .populate("createdBy", "name")
         .lean(),
       Lead.countDocuments(queryFilter),
       Lead.aggregate([
         { $match: baseFilter },
-        { $group: { _id: "$status", count: { $sum: 1 }, value: { $sum: { $ifNull: ["$value", 0] } } } },
+        { $group: { _id: "$status", count: { $sum: 1 } } },
       ]),
     ]);
 
-    const counts = {
-      all: 0,
-      New: 0,
-      Contacted: 0,
-      Qualified: 0,
-      Proposal: 0,
-      Won: 0,
-      Lost: 0,
-    };
-    const values = { pipeline: 0, won: 0, lost: 0 };
+    const counts = { all: 0 };
+    LEAD_STATUSES.forEach((s) => (counts[s] = 0));
     statusAgg.forEach((row) => {
-      if (row._id === "Won") values.won += row.value || 0;
-      else if (row._id === "Lost") values.lost += row.value || 0;
-      else values.pipeline += row.value || 0;
-      if (counts[row._id] !== undefined) {
-        counts[row._id] = row.count;
-      }
+      if (counts[row._id] !== undefined) counts[row._id] = row.count;
       counts.all += row.count;
     });
 
@@ -131,61 +111,30 @@ exports.getLeads = async (req, res) => {
       page: pageNum,
       limit: limitNum,
       counts,
-      values,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 };
 
-// @desc    Create a single lead manually
+// @desc    Create a lead
 // @route   POST /api/leads
 exports.createLead = async (req, res) => {
   try {
-    const {
-      name,
-      countryCode = "+91",
-      phone,
-      email = "",
-      source = "Manual",
-      status = "New",
-      interest = "",
-      value = 0,
-      notes = "",
-      client = null,
-      clientName = "",
-    } = req.body;
-
-    if (!name || !String(name).trim()) {
-      return res.status(400).json({ success: false, message: "Name is required" });
-    }
-    if (!phone || !String(phone).trim()) {
-      return res.status(400).json({ success: false, message: "Phone is required" });
+    const body = req.body || {};
+    if (!str(body.phone)) {
+      return res.status(400).json({ success: false, message: "Contact number is required" });
     }
 
-    const clientFields = await resolveClientFields(client, clientName);
-
-    const lead = await Lead.create({
-      name: String(name).trim(),
-      countryCode: String(countryCode || "+91").trim(),
-      phone: String(phone).trim(),
-      email: String(email || "").trim().toLowerCase(),
-      source: String(source || "Manual").trim(),
-      status: normalizeStatus(status),
-      interest: String(interest || "").trim(),
-      value: normalizeValue(value),
-      notes: String(notes || "").trim(),
-      ...clientFields,
-      createdBy: req.user?._id,
+    const doc = { date: normalizeDate(body.date), status: normalizeStatus(body.status), createdBy: req.user?._id };
+    TEXT_FIELDS.forEach((f) => {
+      doc[f] = str(body[f]);
     });
+    if (!doc.source) doc.source = "Manual";
 
-    const populated = await Lead.findById(lead._id)
-      .populate("client", "companyName")
-      .populate("createdBy", "name")
-      .lean();
-
+    const lead = await Lead.create(doc);
     emitLeadSync(req, "create", lead);
-    res.status(201).json({ success: true, data: populated || lead });
+    res.status(201).json({ success: true, data: lead });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }
@@ -195,65 +144,21 @@ exports.createLead = async (req, res) => {
 // @route   PUT /api/leads/:id | PATCH /api/leads/:id
 exports.updateLead = async (req, res) => {
   try {
-    const allowedFields = [
-      "name",
-      "countryCode",
-      "phone",
-      "email",
-      "source",
-      "status",
-      "interest",
-      "value",
-      "notes",
-      "client",
-      "clientName",
-    ];
     const updates = {};
-    allowedFields.forEach((field) => {
-      if (req.body[field] !== undefined) {
-        if (field === "value") {
-          updates.value = normalizeValue(req.body.value);
-        } else if (field === "status") {
-          updates.status = normalizeStatus(req.body.status);
-        } else if (field === "client") {
-          updates.client =
-            req.body.client && String(req.body.client).trim()
-              ? String(req.body.client).trim()
-              : null;
-        } else {
-          updates[field] =
-            typeof req.body[field] === "string"
-              ? req.body[field].trim()
-              : req.body[field];
-        }
-      }
+    TEXT_FIELDS.forEach((f) => {
+      if (req.body[f] !== undefined) updates[f] = str(req.body[f]);
     });
+    if (req.body.status !== undefined) updates.status = normalizeStatus(req.body.status);
+    if (req.body.date !== undefined) updates.date = normalizeDate(req.body.date);
 
-    if (updates.client !== undefined) {
-      const resolved = await resolveClientFields(
-        updates.client,
-        updates.clientName
-      );
-      updates.client = resolved.client;
-      if (updates.clientName === undefined || !updates.clientName) {
-        updates.clientName = resolved.clientName;
-      }
-    }
-
-    if (updates.name !== undefined && !updates.name) {
-      return res.status(400).json({ success: false, message: "Name cannot be empty" });
-    }
     if (updates.phone !== undefined && !updates.phone) {
-      return res.status(400).json({ success: false, message: "Phone cannot be empty" });
+      return res.status(400).json({ success: false, message: "Contact number cannot be empty" });
     }
 
     const lead = await Lead.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true,
-    })
-      .populate("client", "companyName")
-      .populate("createdBy", "name");
-
+    });
     if (!lead) {
       return res.status(404).json({ success: false, message: "Lead not found" });
     }
@@ -292,16 +197,13 @@ exports.bulkDeleteLeads = async (req, res) => {
     const result = await Lead.deleteMany({ _id: { $in: ids } });
     await FollowUp.deleteMany({ lead: { $in: ids } });
     emitLeadSync(req, "bulk_delete");
-    res.status(200).json({
-      success: true,
-      deletedCount: result.deletedCount || 0,
-    });
+    res.status(200).json({ success: true, deletedCount: result.deletedCount || 0 });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 };
 
-// @desc    Bulk import leads from parsed CSV/file rows
+// @desc    Bulk import leads from parsed CSV rows
 // @route   POST /api/leads/import
 exports.importLeads = async (req, res) => {
   try {
@@ -310,56 +212,31 @@ exports.importLeads = async (req, res) => {
       return res.status(400).json({ success: false, message: "No lead rows provided" });
     }
 
-    const allClients = await Client.find({}).select("_id companyName").lean();
-    const clientByName = new Map();
-    allClients.forEach((c) => {
-      if (c.companyName) {
-        clientByName.set(c.companyName.trim().toLowerCase(), c);
-      }
-    });
-
     const docs = [];
     let skippedCount = 0;
 
     rows.forEach((row) => {
-      const name = String(row?.name || "").trim();
-      const phone = String(row?.phone || "").trim();
-      if (!name || !phone) {
+      if (!str(row?.phone)) {
         skippedCount += 1;
         return;
       }
-
-      const rawClientName = String(row?.clientName || "").trim();
-      const matchedClient = rawClientName
-        ? clientByName.get(rawClientName.toLowerCase())
-        : null;
-
-      docs.push({
-        name,
-        countryCode: String(row?.countryCode || "+91").trim() || "+91",
-        phone,
-        email: String(row?.email || "").trim().toLowerCase(),
-        source: String(row?.source || "Manual").trim() || "Manual",
-        status: normalizeStatus(row?.status),
-        interest: String(row?.interest || "").trim(),
-        value: normalizeValue(row?.value),
-        notes: String(row?.notes || "").trim(),
-        client: matchedClient ? matchedClient._id : row?.client || null,
-        clientName: matchedClient ? matchedClient.companyName : rawClientName,
-        createdBy: req.user?._id,
+      const doc = { date: normalizeDate(row?.date), status: normalizeStatus(row?.status), createdBy: req.user?._id };
+      TEXT_FIELDS.forEach((f) => {
+        doc[f] = str(row?.[f]);
       });
+      if (!doc.source) doc.source = "Manual";
+      docs.push(doc);
     });
 
     if (docs.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "All rows were missing required Name or Phone fields",
+        message: "All rows were missing the required Contact Number",
       });
     }
 
     const inserted = await Lead.insertMany(docs, { ordered: false });
     emitLeadSync(req, "import");
-
     res.status(201).json({
       success: true,
       insertedCount: inserted.length,

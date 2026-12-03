@@ -17,7 +17,7 @@ const emitSync = (req, action, id = null) => {
 };
 
 const populateOpts = [
-  { path: "lead", select: "name countryCode phone email clientName status interest client", populate: { path: "client", select: "companyName" } },
+  { path: "lead", select: "name phone clientName status interest industry location" },
   { path: "assignedTo", select: "name email department" },
   { path: "createdBy", select: "name" },
 ];
@@ -82,7 +82,7 @@ exports.getFollowUps = async (req, res) => {
     if (search && search.trim()) {
       const rx = new RegExp(escapeRegex(search.trim()), "i");
       const leadIds = await Lead.find({
-        $or: [{ name: rx }, { phone: rx }, { clientName: rx }, { email: rx }],
+        $or: [{ name: rx }, { phone: rx }, { clientName: rx }, { interest: rx }],
       })
         .select("_id")
         .limit(500)

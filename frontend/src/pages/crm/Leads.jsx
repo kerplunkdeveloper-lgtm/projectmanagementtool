@@ -15,16 +15,15 @@ import {
   FiChevronRight,
   FiDownload,
   FiFileText,
-  FiUserPlus,
   FiInbox,
   FiStar,
   FiTarget,
   FiCheckCircle,
-  FiTrendingUp,
-  FiDollarSign,
+  FiXCircle,
+  FiMessageCircle,
   FiHelpCircle,
-  FiBriefcase,
   FiFilter,
+  FiBriefcase,
   FiCheck,
 } from "react-icons/fi";
 import { FaInfinity, FaWhatsapp } from "react-icons/fa";
@@ -37,7 +36,6 @@ import {
   deleteLead,
   bulkDeleteLeads,
   importLeads,
-  getLeadClientOptions,
 } from "../../services/leadService";
 
 const STATUS_TABS = [
@@ -71,21 +69,6 @@ const STATUS_DOT = {
   Lost: "bg-rose-500",
 };
 
-const AVATAR_GRADIENTS = [
-  "from-emerald-500 to-teal-600",
-  "from-blue-500 to-indigo-600",
-  "from-violet-500 to-purple-600",
-  "from-amber-500 to-orange-600",
-  "from-rose-500 to-pink-600",
-  "from-cyan-500 to-sky-600",
-];
-
-const avatarGradient = (name = "") => {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return AVATAR_GRADIENTS[h % AVATAR_GRADIENTS.length];
-};
-
 const STAT_THEMES = {
   slate: {
     card: "from-slate-100 via-white to-white border-slate-300/70 dark:from-slate-400/15 dark:via-transparent dark:to-transparent dark:border-slate-400/30",
@@ -101,6 +84,13 @@ const STAT_THEMES = {
     label: "text-blue-700/80 dark:text-blue-300/80",
     bar: "from-blue-400 to-indigo-600",
   },
+  amber: {
+    card: "from-amber-100 via-orange-50/40 to-white border-amber-200 dark:from-amber-500/20 dark:via-transparent dark:to-transparent dark:border-amber-500/30",
+    tile: "from-amber-400 to-orange-500 shadow-amber-500/30",
+    num: "text-amber-700 dark:text-amber-300",
+    label: "text-amber-700/80 dark:text-amber-300/80",
+    bar: "from-amber-400 to-orange-500",
+  },
   emerald: {
     card: "from-emerald-100 via-emerald-50/40 to-white border-emerald-200 dark:from-emerald-500/20 dark:via-transparent dark:to-transparent dark:border-emerald-500/30",
     tile: "from-emerald-500 to-green-600 shadow-emerald-500/30",
@@ -115,49 +105,23 @@ const STAT_THEMES = {
     label: "text-teal-700/80 dark:text-teal-300/80",
     bar: "from-teal-400 to-cyan-600",
   },
-  amber: {
-    card: "from-amber-100 via-orange-50/40 to-white border-amber-200 dark:from-amber-500/20 dark:via-transparent dark:to-transparent dark:border-amber-500/30",
-    tile: "from-amber-400 to-orange-500 shadow-amber-500/30",
-    num: "text-amber-700 dark:text-amber-300",
-    label: "text-amber-700/80 dark:text-amber-300/80",
-    bar: "from-amber-400 to-orange-500",
-  },
-  violet: {
-    card: "from-violet-100 via-fuchsia-50/40 to-white border-violet-200 dark:from-violet-500/20 dark:via-transparent dark:to-transparent dark:border-violet-500/30",
-    tile: "from-violet-500 to-purple-600 shadow-violet-500/30",
-    num: "text-violet-700 dark:text-violet-300",
-    label: "text-violet-700/80 dark:text-violet-300/80",
-    bar: "from-violet-400 to-purple-600",
+  rose: {
+    card: "from-rose-100 via-rose-50/40 to-white border-rose-200 dark:from-rose-500/20 dark:via-transparent dark:to-transparent dark:border-rose-500/30",
+    tile: "from-rose-500 to-pink-600 shadow-rose-500/30",
+    num: "text-rose-700 dark:text-rose-300",
+    label: "text-rose-700/80 dark:text-rose-300/80",
+    bar: "from-rose-400 to-pink-600",
   },
 };
-
-const formatINR = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
-
-const formatCompactINR = (n) => {
-  const v = Number(n || 0);
-  if (v >= 10000000) return `₹${(v / 10000000).toFixed(2).replace(/\.?0+$/, "")}Cr`;
-  if (v >= 100000) return `₹${(v / 100000).toFixed(2).replace(/\.?0+$/, "")}L`;
-  if (v >= 1000) return `₹${(v / 1000).toFixed(1).replace(/\.0$/, "")}K`;
-  return `₹${v}`;
-};
-
-const getInitials = (name = "") =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() || "")
-    .join("") || "?";
 
 const GUIDE_STEPS = [
-  { icon: FiPlus, title: "Add a lead", desc: "Click Add Lead, fill name and phone (required), then pick source, client and interest." },
-  { icon: FiUpload, title: "Import from CSV", desc: "Use Import to upload a CSV from Excel or Google Sheets. Download the Sample CSV for the right format." },
-  { icon: FiTarget, title: "Move leads through stages", desc: "Change the status pill in any row: New, Contacted, Qualified, Proposal, Won or Lost. It saves instantly." },
-  { icon: FiSearch, title: "Search & filter", desc: "Search by name, phone or email. Filter by status pill, source or client." },
-  { icon: FiPhone, title: "Call or WhatsApp", desc: "Hover over a row and use the phone or chat icon to reach the lead right away." },
-  { icon: FiEdit2, title: "Edit or delete", desc: "Use the pencil to update details and notes, or the bin to remove a lead." },
-  { icon: FiTrash2, title: "Bulk actions", desc: "Tick the checkboxes (or the header box to select the page) and use Delete Selected." },
-  { icon: FiTrendingUp, title: "Track performance", desc: "The cards on top show totals and your Win Rate (Won ÷ Total) live. They update in real time when teammates change leads." },
+  { icon: FiPlus, title: "Add a lead", desc: "Click Add Lead, fill the sheet columns. Contact Number is the only required field." },
+  { icon: FiUpload, title: "Import from CSV", desc: "Upload a CSV with the same columns. Download the Sample CSV for the right format." },
+  { icon: FiTarget, title: "Update status", desc: "Change the status pill in any row. It saves instantly." },
+  { icon: FiSearch, title: "Search & filter", desc: "Search company, client, industry, number, location or requirements. Filter by status tab or lead source." },
+  { icon: FiPhone, title: "Call or WhatsApp", desc: "Use the phone or chat icon at the end of a row." },
+  { icon: FiEdit2, title: "Edit or delete", desc: "Use the pencil to update a lead, or the bin to remove it." },
+  { icon: FiTrash2, title: "Bulk delete", desc: "Tick checkboxes (or the header box for the page) and use Delete Selected." },
 ];
 
 const SOURCE_OPTIONS = [
@@ -169,36 +133,40 @@ const SOURCE_OPTIONS = [
   "Cold Call",
   "Other",
 ];
-
-const COUNTRY_CODES = ["+91", "+1", "+971", "+44", "+65", "+61"];
-
-const INTEREST_SUGGESTIONS = [
-  "Social Media Marketing",
-  "Website Development",
-  "Performance Marketing",
-  "Branding & Design",
-  "SEO",
-  "Video Production",
-  "Mobile App",
-  "Other",
-];
-
 const SOURCE_SELECT = SOURCE_OPTIONS.map((x) => ({ value: x, label: x }));
 const STATUS_SELECT = Object.keys(STATUS_DOT).map((x) => ({ value: x, label: x, dot: STATUS_DOT[x] }));
-const COUNTRY_SELECT = COUNTRY_CODES.map((x) => ({ value: x, label: x }));
 
-const EMPTY_FORM = {
-  name: "",
-  countryCode: "+91",
+const todayISO = () => new Date().toISOString().slice(0, 10);
+
+const EMPTY_FORM = () => ({
+  date: todayISO(),
+  clientName: "", // Company Name
+  name: "", // Client Name
+  industry: "",
   phone: "",
-  email: "",
-  client: "",
-  clientName: "",
+  location: "",
+  interest: "", // Requirements
   source: "Manual",
   status: "New",
-  interest: "",
-  value: "",
-  notes: "",
+  column12: "",
+  notes: "", // Remarks
+});
+
+const formatDate = (d) => {
+  if (!d) return "—";
+  const dt = new Date(d);
+  if (Number.isNaN(dt.getTime())) return "—";
+  return dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+};
+
+const toInputDate = (d) => {
+  const dt = d ? new Date(d) : null;
+  return dt && !Number.isNaN(dt.getTime()) ? dt.toISOString().slice(0, 10) : todayISO();
+};
+
+const phoneDigits = (phone) => {
+  const d = String(phone || "").replace(/\D/g, "");
+  return d.length === 10 ? `91${d}` : d;
 };
 
 const renderSourceIcon = (source) => {
@@ -231,7 +199,7 @@ const parseCsvText = (text) => {
   let currentField = "";
   let inQuotes = false;
 
-  const clean = text.replace(/^\uFEFF/, "");
+  const clean = text.replace(/^﻿/, "");
   for (let i = 0; i < clean.length; i++) {
     const char = clean[i];
     const next = clean[i + 1];
@@ -274,36 +242,45 @@ const parseCsvText = (text) => {
   if (rows.length < 2) return [];
 
   const headers = rows[0].map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
-  const pickIndex = (aliases) => headers.findIndex((h) => aliases.includes(h));
-
-  const idxName = pickIndex(["name", "fullname", "leadname", "clientname"]);
-  const idxCode = pickIndex(["countrycode", "code", "dialcode"]);
-  const idxPhone = pickIndex(["phone", "phonenumber", "mobile", "contact", "whatsapp"]);
-  const idxEmail = pickIndex(["email", "emailaddress", "mail"]);
-  const idxSource = pickIndex(["source", "leadsource", "channel"]);
-  const idxStatus = pickIndex(["status", "stage", "leadstatus"]);
-  const idxInterest = pickIndex(["interest", "project", "service", "projectserviceinterest", "serviceinterest"]);
-  const idxValue = pickIndex(["value", "dealvalue", "amount", "budget"]);
-  const idxClient = pickIndex(["client", "clientname", "company", "companyname"]);
-  const idxNotes = pickIndex(["notes", "note", "remarks", "comment"]);
+  const idx = (aliases) => headers.findIndex((h) => aliases.includes(h));
+  const col = {
+    date: idx(["date"]),
+    clientName: idx(["companyname", "company"]),
+    name: idx(["clientname", "name", "fullname", "contactname"]),
+    industry: idx(["industrytype", "industry", "category"]),
+    phone: idx(["contactnumber", "phone", "phonenumber", "mobile", "contact"]),
+    location: idx(["location", "city", "place", "area"]),
+    interest: idx(["requirements", "requirement", "interest", "service"]),
+    source: idx(["leadsource", "source", "channel"]),
+    status: idx(["status", "stage", "leadstatus"]),
+    column12: idx(["column12"]),
+    notes: idx(["remarks", "remark", "notes", "note", "comment"]),
+  };
+  const get = (cols, key) => (col[key] >= 0 ? cols[col[key]] || "" : "");
 
   return rows.slice(1).map((cols) => ({
-    name: idxName >= 0 ? cols[idxName] || "" : cols[0] || "",
-    countryCode: idxCode >= 0 && cols[idxCode] ? cols[idxCode] : "+91",
-    phone: idxPhone >= 0 ? cols[idxPhone] || "" : cols[1] || "",
-    email: idxEmail >= 0 ? cols[idxEmail] || "" : "",
-    clientName: idxClient >= 0 ? cols[idxClient] || "" : "",
-    source: idxSource >= 0 && cols[idxSource] ? cols[idxSource] : "Manual",
-    status: idxStatus >= 0 && cols[idxStatus] ? cols[idxStatus] : "New",
-    interest: idxInterest >= 0 ? cols[idxInterest] || "" : "",
-    value: idxValue >= 0 ? cols[idxValue] || "" : "",
-    notes: idxNotes >= 0 ? cols[idxNotes] || "" : "",
+    date: get(cols, "date"),
+    clientName: get(cols, "clientName"),
+    name: get(cols, "name"),
+    industry: get(cols, "industry"),
+    phone: get(cols, "phone"),
+    location: get(cols, "location"),
+    interest: get(cols, "interest"),
+    source: get(cols, "source") || "Manual",
+    status: get(cols, "status") || "New",
+    column12: get(cols, "column12"),
+    notes: get(cols, "notes"),
   }));
 };
 
+const inputCls =
+  "w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#222] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all";
+const labelCls = "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5";
+
+const Dash = () => <span className="text-slate-300 dark:text-slate-600">—</span>;
+
 const Leads = () => {
   const { socket } = useSocketContext() || {};
-  const [clients, setClients] = useState([]);
   const fileInputRef = useRef(null);
 
   const [leads, setLeads] = useState([]);
@@ -317,53 +294,28 @@ const Leads = () => {
     Won: 0,
     Lost: 0,
   });
-  const [values, setValues] = useState({ pipeline: 0, won: 0, lost: 0 });
   const [loading, setLoading] = useState(true);
 
   const [activeStatus, setActiveStatus] = useState("All");
   const [sourceFilter, setSourceFilter] = useState("All");
-  const [clientFilter, setClientFilter] = useState("All");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
   const limit = 25;
 
-  useEffect(() => {
-    let alive = true;
-    getLeadClientOptions()
-      .then((res) => alive && setClients(res.data || []))
-      .catch(() => alive && toast.error("Failed to load clients"));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const sortedClients = useMemo(
-    () =>
-      [...(clients || [])].sort((a, b) =>
-        (a.companyName || "").localeCompare(b.companyName || "")
-      ),
-    [clients]
-  );
-
-  const clientOptions = useMemo(
-    () => sortedClients.map((c) => ({ value: c._id, label: c.companyName || "Untitled" })),
-    [sortedClients]
-  );
-
   const [selectedIds, setSelectedIds] = useState([]);
   const [guideOpen, setGuideOpen] = useState(false);
 
-  // Modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState("manual"); // "manual" | "import"
   const [editingLead, setEditingLead] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(EMPTY_FORM());
   const [submitting, setSubmitting] = useState(false);
 
-  // Import state
   const [importRows, setImportRows] = useState([]);
   const [importFileName, setImportFileName] = useState("");
+
+  const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -380,7 +332,6 @@ const Leads = () => {
         const res = await getLeads({
           status: activeStatus,
           source: sourceFilter,
-          client: clientFilter,
           search: debouncedSearch,
           page,
           limit,
@@ -388,16 +339,13 @@ const Leads = () => {
         setLeads(res.data || []);
         setTotal(res.total || 0);
         if (res.counts) setCounts(res.counts);
-        if (res.values) setValues(res.values);
       } catch (err) {
-        if (!silent) {
-          toast.error(err.response?.data?.message || "Failed to load leads");
-        }
+        if (!silent) toast.error(err.response?.data?.message || "Failed to load leads");
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [activeStatus, sourceFilter, clientFilter, debouncedSearch, page]
+    [activeStatus, sourceFilter, debouncedSearch, page]
   );
 
   useEffect(() => {
@@ -416,23 +364,15 @@ const Leads = () => {
     [leads, selectedIds]
   );
 
-  const toggleSelectAll = () => {
-    if (allVisibleSelected) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(leads.map((l) => l._id));
-    }
-  };
+  const toggleSelectAll = () =>
+    setSelectedIds(allVisibleSelected ? [] : leads.map((l) => l._id));
 
-  const toggleSelectOne = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
+  const toggleSelectOne = (id) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
 
   const openAddModal = (tab = "manual") => {
     setEditingLead(null);
-    setForm(EMPTY_FORM);
+    setForm(EMPTY_FORM());
     setImportRows([]);
     setImportFileName("");
     setModalTab(tab);
@@ -441,25 +381,17 @@ const Leads = () => {
 
   const openEditModal = (lead) => {
     setEditingLead(lead);
-    const resolvedClientId =
-      typeof lead.client === "object" && lead.client?._id
-        ? lead.client._id
-        : lead.client || "";
-    const resolvedClientName =
-      (typeof lead.client === "object" && lead.client?.companyName) ||
-      lead.clientName ||
-      "";
     setForm({
+      date: toInputDate(lead.date || lead.createdAt),
+      clientName: lead.clientName || "",
       name: lead.name || "",
-      countryCode: lead.countryCode || "+91",
+      industry: lead.industry || "",
       phone: lead.phone || "",
-      email: lead.email || "",
-      client: resolvedClientId,
-      clientName: resolvedClientName,
+      location: lead.location || "",
+      interest: lead.interest || "",
       source: lead.source || "Manual",
       status: lead.status || "New",
-      interest: lead.interest || "",
-      value: lead.value ? String(lead.value) : "",
+      column12: lead.column12 || "",
       notes: lead.notes || "",
     });
     setModalTab("manual");
@@ -474,15 +406,10 @@ const Leads = () => {
 
   const handleSaveLead = async (e) => {
     e.preventDefault();
-    if (!form.name.trim()) {
-      toast.error("Please enter lead name");
-      return;
-    }
     if (!form.phone.trim()) {
-      toast.error("Please enter phone number");
+      toast.error("Please enter contact number");
       return;
     }
-
     setSubmitting(true);
     try {
       if (editingLead) {
@@ -505,21 +432,13 @@ const Leads = () => {
   const handleInlineStatusChange = async (lead, nextStatus) => {
     if (lead.status === nextStatus) return;
     const previous = lead.status;
-    setLeads((prev) =>
-      prev.map((item) =>
-        item._id === lead._id ? { ...item, status: nextStatus } : item
-      )
-    );
+    setLeads((prev) => prev.map((i) => (i._id === lead._id ? { ...i, status: nextStatus } : i)));
     try {
       await updateLead(lead._id, { status: nextStatus });
       toast.success(`Status updated to ${nextStatus}`);
       fetchLeads({ silent: true });
     } catch (err) {
-      setLeads((prev) =>
-        prev.map((item) =>
-          item._id === lead._id ? { ...item, status: previous } : item
-        )
-      );
+      setLeads((prev) => prev.map((i) => (i._id === lead._id ? { ...i, status: previous } : i)));
       toast.error(err.response?.data?.message || "Failed to update status");
     }
   };
@@ -527,7 +446,7 @@ const Leads = () => {
   const handleDeleteLead = async (id) => {
     try {
       await deleteLead(id);
-      setSelectedIds((prev) => prev.filter((item) => item !== id));
+      setSelectedIds((prev) => prev.filter((i) => i !== id));
       toast.success("Lead deleted");
       await fetchLeads({ silent: true });
     } catch (err) {
@@ -553,8 +472,7 @@ const Leads = () => {
     setImportFileName(file.name);
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const text = String(ev.target?.result || "");
-      const parsed = parseCsvText(text);
+      const parsed = parseCsvText(String(ev.target?.result || ""));
       if (parsed.length === 0) {
         toast.error("No valid rows found in CSV file");
         setImportRows([]);
@@ -567,9 +485,9 @@ const Leads = () => {
 
   const handleDownloadTemplate = () => {
     const csvContent = [
-      "Name,CountryCode,Phone,Email,ClientName,Source,Status,Interest,Value,Notes",
-      "Arjun Kumar,+91,98765 43210,arjun@example.com,,Meta Lead Ad,New,Social Media Marketing,25000,Interested in monthly retainer",
-      "Priya S,+91,98401 11223,priya@example.com,,Website,Contacted,Website Development,60000,Requested quotation",
+      "Date,Company Name,Client Name,Industry Type,Contact Number,Location,Requirements,Lead Source,Status,Column 12,Remarks",
+      "2026-01-15,Sri Textiles,Arjun Kumar,Retail,9876543210,Chennai,Social media marketing,Meta Lead Ad,New,,Interested in monthly retainer",
+      "2026-01-16,Bright Academy,Priya S,Education,9840111223,Coimbatore,Website development,Website,Contacted,,Requested quotation",
     ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -588,10 +506,11 @@ const Leads = () => {
     setSubmitting(true);
     try {
       const res = await importLeads(importRows);
-      const msg = res.skippedCount
-        ? `Imported ${res.insertedCount} leads (${res.skippedCount} skipped)`
-        : `Imported ${res.insertedCount} leads`;
-      toast.success(msg);
+      toast.success(
+        res.skippedCount
+          ? `Imported ${res.insertedCount} leads (${res.skippedCount} skipped)`
+          : `Imported ${res.insertedCount} leads`
+      );
       setModalOpen(false);
       setImportRows([]);
       setImportFileName("");
@@ -604,7 +523,7 @@ const Leads = () => {
   };
 
   const validImportCount = useMemo(
-    () => importRows.filter((r) => r.name.trim() && r.phone.trim()).length,
+    () => importRows.filter((r) => r.phone.trim()).length,
     [importRows]
   );
 
@@ -613,53 +532,15 @@ const Leads = () => {
   const endIndex = Math.min(page * limit, total);
 
   const statCards = [
-    {
-      label: "Total Leads",
-      value: counts.all || 0,
-      icon: FiInbox,
-      theme: "slate",
-      hint: "All pipeline entries",
-    },
-    {
-      label: "New",
-      value: counts.New || 0,
-      icon: FiStar,
-      theme: "blue",
-      hint: "Awaiting first contact",
-    },
-    {
-      label: "Qualified",
-      value: counts.Qualified || 0,
-      icon: FiTarget,
-      theme: "emerald",
-      hint: "Sales-ready leads",
-    },
-    {
-      label: "Won",
-      value: counts.Won || 0,
-      icon: FiCheckCircle,
-      theme: "teal",
-      hint: "Closed deals",
-    },
-    {
-      label: "Pipeline Value",
-      value: formatCompactINR(values.pipeline),
-      title: formatINR(values.pipeline),
-      icon: FiDollarSign,
-      theme: "amber",
-      hint: `Won: ${formatCompactINR(values.won)}`,
-    },
-    {
-      label: "Win Rate",
-      value: `${counts.all ? Math.round(((counts.Won || 0) / counts.all) * 100) : 0}%`,
-      icon: FiTrendingUp,
-      theme: "violet",
-      hint: "Won ÷ total leads",
-    },
+    { label: "Total Leads", value: counts.all || 0, icon: FiInbox, theme: "slate", hint: "All entries" },
+    { label: "New", value: counts.New || 0, icon: FiStar, theme: "blue", hint: "Awaiting first contact" },
+    { label: "Contacted", value: counts.Contacted || 0, icon: FiMessageCircle, theme: "amber", hint: "Reached out" },
+    { label: "Qualified", value: counts.Qualified || 0, icon: FiTarget, theme: "emerald", hint: "Sales-ready" },
+    { label: "Won", value: counts.Won || 0, icon: FiCheckCircle, theme: "teal", hint: "Closed deals" },
+    { label: "Lost", value: counts.Lost || 0, icon: FiXCircle, theme: "rose", hint: "Not converted" },
   ];
 
-  const inputCls =
-    "w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1c1c1c] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all";
+  const COLS = 12;
 
   return (
     <div className="p-3 sm:p-4 max-w-[1440px] mx-auto space-y-4">
@@ -672,9 +553,7 @@ const Leads = () => {
               <FiTarget className="w-4 h-4" />
             </div>
             <div>
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                Leads
-              </h1>
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">Leads</h1>
               <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Capture, qualify and convert — your whole pipeline in one place.
               </p>
@@ -710,21 +589,14 @@ const Leads = () => {
           return (
             <div
               key={card.label}
-              title={card.title}
               className={`relative overflow-hidden rounded-xl border bg-gradient-to-br p-3 hover:shadow-lg hover:-translate-y-0.5 transition-all ${t.card}`}
             >
               <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${t.bar}`} />
               <div className="relative flex items-start justify-between gap-2 pt-1">
                 <div className="min-w-0">
-                  <p className={`text-[10px] font-bold uppercase tracking-wider ${t.label}`}>
-                    {card.label}
-                  </p>
-                  <p className={`mt-0.5 text-xl sm:text-2xl font-extrabold tabular-nums ${t.num}`}>
-                    {card.value}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {card.hint}
-                  </p>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${t.label}`}>{card.label}</p>
+                  <p className={`mt-0.5 text-xl sm:text-2xl font-extrabold tabular-nums ${t.num}`}>{card.value}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">{card.hint}</p>
                 </div>
                 <div className={`w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br text-white shadow-md flex items-center justify-center ${t.tile}`}>
                   <Icon className="w-4 h-4" />
@@ -739,7 +611,6 @@ const Leads = () => {
       <div className="bg-white dark:bg-[#161616] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm overflow-hidden">
         {/* Toolbar */}
         <div className="p-3 sm:p-4 space-y-3 border-b border-slate-100 dark:border-white/10">
-          {/* Status pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
             {STATUS_TABS.map((tab) => {
               const countVal = tab.key === "All" ? counts.all : counts[tab.key] || 0;
@@ -759,9 +630,7 @@ const Leads = () => {
                       : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
                   }`}
                 >
-                  {tab.key !== "All" && (
-                    <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[tab.key]}`} />
-                  )}
+                  {tab.key !== "All" && <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[tab.key]}`} />}
                   <span>{tab.label}</span>
                   <span
                     className={`px-1.5 min-w-[20px] text-center rounded-full text-[11px] font-bold ${
@@ -777,7 +646,6 @@ const Leads = () => {
             })}
           </div>
 
-          {/* Search & filters */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
               <div className="relative flex-1 max-w-sm min-w-[220px]">
@@ -786,7 +654,7 @@ const Leads = () => {
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search by name, phone, email…"
+                  placeholder="Search company, client, number, location…"
                   className={`${inputCls} !pl-10`}
                 />
               </div>
@@ -801,20 +669,6 @@ const Leads = () => {
                     setPage(1);
                   }}
                   options={[{ value: "All", label: "All Sources" }, ...SOURCE_SELECT]}
-                />
-              </div>
-
-              <div className="w-48">
-                <CustomSelect
-                  compact
-                  searchable
-                  icon={FiBriefcase}
-                  value={clientFilter}
-                  onChange={(v) => {
-                    setClientFilter(v);
-                    setPage(1);
-                  }}
-                  options={[{ value: "All", label: "All Clients" }, ...clientOptions]}
                 />
               </div>
             </div>
@@ -845,50 +699,44 @@ const Leads = () => {
                     className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                   />
                 </th>
-                <th className="py-2.5 px-3">Lead</th>
-                <th className="py-2.5 px-3">Client</th>
-                <th className="py-2.5 px-3">Contact</th>
-                <th className="py-2.5 px-3">Source</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3 hidden md:table-cell">Interest</th>
-                <th className="py-2.5 px-3 hidden md:table-cell text-right">Value</th>
+                {[
+                  "Date",
+                  "Company Name",
+                  "Client Name",
+                  "Industry Type",
+                  "Contact Number",
+                  "Location",
+                  "Requirements",
+                  "Lead Source",
+                  "Status",
+                  "Column 12",
+                  "Remarks",
+                ].map((h) => (
+                  <th key={h} className="py-2.5 px-3 whitespace-nowrap">
+                    {h}
+                  </th>
+                ))}
                 <th className="py-2.5 pr-4 pl-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-xs">
               {loading && leads.length === 0 ? (
-                Array.from({ length: 6 }).map((_, idx) => (
-                  <tr key={idx} className="animate-pulse">
-                    <td className="py-4 pl-5 pr-2">
-                      <div className="w-4 h-4 bg-slate-200 dark:bg-white/10 rounded" />
-                    </td>
-                    <td className="py-4 px-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-white/10" />
-                        <div className="space-y-1.5">
-                          <div className="h-3.5 w-28 bg-slate-200 dark:bg-white/10 rounded" />
-                          <div className="h-3 w-36 bg-slate-100 dark:bg-white/5 rounded" />
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-3"><div className="h-4 w-24 bg-slate-200 dark:bg-white/10 rounded" /></td>
-                    <td className="py-4 px-3"><div className="h-4 w-28 bg-slate-200 dark:bg-white/10 rounded" /></td>
-                    <td className="py-4 px-3"><div className="h-4 w-24 bg-slate-200 dark:bg-white/10 rounded" /></td>
-                    <td className="py-4 px-3"><div className="h-7 w-24 bg-slate-200 dark:bg-white/10 rounded-full" /></td>
-                    <td className="py-4 px-3 hidden md:table-cell"><div className="h-4 w-28 bg-slate-200 dark:bg-white/10 rounded" /></td>
-                    <td className="py-4 px-3 hidden md:table-cell"><div className="h-4 w-16 bg-slate-200 dark:bg-white/10 rounded ml-auto" /></td>
-                    <td className="py-4 pr-5 pl-3"><div className="h-7 w-20 bg-slate-200 dark:bg-white/10 rounded ml-auto" /></td>
+                Array.from({ length: 6 }).map((_, r) => (
+                  <tr key={r} className="animate-pulse">
+                    {Array.from({ length: COLS + 1 }).map((__, c) => (
+                      <td key={c} className="py-4 px-3">
+                        <div className="h-4 w-20 bg-slate-200 dark:bg-white/10 rounded" />
+                      </td>
+                    ))}
                   </tr>
                 ))
               ) : leads.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center">
+                  <td colSpan={COLS + 1} className="py-10 text-center">
                     <div className="mx-auto w-11 h-11 rounded-xl bg-slate-100 dark:bg-white/5 flex items-center justify-center mb-4">
                       <FiInbox className="w-7 h-7 text-slate-400" />
                     </div>
-                    <p className="text-base font-semibold text-slate-800 dark:text-slate-100">
-                      No leads found
-                    </p>
+                    <p className="text-base font-semibold text-slate-800 dark:text-slate-100">No leads found</p>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                       Try changing filters, or add your first lead to get started.
                     </p>
@@ -913,14 +761,8 @@ const Leads = () => {
               ) : (
                 leads.map((lead) => {
                   const isChecked = selectedIds.includes(lead._id);
-                  const displayPhone = [lead.countryCode, lead.phone]
-                    .filter(Boolean)
-                    .join(" ");
-                  const waNumber = `${lead.countryCode || ""}${lead.phone || ""}`.replace(/\D/g, "");
-                  const clientLabel =
-                    (typeof lead.client === "object" && lead.client?.companyName) ||
-                    lead.clientName ||
-                    "";
+                  const wa = phoneDigits(lead.phone);
+                  const textCell = "py-2.5 px-3 text-slate-600 dark:text-slate-400";
                   return (
                     <tr
                       key={lead._id}
@@ -938,38 +780,20 @@ const Leads = () => {
                           className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                         />
                       </td>
-                      <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(
-                              lead.name
-                            )} text-white text-[11px] font-bold flex items-center justify-center shadow-sm shrink-0`}
-                          >
-                            {getInitials(lead.name)}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="font-semibold text-slate-900 dark:text-white truncate">
-                              {lead.name}
-                            </div>
-                            {lead.email && (
-                              <div className="text-xs text-slate-400 dark:text-slate-500 truncate max-w-[200px]">
-                                {lead.email}
-                              </div>
-                            )}
-                          </div>
-                        </div>
+                      <td className={`${textCell} whitespace-nowrap tabular-nums`}>
+                        {formatDate(lead.date || lead.createdAt)}
                       </td>
-                      <td className="py-2.5 px-3">
-                        {clientLabel ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                            {clientLabel}
-                          </span>
-                        ) : (
-                          <span className="text-slate-300 dark:text-slate-600">—</span>
-                        )}
+                      <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                        {lead.clientName || <Dash />}
                       </td>
+                      <td className={`${textCell} whitespace-nowrap`}>{lead.name || <Dash />}</td>
+                      <td className={`${textCell} whitespace-nowrap`}>{lead.industry || <Dash />}</td>
                       <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 whitespace-nowrap font-medium tabular-nums">
-                        {displayPhone}
+                        {lead.phone}
+                      </td>
+                      <td className={`${textCell} whitespace-nowrap`}>{lead.location || <Dash />}</td>
+                      <td className={`${textCell} max-w-[200px] truncate`} title={lead.interest}>
+                        {lead.interest || <Dash />}
                       </td>
                       <td className="py-2.5 px-3">
                         <span className="inline-flex items-center gap-2 px-2 py-0.5 rounded-md border border-slate-200/80 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
@@ -986,17 +810,15 @@ const Leads = () => {
                           className={STATUS_STYLES[lead.status] || STATUS_STYLES.New}
                         />
                       </td>
-                      <td className="py-2.5 px-3 hidden md:table-cell text-xs text-slate-600 dark:text-slate-400 max-w-[200px] truncate">
-                        {lead.interest || <span className="text-slate-300 dark:text-slate-600">—</span>}
-                      </td>
-                      <td className="py-2.5 px-3 hidden md:table-cell text-right text-xs font-semibold text-slate-800 dark:text-slate-100 tabular-nums whitespace-nowrap">
-                        {lead.value > 0 ? formatINR(lead.value) : <span className="text-slate-300 dark:text-slate-600 font-normal">—</span>}
+                      <td className={`${textCell} whitespace-nowrap`}>{lead.column12 || <Dash />}</td>
+                      <td className={`${textCell} max-w-[220px] truncate`} title={lead.notes}>
+                        {lead.notes || <Dash />}
                       </td>
                       <td className="py-2.5 pr-4 pl-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
                           {lead.phone && (
                             <a
-                              href={`tel:+${waNumber}`}
+                              href={`tel:+${wa}`}
                               title="Call"
                               className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-slate-400 dark:hover:text-indigo-400 dark:hover:bg-indigo-500/10 transition-colors"
                             >
@@ -1005,7 +827,7 @@ const Leads = () => {
                           )}
                           {lead.phone && (
                             <a
-                              href={`https://wa.me/${waNumber}`}
+                              href={`https://wa.me/${wa}`}
                               target="_blank"
                               rel="noreferrer"
                               title="WhatsApp"
@@ -1077,246 +899,149 @@ const Leads = () => {
 
       {/* Add / Edit / Import Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="w-full max-w-lg max-h-[92vh] flex flex-col bg-white dark:bg-[#181818] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-white/10 bg-gradient-to-r from-emerald-50/70 to-transparent dark:from-emerald-500/[0.07]">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                {editingLead ? "Edit Lead" : "Add Lead"}
-              </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="w-full max-w-2xl max-h-[92vh] flex flex-col bg-white dark:bg-[#181818] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden">
+            <div className="relative flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-white/10 bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center shrink-0">
+                  {modalTab === "import" ? <FiUpload className="w-5 h-5" /> : editingLead ? <FiEdit2 className="w-5 h-5" /> : <FiPlus className="w-5 h-5" />}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base sm:text-lg font-bold leading-tight">
+                    {editingLead ? "Edit Lead" : modalTab === "import" ? "Import Leads" : "Add New Lead"}
+                  </h2>
+                  <p className="text-[11px] sm:text-xs text-white/80 truncate">
+                    {editingLead
+                      ? editingLead.clientName || editingLead.name || editingLead.phone
+                      : modalTab === "import"
+                        ? "Bulk upload leads from a CSV file"
+                        : "Fill in the details below. Contact Number is required."}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={closeModal}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer shrink-0"
               >
                 <FiX className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Tabs (only for Add Lead) */}
-            {!editingLead && (
-              <div className="flex items-center gap-4 px-6 border-b border-slate-100 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setModalTab("manual")}
-                  className={`inline-flex items-center gap-2 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
-                    modalTab === "manual"
-                      ? "border-emerald-600 text-emerald-700 dark:text-emerald-400"
-                      : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
-                  }`}
-                >
-                  <FiUserPlus className="w-4 h-4" />
-                  Manual Lead
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModalTab("import")}
-                  className={`inline-flex items-center gap-2 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
-                    modalTab === "import"
-                      ? "border-emerald-600 text-emerald-700 dark:text-emerald-400"
-                      : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
-                  }`}
-                >
-                  <FiUpload className="w-4 h-4" />
-                  Import from File
-                </button>
-              </div>
-            )}
-
-            {/* Modal Body */}
             {modalTab === "manual" ? (
-              <form onSubmit={handleSaveLead} className="p-6 space-y-4 overflow-y-auto">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Name <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.name}
-                      onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      placeholder="Enter lead name"
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#222] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Phone <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="flex rounded-lg border border-slate-200 dark:border-white/10 focus-within:ring-4 focus-within:ring-emerald-500/10 focus-within:border-emerald-500 transition-all">
-                      <div className="w-[88px] shrink-0 border-r border-slate-200 dark:border-white/10">
-                        <CustomSelect
-                          value={form.countryCode}
-                          onChange={(v) => setForm({ ...form, countryCode: v })}
-                          options={COUNTRY_SELECT}
-                          className="!border-0 !rounded-none !ring-0 bg-slate-50 dark:bg-[#2a2a2a]"
-                        />
+              <form onSubmit={handleSaveLead} className="flex flex-col min-h-0">
+                <div className="p-5 sm:p-6 space-y-6 overflow-y-auto">
+                  {/* Company details */}
+                  <section>
+                    <div className="flex items-center gap-2 mb-3">
+                      <FiBriefcase className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Company Details</h3>
+                      <div className="flex-1 h-px bg-slate-100 dark:bg-white/10" />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className={labelCls}>Company Name</label>
+                        <input type="text" value={form.clientName} onChange={setField("clientName")} placeholder="Enter company name" className={inputCls} />
                       </div>
-                      <input
-                        type="text"
-                        required
-                        value={form.phone}
-                        onChange={(e) =>
-                          setForm({ ...form, phone: e.target.value })
-                        }
-                        placeholder="Enter phone number"
-                        className="w-full px-3 py-2.5 text-xs rounded-r-lg bg-white dark:bg-[#222] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
-                      />
+                      <div>
+                        <label className={labelCls}>Client Name</label>
+                        <input type="text" value={form.name} onChange={setField("name")} placeholder="Enter client name" className={inputCls} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Industry Type</label>
+                        <input type="text" value={form.industry} onChange={setField("industry")} placeholder="e.g. Retail, Education" className={inputCls} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Location</label>
+                        <input type="text" value={form.location} onChange={setField("location")} placeholder="City / area" className={inputCls} />
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  </section>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Email
-                    </label>
-                    <input
-                      type="email"
-                      value={form.email}
-                      onChange={(e) =>
-                        setForm({ ...form, email: e.target.value })
-                      }
-                      placeholder="Enter email address"
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#222] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Source
-                    </label>
-                    <CustomSelect
-                      value={form.source}
-                      onChange={(v) => setForm({ ...form, source: v })}
-                      options={SOURCE_SELECT}
-                    />
-                  </div>
-                </div>
-
-                {editingLead && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Status
-                    </label>
-                    <CustomSelect
-                      value={form.status}
-                      onChange={(v) => setForm({ ...form, status: v })}
-                      options={STATUS_SELECT}
-                    />
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Client Name
-                    </label>
-                    <CustomSelect
-                      searchable
-                      value={form.client}
-                      placeholder="Select client (optional)"
-                      onChange={(v) => {
-                        const matched = sortedClients.find((c) => c._id === v);
-                        setForm({
-                          ...form,
-                          client: v,
-                          clientName: matched ? matched.companyName : "",
-                        });
-                      }}
-                      options={[{ value: "", label: "No client" }, ...clientOptions]}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Project / Service Interest
-                    </label>
-                    <input
-                      type="text"
-                      list="lead-interest-options"
-                      value={form.interest}
-                      onChange={(e) =>
-                        setForm({ ...form, interest: e.target.value })
-                      }
-                      placeholder="Select or type interest"
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#222] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500"
-                    />
-                    <datalist id="lead-interest-options">
-                      {INTEREST_SUGGESTIONS.map((item) => (
-                        <option key={item} value={item} />
-                      ))}
-                    </datalist>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Expected Value
-                    </label>
-                    <div className="flex rounded-lg border border-slate-200 dark:border-white/10 focus-within:ring-4 focus-within:ring-emerald-500/10 focus-within:border-emerald-500 transition-all">
-                      <span className="px-3 flex items-center text-xs font-semibold text-slate-500 bg-slate-50 dark:bg-[#2a2a2a] border-r border-slate-200 dark:border-white/10 rounded-l-lg">
-                        ₹
-                      </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        inputMode="decimal"
-                        value={form.value}
-                        onChange={(e) => setForm({ ...form, value: e.target.value })}
-                        placeholder="0"
-                        className="w-full px-3 py-2.5 text-xs rounded-r-lg bg-white dark:bg-[#222] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
-                      />
+                  {/* Contact & lead info */}
+                  <section>
+                    <div className="flex items-center gap-2 mb-3">
+                      <FiPhone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Contact &amp; Lead Info</h3>
+                      <div className="flex-1 h-px bg-slate-100 dark:bg-white/10" />
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-400">Estimated deal worth (optional)</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className={labelCls}>
+                          Contact Number <span className="text-rose-500">*</span>
+                        </label>
+                        <input type="text" required value={form.phone} onChange={setField("phone")} placeholder="Enter contact number" className={inputCls} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Date</label>
+                        <input type="date" value={form.date} onChange={setField("date")} className={inputCls} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Lead Source</label>
+                        <CustomSelect value={form.source} onChange={(v) => setForm({ ...form, source: v })} options={SOURCE_SELECT} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Status</label>
+                        <CustomSelect value={form.status} onChange={(v) => setForm({ ...form, status: v })} options={STATUS_SELECT} />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={labelCls}>Column 12</label>
+                        <input type="text" value={form.column12} onChange={setField("column12")} className={inputCls} />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Requirements & remarks */}
+                  <section>
+                    <div className="flex items-center gap-2 mb-3">
+                      <FiFileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Requirements &amp; Remarks</h3>
+                      <div className="flex-1 h-px bg-slate-100 dark:bg-white/10" />
+                    </div>
+                    <div className="space-y-4">
+                      <div>
+                        <label className={labelCls}>Requirements</label>
+                        <textarea rows={2} value={form.interest} onChange={setField("interest")} placeholder="What does the client need?" className={`${inputCls} resize-none`} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Remarks</label>
+                        <textarea rows={3} value={form.notes} onChange={setField("notes")} placeholder="Add remarks (optional)" className={`${inputCls} resize-none`} />
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-t border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03]">
+                  <p className="text-[11px] text-slate-400 hidden sm:block">
+                    <span className="text-rose-500">*</span> Required field
+                  </p>
+                  <div className="flex items-center gap-2.5 ml-auto">
+                    <button
+                      type="button"
+                      onClick={closeModal}
+                      className="px-5 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-white dark:hover:bg-white/5 transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-emerald-600/25 transition-all cursor-pointer"
+                    >
+                      <FiCheck className="w-4 h-4" />
+                      {submitting ? "Saving..." : editingLead ? "Save Changes" : "Add Lead"}
+                    </button>
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Notes
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={form.notes}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                    placeholder="Add notes (optional)"
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#222] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 resize-none"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2.5 pt-2">
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
-                  >
-                    {submitting
-                      ? "Saving..."
-                      : editingLead
-                        ? "Save Changes"
-                        : "Add Lead"}
-                  </button>
                 </div>
               </form>
             ) : (
-              <div className="p-6 space-y-4">
+              <div className="p-6 space-y-4 overflow-y-auto">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Upload a <strong>.csv</strong> file with{" "}
+                    Upload a <strong>.csv</strong> with columns{" "}
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      Name, Phone, Email, Source, Status, Interest, Value, Notes
+                      Date, Company Name, Client Name, Industry Type, Contact Number, Location, Requirements, Lead Source,
+                      Status, Column 12, Remarks
                     </span>
                     .
                   </p>
@@ -1345,9 +1070,7 @@ const Leads = () => {
                   <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                     {importFileName || "Click to choose a CSV file"}
                   </p>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Supports UTF-8 CSV exported from Excel or Google Sheets
-                  </p>
+                  <p className="text-xs text-slate-400 mt-1">Supports UTF-8 CSV exported from Excel or Google Sheets</p>
                 </div>
 
                 {importRows.length > 0 && (
@@ -1356,25 +1079,18 @@ const Leads = () => {
                       <span>Preview ({validImportCount} valid leads ready)</span>
                       {importRows.length > validImportCount && (
                         <span className="text-amber-600 dark:text-amber-400">
-                          {importRows.length - validImportCount} missing Name/Phone
+                          {importRows.length - validImportCount} missing Contact Number
                         </span>
                       )}
                     </div>
                     <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 text-xs">
                       {importRows.slice(0, 5).map((r, i) => (
-                        <div
-                          key={i}
-                          className="px-3 py-2 flex items-center justify-between gap-3"
-                        >
+                        <div key={i} className="px-3 py-2 flex items-center justify-between gap-3">
                           <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                            {r.name || "—"}
+                            {r.clientName || r.name || "—"}
                           </span>
-                          <span className="text-slate-500 dark:text-slate-400 shrink-0">
-                            {r.countryCode} {r.phone || "—"}
-                          </span>
-                          <span className="text-slate-500 dark:text-slate-400 shrink-0">
-                            {r.source}
-                          </span>
+                          <span className="text-slate-500 dark:text-slate-400 shrink-0">{r.phone || "—"}</span>
+                          <span className="text-slate-500 dark:text-slate-400 shrink-0">{r.source}</span>
                         </div>
                       ))}
                     </div>
@@ -1395,9 +1111,7 @@ const Leads = () => {
                     onClick={handleImportSubmit}
                     className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
                   >
-                    {submitting
-                      ? "Importing..."
-                      : `Import ${validImportCount || ""} Leads`}
+                    {submitting ? "Importing..." : `Import ${validImportCount || ""} Leads`}
                   </button>
                 </div>
               </div>
@@ -1438,9 +1152,7 @@ const Leads = () => {
                       <p className="text-[13px] font-semibold text-slate-900 dark:text-white">
                         {i + 1}. {step.title}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                        {step.desc}
-                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">{step.desc}</p>
                     </div>
                   </div>
                 );

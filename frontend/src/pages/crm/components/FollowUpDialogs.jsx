@@ -270,14 +270,14 @@ export const FollowUpDrawer = ({ mode, item, userOptions, defaultAssignee, onClo
                   </p>
                 </div>
                 <div className="rounded-lg bg-white dark:bg-white/5 px-2.5 py-1.5 min-w-0">
-                  <p className="text-slate-400">Email</p>
+                  <p className="text-slate-400">Location</p>
                   <p className="font-semibold text-slate-700 dark:text-slate-200 truncate">
-                    {lead.email || "—"}
+                    {lead.location || "—"}
                   </p>
                 </div>
                 {lead.interest && (
                   <div className="col-span-2 rounded-lg bg-white dark:bg-white/5 px-2.5 py-1.5">
-                    <p className="text-slate-400">Interest</p>
+                    <p className="text-slate-400">Requirements</p>
                     <p className="font-semibold text-slate-700 dark:text-slate-200">
                       {lead.interest}
                     </p>
