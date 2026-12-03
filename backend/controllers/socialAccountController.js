@@ -1,6 +1,8 @@
 const SocialAccount = require("../models/SocialAccount");
 const Client = require("../models/Client");
 
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 // @desc    Get all social media accounts
 // @route   GET /api/social-accounts
 // @access  Private
@@ -14,7 +16,7 @@ exports.getSocialAccounts = async (req, res) => {
     }
 
     if (search && search.trim() !== "") {
-      const searchRegex = new RegExp(search.trim(), "i");
+      const searchRegex = new RegExp(escapeRegex(search.trim()), "i");
       queryConditions.push({
         $or: [
           { clientName: searchRegex },
@@ -84,7 +86,8 @@ exports.getSocialAccounts = async (req, res) => {
       .populate("accountManager", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
       .populate("createdBy", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
       .populate("updatedBy", "name email")
-      .sort({ updatedAt: -1, createdAt: -1 });
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .lean();
 
     res.status(200).json({
       success: true,

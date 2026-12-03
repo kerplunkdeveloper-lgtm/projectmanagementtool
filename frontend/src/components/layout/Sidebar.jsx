@@ -18,6 +18,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import { sidebarConfig } from "../../config/sidebarConfig";
+import { isFullStackDeveloper } from "../../utils/userDepartment";
 import {
   logoutUser,
   impersonateUser,
@@ -37,6 +38,7 @@ import {
 import { clearAllUnreadCounts } from "../../features/chat/chatSlice";
 import ProjectIcon from "../common/ProjectIcon";
 import { preloadRoute } from "../../routes/AppRoutes";
+import useUserSwitch from "../../hooks/useUserSwitch";
 import { useSocketContext } from "../../context/SocketContext";
 import sortedLogo from "../../assets/sorted.png";
 import darkSortedLogo from "../../assets/darksorted.png";
@@ -116,6 +118,7 @@ const itemVariants = {
 const OPERATION_MANAGER_TOP_CARDS = new Set([
   "Home",
   "Sticky Notes",
+  "Announcements",
   "Chat",
   "Users",
   "Reports",
@@ -128,6 +131,7 @@ const OPERATION_MANAGER_TOP_CARDS = new Set([
 const DEFAULT_TOP_CARDS = new Set([
   "Home",
   "Sticky Notes",
+  "Announcements",
   "Chat",
   "Users",
   "SM Credentials",
@@ -426,6 +430,17 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
               roleLower.includes("social media manager") ||
               roleLower.includes("social media head");
 
+            // Full Stack Developer: no Designer / Cinematographer task pages
+            if (
+              isFullStackDeveloper(currentUser) &&
+              (subItem.name === "Designer Tasks" ||
+                subItem.name === "Cinematographer Tasks" ||
+                subItem.path?.includes("designer-tasks") ||
+                subItem.path?.includes("cinematographer-tasks"))
+            ) {
+              return false;
+            }
+
             if (
               subItem.name === "Designer Tasks" ||
               subItem.path?.includes("designer-tasks")
@@ -462,6 +477,11 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         return item;
       })
       .filter((item) => {
+        // Full Stack Developer: no calendars in the sidebar
+        if (item.name === "All Calendar" && isFullStackDeveloper(currentUser)) {
+          return false;
+        }
+
         if (item.children) {
           return item.children.length > 0;
         }
@@ -877,40 +897,12 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
     }
   }, [dispatch, role, currentUser?._id, currentUser?.id]);
 
-  const handleSwitchUser = async (userId) => {
-    try {
-      const result = await dispatch(impersonateUser(userId)).unwrap();
-      dispatch(apiSlice.util.resetApiState());
-      toast.success("Successfully logged in as user");
-      if (window.innerWidth < 1024) {
-        setSidebarOpen(false);
-      }
-      const targetRole = result.data.user.role;
-      const targetDept = (result.data?.user?.department || "").toLowerCase();
-      if (targetRole === "admin") {
-        window.location.href = "/admin";
-      } else if (targetRole === "operationmanager") {
-        window.location.href = "/operationmanager";
-      } else if (targetRole === "humanresource" || targetRole === "hr") {
-        window.location.href = "/humanresource";
-      } else if (targetRole === "socialmediamanager" || targetRole === "socialmediahead" || targetDept.includes("social media head")) {
-        window.location.href = "/socialmediamanager";
-      } else {
-        window.location.href = "/team";
-      }
-    } catch (err) {
-      toast.error(err || "Failed to switch user");
-    }
-  };
-
-  const handleSwitchBack = () => {
-    dispatch(exitImpersonation());
-    dispatch(apiSlice.util.resetApiState());
-    toast.success("Switched back to Admin");
-    if (window.innerWidth < 1024) setSidebarOpen(false);
-
-    window.location.href = "/admin";
-  };
+  const { switchToUser: handleSwitchUser, switchBack: handleSwitchBack } =
+    useUserSwitch({
+      onStart: () => {
+        if (window.innerWidth < 1024) setSidebarOpen(false);
+      },
+    });
 
   const handleLogout = async () => {
     await dispatch(logoutUser());
@@ -1115,6 +1107,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       ? [
         "Home",
         "Sticky Notes",
+        "Announcements",
         "Chat",
         "Users",
         "Reports",
@@ -1126,6 +1119,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       : [
         "Home",
         "Sticky Notes",
+        "Announcements",
         "Chat",
         "Users",
         "SM Credentials",
@@ -2197,6 +2191,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                 ? [
                   "Home",
                   "Sticky Notes",
+                  "Announcements",
                   "Chat",
                   "Users",
                   "Reports",
@@ -2208,6 +2203,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                 : [
                   "Home",
                   "Sticky Notes",
+                  "Announcements",
                   "Chat",
                   "Users",
                   "SM Credentials",

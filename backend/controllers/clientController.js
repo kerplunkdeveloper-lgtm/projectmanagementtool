@@ -131,6 +131,7 @@ exports.createClient = async (req, res) => {
       assignedTo,
       color,
       icon,
+      isTemporary,
     } = req.body;
 
     const plan = normalizeServicePlan(serviceDetails);
@@ -172,6 +173,7 @@ exports.createClient = async (req, res) => {
       offpage,
       color,
       icon,
+      isTemporary: isTemporary === true || isTemporary === "true",
       createdBy: req.user._id,
       assignedTo: !isPrivilegedClientUser(req.user)
         ? [req.user._id]

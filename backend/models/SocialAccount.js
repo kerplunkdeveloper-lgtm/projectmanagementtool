@@ -221,4 +221,11 @@ const socialAccountSchema = new mongoose.Schema(
   }
 );
 
+// List query filters on status / client / createdBy and sorts by updatedAt
+socialAccountSchema.index({ updatedAt: -1, createdAt: -1 });
+socialAccountSchema.index({ status: 1, updatedAt: -1 });
+socialAccountSchema.index({ client: 1 });
+socialAccountSchema.index({ clientName: 1 });
+socialAccountSchema.index({ createdBy: 1 });
+
 module.exports = mongoose.model("SocialAccount", socialAccountSchema);

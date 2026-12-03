@@ -79,6 +79,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import ProjectIcon from "../../components/common/ProjectIcon";
 import ClientBadge from "../../components/common/ClientBadge";
 import { useTheme } from "../../context/ThemeContext";
+import { isMobileDeveloper } from "../../utils/userDepartment";
 
 const ACCENT_COLOR_MAP = {
   default: "bg-blue-600 dark:bg-blue-500",
@@ -2110,7 +2111,17 @@ const Dashboardmain = () => {
       (desigNorm.includes("social media") && !desigNorm.includes("head") && !desigNorm.includes("manager")) ||
       (deptNorm.includes("smm") && !deptNorm.includes("head") && !deptNorm.includes("manager")));
 
-  const canShowShootCalendar = canReadShootCalendar && !isSocialMediaExecutive;
+  // Full Stack Developer: no Shoot / Content calendar overview or Task Board widget
+  const isFullStackDeveloper =
+    roleNorm !== "admin" &&
+    roleNorm !== "operationmanager" &&
+    [deptNorm, desigNorm].some((v) => /full[\s_-]*stack/.test(v));
+
+  // Mobile Developer: no Content Calendar overview on the dashboard
+  const isMobileDev = isMobileDeveloper(user);
+
+  const canShowShootCalendar =
+    canReadShootCalendar && !isSocialMediaExecutive && !isFullStackDeveloper;
 
   // Sales department: no content calendar / task board widgets (admins & operation managers unaffected)
   const isSales =
@@ -2119,7 +2130,12 @@ const Dashboardmain = () => {
     roleNorm !== "operationmanager";
 
   const showContentCalendar =
-    !isFinance && !isGraphicDesigner && !isCinematographer && !isSales;
+    !isFinance &&
+    !isGraphicDesigner &&
+    !isCinematographer &&
+    !isSales &&
+    !isFullStackDeveloper &&
+    !isMobileDev;
 
   const isOperationManager =
     roleNorm === "operationmanager" ||
@@ -2956,7 +2972,8 @@ const Dashboardmain = () => {
         !isFinance &&
         !isSales &&
         !isGraphicDesigner &&
-        !isCinematographer && (
+        !isCinematographer &&
+        !isFullStackDeveloper && (
           <div className="w-full mt-4">
             <GraphicDesignerDeadlines user={user} />
           </div>

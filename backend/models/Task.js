@@ -501,6 +501,7 @@ TaskSchema.index({ completedAt: -1 });
 TaskSchema.index({ rejectedAt: -1 });
 TaskSchema.index({ startDate: 1 });
 TaskSchema.index({ dueDate: 1 });
+TaskSchema.index({ department: 1 }); // department filter + distinct() on dashboards
 TaskSchema.index({ assignedTo: 1, updatedAt: -1 });
 TaskSchema.index({ status: 1, updatedAt: -1 });
 TaskSchema.index({ createdBy: 1, updatedAt: -1 });

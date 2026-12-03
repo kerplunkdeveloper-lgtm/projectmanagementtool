@@ -2,6 +2,7 @@ const express = require('express');
 
 const {
   getUsers,
+  getUsersPaginated,
   getUser,
   getTeamActivity,
   createUser,
@@ -23,6 +24,13 @@ router.get(
   protect,
   authorize('admin', 'operationmanager', 'team', 'humanresource'),
   getUsers
+);
+
+router.get(
+  '/paginated',
+  protect,
+  authorize('admin', 'operationmanager', 'team', 'humanresource'),
+  getUsersPaginated
 );
 
 router.get(

@@ -1,4 +1,10 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, {
+  useEffect,
+  useState,
+  useMemo,
+  useCallback,
+  useDeferredValue,
+} from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -614,6 +620,15 @@ const initialFormData = {
   generalNotes: "",
 };
 
+// Helper to check if a user is relieved or inactive
+const isUserRelieved = (u) => {
+  if (!u) return false;
+  const empStatus = (u.employmentStatus || "").toLowerCase().trim();
+  const accStatus = (u.accountStatus || "").toLowerCase().trim();
+  const status = (u.status || "").toLowerCase().trim();
+  return empStatus === "relieved" || accStatus === "inactive" || status === "relieved";
+};
+
 const SocialAccounts = () => {
   const dispatch = useDispatch();
   const { socialAccounts, isLoading, isSubmitting } = useSelector(
@@ -653,113 +668,146 @@ const SocialAccounts = () => {
     if (!users?.length) dispatch(getUsers());
   }, [dispatch]);
 
-  // Helper to check if a user is relieved or inactive
-  const isUserRelieved = (u) => {
-    if (!u) return false;
-    const empStatus = (u.employmentStatus || "").toLowerCase().trim();
-    const accStatus = (u.accountStatus || "").toLowerCase().trim();
-    const status = (u.status || "").toLowerCase().trim();
-    return empStatus === "relieved" || accStatus === "inactive" || status === "relieved";
-  };
-
-  // Helper to get assigned Social Media / Account Manager(s) for a client/account
-  const getAssignedManagers = (acc) => {
-    // 1. Priority: The user who created the social account (createdBy)
-    let createdUser = acc.createdBy;
-    if (createdUser) {
-      const userId = createdUser._id || createdUser;
-      const found = users?.find((u) => (u._id || u.id) === userId);
-      let userObj =
-        typeof createdUser === "object" && createdUser?.name
-          ? { ...createdUser, ...(found || {}) }
-          : found;
-
-      if (!userObj && typeof createdUser === "string") {
-        userObj = { _id: createdUser, name: "Created User" };
-      }
-
-      // STRICT CHECK: Exclude relieved / inactive persons from Social Media Executive field
-      if (userObj && userObj.name && !isUserRelieved(userObj)) {
-        return [userObj];
-      }
-    }
-
-    let assigned = [];
-    if (acc.accountManager) {
-      const mgrId = acc.accountManager._id || acc.accountManager;
-      const foundMgr = users?.find((u) => (u._id || u.id) === mgrId);
-      const mgrObj =
-        typeof acc.accountManager === "object"
-          ? { ...acc.accountManager, ...(foundMgr || {}) }
-          : foundMgr;
-      if (mgrObj && !isUserRelieved(mgrObj)) {
-        assigned = [mgrObj];
-      }
-    } else if (
-      acc.client?.assignedTo &&
-      (Array.isArray(acc.client.assignedTo)
-        ? acc.client.assignedTo.length > 0
-        : Boolean(acc.client.assignedTo))
-    ) {
-      assigned = acc.client.assignedTo;
-    } else {
-      const foundClient = clients.find(
-        (c) =>
-          c._id === (acc.client?._id || acc.client) ||
-          (c.companyName &&
-            acc.clientName &&
-            c.companyName.trim().toLowerCase() ===
-              acc.clientName.trim().toLowerCase()),
-      );
-      if (foundClient?.assignedTo) {
-        assigned = foundClient.assignedTo;
-      }
-    }
-
-    if (!assigned || (Array.isArray(assigned) && assigned.length === 0))
-      return [];
-    const assignedArr = Array.isArray(assigned) ? assigned : [assigned];
-
-    // 1. Resolve full user object (from populate or Redux users state) and EXCLUDE relieved
-    const resolvedUsers = assignedArr
-      .map((item) => {
-        let userObj = item;
-        const userId = item?._id || item;
-        const found = users?.find((u) => (u._id || u.id) === userId);
-
-        if (typeof item === "string" || !item?.name) {
-          if (found) userObj = found;
-          else userObj = { _id: userId, name: "Assigned Member" };
-        } else if (found) {
-          userObj = {
-            ...item,
-            ...found,
-            department: item.department || found.department,
-          };
-        }
-        return userObj;
-      })
-      .filter((u) => u && !isUserRelieved(u));
-
-    // 2. Filter for users whose department or role is Social Media / SMM / Account Manager, or if explicitly assigned
-    const smmUsers = resolvedUsers.filter((u) => {
-      const dept = (u.department || "").toLowerCase().trim();
-      const role = (u.role || "").toLowerCase().trim();
-      const desig = (u.designation || "").toLowerCase().trim();
-
-      return (
-        dept.includes("social media") ||
-        dept.includes("smm") ||
-        role.includes("social media") ||
-        role === "socialmediamanager" ||
-        role === "socialmediaexecutive" ||
-        desig.includes("social media") ||
-        desig.includes("smm")
-      );
+  // O(1) lookups (instead of users.find / clients.find inside per-account loops)
+  const usersById = useMemo(() => {
+    const m = new Map();
+    (users || []).forEach((u) => {
+      if (u?._id) m.set(String(u._id), u);
+      if (u?.id) m.set(String(u.id), u);
     });
+    return m;
+  }, [users]);
 
-    return smmUsers.length > 0 ? smmUsers : resolvedUsers;
-  };
+  const clientLookup = useMemo(() => {
+    const byId = new Map();
+    const byName = new Map();
+    (clients || []).forEach((c) => {
+      if (c?._id) byId.set(String(c._id), c);
+      const n = (c?.companyName || "").trim().toLowerCase();
+      if (n && !byName.has(n)) byName.set(n, c);
+    });
+    return { byId, byName };
+  }, [clients]);
+
+  const findClientForAccount = useCallback(
+    (acc) => {
+      const id = acc.client?._id || acc.client;
+      const n = (acc.clientName || "").trim().toLowerCase();
+      return (
+        (id && clientLookup.byId.get(String(id))) ||
+        (n && clientLookup.byName.get(n)) ||
+        null
+      );
+    },
+    [clientLookup],
+  );
+
+  // Assigned Social Media / Account Manager(s) for a client/account
+  const computeAssignedManagers = useCallback(
+    (acc) => {
+      // 1. Priority: The user who created the social account (createdBy)
+      let createdUser = acc.createdBy;
+      if (createdUser) {
+        const userId = createdUser._id || createdUser;
+        const found = usersById.get(String(userId));
+        let userObj =
+          typeof createdUser === "object" && createdUser?.name
+            ? { ...createdUser, ...(found || {}) }
+            : found;
+
+        if (!userObj && typeof createdUser === "string") {
+          userObj = { _id: createdUser, name: "Created User" };
+        }
+
+        // STRICT CHECK: Exclude relieved / inactive persons from Social Media Executive field
+        if (userObj && userObj.name && !isUserRelieved(userObj)) {
+          return [userObj];
+        }
+      }
+
+      let assigned = [];
+      if (acc.accountManager) {
+        const mgrId = acc.accountManager._id || acc.accountManager;
+        const foundMgr = usersById.get(String(mgrId));
+        const mgrObj =
+          typeof acc.accountManager === "object"
+            ? { ...acc.accountManager, ...(foundMgr || {}) }
+            : foundMgr;
+        if (mgrObj && !isUserRelieved(mgrObj)) {
+          assigned = [mgrObj];
+        }
+      } else if (
+        acc.client?.assignedTo &&
+        (Array.isArray(acc.client.assignedTo)
+          ? acc.client.assignedTo.length > 0
+          : Boolean(acc.client.assignedTo))
+      ) {
+        assigned = acc.client.assignedTo;
+      } else {
+        const foundClient = findClientForAccount(acc);
+        if (foundClient?.assignedTo) {
+          assigned = foundClient.assignedTo;
+        }
+      }
+
+      if (!assigned || (Array.isArray(assigned) && assigned.length === 0))
+        return [];
+      const assignedArr = Array.isArray(assigned) ? assigned : [assigned];
+
+      // 1. Resolve full user object (from populate or Redux users state) and EXCLUDE relieved
+      const resolvedUsers = assignedArr
+        .map((item) => {
+          let userObj = item;
+          const userId = item?._id || item;
+          const found = usersById.get(String(userId));
+
+          if (typeof item === "string" || !item?.name) {
+            if (found) userObj = found;
+            else userObj = { _id: userId, name: "Assigned Member" };
+          } else if (found) {
+            userObj = {
+              ...item,
+              ...found,
+              department: item.department || found.department,
+            };
+          }
+          return userObj;
+        })
+        .filter((u) => u && !isUserRelieved(u));
+
+      // 2. Prefer Social Media / SMM / Account Manager people, else everyone assigned
+      const smmUsers = resolvedUsers.filter((u) => {
+        const dept = (u.department || "").toLowerCase().trim();
+        const role = (u.role || "").toLowerCase().trim();
+        const desig = (u.designation || "").toLowerCase().trim();
+
+        return (
+          dept.includes("social media") ||
+          dept.includes("smm") ||
+          role.includes("social media") ||
+          role === "socialmediamanager" ||
+          role === "socialmediaexecutive" ||
+          desig.includes("social media") ||
+          desig.includes("smm")
+        );
+      });
+
+      return smmUsers.length > 0 ? smmUsers : resolvedUsers;
+    },
+    [usersById, findClientForAccount],
+  );
+
+  // Computed once per data change; filter, options, cards, table and export all reuse it
+  const managersByAccount = useMemo(() => {
+    const map = new Map();
+    (socialAccounts || []).forEach((acc) => {
+      map.set(acc._id, computeAssignedManagers(acc));
+    });
+    return map;
+  }, [socialAccounts, computeAssignedManagers]);
+
+  const getAssignedManagers = (acc) =>
+    managersByAccount.get(acc._id) ?? computeAssignedManagers(acc);
 
   // Unique client options list
   const clientOptions = useMemo(() => {
@@ -811,9 +859,12 @@ const SocialAccounts = () => {
     return Array.from(managerMap.entries())
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [socialAccounts, users]);
+  }, [socialAccounts, users, managersByAccount]);
 
   // Filter accounts
+  // Typing stays instant; the list filters on a deferred value
+  const deferredSearch = useDeferredValue(searchTerm);
+
   const filteredAccounts = useMemo(() => {
     return (socialAccounts || []).filter((acc) => {
       const matchClient =
@@ -832,7 +883,7 @@ const SocialAccounts = () => {
         );
 
       const matchStatus = statusFilter === "All" || acc.status === statusFilter;
-      const term = searchTerm.toLowerCase().trim();
+      const term = deferredSearch.toLowerCase().trim();
       const matchManager = managers.some((m) =>
         m.name?.toLowerCase().includes(term),
       );
@@ -892,12 +943,29 @@ const SocialAccounts = () => {
     socialAccounts,
     clientFilter,
     managerFilter,
-    searchTerm,
+    deferredSearch,
     statusFilter,
     platformFilter,
-    clients,
-    users,
+    managersByAccount,
   ]);
+
+  // Progressive rendering: only the first chunk is in the DOM, "Show more" adds the rest
+  const PAGE_STEP = 24;
+  const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
+  useEffect(() => {
+    setVisibleCount(PAGE_STEP);
+  }, [
+    deferredSearch,
+    clientFilter,
+    managerFilter,
+    statusFilter,
+    platformFilter,
+    viewMode,
+  ]);
+  const visibleAccounts = useMemo(
+    () => filteredAccounts.slice(0, visibleCount),
+    [filteredAccounts, visibleCount],
+  );
 
   // Check if any accounts have other platforms configured
   const hasAnyOtherPlatforms = useMemo(() => {
@@ -908,21 +976,16 @@ const SocialAccounts = () => {
 
   // Statistics
   const stats = useMemo(() => {
-    const total = socialAccounts?.length || 0;
-    const active =
-      socialAccounts?.filter((a) => a.status === "Active").length || 0;
-    const igCount =
-      socialAccounts?.filter((a) => hasPlatformData(a.instagram)).length || 0;
-    const fbCount =
-      socialAccounts?.filter((a) => hasPlatformData(a.facebook)).length || 0;
-    const gmbCount =
-      socialAccounts?.filter(
-        (a) => hasPlatformData(a.googleMyBusiness) || hasPlatformData(a.tiktok),
-      ).length || 0;
-    const adsCount =
-      socialAccounts?.filter((a) => hasAdsAccountData(a.adsAccount)).length || 0;
-
-    return { total, active, igCount, fbCount, gmbCount, adsCount };
+    const acc = { total: 0, active: 0, igCount: 0, fbCount: 0, gmbCount: 0, adsCount: 0 };
+    for (const a of socialAccounts || []) {
+      acc.total += 1;
+      if (a.status === "Active") acc.active += 1;
+      if (hasPlatformData(a.instagram)) acc.igCount += 1;
+      if (hasPlatformData(a.facebook)) acc.fbCount += 1;
+      if (hasPlatformData(a.googleMyBusiness) || hasPlatformData(a.tiktok)) acc.gmbCount += 1;
+      if (hasAdsAccountData(a.adsAccount)) acc.adsCount += 1;
+    }
+    return acc;
   }, [socialAccounts]);
 
   // Handlers for Add/Edit
@@ -1630,7 +1693,7 @@ const SocialAccounts = () => {
       ) : viewMode === "cards" ? (
         /* CARDS GRID VIEW */
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
-          {filteredAccounts.map((acc, idx) => {
+          {visibleAccounts.map((acc, idx) => {
             const hasIg = hasPlatformData(acc.instagram);
             const hasFb = hasPlatformData(acc.facebook);
             const gmbData = acc.googleMyBusiness || acc.tiktok;
@@ -1644,10 +1707,9 @@ const SocialAccounts = () => {
 
             return (
               <motion.div
-                layout
-                initial={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.15 }}
                 key={acc._id || `acc-card-${idx}`}
                 className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/70 dark:border-white/[0.08] shadow-xs hover:shadow-lg hover:border-slate-300 dark:hover:border-white/20 transition-all duration-200 flex flex-col overflow-hidden"
               >
@@ -2102,7 +2164,7 @@ const SocialAccounts = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
-                {filteredAccounts.map((acc, idx) => {
+                {visibleAccounts.map((acc, idx) => {
                   const validOther = (acc.otherPlatforms || []).filter(
                     hasPlatformData,
                   );
@@ -2121,14 +2183,10 @@ const SocialAccounts = () => {
                   const managers = getAssignedManagers(acc);
                   const clientObj = acc.client?._id
                     ? acc.client
-                    : (clients || []).find(
-                        (c) =>
-                          c._id === (acc.client?._id || acc.client) ||
-                          (c.companyName &&
-                            acc.clientName &&
-                            c.companyName.trim().toLowerCase() ===
-                              acc.clientName.trim().toLowerCase()),
-                      ) || { companyName: acc.clientName, color: "#6366f1" };
+                    : findClientForAccount(acc) || {
+                        companyName: acc.clientName,
+                        color: "#6366f1",
+                      };
 
                   return (
                     <tr
@@ -2336,6 +2394,23 @@ const SocialAccounts = () => {
           </div>
         </div>
       )}
+
+      {/* Show more (progressive rendering) */}
+      {!(isLoading && !socialAccounts?.length) &&
+        filteredAccounts.length > visibleAccounts.length && (
+          <div className="flex flex-col items-center gap-1 mt-4">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((c) => c + PAGE_STEP)}
+              className="px-4 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] cursor-pointer transition-all"
+            >
+              Show more ({filteredAccounts.length - visibleAccounts.length} remaining)
+            </button>
+            <span className="text-[10px] text-slate-400">
+              Showing {visibleAccounts.length} of {filteredAccounts.length}
+            </span>
+          </div>
+        )}
 
       {/* ======================================================== */}
       {/* ADD / EDIT MODAL                                         */}

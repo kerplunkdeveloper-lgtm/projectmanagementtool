@@ -12,7 +12,9 @@ import {
   LuHistory,
   LuLayoutGrid,
   LuSearch,
+  LuArrowLeft,
 } from "react-icons/lu";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useTheme } from "../../../context/ThemeContext";
 import { getUsers } from "../../../features/users/userSlice";
@@ -195,7 +197,7 @@ const ClientSplit = () => {
   }, [users]);
 
   const activeClients = useMemo(
-    () => clients.filter((c) => (c.status || "Active") !== "Inactive"),
+    () => clients.filter((c) => (c.status || "Active") !== "Inactive" && !c.isTemporary),
     [clients]
   );
 
@@ -368,6 +370,14 @@ const ClientSplit = () => {
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Back to the Clients page */}
+          <Link
+            to={`/${(currentUser?.role || "admin").toLowerCase().replace(/[\s_-]+/g, "")}/clients`}
+            className="group inline-flex items-center gap-1.5 h-[30px] pl-2 pr-3 rounded-lg text-[11px] font-semibold whitespace-nowrap border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] active:scale-[0.98] transition-all"
+          >
+            <LuArrowLeft className="w-3.5 h-3.5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+            Back to Clients
+          </Link>
           {/* Tabs: board / move history */}
           <div className="flex items-center p-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
             {[

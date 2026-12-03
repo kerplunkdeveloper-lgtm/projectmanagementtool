@@ -14,6 +14,67 @@ const WATER_MAX_STORED_LOGS = 200;
 
 
 
+// Hide plain passwords from viewers who may not see them, and fold the legacy
+// "Social Media Manager" department into "Social Media Executive".
+const sanitizeUsersForViewer = (users, viewer) => {
+  const deptLower = (viewer?.department || '').toLowerCase();
+  const isHr =
+    deptLower.includes('hr') ||
+    deptLower.includes('human resource') ||
+    viewer?.department === 'HR' ||
+    viewer?.role === 'humanresource';
+  const userPerm = viewer?.permissions?.manage_users;
+  const canViewPasswords =
+    viewer?.role === 'admin' ||
+    viewer?.role === 'operationmanager' ||
+    isHr ||
+    userPerm === true ||
+    userPerm?.write === true ||
+    userPerm?.read === true ||
+    userPerm?.update === true;
+
+  return users.map((u) => {
+    let dept = u.department;
+    if (typeof dept === 'string' && dept.toLowerCase() === 'social media manager') {
+      dept = 'Social Media Executive';
+    }
+    if (!canViewPasswords) {
+      const { plainPassword, ...rest } = u;
+      return { ...rest, department: dept };
+    }
+    return { ...u, department: dept };
+  });
+};
+
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Display order used by the Users page: HR, Admin, Operation Manager, Social
+// Media Head, Social Media team, everyone else.
+const USER_PRIORITY_STAGE = (() => {
+  const dept = { $toLower: { $trim: { input: { $ifNull: ['$department', ''] } } } };
+  const role = { $toLower: { $trim: { input: { $ifNull: ['$role', ''] } } } };
+  const has = (needle) => ({ $regexMatch: { input: dept, regex: escapeRegex(needle) } });
+  return {
+    $addFields: {
+      _priority: {
+        $switch: {
+          branches: [
+            { case: { $or: [{ $in: [role, ['humanresource', 'hr']] }, { $eq: [dept, 'hr'] }, has('human resource')] }, then: 1 },
+            { case: { $or: [{ $eq: [role, 'admin'] }, { $eq: [dept, 'admin'] }, has('managing partner')] }, then: 2 },
+            { case: { $or: [{ $in: [role, ['operationmanager', 'operation manager']] }, has('operation manager'), { $eq: [dept, 'operations manager'] }] }, then: 3 },
+            { case: { $or: [has('social media head'), has('smm head')] }, then: 4 },
+            { case: { $or: [has('social media'), { $in: [role, ['socialmediamanager', 'socialmediaexecutive']] }] }, then: 5 },
+          ],
+          default: 100,
+        },
+      },
+      _deptSort: {
+        $cond: [{ $in: [{ $ifNull: ['$department', ''] }, ['']] }, 'ZZZ', '$department'],
+      },
+    },
+  };
+})();
+
 // .....................................................get all user.................................
 
 
@@ -22,33 +83,7 @@ exports.getUsers = async (req, res) => {
     let query = {};
     const users = await User.find(query).populate('profile').lean();
 
-    const deptLower = (req.user?.department || '').toLowerCase();
-    const isHr =
-      deptLower.includes('hr') ||
-      deptLower.includes('human resource') ||
-      req.user?.department === 'HR' ||
-      req.user?.role === 'humanresource';
-    const userPerm = req.user?.permissions?.manage_users;
-    const canViewPasswords =
-      req.user?.role === 'admin' ||
-      req.user?.role === 'operationmanager' ||
-      isHr ||
-      userPerm === true ||
-      userPerm?.write === true ||
-      userPerm?.read === true ||
-      userPerm?.update === true;
-
-    const sanitizedUsers = users.map((u) => {
-      let dept = u.department;
-      if (typeof dept === 'string' && dept.toLowerCase() === 'social media manager') {
-        dept = 'Social Media Executive';
-      }
-      if (!canViewPasswords) {
-        const { plainPassword, ...rest } = u;
-        return { ...rest, department: dept };
-      }
-      return { ...u, department: dept };
-    });
+    const sanitizedUsers = sanitizeUsersForViewer(users, req.user);
 
 
     res.status(200).json({
@@ -63,6 +98,99 @@ exports.getUsers = async (req, res) => {
     });
   }
 };
+
+// .....................................................get users (paginated).................................
+// GET /api/users/paginated?page=1&limit=10&search=&department=&location=&status=active|relieved|all
+// Filtering, sorting and paging all happen in MongoDB so the browser only
+// receives the rows for the current page. `all=true` returns every match
+// (used by the Excel export), capped at 5000.
+exports.getUsersPaginated = async (req, res) => {
+  try {
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
+    const wantAll = req.query.all === 'true';
+    const search = (req.query.search || '').trim();
+    const department = (req.query.department || '').trim();
+    const location = (req.query.location || '').trim();
+    const status = (req.query.status || 'active').trim();
+
+    const and = [];
+
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), 'i');
+      and.push({ $or: [{ name: rx }, { email: rx }, { location: rx }] });
+    }
+
+    if (department) {
+      if (department === 'Social Media Executive' || department === 'Social Media Manager') {
+        and.push({ department: { $in: [/^social media executive$/i, /^social media manager$/i] } });
+      } else {
+        and.push({ department });
+      }
+    }
+
+    if (location) and.push({ location });
+
+    if (status === 'active') {
+      and.push({ employmentStatus: { $ne: 'relieved' }, accountStatus: { $ne: 'inactive' } });
+    } else if (status === 'relieved') {
+      and.push({ $or: [{ employmentStatus: 'relieved' }, { accountStatus: 'inactive' }] });
+    }
+
+    const match = and.length ? { $and: and } : {};
+
+    const pipeline = [
+      { $match: match },
+      USER_PRIORITY_STAGE,
+      { $sort: { _priority: 1, _deptSort: 1, name: 1, _id: 1 } },
+    ];
+
+    const skip = wantAll ? 0 : (page - 1) * limit;
+    const take = wantAll ? 5000 : limit;
+
+    const [pageIds, total, departments, locations] = await Promise.all([
+      User.aggregate([...pipeline, { $skip: skip }, { $limit: take }, { $project: { _id: 1 } }])
+        .collation({ locale: 'en' }),
+      User.countDocuments(match),
+      User.distinct('department'),
+      User.distinct('location'),
+    ]);
+
+    const ids = pageIds.map((d) => d._id);
+    const docs = await User.find({ _id: { $in: ids } }).populate('profile').lean();
+    const byId = new Map(docs.map((d) => [d._id.toString(), d]));
+    const ordered = ids.map((id) => byId.get(id.toString())).filter(Boolean);
+
+    const data = sanitizeUsersForViewer(ordered, req.user);
+
+    const normDepts = [
+      ...new Set(
+        departments
+          .filter((d) => typeof d === 'string' && d.trim())
+          .map((d) => (d.toLowerCase() === 'social media manager' ? 'Social Media Executive' : d))
+      ),
+    ];
+
+    res.status(200).json({
+      success: true,
+      count: data.length,
+      data,
+      pagination: {
+        page: wantAll ? 1 : page,
+        limit: wantAll ? data.length : limit,
+        total,
+        totalPages: wantAll ? 1 : Math.max(Math.ceil(total / limit), 1),
+      },
+      filters: {
+        departments: normDepts,
+        locations: locations.filter((l) => typeof l === 'string' && l.trim()).sort(),
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 
 
 
@@ -916,4 +1044,4 @@ exports.logWaterBreak = async (req, res) => {
     });
   }
 };
-
+

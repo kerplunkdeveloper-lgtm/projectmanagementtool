@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { FiUsers, FiX, FiSearch, FiArrowLeft, FiChevronDown } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { sidebarConfig } from "../../config/sidebarConfig";
+import useUserSwitch from "../../hooks/useUserSwitch";
+import { isFullStackDeveloper } from "../../utils/userDepartment";
 import { useSocketContext } from "../../context/SocketContext";
 import { markAllChatAsRead } from "../../features/notifications/notificationSlice";
 import { clearAllUnreadCounts } from "../../features/chat/chatSlice";
@@ -112,37 +114,8 @@ const HorizontalSidebar = ({ role }) => {
     setSwitchSearch("");
   }, [location.pathname]);
 
-  const handleSwitchUser = async (userId) => {
-    try {
-      const result = await dispatch(impersonateUser(userId)).unwrap();
-      dispatch(apiSlice.util.resetApiState());
-      toast.success("Successfully logged in as user");
-      setShowSwitchDropdown(false);
-      const targetRole = result.data.user.role;
-      const targetDept = (result.data?.user?.department || "").toLowerCase();
-      if (targetRole === "admin") {
-        window.location.href = "/admin";
-      } else if (targetRole === "operationmanager") {
-        window.location.href = "/operationmanager";
-      } else if (targetRole === "humanresource" || targetRole === "hr") {
-        window.location.href = "/humanresource";
-      } else if (targetRole === "socialmediamanager" || targetRole === "socialmediahead" || targetDept.includes("social media head")) {
-        window.location.href = "/socialmediamanager";
-      } else {
-        window.location.href = "/team";
-      }
-    } catch (err) {
-      toast.error(err || "Failed to switch user");
-    }
-  };
-
-  const handleSwitchBackLocal = () => {
-    dispatch(exitImpersonation());
-    dispatch(apiSlice.util.resetApiState());
-    toast.success("Switched back to Admin");
-    setShowSwitchDropdown(false);
-    window.location.href = "/admin";
-  };
+  const { switchToUser: handleSwitchUser, switchBack: handleSwitchBackLocal } =
+    useUserSwitch({ onStart: () => setShowSwitchDropdown(false) });
 
   const { unreadCounts = {}, totalUnreadCount: reduxTotalUnread = 0 } = useSelector((state) => state.chat);
   const localUnreadChatCount = Object.values(unreadCounts).reduce(
@@ -297,6 +270,17 @@ const HorizontalSidebar = ({ role }) => {
             roleLower.includes("social media manager") ||
             roleLower.includes("social media head");
 
+          // Full Stack Developer: no Designer / Cinematographer task pages
+          if (
+            isFullStackDeveloper(currentUser) &&
+            (subItem.name === "Designer Tasks" ||
+              subItem.name === "Cinematographer Tasks" ||
+              subItem.path?.includes("designer-tasks") ||
+              subItem.path?.includes("cinematographer-tasks"))
+          ) {
+            return false;
+          }
+
           if (
             subItem.name === "Designer Tasks" ||
             subItem.path?.includes("designer-tasks")
@@ -333,6 +317,11 @@ const HorizontalSidebar = ({ role }) => {
       return item;
     })
     .filter((item) => {
+      // Full Stack Developer: no calendars in the sidebar
+      if (item.name === "All Calendar" && isFullStackDeveloper(currentUser)) {
+        return false;
+      }
+
       if (item.children) {
         return item.children.length > 0;
       }

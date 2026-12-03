@@ -170,6 +170,12 @@ const clientSchema = new mongoose.Schema(
       default: "Active",
     },
     
+    // Temporary clients are excluded from Client Split
+    isTemporary: {
+      type: Boolean,
+      default: false,
+    },
+
     inactiveReason: {
       type: String,
       default: "",

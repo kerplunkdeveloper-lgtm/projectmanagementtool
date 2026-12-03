@@ -75,6 +75,9 @@ const Portfolio = lazyWithRetry(
   () => import("../pages/admin/portfolio/Portfolio.jsx"),
 );
 const Workload = lazyWithRetry(() => import("../pages/workload/Workload.jsx"));
+const Announcements = lazyWithRetry(
+  () => import("../pages/announcements/Announcements.jsx"),
+);
 const Stickynotes = lazyWithRetry(
   () => import("../pages/admin/Stickynotes.jsx"),
 );
@@ -422,6 +425,7 @@ const AppRoutes = () => {
 
           <Route path="notifications" element={<Notifications />} />
 
+          <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
 
           <Route path="all-calendar" element={<AllCalendar />} />
@@ -453,6 +457,7 @@ const AppRoutes = () => {
         >
           <Route index element={<Dashboardmain />} />
 
+          <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
 
           <Route path="all-calendar" element={<AllCalendar />} />
@@ -778,6 +783,7 @@ const AppRoutes = () => {
         >
           <Route index element={<Dashboardmain />} />
 
+          <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
 
           <Route

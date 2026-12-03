@@ -15,6 +15,15 @@ export const getUsersAPI = async () => {
 };
 
 
+// GET USERS PAGE (server-side filter / sort / pagination)
+export const getUsersPageAPI = async (params = {}, signal) => {
+
+  const response = await axiosInstance.get('/users/paginated', { params, signal });
+
+  return response.data;
+};
+
+
 // GET SINGLE USER
 export const getUserAPI = async (id) => {
 

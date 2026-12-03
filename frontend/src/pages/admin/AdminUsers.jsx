@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 import { useDispatch, useSelector } from "react-redux";
@@ -6,7 +6,6 @@ import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
 
 import {
-  getUsers,
   createUser,
   updateUser,
   deleteUser,
@@ -15,6 +14,7 @@ import {
   clearUserError,
 } from "../../features/users/userSlice";
 
+import { getUsersPageAPI } from "../../features/users/userApi";
 import { useSocketContext } from "../../context/SocketContext";
 
 import UserHeader from "./users/UserHeader";
@@ -29,7 +29,7 @@ const USERS_PER_PAGE = 10;
 const AdminUsers = () => {
   const dispatch = useDispatch();
 
-  const { users, loading, error } = useSelector((state) => state.users);
+  const { users, error } = useSelector((state) => state.users);
 
   const { user } = useSelector((state) => state.auth);
 
@@ -128,10 +128,52 @@ const AdminUsers = () => {
   const [relieveMode, setRelieveMode] = useState("relieve");
   const [relieveLoading, setRelieveLoading] = useState(false);
 
-  // GET USERS
+  // SERVER-SIDE PAGE OF USERS (filter + sort + pagination run in MongoDB)
+  const [pageUsers, setPageUsers] = useState([]);
+  const [pageMeta, setPageMeta] = useState({ total: 0, totalPages: 1 });
+  const [filterOptions, setFilterOptions] = useState({
+    departments: null,
+    locations: null,
+  });
+  const [pageLoading, setPageLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reloadUsers = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  const buildParams = useCallback(
+    (extra = {}) => ({
+      search: debouncedSearchTerm.trim(),
+      department: filterDept,
+      location: filterLocation,
+      status: filterRelieved || "active",
+      ...extra,
+    }),
+    [debouncedSearchTerm, filterDept, filterLocation, filterRelieved],
+  );
+
   useEffect(() => {
-    dispatch(getUsers());
-  }, [dispatch]);
+    const controller = new AbortController();
+    setPageLoading(true);
+    (async () => {
+      try {
+        const res = await getUsersPageAPI(
+          buildParams({ page: currentPage, limit: USERS_PER_PAGE }),
+          controller.signal,
+        );
+        setPageUsers(res.data || []);
+        setPageMeta({
+          total: res.pagination?.total ?? 0,
+          totalPages: res.pagination?.totalPages ?? 1,
+        });
+        if (res.filters) setFilterOptions(res.filters);
+      } catch (err) {
+        if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError") return;
+        toast.error(err?.response?.data?.message || "Failed to load users");
+      } finally {
+        if (!controller.signal.aborted) setPageLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [buildParams, currentPage, reloadKey]);
 
   // ERROR
   useEffect(() => {
@@ -142,8 +184,13 @@ const AdminUsers = () => {
     }
   }, [error, dispatch]);
 
-  // RESET PAGE ON FILTER
+  // RESET PAGE ON FILTER (skip the first run so the saved page survives a reload)
+  const filtersMounted = useRef(false);
   useEffect(() => {
+    if (!filtersMounted.current) {
+      filtersMounted.current = true;
+      return;
+    }
     setCurrentPage(1);
   }, [debouncedSearchTerm, filterDept, filterLocation, filterRelieved]);
 
@@ -156,6 +203,7 @@ const AdminUsers = () => {
 
       setOpenModal(false);
       setEditUser(null);
+      reloadUsers();
     } catch (err) {
       // Handled by global state error listener
     }
@@ -174,6 +222,7 @@ const AdminUsers = () => {
       ).unwrap();
 
       toast.success("User Updated Successfully");
+      reloadUsers();
 
       setOpenModal(false);
       setEditUser(null);
@@ -203,6 +252,7 @@ const AdminUsers = () => {
       await dispatch(deleteUser(userToDelete._id)).unwrap();
 
       toast.success("User Deleted Successfully");
+      reloadUsers();
 
       setOpenDeleteModal(false);
       setUserToDelete(null);
@@ -238,6 +288,7 @@ const AdminUsers = () => {
       }
       setOpenRelieveModal(false);
       setRelieveTargetUser(null);
+      reloadUsers();
     } catch (err) {
       toast.error(err || "Action failed");
     } finally {
@@ -245,103 +296,20 @@ const AdminUsers = () => {
     }
   };
 
-  // FILTER & SORT LOGIC
-  const filteredUsers = React.useMemo(() => {
-    return [...(users || [])]
-      .filter((user) => {
-        if (!user) return false;
-        const searchLower = debouncedSearchTerm.toLowerCase();
-        const matchesSearch =
-          (user.name && user.name.toLowerCase().includes(searchLower)) ||
-          (user.email && user.email.toLowerCase().includes(searchLower)) ||
-          (user.location && user.location.toLowerCase().includes(searchLower));
-        const matchesDept =
-          filterDept === "" ||
-          user.department === filterDept ||
-          ((filterDept === "Social Media Executive" || filterDept === "Social Media Manager") &&
-            (user.department === "Social Media Executive" || user.department === "Social Media Manager"));
-        const matchesLoc =
-          filterLocation === "" || user.location === filterLocation;
+  // PAGINATION (totals come from the server)
+  const totalPages = pageMeta.totalPages;
+  const totalEntries = pageMeta.total;
 
-        let matchesRelieved = true;
-        const isRelieved =
-          user.employmentStatus === "relieved" ||
-          user.accountStatus === "inactive";
-        if (filterRelieved === "active") matchesRelieved = !isRelieved;
-        else if (filterRelieved === "relieved") matchesRelieved = isRelieved;
-
-        return matchesSearch && matchesDept && matchesLoc && matchesRelieved;
-      })
-      .sort((a, b) => {
-        const getUserPriority = (u) => {
-          const dept = (u.department || "").toLowerCase().trim();
-          const role = (u.role || "").toLowerCase().trim();
-          if (
-            role === "humanresource" ||
-            role === "hr" ||
-            dept === "hr" ||
-            dept.includes("human resource")
-          )
-            return 1;
-          if (role === "admin" || dept === "admin" || dept.includes("managing partner"))
-            return 2;
-          if (
-            role === "operationmanager" ||
-            role === "operation manager" ||
-            dept.includes("operation manager") ||
-            dept === "operations manager"
-          )
-            return 3;
-          if (dept.includes("social media head") || dept.includes("smm head"))
-            return 4;
-          if (
-            dept.includes("social media executive") ||
-            dept.includes("social media manager") ||
-            dept.includes("social media") ||
-            role === "socialmediamanager" ||
-            role === "socialmediaexecutive"
-          )
-            return 5;
-          return 100;
-        };
-
-        const pA = getUserPriority(a);
-        const pB = getUserPriority(b);
-        if (pA !== pB) return pA - pB;
-
-        const deptA = a.department || "ZZZ";
-        const deptB = b.department || "ZZZ";
-
-        if (deptA !== deptB) {
-          return deptA.localeCompare(deptB);
-        }
-
-        return (a.name || "").localeCompare(b.name || "");
-      });
-  }, [users, debouncedSearchTerm, filterDept, filterLocation, filterRelieved]);
-
-  // PAGINATION
-  const totalPages = Math.ceil(filteredUsers.length / USERS_PER_PAGE);
-
+  // Clamp the page if rows were removed / filters shrank the result set
   useEffect(() => {
-    if (currentPage > totalPages && totalPages > 0) {
-      setCurrentPage(totalPages);
-    } else if (totalPages === 0 && currentPage !== 1) {
-      setCurrentPage(1);
+    if (!pageLoading && currentPage > totalPages) {
+      setCurrentPage(Math.max(totalPages, 1));
     }
-  }, [totalPages, currentPage]);
+  }, [totalPages, currentPage, pageLoading]);
 
   const startIndex = (currentPage - 1) * USERS_PER_PAGE;
-
-  const currentUsers = useMemo(
-    () => filteredUsers.slice(startIndex, startIndex + USERS_PER_PAGE),
-    [filteredUsers, startIndex],
-  );
-
-  // COUNT DETAILS
-  const totalEntries = filteredUsers.length;
   const startEntry = totalEntries === 0 ? 0 : startIndex + 1;
-  const endEntry = Math.min(startIndex + USERS_PER_PAGE, totalEntries);
+  const endEntry = Math.min(startIndex + pageUsers.length, totalEntries);
 
   const { onlineUserIds, isOnline } = useSocketContext() || {
     onlineUserIds: [],
@@ -359,8 +327,15 @@ const AdminUsers = () => {
   };
 
   // EXCEL EXPORT HANDLER
-  const handleExportExcel = () => {
-    const dataToExport = filteredUsers;
+  const handleExportExcel = async () => {
+    let dataToExport = [];
+    try {
+      const res = await getUsersPageAPI(buildParams({ all: true }));
+      dataToExport = res.data || [];
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to export users");
+      return;
+    }
 
     if (!dataToExport || dataToExport.length === 0) {
       toast.error("No users found to export");
@@ -472,6 +447,8 @@ const AdminUsers = () => {
       {/* HEADER */}
       <UserHeader
         users={users}
+        departments={filterOptions.departments}
+        locations={filterOptions.locations}
         setOpenModal={setOpenModal}
         setEditUser={setEditUser}
         searchTerm={searchTerm}
@@ -488,8 +465,8 @@ const AdminUsers = () => {
       />
 
       <UserTable
-        users={currentUsers}
-        loading={loading && (!users || users.length === 0)}
+        users={pageUsers}
+        loading={pageLoading && pageUsers.length === 0}
         handleDeleteUser={requestDeleteUser}
         handleRequestRelieve={handleRequestRelieve}
         handleRequestReactivate={handleRequestReactivate}
@@ -539,7 +516,7 @@ const AdminUsers = () => {
                 <button
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage((prev) => prev - 1)}
-                  className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
+                  className="w-8 h-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 transition-all cursor-pointer"
                   title="Previous page"
                 >
                   <FiChevronLeft size={15} />
@@ -549,7 +526,7 @@ const AdminUsers = () => {
                   item === "..." ? (
                     <span
                       key={`dots-${idx}`}
-                      className="w-6 text-center text-xs font-bold text-slate-400 select-none"
+                      className="w-6 text-center text-xs font-bold text-slate-500 dark:text-slate-300 select-none"
                     >
                       …
                     </span>
@@ -568,7 +545,7 @@ const AdminUsers = () => {
                         ${
                           currentPage === item
                             ? "dashboard-btn-primary shadow-sm"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700"
+                            : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700"
                         }
                       `}
                     >
@@ -580,7 +557,7 @@ const AdminUsers = () => {
                 <button
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage((prev) => prev + 1)}
-                  className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
+                  className="w-8 h-8 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 transition-all cursor-pointer"
                   title="Next page"
                 >
                   <FiChevronRight size={15} />

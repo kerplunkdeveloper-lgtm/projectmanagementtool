@@ -418,6 +418,20 @@ const calculateItemWorkingTime = (item) => {
 let _lastSchedulerRunAt = 0;
 const SCHEDULER_DEBOUNCE_MS = 55 * 1000; // 55 seconds
 
+// Distinct Task.department values, cached briefly. Lets the department filter use an
+// exact `$in` (index-friendly) instead of an unindexed case-insensitive `$regex`,
+// which forced the whole `$or` into a full collection scan.
+let _taskDeptCache = { at: 0, values: [] };
+const TASK_DEPT_CACHE_MS = 60 * 1000;
+const getTaskDepartments = async () => {
+  if (Date.now() - _taskDeptCache.at < TASK_DEPT_CACHE_MS) return _taskDeptCache.values;
+  const values = (await Task.distinct("department")).filter(
+    (v) => typeof v === "string" && v.trim()
+  );
+  _taskDeptCache = { at: Date.now(), values };
+  return values;
+};
+
 exports.getTasks = async (req, res) => {
   try {
     const now = Date.now();
@@ -590,20 +604,31 @@ exports.getTasks = async (req, res) => {
         };
       }
 
-      const usersInDept = await User.find(userDeptQuery).select("_id").lean();
+      let deptRegex;
+      if (isGraphic) deptRegex = /graphic|design/i;
+      else if (isCinema) deptRegex = /cinema|video|edit/i;
+      else {
+        try {
+          deptRegex = new RegExp(deptStr, "i");
+        } catch {
+          deptRegex = new RegExp(deptStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+        }
+      }
+
+      const [usersInDept, taskDepartments] = await Promise.all([
+        User.find(userDeptQuery).select("_id").lean(),
+        getTaskDepartments(),
+      ]);
       const userIds = usersInDept.map(u => u._id);
+      const matchingDepartments = taskDepartments.filter((d) => deptRegex.test(d));
 
       const deptOr = [
         { assignedTo: { $in: userIds } },
         { "subtasks.assignedTo": { $in: userIds } },
-        // Note: a RegExp literal with flags must NOT be combined with $options — MongoDB throws
-        // "options set in both $regex and $options" (500 for Graphic/Cinema departments).
-        isGraphic
-          ? { department: { $regex: /graphic|design/i } }
-          : isCinema
-            ? { department: { $regex: /cinema|video|edit/i } }
-            : { department: { $regex: deptStr, $options: "i" } }
       ];
+      if (matchingDepartments.length > 0) {
+        deptOr.push({ department: { $in: matchingDepartments } });
+      }
       if (req.query.include_unassigned === 'true') {
         deptOr.push({ assignedTo: null }, { assignedTo: { $exists: false } });
       }

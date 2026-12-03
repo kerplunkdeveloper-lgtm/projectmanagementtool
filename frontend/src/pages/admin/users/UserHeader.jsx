@@ -12,6 +12,8 @@ import SearchableDropdown from "../../../components/common/SearchableDropdown";
 
 const UserHeader = ({
   users,
+  departments: serverDepartments,
+  locations: serverLocations,
   setOpenModal,
   setEditUser,
   searchTerm,
@@ -48,9 +50,11 @@ const UserHeader = ({
 
   const uniqueDepts = Array.from(
     new Set(
-      (users || [])
-        .map((u) => (u.department === "Social Media Manager" ? "Social Media Executive" : u.department))
-        .filter((dept) => typeof dept === "string" && dept.trim() !== ""),
+      (serverDepartments ||
+        (users || []).map((u) =>
+          u.department === "Social Media Manager" ? "Social Media Executive" : u.department,
+        )
+      ).filter((dept) => typeof dept === "string" && dept.trim() !== ""),
     ),
   ).sort((a, b) => {
     const pA = getDeptPriority(a);
@@ -61,9 +65,9 @@ const UserHeader = ({
 
   const uniqueLocs = Array.from(
     new Set(
-      (users || [])
-        .map((u) => u.location)
-        .filter((loc) => typeof loc === "string" && loc.trim() !== ""),
+      (serverLocations || (users || []).map((u) => u.location)).filter(
+        (loc) => typeof loc === "string" && loc.trim() !== "",
+      ),
     ),
   ).sort();
 

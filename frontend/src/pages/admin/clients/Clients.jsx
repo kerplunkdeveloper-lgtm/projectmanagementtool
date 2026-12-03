@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  useDeferredValue,
+} from "react";
 
 import {
   FiPlus,
@@ -39,6 +45,7 @@ import {
   FiLock,
   FiMapPin,
   FiRefreshCw,
+  FiClock,
 } from "react-icons/fi";
 import { FaRegBuilding } from "react-icons/fa";
 import {
@@ -61,6 +68,7 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
+import { LuSplit, LuArrowRight } from "react-icons/lu";
 
 import {
   getClients,
@@ -69,10 +77,6 @@ import {
   deleteClient,
 } from "../../../features/clients/clientslice";
 
-import { getUsers } from "../../../features/users/userSlice";
-import { getProjects } from "../../../features/projects/projectSlice";
-import { getTasks } from "../../../features/tasks/taskSlice";
-import { useTheme } from "../../../context/ThemeContext";
 import toast from "react-hot-toast";
 
 const renderUserAvatarSmall = (u, sizeClass = "w-6 h-6 text-[8px]") => {
@@ -1046,8 +1050,665 @@ const INITIAL_CLIENT_FORM = {
   color: "#3b82f6",
   icon: "FaRegBuilding",
   status: "Active",
+  isTemporary: false,
   authMethods: [],
 };
+
+// Dynamic Service-Based styling helpers (pure, module level)
+const getServiceStyles = (service) => {
+  switch (service) {
+    case "Digital Marketing":
+      return {
+        bg: "bg-blue-50/50 dark:bg-blue-950/10",
+        text: "text-blue-600 dark:text-blue-400",
+        border: "border-blue-100 dark:border-blue-900/30",
+        pill: "bg-blue-50 text-blue-705 border-blue-200/50 dark:bg-blue-950/20 dark:text-blue-400 dark:border-blue-800/50",
+        gradient: "from-blue-550 to-cyan-500",
+        icon: FiLayers,
+      };
+    case "Website":
+      return {
+        bg: "bg-emerald-50/50 dark:bg-emerald-950/10",
+        text: "text-emerald-600 dark:text-emerald-400",
+        border: "border-emerald-100 dark:border-emerald-900/30",
+        pill: "bg-emerald-50 text-emerald-707 border-emerald-200/50 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800/50",
+        gradient: "from-emerald-550 to-teal-500",
+        icon: FiGlobe,
+      };
+    case "SEO":
+      return {
+        bg: "bg-purple-50/50 dark:bg-purple-950/10",
+        text: "text-purple-600 dark:text-purple-400",
+        border: "border-purple-100 dark:border-purple-900/30",
+        pill: "bg-purple-50 text-purple-705 border-purple-200/50 dark:bg-purple-950/20 dark:text-purple-400 dark:border-purple-800/50",
+        gradient: "from-purple-550 to-pink-500",
+        icon: FiSearch,
+      };
+    case "Additional work":
+      return {
+        bg: "bg-amber-50/50 dark:bg-amber-950/10",
+        text: "text-amber-600 dark:text-amber-400",
+        border: "border-amber-100 dark:border-amber-900/30",
+        pill: "bg-amber-50 text-amber-705 border-amber-200/50 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800/50",
+        gradient: "from-amber-550 to-orange-500",
+        icon: FiPlusCircle,
+      };
+    case "Video Production":
+      return {
+        bg: "bg-rose-50/50 dark:bg-rose-950/10",
+        text: "text-rose-600 dark:text-rose-400",
+        border: "border-rose-100 dark:border-rose-900/30",
+        pill: "bg-rose-50 text-rose-705 border-rose-200/50 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-800/50",
+        gradient: "from-rose-550 to-red-500",
+        icon: FiVideo,
+      };
+    case "Social Media Management":
+      return {
+        bg: "bg-sky-50/50 dark:bg-sky-950/10",
+        text: "text-sky-600 dark:text-sky-400",
+        border: "border-sky-100 dark:border-sky-900/30",
+        pill: "bg-sky-50 text-sky-700 border-sky-200/50 dark:bg-sky-950/20 dark:text-sky-400 dark:border-sky-800/50",
+        gradient: "from-sky-500 to-blue-500",
+        icon: FiUsers,
+      };
+    case "Content Marketing":
+      return {
+        bg: "bg-indigo-50/50 dark:bg-indigo-950/10",
+        text: "text-indigo-600 dark:text-indigo-400",
+        border: "border-indigo-100 dark:border-indigo-900/30",
+        pill: "bg-indigo-50 text-indigo-700 border-indigo-200/50 dark:bg-indigo-950/20 dark:text-indigo-400 dark:border-indigo-800/50",
+        gradient: "from-indigo-500 to-violet-500",
+        icon: FiBookOpen,
+      };
+    case "Branding & Identity":
+      return {
+        bg: "bg-fuchsia-50/50 dark:bg-fuchsia-950/10",
+        text: "text-fuchsia-600 dark:text-fuchsia-400",
+        border: "border-fuchsia-100 dark:border-fuchsia-900/30",
+        pill: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200/50 dark:bg-fuchsia-950/20 dark:text-fuchsia-400 dark:border-fuchsia-800/50",
+        gradient: "from-fuchsia-500 to-pink-500",
+        icon: FiTool,
+      };
+    case "Others":
+      return {
+        bg: "bg-teal-50/50 dark:bg-teal-950/10",
+        text: "text-teal-605 dark:text-teal-400",
+        border: "border-teal-100 dark:border-teal-900/30",
+        pill: "bg-teal-50 text-teal-705 border-teal-200/50 dark:bg-teal-950/20 dark:text-teal-400 dark:border-teal-800/50",
+        gradient: "from-teal-550 to-emerald-500",
+        icon: FiHelpCircle,
+      };
+    default:
+      return {
+        bg: "bg-slate-50/50 dark:bg-slate-800/20",
+        text: "text-slate-605 dark:text-slate-400",
+        border: "border-slate-100 dark:border-slate-800",
+        pill: "bg-slate-50 text-slate-650 border border-slate-200/50 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800",
+        gradient: "from-slate-500 to-slate-755",
+        icon: FiBriefcase,
+      };
+  }
+};
+
+
+// One table row. Memoized so typing in the create/edit modal (or any other
+// parent state change) doesn't re-render every row.
+const ClientRow = React.memo(function ClientRow({
+  client,
+  userMap,
+  user,
+  hasFullAccess,
+  canViewBudget,
+  isFinance,
+  onView,
+  onEdit,
+  onDelete,
+  onStatusChange,
+}) {
+  const cellClass =
+    "px-4 py-3 bg-transparent transition-colors align-middle !border-r-0 !border-l-0";
+
+  const nameColors = [
+    "text-blue-900 dark:text-blue-400",
+    "text-purple-700 dark:text-purple-400",
+    "text-emerald-600 dark:text-emerald-400",
+    "text-rose-600 dark:text-rose-400",
+    "text-amber-650 dark:text-amber-400",
+    "text-cyan-600 dark:text-cyan-400",
+    "text-indigo-600 dark:text-indigo-400",
+    "text-pink-600 dark:text-pink-400",
+    "text-yellow-500 dark:text-yellow-400",
+  ];
+
+  // Create a simple hash based on company name length and char codes
+  let hash = 0;
+  if (client.companyName) {
+    for (let i = 0; i < client.companyName.length; i++) {
+      hash =
+        client.companyName.charCodeAt(i) +
+        ((hash << 5) - hash);
+    }
+  }
+  const nameHexes = [
+    "#3b82f6", // blue
+    "#8b5cf6", // violet
+    "#10b981", // emerald
+    "#f43f5e", // rose
+    "#f59e0b", // amber
+    "#06b6d4", // cyan
+    "#6366f1", // indigo
+    "#ec4899", // pink
+    "#eab308", // yellow
+  ];
+  const colorIndex = Math.abs(hash) % nameColors.length;
+  const clientColor =
+    client.color && client.color !== "#3b82f6"
+      ? client.color
+      : nameHexes[colorIndex];
+
+
+  return (
+    <motion.tr
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.15 }}
+      className={`group transition-colors ${
+        client.status === "Inactive"
+          ? "bg-rose-50/70 dark:bg-rose-950/20 hover:bg-rose-100/70 dark:hover:bg-rose-950/30"
+          : "hover:bg-slate-50/60 dark:hover:bg-white/[0.02]"
+      } border-b border-slate-100 dark:border-white/[0.04]`}
+    >
+      <td className={`${cellClass} relative`}>
+        <div className="flex items-center gap-2.5">
+          {(() => {
+            const ClientIcon = getClientIconComponent(
+              client.icon,
+            );
+            return (
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border shadow-sm transition-all duration-300"
+                style={{
+                  backgroundColor: `${clientColor}12`,
+                  borderColor: `${clientColor}30`,
+                  color: clientColor,
+                }}
+              >
+                <ClientIcon size={14} />
+              </div>
+            );
+          })()}
+          <div className="min-w-[110px]">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <h2
+                className={`font-bold transition-colors text-[12.5px] text-slate-900 dark:text-white truncate max-w-[200px] ${
+                  hasFullAccess ||
+                  (user?.department || "")
+                    .toLowerCase()
+                    .includes("social media")
+                    ? "cursor-pointer hover:text-blue-600 dark:hover:text-blue-400"
+                    : ""
+                }`}
+                onClick={() => {
+                  if (
+                    hasFullAccess ||
+                    (user?.department || "")
+                      .toLowerCase()
+                      .includes("social media")
+                  ) {
+                    onView(client);
+                  }
+                }}
+              >
+                {client.companyName}
+              </h2>
+
+              {/* Temporary Client badge with spinning border */}
+              {client.isTemporary && (
+                <span className="tc-badge" title="Temporary Client">
+                  <span className="tc-badge-inner">TC</span>
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="text-[9px] text-slate-600 dark:text-slate-300 font-semibold bg-slate-100 dark:bg-white/10 px-1.5 py-0.5 rounded border border-slate-200/60 dark:border-white/10">
+                {client.industry}
+              </span>
+              {client.onboardingDate && (
+                <span className="text-[9px] text-slate-600 dark:text-slate-300 px-1.5 py-0.5 bg-slate-100 rounded dark:bg-white/10 font-medium flex items-center gap-1 border border-slate-200/60 dark:border-white/10">
+                  <FiCalendar size={8} />
+                  {new Date(
+                    client.onboardingDate,
+                  ).toLocaleDateString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "2-digit",
+                  })}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </td>
+      <td className={`${cellClass} text-center w-28 px-2`}>
+        {client.branch ? (
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border transition-colors shadow-2xs ${
+              (client.branch || "").toLowerCase().includes("pondi")
+                ? "bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-700/80"
+                : (client.branch || "").toLowerCase().includes("chennai")
+                  ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700/80"
+                  : "bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700/80"
+            }`}
+            title={`Branch: ${client.branch}`}
+          >
+            <FiMapPin size={9} className="shrink-0" />
+            <span>{client.branch}</span>
+          </span>
+        ) : (
+          <span className="text-slate-400">-</span>
+        )}
+      </td>
+      <td
+        className={`${cellClass} text-center w-32 align-middle px-2`}
+      >
+        <div className="flex flex-col items-center gap-1.5 justify-center py-1">
+          {hasFullAccess ? (
+            <select
+              value={client.status || "Active"}
+              onChange={(e) =>
+                onStatusChange(client, e.target.value)
+              }
+              className={`outline-none cursor-pointer pl-2 pr-6 py-1 rounded font-bold text-[10px] border text-center w-[95px] appearance-none relative bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_6px_center] ${
+                client.status === "Inactive"
+                  ? "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-200/50 dark:border-rose-800/30"
+                  : "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/30"
+              }`}
+            >
+              <option
+                value="Active"
+                className="text-emerald-600 font-bold"
+              >
+                Active
+              </option>
+              <option
+                value="Inactive"
+                className="text-rose-600 font-bold"
+              >
+                Inactive
+              </option>
+            </select>
+          ) : (
+            <div
+              className={`px-3 py-1 rounded font-bold text-[10px] border text-center w-[95px] ${
+                client.status === "Inactive"
+                  ? "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-200/50 dark:border-rose-800/30"
+                  : "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/30"
+              }`}
+            >
+              {client.status || "Active"}
+            </div>
+          )}
+          {client.status === "Inactive" &&
+            client.inactiveReason && (
+              <div
+                className="text-[8.5px] text-rose-500/90 dark:text-rose-400/90 italic bg-rose-50/50 dark:bg-rose-900/10 px-1.5 py-0.5 rounded w-full max-w-[110px] text-center leading-tight border border-rose-100/50 dark:border-rose-800/20 break-words"
+                title={client.inactiveReason}
+              >
+                {client.inactiveReason}
+              </div>
+            )}
+        </div>
+      </td>
+      <td className={cellClass}>
+        <div className="flex flex-col gap-1.5 py-0.5">
+          {/* Project type badge(s) + service pills (recurring first) */}
+          {(() => {
+            const flags = getClientProjectFlags(client);
+            const svcList = (
+              Array.isArray(client.service)
+                ? client.service
+                : client.service
+                  ? [client.service]
+                  : []
+            ).filter(Boolean);
+            const rank = (svc) =>
+              getServiceMeta(svc).type === "Recurring" ? 0 : 1;
+            const sorted = [...svcList].sort((a, b) => rank(a) - rank(b));
+            return (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {flags.recurring && (
+                  <span
+                    title="Recurring project — ongoing, billed per cycle"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white shadow-2xs whitespace-nowrap"
+                  >
+                    <FiRefreshCw size={9} /> Recurring
+                  </span>
+                )}
+                {flags.oneTime && (
+                  <span
+                    title="One-time project — fixed scope, start to end"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-violet-600 text-white shadow-2xs whitespace-nowrap"
+                  >
+                    <FiLayers size={9} /> One-time
+                  </span>
+                )}
+                {sorted.length > 0 && (flags.recurring || flags.oneTime) && (
+                  <span className="w-px h-3.5 bg-slate-200 dark:bg-slate-700" />
+                )}
+                {sorted.map((svc) => {
+                  const sConf = getServiceStyles(svc);
+                  const SIcon = sConf.icon;
+                  const isRecurring = rank(svc) === 0;
+                  const detail = (client.serviceDetails || []).find(
+                    (d) => d.name === svc,
+                  );
+                  return (
+                    <span
+                      key={svc}
+                      title={`${getServiceLabel(svc)} — ${
+                        detail
+                          ? describeServiceSchedule(detail)
+                          : isRecurring
+                            ? "Recurring"
+                            : "One-time"
+                      }`}
+                      className={`inline-flex px-2 py-0.5 rounded-full text-[8.5px] font-extrabold tracking-wider uppercase border ${sConf.pill} items-center gap-1 shadow-2xs whitespace-nowrap shrink-0`}
+                    >
+                      {isRecurring ? <FiRefreshCw size={9} /> : <SIcon size={9.5} />}
+                      {svc}
+                      {isRecurring &&
+                        detail?.billingCycle &&
+                        detail.billingCycle !== "Monthly" && (
+                          <span className="opacity-70 normal-case">
+                            · {detail.billingCycle}
+                          </span>
+                        )}
+                    </span>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          {/* Members - User Name & Dept Name with Dept Background Colors */}
+          <div className="flex flex-wrap items-center gap-1.5 max-w-[380px]">
+            {client.assignedTo &&
+            (Array.isArray(client.assignedTo)
+              ? client.assignedTo.length > 0
+              : true) ? (
+              Array.isArray(client.assignedTo) ? (
+                client.assignedTo.map((member) => {
+                  const fullUser = userMap.get(String(member._id || member));
+                  const dept = fullUser?.department || "";
+                  const memberName =
+                    member.name || member.email || "Member";
+                  const formattedDept = dept
+                    ? dept.charAt(0).toUpperCase() +
+                      dept.slice(1)
+                    : "";
+                  const mStyle = getMemberDeptStyle(dept);
+                  return (
+                    <span
+                      key={member._id || member}
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full ${mStyle.pillBg} shadow-2xs border transition-all cursor-default whitespace-nowrap shrink-0 pr-2.5`}
+                      title={`${memberName}${formattedDept ? ` · ${formattedDept}` : ""}`}
+                    >
+                      {renderUserAvatarSmall(
+                        fullUser,
+                        "w-5 h-5 text-[9px]",
+                      )}
+                      <span className={`text-[10.5px] font-bold ${mStyle.nameColor} whitespace-nowrap`}>
+                        {memberName}
+                      </span>
+                      {formattedDept && (
+                        <>
+                          <span className={`w-[1px] h-2.5 ${mStyle.divider} shrink-0`}></span>
+                          <span
+                            className={`text-[9px] font-extrabold ${mStyle.deptColor} whitespace-nowrap`}
+                          >
+                            {formattedDept}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  );
+                })
+              ) : (
+                (() => {
+                  const singleMember = client.assignedTo;
+                  const fullUser = userMap.get(String(singleMember._id || singleMember));
+                  const dept = fullUser?.department || "";
+                  const memberName =
+                    singleMember.name ||
+                    singleMember.email ||
+                    "Member";
+                  const formattedDept = dept
+                    ? dept.charAt(0).toUpperCase() +
+                      dept.slice(1)
+                    : "";
+                  const mStyle = getMemberDeptStyle(dept);
+                  return (
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full ${mStyle.pillBg} shadow-2xs border transition-all cursor-default whitespace-nowrap shrink-0 pr-2.5`}
+                      title={`${memberName}${formattedDept ? ` · ${formattedDept}` : ""}`}
+                    >
+                      {renderUserAvatarSmall(
+                        fullUser,
+                        "w-5 h-5 text-[9px]",
+                      )}
+                      <span className={`text-[10.5px] font-bold ${mStyle.nameColor} whitespace-nowrap`}>
+                        {memberName}
+                      </span>
+                      {formattedDept && (
+                        <>
+                          <span className={`w-[1px] h-2.5 ${mStyle.divider} shrink-0`}></span>
+                          <span
+                            className={`text-[9px] font-extrabold ${mStyle.deptColor} whitespace-nowrap`}
+                          >
+                            {formattedDept}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  );
+                })()
+              )
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-white/10 italic text-[9.5px] whitespace-nowrap shrink-0">
+                <FiUser size={9} />
+                <span>Unassigned</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </td>
+      <td className={cellClass}>
+        <div className="flex flex-wrap items-center gap-2 max-w-[320px] py-1">
+          {client.posts > 0 && (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 font-bold text-[10px]"
+              title="Posts"
+            >
+              <FiLayers
+                size={11}
+                className="text-blue-500"
+              />
+              {client.posts} Posts
+            </span>
+          )}
+          {client.reels > 0 && (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 font-bold text-[10px]"
+              title="Reels"
+            >
+              <FiVideo
+                size={11}
+                className="text-purple-500"
+              />
+              {client.reels} Reels
+            </span>
+          )}
+          {client.story > 0 && (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 font-bold text-[10px]"
+              title="Stories"
+            >
+              <FiVideo
+                size={11}
+                className="text-rose-500"
+              />
+              {client.story} Stories
+            </span>
+          )}
+          {client.needDslr &&
+            client.needDslr !== "No DSLR" && (
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px]"
+                title="DSLR Requirement"
+              >
+                <FiVideo
+                  size={11}
+                  className="text-amber-500"
+                />
+                DSLR: {client.needDslr}
+              </span>
+            )}
+          {client.pages > 0 && (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 font-bold text-[10px]"
+              title="Website Pages"
+            >
+              <FiGlobe
+                size={11}
+                className="text-emerald-500"
+              />
+              {client.pages} Pages
+            </span>
+          )}
+          {client.onpage && (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 font-bold text-[10px]"
+              title="SEO On-Page"
+            >
+              <FiSearch
+                size={11}
+                className="text-orange-500"
+              />
+              On-Page
+            </span>
+          )}
+          {client.offpage && (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 font-bold text-[10px]"
+              title="SEO Off-Page"
+            >
+              <FiSearch
+                size={11}
+                className="text-orange-500"
+              />
+              Off-Page
+            </span>
+          )}
+          {!client.posts &&
+            !client.reels &&
+            !client.story &&
+            !client.pages &&
+            !client.onpage &&
+            !client.offpage && (
+              <span className="text-[10.5px] text-slate-400 dark:text-slate-400 italic px-1 font-medium">
+                No deliverables set.
+              </span>
+            )}
+        </div>
+      </td>
+      {canViewBudget && (
+        <td className={`${cellClass} text-left w-36`}>
+          <div className="flex flex-col gap-0.5 py-1">
+            <div className="flex items-baseline gap-1 font-extrabold text-[12px] text-slate-900 dark:text-slate-100">
+              <span className="text-[10px] text-slate-400 dark:text-slate-400 font-semibold">₹</span>
+              <span>
+                {Number(
+                  client.totalBudget || client.budget || 0
+                ).toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-[9.5px] text-slate-500 dark:text-slate-400 font-medium">
+              <span>Base: ₹{Number(client.budget || 0).toLocaleString("en-IN")}</span>
+              {Number(client.gst) > 0 ? (
+                <span className="px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/10">
+                  +{client.gst}% GST
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </td>
+      )}
+      {user?.role === "team" && !isFinance && (
+        <td className={cellClass}>
+          <div className="flex items-center gap-1">
+            {client.createdBy ? (
+              (() => {
+                const uCol = getUserColor(
+                  client.createdBy._id || client.createdBy,
+                );
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md ${uCol.bg} ${uCol.text} border ${uCol.border} font-bold text-[10.5px]`}
+                  >
+                    <FiUser size={10} />
+                    <span>
+                      {client.createdBy.name ||
+                        client.createdBy.email}
+                    </span>
+                  </span>
+                );
+              })()
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-dashed border-slate-205 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/10 text-slate-450 dark:text-slate-500 italic text-[10.5px]">
+                <FiUser size={10} />
+                <span>System / Admin</span>
+              </span>
+            )}
+          </div>
+        </td>
+      )}
+      <td className={`${cellClass} text-center w-20`}>
+          <div className="flex items-center justify-center gap-1.5">
+            <button
+              onClick={() => {
+                onView(client);
+              }}
+              className="w-7 h-7 flex items-center justify-center bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 text-teal-600 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 rounded-lg transition-all shadow-2xs hover:shadow active:scale-95 cursor-pointer"
+              title="View Record"
+            >
+              <FiEye size={12} className="stroke-[2.5]" />
+            </button>
+            {hasFullAccess && (
+              <>
+                <button
+                  onClick={() => onEdit(client)}
+                  className="w-7 h-7 flex items-center justify-center bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 rounded-lg transition-all shadow-2xs hover:shadow active:scale-95 cursor-pointer"
+                  title="Edit Record"
+                >
+                  <FiEdit size={12} className="stroke-[2.5]" />
+                </button>
+                <button
+                  onClick={() => onDelete(client)}
+                  className="w-7 h-7 flex items-center justify-center bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 rounded-lg transition-all shadow-2xs hover:shadow active:scale-95 cursor-pointer"
+                  title="Delete Record"
+                >
+                  <FiTrash2
+                    size={12}
+                    className="stroke-[2.5]"
+                  />
+                </button>
+              </>
+            )}
+          </div>
+        </td>
+    </motion.tr>
+  );
+});
 
 const Clients = () => {
   const dispatch = useDispatch();
@@ -1057,7 +1718,6 @@ const Clients = () => {
   const { user } = useSelector((state) => state.auth);
   const { projects } = useSelector((state) => state.projects);
   const { tasks } = useSelector((state) => state.tasks);
-  const { theme } = useTheme();
 
   const deptLower = (
     user?.department ||
@@ -1111,6 +1771,7 @@ const Clients = () => {
   const [projectTypeFilter, setProjectTypeFilter] = useState("All");
   const [clientNameFilter, setClientNameFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [temporaryFilter, setTemporaryFilter] = useState("All"); // All | Temporary | Regular
   const [branchFilter, setBranchFilter] = useState("All");
   const [memberFilter, setMemberFilter] = useState("All");
   const [showMemberFilterDropdown, setShowMemberFilterDropdown] =
@@ -1300,7 +1961,7 @@ const Clients = () => {
     }
   };
 
-  const handleEdit = (client) => {
+  const handleEdit = useCallback((client) => {
     setFormData({
       ...client,
       branch: client.branch || "",
@@ -1328,7 +1989,12 @@ const Clients = () => {
     setEditId(client._id);
     setActiveTab("profile");
     setShowModal(true);
-  };
+  }, []);
+
+  const handleViewClient = useCallback((client) => {
+    setViewClient(client);
+    setShowViewOffcanvas(true);
+  }, []);
 
   
   // Escape modal listener
@@ -1342,7 +2008,7 @@ const Clients = () => {
     return () => window.removeEventListener("keydown", handleEsc);
   }, [showModal]);
 
-  const handleStatusChange = async (client, newStatus) => {
+  const handleStatusChange = useCallback(async (client, newStatus) => {
     if (client.status === newStatus) return;
 
     let reason = "";
@@ -1364,7 +2030,7 @@ const Clients = () => {
           : [],
     };
     await dispatch(updateClient({ id: client._id, data: payload }));
-  };
+  }, [dispatch]);
 
   const allUsers = useMemo(() => {
     return users || [];
@@ -1382,20 +2048,6 @@ const Clients = () => {
     }
     return map;
   }, [users]);
-
-  const projectCounts = useMemo(() => {
-    const map = {};
-    if (projects && Array.isArray(projects)) {
-      for (let i = 0; i < projects.length; i++) {
-        const p = projects[i];
-        const cId = p.client?._id || p.client;
-        if (cId) {
-          map[String(cId)] = (map[String(cId)] || 0) + 1;
-        }
-      }
-    }
-    return map;
-  }, [projects]);
 
   // Filter clients by branch for Social Media Head (Chennai branch only)
   const scopedClients = useMemo(() => {
@@ -1427,17 +2079,18 @@ const Clients = () => {
     return Array.from(set);
   }, [scopedClients, clients]);
 
+  // Typing stays instant; the list filters on a deferred value
+  const deferredSearch = useDeferredValue(searchTerm);
+
   const filteredClients = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
     return (
       (scopedClients || [])
         .filter((client) => {
           const matchesSearch =
-            (client.companyName || "")
-              .toLowerCase()
-              .includes(searchTerm.toLowerCase()) ||
-            (client.industry || "")
-              .toLowerCase()
-              .includes(searchTerm.toLowerCase());
+            !q ||
+            (client.companyName || "").toLowerCase().includes(q) ||
+            (client.industry || "").toLowerCase().includes(q);
 
           const matchesService =
             serviceFilter === "All"
@@ -1460,6 +2113,13 @@ const Clients = () => {
           const matchesStatus =
             statusFilter === "All" ? true : client.status === statusFilter;
 
+          const matchesTemporary =
+            temporaryFilter === "All"
+              ? true
+              : temporaryFilter === "Temporary"
+                ? !!client.isTemporary
+                : !client.isTemporary;
+
           const matchesBranch =
             branchFilter === "All"
               ? true
@@ -1480,6 +2140,7 @@ const Clients = () => {
             matchesProjectType &&
             matchesClientName &&
             matchesStatus &&
+            matchesTemporary &&
             matchesBranch &&
             matchesMember
           );
@@ -1493,19 +2154,20 @@ const Clients = () => {
     );
   }, [
     scopedClients,
-    searchTerm,
+    deferredSearch,
     serviceFilter,
     projectTypeFilter,
     clientNameFilter,
     memberFilter,
     statusFilter,
+    temporaryFilter,
     branchFilter,
   ]);
 
   // Reset pagination to page 1 when search or filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, serviceFilter, projectTypeFilter, clientNameFilter, memberFilter, statusFilter, branchFilter]);
+  }, [deferredSearch, serviceFilter, projectTypeFilter, clientNameFilter, memberFilter, statusFilter, temporaryFilter, branchFilter]);
 
   const totalItems = filteredClients.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
@@ -1515,143 +2177,57 @@ const Clients = () => {
     return filteredClients.slice(startIndex, startIndex + itemsPerPage);
   }, [filteredClients, currentPage, itemsPerPage]);
 
-  // Dynamic Service-Based styling helpers
-  const getServiceStyles = (service) => {
-    switch (service) {
-      case "Digital Marketing":
-        return {
-          bg: "bg-blue-50/50 dark:bg-blue-950/10",
-          text: "text-blue-600 dark:text-blue-400",
-          border: "border-blue-100 dark:border-blue-900/30",
-          pill: "bg-blue-50 text-blue-705 border-blue-200/50 dark:bg-blue-950/20 dark:text-blue-400 dark:border-blue-800/50",
-          gradient: "from-blue-550 to-cyan-500",
-          icon: FiLayers,
-        };
-      case "Website":
-        return {
-          bg: "bg-emerald-50/50 dark:bg-emerald-950/10",
-          text: "text-emerald-600 dark:text-emerald-400",
-          border: "border-emerald-100 dark:border-emerald-900/30",
-          pill: "bg-emerald-50 text-emerald-707 border-emerald-200/50 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800/50",
-          gradient: "from-emerald-550 to-teal-500",
-          icon: FiGlobe,
-        };
-      case "SEO":
-        return {
-          bg: "bg-purple-50/50 dark:bg-purple-950/10",
-          text: "text-purple-600 dark:text-purple-400",
-          border: "border-purple-100 dark:border-purple-900/30",
-          pill: "bg-purple-50 text-purple-705 border-purple-200/50 dark:bg-purple-950/20 dark:text-purple-400 dark:border-purple-800/50",
-          gradient: "from-purple-550 to-pink-500",
-          icon: FiSearch,
-        };
-      case "Additional work":
-        return {
-          bg: "bg-amber-50/50 dark:bg-amber-950/10",
-          text: "text-amber-600 dark:text-amber-400",
-          border: "border-amber-100 dark:border-amber-900/30",
-          pill: "bg-amber-50 text-amber-705 border-amber-200/50 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800/50",
-          gradient: "from-amber-550 to-orange-500",
-          icon: FiPlusCircle,
-        };
-      case "Video Production":
-        return {
-          bg: "bg-rose-50/50 dark:bg-rose-950/10",
-          text: "text-rose-600 dark:text-rose-400",
-          border: "border-rose-100 dark:border-rose-900/30",
-          pill: "bg-rose-50 text-rose-705 border-rose-200/50 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-800/50",
-          gradient: "from-rose-550 to-red-500",
-          icon: FiVideo,
-        };
-      case "Social Media Management":
-        return {
-          bg: "bg-sky-50/50 dark:bg-sky-950/10",
-          text: "text-sky-600 dark:text-sky-400",
-          border: "border-sky-100 dark:border-sky-900/30",
-          pill: "bg-sky-50 text-sky-700 border-sky-200/50 dark:bg-sky-950/20 dark:text-sky-400 dark:border-sky-800/50",
-          gradient: "from-sky-500 to-blue-500",
-          icon: FiUsers,
-        };
-      case "Content Marketing":
-        return {
-          bg: "bg-indigo-50/50 dark:bg-indigo-950/10",
-          text: "text-indigo-600 dark:text-indigo-400",
-          border: "border-indigo-100 dark:border-indigo-900/30",
-          pill: "bg-indigo-50 text-indigo-700 border-indigo-200/50 dark:bg-indigo-950/20 dark:text-indigo-400 dark:border-indigo-800/50",
-          gradient: "from-indigo-500 to-violet-500",
-          icon: FiBookOpen,
-        };
-      case "Branding & Identity":
-        return {
-          bg: "bg-fuchsia-50/50 dark:bg-fuchsia-950/10",
-          text: "text-fuchsia-600 dark:text-fuchsia-400",
-          border: "border-fuchsia-100 dark:border-fuchsia-900/30",
-          pill: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200/50 dark:bg-fuchsia-950/20 dark:text-fuchsia-400 dark:border-fuchsia-800/50",
-          gradient: "from-fuchsia-500 to-pink-500",
-          icon: FiTool,
-        };
-      case "Others":
-        return {
-          bg: "bg-teal-50/50 dark:bg-teal-950/10",
-          text: "text-teal-605 dark:text-teal-400",
-          border: "border-teal-100 dark:border-teal-900/30",
-          pill: "bg-teal-50 text-teal-705 border-teal-200/50 dark:bg-teal-950/20 dark:text-teal-400 dark:border-teal-800/50",
-          gradient: "from-teal-550 to-emerald-500",
-          icon: FiHelpCircle,
-        };
-      default:
-        return {
-          bg: "bg-slate-50/50 dark:bg-slate-800/20",
-          text: "text-slate-605 dark:text-slate-400",
-          border: "border-slate-100 dark:border-slate-800",
-          pill: "bg-slate-50 text-slate-650 border border-slate-200/50 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800",
-          gradient: "from-slate-500 to-slate-755",
-          icon: FiBriefcase,
-        };
-    }
-  };
-
-  const totalClientsCount = (scopedClients || []).length;
-  const activeClientsCount = (scopedClients || []).filter(
-    (c) => !c.status || c.status === "Active",
-  ).length;
-  const inactiveClientsCount = (scopedClients || []).filter(
-    (c) => c.status === "Inactive",
-  ).length;
-  const projectTypeCounts = (scopedClients || []).reduce(
-    (acc, c) => {
+  // One pass over the clients for every tab / chip count
+  const {
+    totalClientsCount,
+    activeClientsCount,
+    inactiveClientsCount,
+    temporaryClientsCount,
+    projectTypeCounts,
+  } = useMemo(() => {
+    const acc = {
+      totalClientsCount: 0,
+      activeClientsCount: 0,
+      inactiveClientsCount: 0,
+      temporaryClientsCount: 0,
+      projectTypeCounts: { recurring: 0, oneTime: 0 },
+    };
+    for (const c of scopedClients || []) {
+      acc.totalClientsCount += 1;
+      if (c.status === "Inactive") acc.inactiveClientsCount += 1;
+      else acc.activeClientsCount += 1;
+      if (c.isTemporary) acc.temporaryClientsCount += 1;
       const f = getClientProjectFlags(c);
-      if (f.recurring) acc.recurring += 1;
-      if (f.oneTime) acc.oneTime += 1;
-      return acc;
-    },
-    { recurring: 0, oneTime: 0 },
-  );
+      if (f.recurring) acc.projectTypeCounts.recurring += 1;
+      if (f.oneTime) acc.projectTypeCounts.oneTime += 1;
+    }
+    return acc;
+  }, [scopedClients]);
 
   return (
     <div className="min-h-screen pb-12 transition-colors duration-300">
       {/* QUICK METRICS & STATUS TABS (No.of Clients & Active/Inactive filter) */}
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-        <div className="flex items-center gap-1.5 sm:gap-2 sidebar-bg p-1.5 rounded-2xl shadow-2xs">
+        <div className="flex items-center gap-1 sidebar-bg p-1 rounded-xl shadow-2xs">
           {/* All Clients Tab */}
           <button
             type="button"
             onClick={() => setStatusFilter("All")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
               statusFilter === "All"
                 ? "bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm ring-1 ring-slate-200 dark:ring-slate-700"
                 : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
             }`}
           >
             <FiBriefcase
-              size={13}
+              size={12}
               className={
                 statusFilter === "All" ? "text-blue-500" : "opacity-60"
               }
             />
             <span>All Clients</span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+              className={`px-1.5 py-px rounded-full text-[9.5px] font-black ${
                 statusFilter === "All"
                   ? "bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"
                   : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
@@ -1665,7 +2241,7 @@ const Clients = () => {
           <button
             type="button"
             onClick={() => setStatusFilter("Active")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
               statusFilter === "Active"
                 ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 shadow-sm ring-1 ring-emerald-300 dark:ring-emerald-700"
                 : "text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400"
@@ -1673,7 +2249,7 @@ const Clients = () => {
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>Active Clients</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100/80 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+            <span className="px-1.5 py-px rounded-full text-[9.5px] font-black bg-emerald-100/80 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
               {activeClientsCount}
             </span>
           </button>
@@ -1682,7 +2258,7 @@ const Clients = () => {
           <button
             type="button"
             onClick={() => setStatusFilter("Inactive")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
               statusFilter === "Inactive"
                 ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 shadow-sm ring-1 ring-rose-300 dark:ring-rose-700"
                 : "text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400"
@@ -1690,14 +2266,39 @@ const Clients = () => {
           >
             <span className="w-2 h-2 rounded-full bg-rose-500" />
             <span>Inactive Clients</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100/80 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300">
+            <span className="px-1.5 py-px rounded-full text-[9.5px] font-black bg-rose-100/80 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300">
               {inactiveClientsCount}
+            </span>
+          </button>
+
+          {/* Temporary Clients Tab (click again to clear) */}
+          <button
+            type="button"
+            aria-pressed={temporaryFilter === "Temporary"}
+            title={
+              temporaryFilter === "Temporary"
+                ? "Click to show all clients"
+                : "Show temporary clients only"
+            }
+            onClick={() =>
+              setTemporaryFilter(temporaryFilter === "Temporary" ? "All" : "Temporary")
+            }
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              temporaryFilter === "Temporary"
+                ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 shadow-sm ring-1 ring-amber-300 dark:ring-amber-700"
+                : "text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-400"
+            }`}
+          >
+            <FiClock size={12} className={temporaryFilter === "Temporary" ? "text-amber-500" : "opacity-60"} />
+            <span>Temporary Clients</span>
+            <span className="px-1.5 py-px rounded-full text-[9.5px] font-black bg-amber-100/80 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300">
+              {temporaryClientsCount}
             </span>
           </button>
         </div>
 
         {/* PROJECT TYPE FILTER (Recurring / One-time) — click again to clear */}
-        <div className="flex items-center gap-1.5 sm:gap-2 sidebar-bg p-1.5 rounded-2xl shadow-2xs">
+        <div className="flex items-center gap-1 sidebar-bg p-1 rounded-xl shadow-2xs">
           {[
             {
               id: "Recurring",
@@ -1731,15 +2332,15 @@ const Clients = () => {
                 title={`${t.hint}${isOn ? " — click to show all" : ""}`}
                 aria-pressed={isOn}
                 onClick={() => setProjectTypeFilter(isOn ? "All" : t.id)}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                   isOn
                     ? `${t.active} shadow-sm`
                     : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
                 }`}
               >
-                <TIcon size={13} className={isOn ? t.iconCls : "opacity-60"} />
+                <TIcon size={12} className={isOn ? t.iconCls : "opacity-60"} />
                 <span>{t.id} Project</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${t.countCls}`}>
+                <span className={`px-1.5 py-px rounded-full text-[9.5px] font-black ${t.countCls}`}>
                   {t.count}
                 </span>
                 {isOn && <FiCheck size={12} className={`stroke-[3] ${t.iconCls}`} />}
@@ -1758,9 +2359,9 @@ const Clients = () => {
       </div>
 
       {/* SEARCH + FILTER CONTROLS */}
-      <div className="mb-6 flex flex-nowrap items-center justify-between gap-2 w-full">
+      <div className="mb-4 flex flex-nowrap items-center justify-between gap-1.5 w-full">
         {/* LEFT: Search & Filter */}
-        <div className="flex flex-nowrap items-center gap-2 flex-1 min-w-0">
+        <div className="flex flex-nowrap items-center gap-1.5 flex-1 min-w-0">
           {/* SEARCH BOX */}
           <div className="relative flex-1 min-w-[130px] max-w-[210px] shrink">
            
@@ -1769,7 +2370,7 @@ const Clients = () => {
               placeholder="Search company or industry..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-9 pl-8 pr-3 rounded-xl sidebar-bg text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              className="w-full h-8 py-0! pl-8! pr-3! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium placeholder:text-slate-400 dark:placeholder:text-slate-500"
             />
           </div>
 
@@ -1778,7 +2379,7 @@ const Clients = () => {
             <select
               value={clientNameFilter}
               onChange={(e) => setClientNameFilter(e.target.value)}
-              className="w-full h-9 pl-3 pr-7 rounded-xl sidebar-bg text-xs text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
+              className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
             >
               <option value="All">All Clients</option>
               {uniqueClientNames.map((name, idx) => (
@@ -1809,7 +2410,7 @@ const Clients = () => {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full h-9 pl-3 pr-7 rounded-xl sidebar-bg text-xs text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
+              className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
             >
               <option value="All">All Status</option>
               <option value="Active">Active</option>
@@ -1838,7 +2439,7 @@ const Clients = () => {
               <select
                 value={branchFilter}
                 onChange={(e) => setBranchFilter(e.target.value)}
-                className="w-full h-9 pl-3 pr-7 rounded-xl sidebar-bg text-xs text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
+                className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
               >
                 <option value="All">All Branches</option>
                 {uniqueBranches.map((branch, idx) => (
@@ -1870,7 +2471,7 @@ const Clients = () => {
             <select
               value={serviceFilter}
               onChange={(e) => setServiceFilter(e.target.value)}
-              className="w-full h-9 pl-3 pr-7 rounded-xl sidebar-bg text-xs text-slate-800 dark:text-white outline-none transition-all font-semibold cursor-pointer appearance-none truncate"
+              className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none transition-all font-semibold cursor-pointer appearance-none truncate"
             >
               <option value="All">All Services</option>
               {SERVICE_CATALOG.map((s) => (
@@ -1903,7 +2504,7 @@ const Clients = () => {
                 setShowMemberFilterDropdown(!showMemberFilterDropdown);
                 if (showMemberFilterDropdown) setMemberSearchQuery("");
               }}
-              className="w-full h-9 pl-3 pr-7 rounded-xl sidebar-bg text-xs text-slate-800 dark:text-white outline-none flex items-center transition-all font-semibold cursor-pointer truncate"
+              className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none flex items-center transition-all font-semibold cursor-pointer truncate"
             >
               {memberFilter === "All"
                 ? "All Members"
@@ -2088,8 +2689,22 @@ const Clients = () => {
           </div>
         </div>
 
-        {/* RIGHT: Add Button */}
-        <div className="shrink-0">
+        {/* RIGHT: View Client Split + Add Button */}
+        <div className="shrink-0 flex items-center gap-2">
+          {(roleLower === "admin" || roleLower === "operationmanager") && (
+            <Link
+              to={`/${roleLower}/client-split`}
+              title="Open Client Split — see which executive handles which client"
+              className="group h-8 pl-2.5 pr-2 rounded-lg flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-slate-700 dark:text-slate-100 hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] shadow-2xs active:scale-[0.98] transition-all"
+            >
+              <LuSplit size={13} className="shrink-0" />
+              View Client Split
+              <LuArrowRight
+                size={12}
+                className="shrink-0 transition-transform group-hover:translate-x-0.5"
+              />
+            </Link>
+          )}
           {hasFullAccess && (
             <button
               onClick={() => {
@@ -2098,7 +2713,7 @@ const Clients = () => {
                 setActiveTab("profile");
                 setShowModal(true);
               }}
-              className="dashboard-btn-primary h-9 px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-md hover:shadow-lg text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+              className="dashboard-btn-primary h-8 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-md hover:shadow-lg text-[11px] font-semibold active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
             >
               <FiPlus size={14} className="stroke-[3]" />
               Add Client
@@ -2108,7 +2723,7 @@ const Clients = () => {
       </div>
 
       {/* MAIN CONTENT TABLE (Skeleton only on initial empty load; no loader flash on cached refresh) */}
-      <motion.div layout className="overflow-hidden theme-bg-card rounded-2xl border border-slate-200/80 dark:border-white/[0.05] shadow-xs">
+      <div className="overflow-hidden theme-bg-card rounded-2xl border border-slate-200/80 dark:border-white/[0.05] shadow-xs">
         <div className="overflow-x-auto w-full">
           <table className="client-page-table w-full text-left text-[11px]">
             <thead>
@@ -2119,11 +2734,14 @@ const Clients = () => {
                     Client
                   </div>
                 </th>
+                <th className="px-2 py-2.5 font-extrabold bg-transparent text-center w-28">
+                  <div className="flex items-center justify-center gap-1.5">
+                    <FiMapPin size={11} className="opacity-70" />
+                    Branch
+                  </div>
+                </th>
                 <th className="px-2 py-2.5 font-extrabold bg-transparent text-center w-20">
                   Status
-                </th>
-                <th className="px-2 py-2.5 font-extrabold bg-transparent text-center w-16">
-                  Projects
                 </th>
                 <th className="px-3.5 py-2.5 font-extrabold bg-transparent text-left">
                   Service & Members
@@ -2173,11 +2791,11 @@ const Clients = () => {
                         </div>
                       </div>
                     </td>
+                    <td className="px-2 py-2.5 text-center w-28">
+                      <div className="skel h-5 w-20 rounded mx-auto" />
+                    </td>
                     <td className="px-2 py-2.5 text-center w-20">
                       <div className="skel h-5 w-[72px] rounded-[25px] mx-auto" />
-                    </td>
-                    <td className="px-2 py-2.5 text-center w-16">
-                      <div className="skel h-5 w-7 rounded-md mx-auto" />
                     </td>
                     <td className="px-3.5 py-2.5">
                       <div className="space-y-1.5">
@@ -2224,571 +2842,30 @@ const Clients = () => {
                   </tr>
                 ))
               ) : (
-                <AnimatePresence>
+                <>
                   {filteredClients.length > 0 ? (
-                    paginatedClients.map((client, index) => {
-                      const primaryService = Array.isArray(client.service)
-                        ? client.service[0] || ""
-                        : client.service || "";
-                      const conf = getServiceStyles(primaryService);
-                      const ServiceIcon = conf.icon;
-
-                      const cellClass =
-                        "px-4 py-3 bg-transparent transition-colors align-middle !border-r-0 !border-l-0";
-
-                      const nameColors = [
-                        "text-blue-900 dark:text-blue-400",
-                        "text-purple-700 dark:text-purple-400",
-                        "text-emerald-600 dark:text-emerald-400",
-                        "text-rose-600 dark:text-rose-400",
-                        "text-amber-650 dark:text-amber-400",
-                        "text-cyan-600 dark:text-cyan-400",
-                        "text-indigo-600 dark:text-indigo-400",
-                        "text-pink-600 dark:text-pink-400",
-                        "text-yellow-500 dark:text-yellow-400",
-                      ];
-
-                      // Create a simple hash based on company name length and char codes
-                      let hash = 0;
-                      if (client.companyName) {
-                        for (let i = 0; i < client.companyName.length; i++) {
-                          hash =
-                            client.companyName.charCodeAt(i) +
-                            ((hash << 5) - hash);
-                        }
-                      }
-                      const nameHexes = [
-                        "#3b82f6", // blue
-                        "#8b5cf6", // violet
-                        "#10b981", // emerald
-                        "#f43f5e", // rose
-                        "#f59e0b", // amber
-                        "#06b6d4", // cyan
-                        "#6366f1", // indigo
-                        "#ec4899", // pink
-                        "#eab308", // yellow
-                      ];
-                      const colorIndex = Math.abs(hash) % nameColors.length;
-                      const nameColor = nameColors[colorIndex];
-                      const clientColor =
-                        client.color && client.color !== "#3b82f6"
-                          ? client.color
-                          : nameHexes[colorIndex];
-
-                      return (
-                        <motion.tr
-                          layout
-                          initial={{ opacity: 0, y: 15 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, scale: 0.95 }}
-                          transition={{ duration: 0.2, delay: index * 0.02 }}
-                          key={client._id || client.id || `client-row-${index}`}
-                          className={`group transition-colors ${
-                            client.status === "Inactive"
-                              ? "bg-rose-50/70 dark:bg-rose-950/20 hover:bg-rose-100/70 dark:hover:bg-rose-950/30"
-                              : "hover:bg-slate-50/60 dark:hover:bg-white/[0.02]"
-                          } border-b border-slate-100 dark:border-white/[0.04]`}
-                        >
-                          <td className={`${cellClass} relative`}>
-                            <div className="flex items-center gap-2.5">
-                              {(() => {
-                                const ClientIcon = getClientIconComponent(
-                                  client.icon,
-                                );
-                                return (
-                                  <div
-                                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border shadow-sm transition-all duration-300"
-                                    style={{
-                                      backgroundColor: `${clientColor}12`,
-                                      borderColor: `${clientColor}30`,
-                                      color: clientColor,
-                                    }}
-                                  >
-                                    <ClientIcon size={14} />
-                                  </div>
-                                );
-                              })()}
-                              <div className="min-w-[110px]">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <h2
-                                    className={`font-bold transition-colors text-[12.5px] text-slate-900 dark:text-white truncate max-w-[200px] ${
-                                      hasFullAccess ||
-                                      (user?.department || "")
-                                        .toLowerCase()
-                                        .includes("social media")
-                                        ? "cursor-pointer hover:text-blue-600 dark:hover:text-blue-400"
-                                        : ""
-                                    }`}
-                                    onClick={() => {
-                                      if (
-                                        hasFullAccess ||
-                                        (user?.department || "")
-                                          .toLowerCase()
-                                          .includes("social media")
-                                      ) {
-                                        setViewClient(client);
-                                        setShowViewOffcanvas(true);
-                                      }
-                                    }}
-                                  >
-                                    {client.companyName}
-                                  </h2>
-
-                                  {/* Branch Badge with border */}
-                                  {client.branch && (
-                                    <span
-                                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold border transition-colors shadow-2xs ${
-                                        (client.branch || "").toLowerCase().includes("pondi")
-                                          ? "bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-700/80"
-                                          : (client.branch || "").toLowerCase().includes("chennai")
-                                            ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700/80"
-                                            : "bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700/80"
-                                      }`}
-                                      title={`Branch: ${client.branch}`}
-                                    >
-                                      <FiMapPin size={9} className="shrink-0" />
-                                      <span>{client.branch}</span>
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-1.5 mt-0.5">
-                                  <span className="text-[9px] text-slate-600 dark:text-slate-300 font-semibold bg-slate-100 dark:bg-white/10 px-1.5 py-0.5 rounded border border-slate-200/60 dark:border-white/10">
-                                    {client.industry}
-                                  </span>
-                                  {client.onboardingDate && (
-                                    <span className="text-[9px] text-slate-600 dark:text-slate-300 px-1.5 py-0.5 bg-slate-100 rounded dark:bg-white/10 font-medium flex items-center gap-1 border border-slate-200/60 dark:border-white/10">
-                                      <FiCalendar size={8} />
-                                      {new Date(
-                                        client.onboardingDate,
-                                      ).toLocaleDateString("en-IN", {
-                                        day: "2-digit",
-                                        month: "short",
-                                        year: "2-digit",
-                                      })}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </td>
-                          <td
-                            className={`${cellClass} text-center w-32 align-middle px-2`}
-                          >
-                            <div className="flex flex-col items-center gap-1.5 justify-center py-1">
-                              {hasFullAccess ? (
-                                <select
-                                  value={client.status || "Active"}
-                                  onChange={(e) =>
-                                    handleStatusChange(client, e.target.value)
-                                  }
-                                  className={`outline-none cursor-pointer pl-2 pr-6 py-1 rounded font-bold text-[10px] border text-center w-[95px] appearance-none relative bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_6px_center] ${
-                                    client.status === "Inactive"
-                                      ? "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-200/50 dark:border-rose-800/30"
-                                      : "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/30"
-                                  }`}
-                                >
-                                  <option
-                                    value="Active"
-                                    className="text-emerald-600 font-bold"
-                                  >
-                                    Active
-                                  </option>
-                                  <option
-                                    value="Inactive"
-                                    className="text-rose-600 font-bold"
-                                  >
-                                    Inactive
-                                  </option>
-                                </select>
-                              ) : (
-                                <div
-                                  className={`px-3 py-1 rounded font-bold text-[10px] border text-center w-[95px] ${
-                                    client.status === "Inactive"
-                                      ? "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-200/50 dark:border-rose-800/30"
-                                      : "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/30"
-                                  }`}
-                                >
-                                  {client.status || "Active"}
-                                </div>
-                              )}
-                              {client.status === "Inactive" &&
-                                client.inactiveReason && (
-                                  <div
-                                    className="text-[8.5px] text-rose-500/90 dark:text-rose-400/90 italic bg-rose-50/50 dark:bg-rose-900/10 px-1.5 py-0.5 rounded w-full max-w-[110px] text-center leading-tight border border-rose-100/50 dark:border-rose-800/20 break-words"
-                                    title={client.inactiveReason}
-                                  >
-                                    {client.inactiveReason}
-                                  </div>
-                                )}
-                            </div>
-                          </td>
-                          <td className={`${cellClass} text-center w-28`}>
-                            <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 font-bold text-[10.5px] border border-slate-200/80 dark:border-white/10">
-                              {projects?.filter(
-                                (p) =>
-                                  p.client?._id === client._id ||
-                                  p.client === client._id,
-                              ).length || 0}
-                            </span>
-                          </td>
-                          <td className={cellClass}>
-                            <div className="flex flex-col gap-1.5 py-0.5">
-                              {/* Project type badge(s) + service pills (recurring first) */}
-                              {(() => {
-                                const flags = getClientProjectFlags(client);
-                                const svcList = (
-                                  Array.isArray(client.service)
-                                    ? client.service
-                                    : client.service
-                                      ? [client.service]
-                                      : []
-                                ).filter(Boolean);
-                                const rank = (svc) =>
-                                  getServiceMeta(svc).type === "Recurring" ? 0 : 1;
-                                const sorted = [...svcList].sort((a, b) => rank(a) - rank(b));
-                                return (
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    {flags.recurring && (
-                                      <span
-                                        title="Recurring project — ongoing, billed per cycle"
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white shadow-2xs whitespace-nowrap"
-                                      >
-                                        <FiRefreshCw size={9} /> Recurring
-                                      </span>
-                                    )}
-                                    {flags.oneTime && (
-                                      <span
-                                        title="One-time project — fixed scope, start to end"
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-violet-600 text-white shadow-2xs whitespace-nowrap"
-                                      >
-                                        <FiLayers size={9} /> One-time
-                                      </span>
-                                    )}
-                                    {sorted.length > 0 && (flags.recurring || flags.oneTime) && (
-                                      <span className="w-px h-3.5 bg-slate-200 dark:bg-slate-700" />
-                                    )}
-                                    {sorted.map((svc) => {
-                                      const sConf = getServiceStyles(svc);
-                                      const SIcon = sConf.icon;
-                                      const isRecurring = rank(svc) === 0;
-                                      const detail = (client.serviceDetails || []).find(
-                                        (d) => d.name === svc,
-                                      );
-                                      return (
-                                        <span
-                                          key={svc}
-                                          title={`${getServiceLabel(svc)} — ${
-                                            detail
-                                              ? describeServiceSchedule(detail)
-                                              : isRecurring
-                                                ? "Recurring"
-                                                : "One-time"
-                                          }`}
-                                          className={`inline-flex px-2 py-0.5 rounded-full text-[8.5px] font-extrabold tracking-wider uppercase border ${sConf.pill} items-center gap-1 shadow-2xs whitespace-nowrap shrink-0`}
-                                        >
-                                          {isRecurring ? <FiRefreshCw size={9} /> : <SIcon size={9.5} />}
-                                          {svc}
-                                          {isRecurring &&
-                                            detail?.billingCycle &&
-                                            detail.billingCycle !== "Monthly" && (
-                                              <span className="opacity-70 normal-case">
-                                                · {detail.billingCycle}
-                                              </span>
-                                            )}
-                                        </span>
-                                      );
-                                    })}
-                                  </div>
-                                );
-                              })()}
-
-                              {/* Members - User Name & Dept Name with Dept Background Colors */}
-                              <div className="flex flex-wrap items-center gap-1.5 max-w-[380px]">
-                                {client.assignedTo &&
-                                (Array.isArray(client.assignedTo)
-                                  ? client.assignedTo.length > 0
-                                  : true) ? (
-                                  Array.isArray(client.assignedTo) ? (
-                                    client.assignedTo.map((member) => {
-                                      const fullUser = userMap.get(String(member._id || member));
-                                      const dept = fullUser?.department || "";
-                                      const memberName =
-                                        member.name || member.email || "Member";
-                                      const formattedDept = dept
-                                        ? dept.charAt(0).toUpperCase() +
-                                          dept.slice(1)
-                                        : "";
-                                      const mStyle = getMemberDeptStyle(dept);
-                                      return (
-                                        <span
-                                          key={member._id || member}
-                                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full ${mStyle.pillBg} shadow-2xs border transition-all cursor-default whitespace-nowrap shrink-0 pr-2.5`}
-                                          title={`${memberName}${formattedDept ? ` · ${formattedDept}` : ""}`}
-                                        >
-                                          {renderUserAvatarSmall(
-                                            fullUser,
-                                            "w-5 h-5 text-[9px]",
-                                          )}
-                                          <span className={`text-[10.5px] font-bold ${mStyle.nameColor} whitespace-nowrap`}>
-                                            {memberName}
-                                          </span>
-                                          {formattedDept && (
-                                            <>
-                                              <span className={`w-[1px] h-2.5 ${mStyle.divider} shrink-0`}></span>
-                                              <span
-                                                className={`text-[9px] font-extrabold ${mStyle.deptColor} whitespace-nowrap`}
-                                              >
-                                                {formattedDept}
-                                              </span>
-                                            </>
-                                          )}
-                                        </span>
-                                      );
-                                    })
-                                  ) : (
-                                    (() => {
-                                      const singleMember = client.assignedTo;
-                                      const fullUser = userMap.get(String(singleMember._id || singleMember));
-                                      const dept = fullUser?.department || "";
-                                      const memberName =
-                                        singleMember.name ||
-                                        singleMember.email ||
-                                        "Member";
-                                      const formattedDept = dept
-                                        ? dept.charAt(0).toUpperCase() +
-                                          dept.slice(1)
-                                        : "";
-                                      const mStyle = getMemberDeptStyle(dept);
-                                      return (
-                                        <span
-                                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full ${mStyle.pillBg} shadow-2xs border transition-all cursor-default whitespace-nowrap shrink-0 pr-2.5`}
-                                          title={`${memberName}${formattedDept ? ` · ${formattedDept}` : ""}`}
-                                        >
-                                          {renderUserAvatarSmall(
-                                            fullUser,
-                                            "w-5 h-5 text-[9px]",
-                                          )}
-                                          <span className={`text-[10.5px] font-bold ${mStyle.nameColor} whitespace-nowrap`}>
-                                            {memberName}
-                                          </span>
-                                          {formattedDept && (
-                                            <>
-                                              <span className={`w-[1px] h-2.5 ${mStyle.divider} shrink-0`}></span>
-                                              <span
-                                                className={`text-[9px] font-extrabold ${mStyle.deptColor} whitespace-nowrap`}
-                                              >
-                                                {formattedDept}
-                                              </span>
-                                            </>
-                                          )}
-                                        </span>
-                                      );
-                                    })()
-                                  )
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-white/10 italic text-[9.5px] whitespace-nowrap shrink-0">
-                                    <FiUser size={9} />
-                                    <span>Unassigned</span>
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className={cellClass}>
-                            <div className="flex flex-wrap items-center gap-2 max-w-[320px] py-1">
-                              {client.posts > 0 && (
-                                <span
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 font-bold text-[10px]"
-                                  title="Posts"
-                                >
-                                  <FiLayers
-                                    size={11}
-                                    className="text-blue-500"
-                                  />
-                                  {client.posts} Posts
-                                </span>
-                              )}
-                              {client.reels > 0 && (
-                                <span
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 font-bold text-[10px]"
-                                  title="Reels"
-                                >
-                                  <FiVideo
-                                    size={11}
-                                    className="text-purple-500"
-                                  />
-                                  {client.reels} Reels
-                                </span>
-                              )}
-                              {client.story > 0 && (
-                                <span
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 font-bold text-[10px]"
-                                  title="Stories"
-                                >
-                                  <FiVideo
-                                    size={11}
-                                    className="text-rose-500"
-                                  />
-                                  {client.story} Stories
-                                </span>
-                              )}
-                              {client.needDslr &&
-                                client.needDslr !== "No DSLR" && (
-                                  <span
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px]"
-                                    title="DSLR Requirement"
-                                  >
-                                    <FiVideo
-                                      size={11}
-                                      className="text-amber-500"
-                                    />
-                                    DSLR: {client.needDslr}
-                                  </span>
-                                )}
-                              {client.pages > 0 && (
-                                <span
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 font-bold text-[10px]"
-                                  title="Website Pages"
-                                >
-                                  <FiGlobe
-                                    size={11}
-                                    className="text-emerald-500"
-                                  />
-                                  {client.pages} Pages
-                                </span>
-                              )}
-                              {client.onpage && (
-                                <span
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 font-bold text-[10px]"
-                                  title="SEO On-Page"
-                                >
-                                  <FiSearch
-                                    size={11}
-                                    className="text-orange-500"
-                                  />
-                                  On-Page
-                                </span>
-                              )}
-                              {client.offpage && (
-                                <span
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 font-bold text-[10px]"
-                                  title="SEO Off-Page"
-                                >
-                                  <FiSearch
-                                    size={11}
-                                    className="text-orange-500"
-                                  />
-                                  Off-Page
-                                </span>
-                              )}
-                              {!client.posts &&
-                                !client.reels &&
-                                !client.story &&
-                                !client.pages &&
-                                !client.onpage &&
-                                !client.offpage && (
-                                  <span className="text-[10.5px] text-slate-400 dark:text-slate-400 italic px-1 font-medium">
-                                    No deliverables set.
-                                  </span>
-                                )}
-                            </div>
-                          </td>
-                          {canViewBudget && (
-                            <td className={`${cellClass} text-left w-36`}>
-                              <div className="flex flex-col gap-0.5 py-1">
-                                <div className="flex items-baseline gap-1 font-extrabold text-[12px] text-slate-900 dark:text-slate-100">
-                                  <span className="text-[10px] text-slate-400 dark:text-slate-400 font-semibold">₹</span>
-                                  <span>
-                                    {Number(
-                                      client.totalBudget || client.budget || 0
-                                    ).toLocaleString("en-IN")}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-[9.5px] text-slate-500 dark:text-slate-400 font-medium">
-                                  <span>Base: ₹{Number(client.budget || 0).toLocaleString("en-IN")}</span>
-                                  {Number(client.gst) > 0 ? (
-                                    <span className="px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/10">
-                                      +{client.gst}% GST
-                                    </span>
-                                  ) : null}
-                                </div>
-                              </div>
-                            </td>
-                          )}
-                          {user?.role === "team" && !isFinance && (
-                            <td className={cellClass}>
-                              <div className="flex items-center gap-1">
-                                {client.createdBy ? (
-                                  (() => {
-                                    const uCol = getUserColor(
-                                      client.createdBy._id || client.createdBy,
-                                    );
-                                    return (
-                                      <span
-                                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md ${uCol.bg} ${uCol.text} border ${uCol.border} font-bold text-[10.5px]`}
-                                      >
-                                        <FiUser size={10} />
-                                        <span>
-                                          {client.createdBy.name ||
-                                            client.createdBy.email}
-                                        </span>
-                                      </span>
-                                    );
-                                  })()
-                                ) : (
-                                  <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-dashed border-slate-205 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/10 text-slate-450 dark:text-slate-500 italic text-[10.5px]">
-                                    <FiUser size={10} />
-                                    <span>System / Admin</span>
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                          )}
-                          <td className={`${cellClass} text-center w-20`}>
-                              <div className="flex items-center justify-center gap-1.5">
-                                <button
-                                  onClick={() => {
-                                    setViewClient(client);
-                                    setShowViewOffcanvas(true);
-                                  }}
-                                  className="w-7 h-7 flex items-center justify-center bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 text-teal-600 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 rounded-lg transition-all shadow-2xs hover:shadow active:scale-95 cursor-pointer"
-                                  title="View Record"
-                                >
-                                  <FiEye size={12} className="stroke-[2.5]" />
-                                </button>
-                                {hasFullAccess && (
-                                  <>
-                                    <button
-                                      onClick={() => handleEdit(client)}
-                                      className="w-7 h-7 flex items-center justify-center bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 rounded-lg transition-all shadow-2xs hover:shadow active:scale-95 cursor-pointer"
-                                      title="Edit Record"
-                                    >
-                                      <FiEdit size={12} className="stroke-[2.5]" />
-                                    </button>
-                                    <button
-                                      onClick={() => setClientToDelete(client)}
-                                      className="w-7 h-7 flex items-center justify-center bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 rounded-lg transition-all shadow-2xs hover:shadow active:scale-95 cursor-pointer"
-                                      title="Delete Record"
-                                    >
-                                      <FiTrash2
-                                        size={12}
-                                        className="stroke-[2.5]"
-                                      />
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </td>
-                        </motion.tr>
-                      );
-                    })
+                    paginatedClients.map((client, index) => (
+                      <ClientRow
+                        key={client._id || client.id || `client-row-${index}`}
+                        client={client}
+                        userMap={userMap}
+                        user={user}
+                        hasFullAccess={hasFullAccess}
+                        canViewBudget={canViewBudget}
+                        isFinance={isFinance}
+                        onView={handleViewClient}
+                        onEdit={handleEdit}
+                        onDelete={setClientToDelete}
+                        onStatusChange={handleStatusChange}
+                      />
+                    ))
                   ) : (
                     <tr>
                       <td
                         colSpan={
                           1 + // Client Name
+                          1 + // Branch
                           1 + // Status
-                          1 + // No. of Projects
                           2 + // Services & Deliverables
                           (canViewBudget ? 1 : 0) +
                           (user?.role === "team" && !isFinance && !isSocialMediaManager ? 1 : 0) +
@@ -2814,7 +2891,7 @@ const Clients = () => {
                       </td>
                     </tr>
                   )}
-                </AnimatePresence>
+                </>
               )}
             </tbody>
           </table>
@@ -2881,7 +2958,7 @@ const Clients = () => {
               </div>
             </div>
           )}
-        </motion.div>
+        </div>
 
       {/* CREATE & EDIT CLIENT MODAL */}
       <AnimatePresence>
@@ -3199,6 +3276,37 @@ const Clients = () => {
                                 placeholder="Enter Phone Number (optional)"
                                 className="w-full bg-transparent border-0 outline-none p-0 text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
                               />
+                            </div>
+                          </div>
+
+                          {/* Temporary Client toggle (default OFF) */}
+                          <div className="md:col-span-2">
+                            <div className="flex items-center justify-between w-full px-3.5 py-2.5 border border-slate-200 dark:border-[#334155] bg-slate-50/80 dark:bg-[#1e293b]/70 rounded-xl">
+                              <div>
+                                <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                                  Temporary Client
+                                </div>
+                                <div className="text-[10px] font-semibold text-slate-400">
+                                  Temporary clients are not shown in Client Split
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={!!formData.isTemporary}
+                                onClick={() =>
+                                  setFormData((prev) => ({ ...prev, isTemporary: !prev.isTemporary }))
+                                }
+                                className={`relative w-10 h-5 rounded-full transition-colors cursor-pointer ${
+                                  formData.isTemporary ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"
+                                }`}
+                              >
+                                <span
+                                  className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                                    formData.isTemporary ? "translate-x-5" : ""
+                                  }`}
+                                />
+                              </button>
                             </div>
                           </div>
                         </div>

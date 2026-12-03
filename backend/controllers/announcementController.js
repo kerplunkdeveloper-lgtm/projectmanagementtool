@@ -1,0 +1,167 @@
+const mongoose = require("mongoose");
+const Announcement = require("../models/Announcement");
+const User = require("../models/User");
+
+const ALLOWED_ROLES = ["admin", "operationmanager", "operation manager", "humanresource", "hr"];
+
+const canAnnounce = (user) => ALLOWED_ROLES.includes(String(user?.role || "").toLowerCase());
+
+const ACTIVE_FILTER = {
+  employmentStatus: { $ne: "relieved" },
+  accountStatus: { $ne: "inactive" },
+};
+
+// Popup payload (what a recipient sees)
+const toPayload = (a) => ({
+  _id: a._id,
+  message: a.message,
+  senderId: String(a.sender?._id || a.sender),
+  senderName: a.senderName,
+  senderRole: a.senderRole,
+  senderDesignation: a.senderDesignation,
+  audience: a.audience || "all",
+  createdAt: a.createdAt,
+});
+
+// @route POST /api/announcements  (admin / operation manager / HR)
+// body: { message, audience: "all" | "selected", recipients: [userId] }
+exports.createAnnouncement = async (req, res) => {
+  try {
+    if (!canAnnounce(req.user)) {
+      return res.status(403).json({ message: "Not allowed to send announcements" });
+    }
+    const message = String(req.body?.message || "").trim();
+    if (!message) return res.status(400).json({ message: "Message is required" });
+    if (message.length > 2000) {
+      return res.status(400).json({ message: "Message is too long (max 2000 characters)" });
+    }
+
+    const audience = req.body?.audience === "selected" ? "selected" : "all";
+    let recipients = [];
+    if (audience === "selected") {
+      const ids = [...new Set((req.body?.recipients || []).map(String))].filter(
+        (id) => mongoose.isValidObjectId(id) && id !== String(req.user._id),
+      );
+      if (!ids.length) {
+        return res.status(400).json({ message: "Select at least one user" });
+      }
+      const found = await User.find({ _id: { $in: ids }, ...ACTIVE_FILTER }).select("_id").lean();
+      recipients = found.map((u) => u._id);
+      if (!recipients.length) {
+        return res.status(400).json({ message: "No valid users selected" });
+      }
+    }
+
+    const doc = await Announcement.create({
+      message,
+      sender: req.user._id,
+      senderName: req.user.name || "Unknown",
+      senderRole: req.user.role || "",
+      senderDesignation: req.user.designation || req.user.department || "",
+      audience,
+      recipients,
+    });
+
+    const payload = toPayload(doc);
+    const io = req.app.get("io");
+    if (io) {
+      if (audience === "all") io.emit("new_announcement", payload);
+      else recipients.forEach((id) => io.to(String(id)).emit("new_announcement", payload));
+    }
+
+    res.status(201).json(payload);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @route GET /api/announcements
+// Announcers: full history with watched / pending lists.
+// Everyone else: only unacknowledged announcements addressed to them.
+exports.getAnnouncements = async (req, res) => {
+  try {
+    const me = String(req.user._id);
+    const limit = Math.min(parseInt(req.query.limit, 10) || 30, 100);
+    const since = parseInt(req.query.sinceHours, 10);
+    const filter = {};
+    if (since > 0) filter.createdAt = { $gte: new Date(Date.now() - since * 3600 * 1000) };
+
+    if (req.query.mine === "true" || !canAnnounce(req.user)) {
+      const list = await Announcement.find({
+        ...filter,
+        sender: { $ne: req.user._id },
+        $or: [{ audience: "all" }, { audience: { $exists: false } }, { recipients: req.user._id }],
+        "acknowledgedBy.user": { $ne: req.user._id },
+      })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .lean();
+      return res.json(list.map(toPayload));
+    }
+
+    const list = await Announcement.find(filter).sort({ createdAt: -1 }).limit(limit).lean();
+
+    const needsAll = list.some((a) => (a.audience || "all") === "all");
+    const activeUsers = needsAll
+      ? await User.find(ACTIVE_FILTER).select("name role department designation").lean()
+      : [];
+    const ids = new Set();
+    list.forEach((a) => {
+      (a.recipients || []).forEach((r) => ids.add(String(r)));
+      (a.acknowledgedBy || []).forEach((x) => ids.add(String(x.user)));
+    });
+    const extra = await User.find({ _id: { $in: [...ids] } })
+      .select("name role department designation")
+      .lean();
+    const byId = new Map([...activeUsers, ...extra].map((u) => [String(u._id), u]));
+    const brief = (id) => {
+      const u = byId.get(String(id));
+      return u
+        ? { _id: String(u._id), name: u.name, role: u.role, department: u.department || "" }
+        : { _id: String(id), name: "Unknown user", role: "", department: "" };
+    };
+
+    res.json(
+      list.map((a) => {
+        const audience = a.audience || "all";
+        const targetIds =
+          audience === "all"
+            ? activeUsers.map((u) => String(u._id)).filter((id) => id !== String(a.sender))
+            : (a.recipients || []).map(String);
+        const ackAt = new Map((a.acknowledgedBy || []).map((x) => [String(x.user), x.at]));
+        const watched = targetIds
+          .filter((id) => ackAt.has(id))
+          .map((id) => ({ ...brief(id), at: ackAt.get(id) }))
+          .sort((x, y) => new Date(x.at) - new Date(y.at));
+        const pending = targetIds.filter((id) => !ackAt.has(id)).map(brief);
+        return {
+          ...toPayload(a),
+          youSent: String(a.sender) === me,
+          total: targetIds.length,
+          watched,
+          pending,
+        };
+      }),
+    );
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @route POST /api/announcements/:id/ack  ("I watched")
+exports.acknowledgeAnnouncement = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid id" });
+    }
+    await Announcement.updateOne(
+      { _id: req.params.id, "acknowledgedBy.user": { $ne: req.user._id } },
+      { $push: { acknowledgedBy: { user: req.user._id, at: new Date() } } },
+    );
+    const io = req.app.get("io");
+    if (io) io.emit("announcement_acknowledged", { _id: req.params.id });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};

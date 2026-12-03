@@ -1,6 +1,5 @@
 import {
   LuBuilding2,
-  LuSplit,
   LuFolderKanban,
   LuLayoutTemplate,
   LuUsers,
@@ -28,6 +27,7 @@ import {
   LuBadgeCheck,
   LuChartColumn,
   LuBellRing,
+  LuMegaphone,
 } from "react-icons/lu";
 import { TbPencilHeart } from "react-icons/tb";
 import { FiBarChart2, FiUser, FiHome, FiBell, FiSettings, FiFileText, FiKey } from "react-icons/fi";
@@ -60,8 +60,8 @@ export const sidebarConfig = {
   admin: [
     { name: "Home", path: "/admin", icon: FiHome },
     { name: "Sticky Notes", path: "/admin/stickynotes", icon: TbPencilHeart },
+    { name: "Announcements", path: "/admin/announcements", icon: LuMegaphone },
     { name: "Clients", path: "/admin/clients", icon: LuBuilding2, permissionKey: "manage_clients" },
-    { name: "Client Split", path: "/admin/client-split", icon: LuSplit, permissionKey: "manage_clients" },
     { name: "Projects", path: "/admin/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
     {
       name: "Tasks",
@@ -112,8 +112,8 @@ export const sidebarConfig = {
   operationmanager: [
     { name: "Home", path: "/operationmanager", icon: FiHome },
     { name: "Sticky Notes", path: "/operationmanager/stickynotes", icon: TbPencilHeart },
+    { name: "Announcements", path: "/operationmanager/announcements", icon: LuMegaphone },
     { name: "Clients", path: "/operationmanager/clients", icon: LuBuilding2, permissionKey: "manage_clients" },
-    { name: "Client Split", path: "/operationmanager/client-split", icon: LuSplit, permissionKey: "manage_clients" },
     { name: "Projects", path: "/operationmanager/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
     {
       name: "Tasks",
@@ -195,6 +195,7 @@ export const sidebarConfig = {
   humanresource: [
     { name: "Home", path: "/humanresource", icon: FiHome },
     { name: "Sticky Notes", path: "/humanresource/stickynotes", icon: TbPencilHeart },
+    { name: "Announcements", path: "/humanresource/announcements", icon: LuMegaphone },
     { name: "Projects", path: "/humanresource/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
     { name: "HR Tasks", path: "/humanresource/hr-tasks", icon: LuListTodo },
     {

@@ -1,6 +1,15 @@
 import React from "react";
 import { useSelector } from "react-redux";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { isFullStackDeveloper, isMobileDeveloper } from "../../utils/userDepartment";
+
+// Pages a Full Stack Developer can't open (any role prefix):
+// Shoot / Content / Event calendars and Designer / Cinematographer tasks
+const CALENDAR_PATH_RE =
+  /\/(all-calendar|shootcalendor|shoot-calendar|shootcalendar|content-calendar|content-calendor|event-calendar|designer-tasks|cinematographer-tasks)\/?$/i;
+
+// Content Calendar page (blocked for Mobile Developers)
+const CONTENT_CALENDAR_PATH_RE = /\/(content-calendar|content-calendor)\/?$/i;
 
 const isSocialMediaHeadUser = (user) => {
   if (!user) return false;
@@ -25,8 +34,20 @@ const ProtectedRoute = ({
     (state) => state.auth
   );
 
+  const { pathname } = useLocation();
+
   if (!user) {
     return <Navigate to="/" />;
+  }
+
+  // Full Stack Developers have no access to calendar / designer / cinematographer pages
+  if (isFullStackDeveloper(user) && CALENDAR_PATH_RE.test(pathname)) {
+    return <Navigate to={`/${getEffectiveRole(user) || "team"}`} replace />;
+  }
+
+  // Mobile Developers have no access to the Content Calendar
+  if (isMobileDeveloper(user) && CONTENT_CALENDAR_PATH_RE.test(pathname)) {
+    return <Navigate to={`/${getEffectiveRole(user) || "team"}`} replace />;
   }
 
   const isPrimaryAdmin =

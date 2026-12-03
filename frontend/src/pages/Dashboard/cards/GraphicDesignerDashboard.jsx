@@ -4351,10 +4351,10 @@ const GraphicDesignerDashboard = ({
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="relative z-10 bg-white dark:bg-[#000000] backdrop-blur-2xl rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl w-full max-w-[96vw] xl:max-w-[1450px] 2xl:max-w-[1650px] h-[94vh] sm:h-[90vh] overflow-hidden flex flex-col"
+              className="relative z-10 bg-white dark:bg-[#0b1220] backdrop-blur-2xl rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-2xl w-full max-w-[96vw] xl:max-w-[1450px] 2xl:max-w-[1650px] h-[94vh] sm:h-[90vh] overflow-hidden flex flex-col"
             >
               {/* Header */}
-              <div className="p-3.5 sm:p-5 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
+              <div className="p-3.5 sm:p-5 bg-slate-50/70 dark:bg-[#0f1a30] dark:border-b dark:border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3">
                   {activeDesigner?.profileImage ? (
                     <img
@@ -4372,7 +4372,7 @@ const GraphicDesignerDashboard = ({
                       {activeDesigner?.name}'s Performance Details
                     </h3>
                     <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 font-extrabold text-[9.5px] border border-slate-200 dark:border-slate-700">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-100 font-extrabold text-[9.5px] border border-slate-200 dark:border-white/15">
                         Today: {format(new Date(), "dd MMM yyyy")}
                       </span>
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-600 dark:bg-indigo-600 text-white font-extrabold text-[9.5px] border border-indigo-500/30">
@@ -4395,7 +4395,7 @@ const GraphicDesignerDashboard = ({
                       value={taskSearch}
                       onChange={(e) => setTaskSearch(e.target.value)}
                       placeholder="Search task or client..."
-                      className="w-full pl-8 pr-3 py-1.5 text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-xl text-slate-800 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-all shadow-inner"
+                      className="w-full pl-8 pr-3 py-1.5 text-xs font-bold bg-white dark:bg-[#16223c]! border border-slate-200 dark:border-white/15! rounded-xl text-slate-800 dark:text-slate-100! placeholder-slate-400 dark:placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition-all shadow-inner"
                     />
                     {taskSearch && (
                       <button
@@ -4413,7 +4413,7 @@ const GraphicDesignerDashboard = ({
                     <select
                       value={taskTab}
                       onChange={(e) => setTaskTab(e.target.value)}
-                      className="px-2.5 py-1.5 text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-xl text-slate-750 dark:text-white focus:outline-none focus:border-indigo-500 transition-all shadow-sm cursor-pointer"
+                      className="px-2.5 py-1.5 text-xs font-extrabold bg-white dark:bg-[#16223c]! border border-slate-200 dark:border-white/15! rounded-xl text-slate-700 dark:text-slate-100! focus:outline-none focus:border-indigo-500 transition-all shadow-sm cursor-pointer"
                     >
                       <option value="all">All Tasks</option>
                       <option value="pending">Not Started</option>
@@ -4443,9 +4443,9 @@ const GraphicDesignerDashboard = ({
               </div>
 
               {/* Modal Body Container */}
-              <div className="flex-1 flex flex-col overflow-hidden min-h-0 bg-slate-50/20 dark:bg-slate-900/10">
+              <div className="flex-1 flex flex-col overflow-hidden min-h-0 bg-slate-50/20 dark:bg-[#0b1220]">
                 {/* Main Task List Container */}
-                <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#0f172a] p-3 sm:p-5 overflow-hidden">
+                <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#0b1220] p-3 sm:p-5 overflow-hidden">
                   <div
                     className="flex-1 overflow-y-auto min-h-0 custom-scrollbar pr-0 sm:pr-1"
                     style={{ WebkitOverflowScrolling: "touch" }}
@@ -4466,10 +4466,10 @@ const GraphicDesignerDashboard = ({
                     ) : (
                       <>
                         {/* DESKTOP TABLE VIEW (hidden on small mobile screens) */}
-                        <div className="hidden md:block border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-x-auto shadow-2xs bg-white dark:bg-slate-900/30 custom-scrollbar">
+                        <div className="hidden md:block border border-slate-200/80 dark:border-white/10 rounded-2xl overflow-x-auto shadow-2xs bg-white dark:bg-[#0f1a30] custom-scrollbar">
                           <table className="w-full text-left border-collapse min-w-[950px]">
                             <thead>
-                              <tr className="bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800">
+                              <tr className="bg-slate-50/80 dark:bg-[#16223c] border-b border-slate-200/80 dark:border-white/10">
                                 <th className="py-3 px-4 text-[11px] font-black tracking-widest text-slate-500 dark:text-slate-400 uppercase">
                                   Task Title
                                 </th>
@@ -4505,7 +4505,7 @@ const GraphicDesignerDashboard = ({
                                 </th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.07]">
                               {filteredModalTasks.map((task) => {
                                 let clientName = "No Client";
                                 if (task.client) {
@@ -4617,7 +4617,7 @@ const GraphicDesignerDashboard = ({
                                 return (
                                   <tr
                                     key={task._id}
-                                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors border-b border-slate-100 dark:border-slate-800/80 last:border-b-0"
+                                    className="hover:bg-slate-50/80 dark:hover:bg-white/[0.04] transition-colors border-b border-slate-100 dark:border-white/[0.07] last:border-b-0"
                                   >
                                     <td className="py-3 px-4 text-xs font-black text-slate-900 dark:text-slate-100 max-w-xs break-words">
                                       <span className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
@@ -4650,7 +4650,7 @@ const GraphicDesignerDashboard = ({
                                       </div>
                                     </td>
                                     <td className="py-3 px-4">
-                                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 shadow-2xs">
+                                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-[10px] font-extrabold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-white/15 shadow-2xs">
                                         <FiBriefcase
                                           size={10}
                                           className="text-slate-400 shrink-0"
@@ -5012,7 +5012,7 @@ const GraphicDesignerDashboard = ({
               </div>
 
               {/* Footer */}
-              <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-between shrink-0">
+              <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-[#0f1a30] flex items-center justify-between shrink-0">
                 <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400">
                   Showing {filteredModalTasks.length}{" "}
                   {filteredModalTasks.length === 1 ? "task" : "tasks"}
@@ -5026,7 +5026,7 @@ const GraphicDesignerDashboard = ({
                       designerName: "",
                     })
                   }
-                  className="px-4 py-2 rounded-xl bg-slate-200/80 dark:bg-black text-xs font-black text-slate-750 dark:text-white transition-all cursor-pointer shadow-2xs"
+                  className="px-4 py-2 rounded-xl bg-slate-200/80 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-xs font-black text-slate-700 dark:text-white transition-all cursor-pointer shadow-2xs"
                 >
                   Close View
                 </button>
