@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { FiUser } from "react-icons/fi";
-import { isSwitchTransitionActive } from "./SwitchUserTransition";
 
 const Preloader = () => {
   const { user, loading } = useSelector((state) => state.auth);
-  // Stay out of the way while the switch-user transition is on screen
-  const [show, setShow] = useState(() => !isSwitchTransitionActive());
+  const [show, setShow] = useState(true);
   const [activeFrame, setActiveFrame] = useState(1);
 
   useEffect(() => {
@@ -15,7 +13,7 @@ const Preloader = () => {
       timer = setTimeout(() => {
         setShow(false);
       }, 2000); // Faster exit once loaded
-    } else if (!isSwitchTransitionActive()) {
+    } else {
       setShow(true);
     }
 
@@ -43,7 +41,6 @@ const Preloader = () => {
     return () => clearTimeout(timer);
   }, [show, loading]);
 
-  if (isSwitchTransitionActive()) return null;
   if (!show && !loading) return null;
 
   return (

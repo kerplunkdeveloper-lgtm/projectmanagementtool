@@ -13,7 +13,6 @@ import HorizontalSidebar from "./HorizontalSidebar";
 import { useTheme } from "../../context/ThemeContext";
 import { usePresence } from "../../hooks/usePresence";
 import { SocketProvider, useSocketContext } from "../../context/SocketContext";
-import useUserSwitch from "../../hooks/useUserSwitch";
 import AnnouncementPopup from "../common/AnnouncementPopup";
 
 // Inner layout — has access to SocketProvider
@@ -97,7 +96,12 @@ const DashboardLayoutInner = ({ role }) => {
     }
   }, [location.pathname]);
 
-  const { switchBack: handleSwitchBack } = useUserSwitch();
+  const handleSwitchBack = () => {
+    dispatch(exitImpersonation());
+    dispatch(apiSlice.util.resetApiState());
+    toast.success("Returned to Admin account");
+    navigate("/admin");
+  };
 
   return (
     <div className="h-screen overflow-hidden theme-bg-main relative">

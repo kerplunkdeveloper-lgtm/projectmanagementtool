@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { FiUsers, FiX, FiSearch, FiArrowLeft, FiChevronDown } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { sidebarConfig } from "../../config/sidebarConfig";
-import useUserSwitch from "../../hooks/useUserSwitch";
 import { isFullStackDeveloper } from "../../utils/userDepartment";
 import { useSocketContext } from "../../context/SocketContext";
 import { markAllChatAsRead } from "../../features/notifications/notificationSlice";
@@ -114,8 +113,37 @@ const HorizontalSidebar = ({ role }) => {
     setSwitchSearch("");
   }, [location.pathname]);
 
-  const { switchToUser: handleSwitchUser, switchBack: handleSwitchBackLocal } =
-    useUserSwitch({ onStart: () => setShowSwitchDropdown(false) });
+  const handleSwitchUser = async (userId) => {
+    try {
+      const result = await dispatch(impersonateUser(userId)).unwrap();
+      dispatch(apiSlice.util.resetApiState());
+      toast.success("Successfully logged in as user");
+      setShowSwitchDropdown(false);
+      const targetRole = result.data.user.role;
+      const targetDept = (result.data?.user?.department || "").toLowerCase();
+      if (targetRole === "admin") {
+        window.location.href = "/admin";
+      } else if (targetRole === "operationmanager") {
+        window.location.href = "/operationmanager";
+      } else if (targetRole === "humanresource" || targetRole === "hr") {
+        window.location.href = "/humanresource";
+      } else if (targetRole === "socialmediamanager" || targetRole === "socialmediahead" || targetDept.includes("social media head")) {
+        window.location.href = "/socialmediamanager";
+      } else {
+        window.location.href = "/team";
+      }
+    } catch (err) {
+      toast.error(err || "Failed to switch user");
+    }
+  };
+
+  const handleSwitchBackLocal = () => {
+    dispatch(exitImpersonation());
+    dispatch(apiSlice.util.resetApiState());
+    toast.success("Switched back to Admin");
+    setShowSwitchDropdown(false);
+    window.location.href = "/admin";
+  };
 
   const { unreadCounts = {}, totalUnreadCount: reduxTotalUnread = 0 } = useSelector((state) => state.chat);
   const localUnreadChatCount = Object.values(unreadCounts).reduce(

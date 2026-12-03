@@ -38,7 +38,6 @@ import {
 import { clearAllUnreadCounts } from "../../features/chat/chatSlice";
 import ProjectIcon from "../common/ProjectIcon";
 import { preloadRoute } from "../../routes/AppRoutes";
-import useUserSwitch from "../../hooks/useUserSwitch";
 import { useSocketContext } from "../../context/SocketContext";
 import sortedLogo from "../../assets/sorted.png";
 import darkSortedLogo from "../../assets/darksorted.png";
@@ -897,12 +896,40 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
     }
   }, [dispatch, role, currentUser?._id, currentUser?.id]);
 
-  const { switchToUser: handleSwitchUser, switchBack: handleSwitchBack } =
-    useUserSwitch({
-      onStart: () => {
-        if (window.innerWidth < 1024) setSidebarOpen(false);
-      },
-    });
+  const handleSwitchUser = async (userId) => {
+    try {
+      const result = await dispatch(impersonateUser(userId)).unwrap();
+      dispatch(apiSlice.util.resetApiState());
+      toast.success("Successfully logged in as user");
+      if (window.innerWidth < 1024) {
+        setSidebarOpen(false);
+      }
+      const targetRole = result.data.user.role;
+      const targetDept = (result.data?.user?.department || "").toLowerCase();
+      if (targetRole === "admin") {
+        window.location.href = "/admin";
+      } else if (targetRole === "operationmanager") {
+        window.location.href = "/operationmanager";
+      } else if (targetRole === "humanresource" || targetRole === "hr") {
+        window.location.href = "/humanresource";
+      } else if (targetRole === "socialmediamanager" || targetRole === "socialmediahead" || targetDept.includes("social media head")) {
+        window.location.href = "/socialmediamanager";
+      } else {
+        window.location.href = "/team";
+      }
+    } catch (err) {
+      toast.error(err || "Failed to switch user");
+    }
+  };
+
+  const handleSwitchBack = () => {
+    dispatch(exitImpersonation());
+    dispatch(apiSlice.util.resetApiState());
+    toast.success("Switched back to Admin");
+    if (window.innerWidth < 1024) setSidebarOpen(false);
+
+    window.location.href = "/admin";
+  };
 
   const handleLogout = async () => {
     await dispatch(logoutUser());

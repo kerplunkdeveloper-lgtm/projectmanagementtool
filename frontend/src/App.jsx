@@ -6,13 +6,11 @@ import OfficeHoursPausedPopup from "./components/common/OfficeHoursPausedPopup";
 import ResumePausedTasksPopup from "./components/common/ResumePausedTasksPopup";
 import LunchBreakPopup from "./components/common/LunchBreakPopup";
 import WaterReminderManager from "./components/common/WaterReminderManager";
-import SwitchUserTransition from "./components/common/SwitchUserTransition";
 
 const App = () => {
   return (
     <>
       <Preloader />
-      <SwitchUserTransition />
       <AppRoutes />
       <ThemeSettingsPanel />
       <OfficeHoursPausedPopup />
