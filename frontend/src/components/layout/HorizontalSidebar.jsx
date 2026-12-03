@@ -362,6 +362,18 @@ const HorizontalSidebar = ({ role }) => {
         return false;
       }
 
+      // Hide Clients for Sales department (admins / operation managers are never affected)
+      if (
+        item.name === "Clients" &&
+        (currentUser?.department || "").toLowerCase().includes("sales") &&
+        currentUser?.role !== "admin" &&
+        currentUser?.role !== "operationmanager" &&
+        role !== "admin" &&
+        role !== "operationmanager"
+      ) {
+        return false;
+      }
+
       // Hide Clients for HR department/role
       if (
         item.name === "Clients" &&

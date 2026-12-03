@@ -2112,8 +2112,14 @@ const Dashboardmain = () => {
 
   const canShowShootCalendar = canReadShootCalendar && !isSocialMediaExecutive;
 
+  // Sales department: no content calendar / task board widgets (admins & operation managers unaffected)
+  const isSales =
+    deptNorm.includes("sales") &&
+    roleNorm !== "admin" &&
+    roleNorm !== "operationmanager";
+
   const showContentCalendar =
-    !isFinance && !isGraphicDesigner && !isCinematographer;
+    !isFinance && !isGraphicDesigner && !isCinematographer && !isSales;
 
   const isOperationManager =
     roleNorm === "operationmanager" ||
@@ -2948,6 +2954,7 @@ const Dashboardmain = () => {
         !isSocialMediaManager &&
         !isSocialMediaExecutive &&
         !isFinance &&
+        !isSales &&
         !isGraphicDesigner &&
         !isCinematographer && (
           <div className="w-full mt-4">

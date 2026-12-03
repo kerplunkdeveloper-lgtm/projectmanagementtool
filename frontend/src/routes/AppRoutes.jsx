@@ -109,6 +109,7 @@ const StatusOverview = lazyWithRetry(
   () => import("../pages/tasks/StatusOverview.jsx"),
 );
 const Leads = lazyWithRetry(() => import("../pages/crm/Leads.jsx"));
+const FollowUps = lazyWithRetry(() => import("../pages/crm/FollowUps.jsx"));
 const ErrorLog = lazyWithRetry(() => import("../pages/quality/ErrorLog.jsx"));
 const ClientEscalations = lazyWithRetry(() => import("../pages/quality/ClientEscalations.jsx"));
 const QcReview = lazyWithRetry(() => import("../pages/quality/QcReview.jsx"));
@@ -144,6 +145,7 @@ export const routePreloaders = {
   hrTasks: () => import("../pages/hrTasks/HrTasks.jsx"),
   statusOverview: () => import("../pages/tasks/StatusOverview.jsx"),
   leads: () => import("../pages/crm/Leads.jsx"),
+  followUps: () => import("../pages/crm/FollowUps.jsx"),
   errorLog: () => import("../pages/quality/ErrorLog.jsx"),
   clientEscalations: () => import("../pages/quality/ClientEscalations.jsx"),
   qcReview: () => import("../pages/quality/QcReview.jsx"),
@@ -158,6 +160,7 @@ export const preloadRoute = (path) => {
   else if (p.endsWith("/cinematographer-tasks")) routePreloaders.cinematographerTasks?.();
   else if (p.endsWith("/status-overview")) routePreloaders.statusOverview?.();
   else if (p.endsWith("/crm/leads")) routePreloaders.leads?.();
+  else if (p.endsWith("/crm/follow-ups")) routePreloaders.followUps?.();
   else if (p.endsWith("/quality/error-log")) routePreloaders.errorLog?.();
   else if (p.endsWith("/quality/escalations")) routePreloaders.clientEscalations?.();
   else if (p.endsWith("/quality/qc-review")) routePreloaders.qcReview?.();
@@ -292,6 +295,7 @@ const AppRoutes = () => {
           />
 
           <Route path="crm/leads" element={<Leads />} />
+          <Route path="crm/follow-ups" element={<FollowUps />} />
           <Route path="sm-tasks" element={<SmTasks />} />
           <Route path="sm-task" element={<SmTasks />} />
           <Route path="content-calendar" element={<ContentCalendar />} />
@@ -605,6 +609,9 @@ const AppRoutes = () => {
           }
         >
           <Route index element={<Dashboardmain />} />
+
+          <Route path="crm/leads" element={<Leads />} />
+          <Route path="crm/follow-ups" element={<FollowUps />} />
 
           <Route path="stickynotes" element={<Stickynotes />} />
 

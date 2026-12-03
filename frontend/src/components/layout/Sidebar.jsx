@@ -344,6 +344,11 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
             const isGDOrCinema = isGraphicDesigner || isCinematographer;
 
 
+            // CRM dropdown: Admin and Sales department only
+            if (item.name === "CRM") {
+              return isAdmin || deptLower.includes("sales") || roleLower.includes("sales");
+            }
+
             // Quality dropdown: Admin, Operation Manager and Social Media (Executive / Manager / Head) only
 
             if (item.name === "Quality") {
@@ -482,6 +487,18 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
             role === "socialmediahead" ||
             (currentUser?.department || "").toLowerCase().includes("social media") ||
             (currentUser?.role || "").toLowerCase().includes("social media"))
+        ) {
+          return false;
+        }
+
+        // Hide Clients for Sales department (admins / operation managers are never affected)
+        if (
+          item.name === "Clients" &&
+          (currentUser?.department || "").toLowerCase().includes("sales") &&
+          currentUser?.role !== "admin" &&
+          currentUser?.role !== "operationmanager" &&
+          role !== "admin" &&
+          role !== "operationmanager"
         ) {
           return false;
         }

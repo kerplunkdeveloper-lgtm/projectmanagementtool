@@ -27,6 +27,7 @@ import {
   LuSiren,
   LuBadgeCheck,
   LuChartColumn,
+  LuBellRing,
 } from "react-icons/lu";
 import { TbPencilHeart } from "react-icons/tb";
 import { FiBarChart2, FiUser, FiHome, FiBell, FiSettings, FiFileText, FiKey } from "react-icons/fi";
@@ -41,6 +42,17 @@ const qualityMenu = (base) => ({
     { name: "Client Escalations", path: `/${base}/quality/escalations`, icon: LuSiren },
     { name: "QC Review", path: `/${base}/quality/qc-review`, icon: LuBadgeCheck },
     { name: "Reports", path: `/${base}/quality/reports`, icon: LuChartColumn },
+  ],
+});
+
+// CRM dropdown (Leads)
+const crmMenu = (base) => ({
+  name: "CRM",
+  path: `/${base}/crm/leads`,
+  icon: LuTarget,
+  children: [
+    { name: "Leads", path: `/${base}/crm/leads`, icon: LuContact },
+    { name: "Follow-ups", path: `/${base}/crm/follow-ups`, icon: LuBellRing },
   ],
 });
 
@@ -79,6 +91,7 @@ export const sidebarConfig = {
       icon: LuTarget,
       children: [
         { name: "Leads", path: "/admin/crm/leads", icon: LuContact },
+        { name: "Follow-ups", path: "/admin/crm/follow-ups", icon: LuBellRing },
       ],
     },
     qualityMenu("admin"),
@@ -165,6 +178,7 @@ export const sidebarConfig = {
         { name: "Calendar", path: "/team/event-calendar", icon: LuCalendarCheck },
       ],
     },
+    crmMenu("team"),
     qualityMenu("team"),
     { name: "Workload", path: "/team/workload", icon: LuActivity },
     { name: "Chat", path: "/team/chat", icon: LuMessagesSquare },

@@ -7,12 +7,14 @@ const {
   deleteLead,
   bulkDeleteLeads,
   importLeads,
+  getClientOptions,
 } = require("../controllers/leadController");
 
 const router = express.Router();
 
 router.use(protect);
 
+router.get("/client-options", getClientOptions);
 router.post("/import", importLeads);
 router.post("/bulk-delete", bulkDeleteLeads);
 

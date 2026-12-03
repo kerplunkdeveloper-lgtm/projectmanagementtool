@@ -29,3 +29,8 @@ export const importLeads = async (leads) => {
   const res = await axiosInstance.post("/leads/import", { leads });
   return res.data;
 };
+
+export const getLeadClientOptions = async () => {
+  const res = await axiosInstance.get("/leads/client-options");
+  return res.data;
+};

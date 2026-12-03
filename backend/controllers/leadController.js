@@ -1,5 +1,6 @@
 const Lead = require("../models/Lead");
 const Client = require("../models/Client");
+const FollowUp = require("../models/FollowUp");
 const { LEAD_STATUSES } = Lead;
 
 const normalizeStatus = (val) => {
@@ -8,6 +9,11 @@ const normalizeStatus = (val) => {
     (s) => s.toLowerCase() === String(val).trim().toLowerCase()
   );
   return match || "New";
+};
+
+const normalizeValue = (v) => {
+  const n = Number(String(v ?? "").replace(/[^0-9.]/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
 const emitLeadSync = (req, action, lead = null) => {
@@ -27,6 +33,20 @@ const resolveClientFields = async (clientId, clientName) => {
   }
 
   return { client: cleanId, clientName: cleanName };
+};
+
+// @desc    All clients (id + company name only) for lead dropdowns, visible to every CRM user
+// @route   GET /api/leads/client-options
+exports.getClientOptions = async (req, res) => {
+  try {
+    const clients = await Client.find({})
+      .select("companyName")
+      .sort({ companyName: 1 })
+      .lean();
+    res.status(200).json({ success: true, data: clients });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
 };
 
 // @desc    Get leads with filters, pagination, and status counts
@@ -80,7 +100,7 @@ exports.getLeads = async (req, res) => {
       Lead.countDocuments(queryFilter),
       Lead.aggregate([
         { $match: baseFilter },
-        { $group: { _id: "$status", count: { $sum: 1 } } },
+        { $group: { _id: "$status", count: { $sum: 1 }, value: { $sum: { $ifNull: ["$value", 0] } } } },
       ]),
     ]);
 
@@ -93,7 +113,11 @@ exports.getLeads = async (req, res) => {
       Won: 0,
       Lost: 0,
     };
+    const values = { pipeline: 0, won: 0, lost: 0 };
     statusAgg.forEach((row) => {
+      if (row._id === "Won") values.won += row.value || 0;
+      else if (row._id === "Lost") values.lost += row.value || 0;
+      else values.pipeline += row.value || 0;
       if (counts[row._id] !== undefined) {
         counts[row._id] = row.count;
       }
@@ -107,6 +131,7 @@ exports.getLeads = async (req, res) => {
       page: pageNum,
       limit: limitNum,
       counts,
+      values,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -125,6 +150,7 @@ exports.createLead = async (req, res) => {
       source = "Manual",
       status = "New",
       interest = "",
+      value = 0,
       notes = "",
       client = null,
       clientName = "",
@@ -147,6 +173,7 @@ exports.createLead = async (req, res) => {
       source: String(source || "Manual").trim(),
       status: normalizeStatus(status),
       interest: String(interest || "").trim(),
+      value: normalizeValue(value),
       notes: String(notes || "").trim(),
       ...clientFields,
       createdBy: req.user?._id,
@@ -176,6 +203,7 @@ exports.updateLead = async (req, res) => {
       "source",
       "status",
       "interest",
+      "value",
       "notes",
       "client",
       "clientName",
@@ -183,7 +211,9 @@ exports.updateLead = async (req, res) => {
     const updates = {};
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) {
-        if (field === "status") {
+        if (field === "value") {
+          updates.value = normalizeValue(req.body.value);
+        } else if (field === "status") {
           updates.status = normalizeStatus(req.body.status);
         } else if (field === "client") {
           updates.client =
@@ -243,6 +273,7 @@ exports.deleteLead = async (req, res) => {
     if (!lead) {
       return res.status(404).json({ success: false, message: "Lead not found" });
     }
+    await FollowUp.deleteMany({ lead: lead._id });
     emitLeadSync(req, "delete", lead);
     res.status(200).json({ success: true, message: "Lead deleted" });
   } catch (err) {
@@ -259,6 +290,7 @@ exports.bulkDeleteLeads = async (req, res) => {
       return res.status(400).json({ success: false, message: "Lead IDs are required" });
     }
     const result = await Lead.deleteMany({ _id: { $in: ids } });
+    await FollowUp.deleteMany({ lead: { $in: ids } });
     emitLeadSync(req, "bulk_delete");
     res.status(200).json({
       success: true,
@@ -310,6 +342,7 @@ exports.importLeads = async (req, res) => {
         source: String(row?.source || "Manual").trim() || "Manual",
         status: normalizeStatus(row?.status),
         interest: String(row?.interest || "").trim(),
+        value: normalizeValue(row?.value),
         notes: String(row?.notes || "").trim(),
         client: matchedClient ? matchedClient._id : row?.client || null,
         clientName: matchedClient ? matchedClient.companyName : rawClientName,

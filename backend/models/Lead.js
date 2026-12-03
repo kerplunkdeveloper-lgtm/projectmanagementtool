@@ -40,6 +40,11 @@ const leadSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    value: {
+      type: Number,
+      min: [0, "Value cannot be negative"],
+      default: 0,
+    },
     notes: {
       type: String,
       trim: true,
