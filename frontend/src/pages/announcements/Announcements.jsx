@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { LuMegaphone, LuSend, LuUsers, LuUser, LuCalendarClock } from "react-icons/lu";
 import { FiCheck, FiClock, FiSearch, FiTrash2 } from "react-icons/fi";
@@ -6,12 +6,14 @@ import {
   createAnnouncementAPI,
   getAnnouncementsAPI,
   deleteAnnouncementAPI,
+  getAnnouncementStatusAPI,
 } from "../../features/announcements/announcementApi";
 import { getUsersPageAPI } from "../../features/users/userApi";
 import { useSelector } from "react-redux";
 import { useSocketContext } from "../../context/SocketContext";
 
 const MAX = 2000;
+const PAGE_SIZE = 10;
 
 const formatDuration = (ms) => {
   if (!(ms >= 0)) return "—";
@@ -45,7 +47,7 @@ const roleLabel = (r = "") =>
   })[String(r).toLowerCase()] || r;
 
 // Per-recipient status table for one announcement
-const AckTable = ({ a }) => {
+const AckDetails = ({ a }) => {
   const [filter, setFilter] = useState("all");
   const rows = useMemo(
     () => [
@@ -63,10 +65,8 @@ const AckTable = ({ a }) => {
     <button
       type="button"
       onClick={() => setFilter(key)}
-      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer transition-colors ${
-        filter === key
-          ? "bg-indigo-600 text-white border-indigo-600"
-          : "bg-white dark:bg-[#16223c] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/15"
+      className={`announce-tab px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors ${
+        filter === key ? "is-active" : ""
       }`}
     >
       {label} ({count})
@@ -74,7 +74,7 @@ const AckTable = ({ a }) => {
   );
 
   return (
-    <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 space-y-2.5">
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
         {pill("all", "All", rows.length)}
         {pill("watched", "Watched", a.watched.length)}
@@ -146,6 +146,62 @@ const AckTable = ({ a }) => {
           </table>
         </div>
       </div>
+    </div>
+  );
+};
+
+// Collapsed summary; the per-user table is fetched only when expanded
+const AckTable = ({ a, refreshKey }) => {
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    setLoading(true);
+    getAnnouncementStatusAPI(a._id)
+      .then((d) => !cancelled && setDetail(d))
+      .catch(() => {})
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [open, a._id, refreshKey]);
+
+  const pct = a.total ? Math.round((a.watchedCount / a.total) * 100) : 0;
+
+  return (
+    <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 space-y-2.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-600 dark:text-emerald-400">
+          <FiCheck size={12} /> Watched {a.watchedCount}/{a.total}
+        </span>
+        <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-600 dark:text-amber-400">
+          <FiClock size={12} /> Pending {a.pendingCount}
+        </span>
+        <div className="flex items-center gap-2 flex-1 min-w-[120px]">
+          <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+            <div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${pct}%` }} />
+          </div>
+          <span className="text-[11px] font-black text-slate-500 dark:text-slate-300">{pct}%</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="announce-tab px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors"
+        >
+          {open ? "Hide details" : "View details"}
+        </button>
+      </div>
+      {open &&
+        (detail ? (
+          <AckDetails a={{ ...a, watched: detail.watched, pending: detail.pending, total: detail.total }} />
+        ) : (
+          <p className="py-4 text-center text-xs font-semibold text-slate-400">
+            {loading ? "Loading..." : "No data"}
+          </p>
+        ))}
     </div>
   );
 };
@@ -278,36 +334,57 @@ const AnnouncementsManager = () => {
   const [confirmId, setConfirmId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
+  const countRef = useRef(PAGE_SIZE);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Newest first (server order). Fetch one extra row to know if more exist.
   const load = useCallback(async () => {
     try {
-      const list = await getAnnouncementsAPI({ limit: 50 });
-      const sched = list
-        .filter((x) => x.status === "scheduled")
-        .sort((x, y) => new Date(x.scheduledFor) - new Date(y.scheduledFor));
-      setHistory([...sched, ...list.filter((x) => x.status !== "scheduled")]);
+      const n = countRef.current;
+      const list = await getAnnouncementsAPI({ limit: n + 1 });
+      setHasMore(list.length > n);
+      setHistory(list.slice(0, n));
     } catch {
       /* ignore */
     }
   }, []);
 
+  const loadMore = async () => {
+    countRef.current += PAGE_SIZE;
+    setLoadingMore(true);
+    await load();
+    setLoadingMore(false);
+  };
+
   useEffect(() => {
     load();
   }, [load]);
 
-  // Live update when someone clicks "I watched"
+  // Live updates, debounced so a burst of "I watched" clicks reloads once
+  const timerRef = useRef(null);
+  const scheduleReload = useCallback(() => {
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      load();
+      setRefreshKey((k) => k + 1);
+    }, 1500);
+  }, [load]);
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
   useEffect(() => {
     if (!socket) return undefined;
-    socket.on("announcement_acknowledged", load);
-    socket.on("new_announcement", load);
-    socket.on("announcement_deleted", load);
-    socket.on("announcement_list_changed", load);
-    return () => {
-      socket.off("announcement_list_changed", load);
-      socket.off("announcement_deleted", load);
-      socket.off("announcement_acknowledged", load);
-      socket.off("new_announcement", load);
-    };
-  }, [socket, load]);
+    const events = [
+      "announcement_acknowledged",
+      "new_announcement",
+      "announcement_deleted",
+      "announcement_list_changed",
+    ];
+    events.forEach((e) => socket.on(e, scheduleReload));
+    return () => events.forEach((e) => socket.off(e, scheduleReload));
+  }, [socket, scheduleReload]);
 
   // Users list (only needed for "specific users")
   useEffect(() => {
@@ -393,16 +470,14 @@ const AnnouncementsManager = () => {
   };
 
   const tabCls = (on) =>
-    `flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-black border transition-colors cursor-pointer ${
-      on
-        ? "bg-indigo-600 text-white border-indigo-600"
-        : "bg-white dark:bg-[#16223c] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/15"
+    `announce-tab flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-black transition-colors cursor-pointer ${
+      on ? "is-active" : ""
     }`;
 
   const stats = useMemo(() => {
     const total = history.filter((h) => h.status !== "scheduled").length;
-    const watched = history.reduce((n, h) => n + h.watched.length, 0);
-    const pending = history.reduce((n, h) => n + h.pending.length, 0);
+    const watched = history.reduce((n, h) => n + h.watchedCount, 0);
+    const pending = history.reduce((n, h) => n + h.pendingCount, 0);
     return { total, watched, pending };
   }, [history]);
 
@@ -474,7 +549,7 @@ const AnnouncementsManager = () => {
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search name or department..."
-                    className="w-full pl-8! pr-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! focus:outline-none focus:border-indigo-500"
+                    className="announce-field w-full pl-8! pr-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! focus:outline-none focus:border-indigo-500"
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -510,14 +585,14 @@ const AnnouncementsManager = () => {
                       >
                         <span
                           className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                            on ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-300 dark:border-white/25"
+                            on ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-400 dark:border-slate-400 bg-white dark:bg-[#16223c]"
                           }`}
                         >
                           {on && <FiCheck size={11} />}
                         </span>
                         <span className="truncate">{u.name}</span>
                         {u.department && (
-                          <span className="ml-auto text-[10px] font-semibold text-slate-400 truncate max-w-[40%]">
+                          <span className="ml-auto text-[10px] font-semibold text-slate-500 dark:text-slate-300 truncate max-w-[40%]">
                             {u.department}
                           </span>
                         )}
@@ -550,7 +625,7 @@ const AnnouncementsManager = () => {
                     value={scheduledAt}
                     min={toLocalInput(new Date(Date.now() + 60 * 1000))}
                     onChange={(e) => setScheduledAt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-indigo-500"
+                    className="announce-field w-full rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-indigo-500"
                   />
                   <p className="text-[11px] font-semibold text-slate-400">
                     Popup will appear to the audience at this time
@@ -572,7 +647,7 @@ const AnnouncementsManager = () => {
                 onChange={(e) => setMessage(e.target.value.slice(0, MAX))}
                 rows={6}
                 placeholder="Type your announcement..."
-                className="w-full resize-none rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-indigo-500"
+                className="announce-field w-full resize-none rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-indigo-500"
               />
               <p className="mt-1 text-right text-[11px] font-bold text-slate-400">
                 {message.length}/{MAX}
@@ -582,7 +657,7 @@ const AnnouncementsManager = () => {
             <button
               type="submit"
               disabled={!message.trim() || sending}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-black cursor-pointer transition-colors shadow-lg shadow-indigo-500/20"
+              className="announce-send w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-black cursor-pointer transition-colors"
             >
               <LuSend size={15} />
               {sending
@@ -682,10 +757,20 @@ const AnnouncementsManager = () => {
                     Scheduled for {new Date(a.scheduledFor).toLocaleString()} — delete to cancel
                   </div>
                 ) : (
-                  <AckTable a={a} />
+                  <AckTable a={a} refreshKey={refreshKey} />
                 )}
               </div>
             ))
+          )}
+          {hasMore && (
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="announce-tab w-full py-2.5 rounded-xl text-xs font-black cursor-pointer transition-colors disabled:opacity-60"
+            >
+              {loadingMore ? "Loading..." : "Load more"}
+            </button>
           )}
         </div>
       </div>

@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { sidebarConfig } from "../../config/sidebarConfig";
 import { isFullStackDeveloper } from "../../utils/userDepartment";
 import { useSocketContext } from "../../context/SocketContext";
+import useUnreadAnnouncements from "../../hooks/useUnreadAnnouncements";
 import { markAllChatAsRead } from "../../features/notifications/notificationSlice";
 import { clearAllUnreadCounts } from "../../features/chat/chatSlice";
 import {
@@ -145,6 +146,7 @@ const HorizontalSidebar = ({ role }) => {
     window.location.href = "/admin";
   };
 
+  const unreadAnnouncements = useUnreadAnnouncements();
   const { unreadCounts = {}, totalUnreadCount: reduxTotalUnread = 0 } = useSelector((state) => state.chat);
   const localUnreadChatCount = Object.values(unreadCounts).reduce(
     (sum, val) => sum + (val || 0),
@@ -788,6 +790,11 @@ const HorizontalSidebar = ({ role }) => {
               >
                 <Icon className="w-4 h-4" />
                 <span>{item.name}</span>
+                {item.name === "Announcements" && unreadAnnouncements > 0 && (
+                  <span className="ml-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[8px] font-black uppercase tracking-wide shadow-sm shadow-emerald-500/30 animate-pulse shrink-0">
+                            New
+                          </span>
+                )}
                 {isChat && totalUnreadChatCount > 0 && (
                   <span className="ml-1 bg-gradient-to-r from-rose-500 to-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full flex items-center justify-center animate-pulse shadow-sm shadow-rose-500/30">
                     {totalUnreadChatCount > 99 ? "99+" : totalUnreadChatCount}

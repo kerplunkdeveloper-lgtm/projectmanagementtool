@@ -10,6 +10,7 @@ import {
   getAnnouncementsAPI,
   acknowledgeAnnouncementAPI,
 } from "../../features/announcements/announcementApi";
+import { ANNOUNCEMENTS_CHANGED_EVENT } from "../../hooks/useUnreadAnnouncements";
 import { useSocketContext } from "../../context/SocketContext";
 
 // Custom ringtone: drop a file named announcement.mp3 (or .wav/.ogg/.m4a) into src/assets.
@@ -20,23 +21,6 @@ const ringtoneFiles = import.meta.glob("../../assets/announcement.{mp3,wav,ogg,m
   import: "default",
 });
 const RINGTONE_URL = Object.values(ringtoneFiles)[0] || null;
-
-const DISMISS_KEY = "pmt_dismissed_announcements";
-
-const readDismissed = () => {
-  try {
-    return JSON.parse(localStorage.getItem(DISMISS_KEY) || "[]");
-  } catch {
-    return [];
-  }
-};
-const saveDismissed = (ids) => {
-  try {
-    localStorage.setItem(DISMISS_KEY, JSON.stringify(ids.slice(-100)));
-  } catch {
-    /* ignore */
-  }
-};
 
 const initials = (n = "") =>
   n.split(" ").filter(Boolean).map((x) => x[0]).join("").toUpperCase().slice(0, 2) || "U";
@@ -68,25 +52,30 @@ const formatRole = (r = "") =>
 // Centered pop-up for company announcements (live via socket + missed ones on load)
 const AnnouncementPopup = () => {
   const { socket } = useSocketContext() || {};
-  const { user } = useSelector((s) => s.auth);
+  const { user, originalAdminUser } = useSelector((s) => s.auth);
+  // An admin viewing as another user must not acknowledge announcements on their behalf
+  const impersonating = Boolean(
+    originalAdminUser ||
+      (typeof window !== "undefined" && localStorage.getItem("originalAdminUser")),
+  );
   const myId = String(user?._id || user?.id || "");
   const [queue, setQueue] = useState([]);
 
   const enqueue = useCallback(
     (items) => {
-      const dismissed = new Set(readDismissed());
+      if (impersonating) return;
       setQueue((prev) => {
         const seen = new Set(prev.map((a) => a._id));
         const fresh = items.filter(
-          (a) => a && !seen.has(a._id) && !dismissed.has(a._id) && a.senderId !== myId,
+          (a) => a && !seen.has(a._id) && a.senderId !== myId,
         );
         return fresh.length ? [...prev, ...fresh] : prev;
       });
     },
-    [myId],
+    [myId, impersonating],
   );
 
-  // Announcements missed while offline (last 24h)
+  // Announcements missed while offline (last 72h, not yet acknowledged)
   useEffect(() => {
     if (!myId) return undefined;
     let cancelled = false;
@@ -148,10 +137,82 @@ const AnnouncementPopup = () => {
     return () => clearInterval(t);
   }, [currentId, muted]);
 
+  // Browser notification + blinking tab title when the tab is in the background
+  useEffect(() => {
+    if (!current) return undefined;
+    const bg = () => document.hidden || !document.hasFocus();
+    let notif = null;
+    let blink = null;
+    const originalTitle = document.title;
+
+    const stopBlink = () => {
+      if (blink) clearInterval(blink);
+      blink = null;
+      document.title = originalTitle;
+    };
+
+    if (bg()) {
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          notif = new Notification(`📢 Announcement from ${current.senderName}`, {
+            body: String(current.message).slice(0, 160),
+            icon: "/favicon.ico",
+            tag: `announcement-${current._id}`,
+            requireInteraction: true,
+          });
+          notif.onclick = () => {
+            try {
+              window.focus();
+            } catch {
+              /* ignore */
+            }
+            notif.close();
+          };
+        } catch {
+          /* notification blocked */
+        }
+      }
+      let on = true;
+      document.title = "📢 New announcement!";
+      blink = setInterval(() => {
+        on = !on;
+        document.title = on ? "📢 New announcement!" : originalTitle;
+      }, 1200);
+    }
+
+    const onVisible = () => {
+      if (!bg()) {
+        stopBlink();
+        if (notif) notif.close();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      stopBlink();
+      if (notif) notif.close();
+    };
+  }, [current]);
+
+  // Ask for notification permission once, on the first click/keypress
+  useEffect(() => {
+    if (!("Notification" in window) || Notification.permission !== "default") return undefined;
+    const ask = () => Notification.requestPermission().catch(() => {});
+    window.addEventListener("pointerdown", ask, { once: true });
+    window.addEventListener("keydown", ask, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", ask);
+      window.removeEventListener("keydown", ask);
+    };
+  }, []);
+
   const close = () => {
     if (!current) return;
-    saveDismissed([...readDismissed(), current._id]);
-    acknowledgeAnnouncementAPI(current._id).catch(() => {});
+    acknowledgeAnnouncementAPI(current._id)
+      .catch(() => {})
+      .finally(() => window.dispatchEvent(new Event(ANNOUNCEMENTS_CHANGED_EVENT)));
     setQueue((q) => q.slice(1));
   };
 

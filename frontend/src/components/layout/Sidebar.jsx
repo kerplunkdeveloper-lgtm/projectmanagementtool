@@ -39,6 +39,7 @@ import { clearAllUnreadCounts } from "../../features/chat/chatSlice";
 import ProjectIcon from "../common/ProjectIcon";
 import { preloadRoute } from "../../routes/AppRoutes";
 import { useSocketContext } from "../../context/SocketContext";
+import useUnreadAnnouncements from "../../hooks/useUnreadAnnouncements";
 import sortedLogo from "../../assets/sorted.png";
 import darkSortedLogo from "../../assets/darksorted.png";
 
@@ -165,6 +166,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   const { notifications } = useSelector((state) => state.notifications);
+  const unreadAnnouncements = useUnreadAnnouncements();
   const { unreadCounts = {}, totalUnreadCount: reduxTotalUnread = 0 } = useSelector((state) => state.chat);
 
   // Single-pass computation for all badge counts (avoids 6+ full array iterations on each render)
@@ -986,6 +988,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
     (itemName) => {
       if (itemName === "Notifications") return unreadCount;
       if (itemName === "Chat") return totalUnreadChatCount;
+      if (itemName === "Announcements") return unreadAnnouncements;
       if (itemName === "Client Calls") return unreadClientCallsCount;
       if (itemName === "MOM Points" || itemName === "MOM / Client Calls") return unreadMomCount;
       if (itemName === "HR Tasks" || itemName === "Tasks") return unreadHrTasksCount;
@@ -996,6 +999,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
     },
     [
       unreadCount,
+      unreadAnnouncements,
       totalUnreadChatCount,
       unreadClientCallsCount,
       unreadMomCount,
@@ -2116,6 +2120,11 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                         {item.name === "Notifications" && unreadCount > 0 && (
                           <span className="min-w-[1rem] h-[1rem] px-1 bg-red-500 text-white rounded-full flex items-center justify-center text-[0.5625rem] font-bold animate-pulse shrink-0">
                             {unreadCount}
+                          </span>
+                        )}
+                        {item.name === "Announcements" && unreadAnnouncements > 0 && (
+                          <span className="ml-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[8px] font-black uppercase tracking-wide shadow-sm shadow-emerald-500/30 animate-pulse shrink-0">
+                            New
                           </span>
                         )}
                         {item.name === "Chat" && totalUnreadChatCount > 0 && (

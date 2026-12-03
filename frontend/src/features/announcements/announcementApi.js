@@ -11,3 +11,6 @@ export const acknowledgeAnnouncementAPI = async (id) =>
 
 export const deleteAnnouncementAPI = async (id) =>
   (await axiosInstance.delete(`/announcements/${id}`)).data;
+
+export const getAnnouncementStatusAPI = async (id) =>
+  (await axiosInstance.get(`/announcements/${id}/status`)).data;

@@ -159,56 +159,37 @@ exports.getAnnouncements = async (req, res) => {
       return res.json(list.map(toPayload));
     }
 
-    const list = await Announcement.find(filter).sort({ createdAt: -1 }).limit(limit).lean();
-
-    const needsAll = list.some((a) => (a.audience || "all") === "all");
-    const activeUsers = needsAll
-      ? await User.find(ACTIVE_FILTER).select("name role department designation").lean()
-      : [];
-    const ids = new Set();
-    list.forEach((a) => {
-      (a.recipients || []).forEach((r) => ids.add(String(r)));
-      (a.acknowledgedBy || []).forEach((x) => ids.add(String(x.user)));
-    });
-    const extra = await User.find({ _id: { $in: [...ids] } })
-      .select("name role department designation")
+    const skip = Math.max(parseInt(req.query.skip, 10) || 0, 0);
+    const list = await Announcement.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
       .lean();
-    const byId = new Map([...activeUsers, ...extra].map((u) => [String(u._id), u]));
-    const brief = (id) => {
-      const u = byId.get(String(id));
-      return u
-        ? { _id: String(u._id), name: u.name, role: u.role, department: u.department || "" }
-        : { _id: String(id), name: "Unknown user", role: "", department: "" };
-    };
+
+    // Lightweight summary (counts only). Full per-user table: GET /:id/status
+    const activeCount = await User.countDocuments(ACTIVE_FILTER);
+    const senderIds = [...new Set(list.map((a) => String(a.sender)))];
+    const activeSenders = new Set(
+      (await User.find({ _id: { $in: senderIds }, ...ACTIVE_FILTER }).select("_id").lean()).map(
+        (u) => String(u._id),
+      ),
+    );
 
     res.json(
       list.map((a) => {
         const audience = a.audience || "all";
-        const targetIds =
+        const total =
           audience === "all"
-            ? activeUsers.map((u) => String(u._id)).filter((id) => id !== String(a.sender))
-            : (a.recipients || []).map(String);
-        if (a.status === "scheduled") {
-          return {
-            ...toPayload(a),
-            youSent: String(a.sender) === me,
-            total: audience === "all" ? activeUsers.length : targetIds.length,
-            watched: [],
-            pending: [],
-          };
-        }
-        const ackAt = new Map((a.acknowledgedBy || []).map((x) => [String(x.user), x.at]));
-        const watched = targetIds
-          .filter((id) => ackAt.has(id))
-          .map((id) => ({ ...brief(id), at: ackAt.get(id) }))
-          .sort((x, y) => new Date(x.at) - new Date(y.at));
-        const pending = targetIds.filter((id) => !ackAt.has(id)).map(brief);
+            ? Math.max(activeCount - (activeSenders.has(String(a.sender)) ? 1 : 0), 0)
+            : (a.recipients || []).length;
+        const scheduled = a.status === "scheduled";
+        const watchedCount = scheduled ? 0 : Math.min((a.acknowledgedBy || []).length, total);
         return {
           ...toPayload(a),
           youSent: String(a.sender) === me,
-          total: targetIds.length,
-          watched,
-          pending,
+          total,
+          watchedCount,
+          pendingCount: scheduled ? 0 : total - watchedCount,
         };
       }),
     );
@@ -223,12 +204,19 @@ exports.acknowledgeAnnouncement = async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ message: "Invalid id" });
     }
-    await Announcement.updateOne(
-      { _id: req.params.id, "acknowledgedBy.user": { $ne: req.user._id } },
+    // Only a delivered announcement that was addressed to this user can be acknowledged
+    const res2 = await Announcement.updateOne(
+      {
+        _id: req.params.id,
+        status: { $ne: "scheduled" },
+        sender: { $ne: req.user._id },
+        $or: [{ audience: "all" }, { audience: { $exists: false } }, { recipients: req.user._id }],
+        "acknowledgedBy.user": { $ne: req.user._id },
+      },
       { $push: { acknowledgedBy: { user: req.user._id, at: new Date() } } },
     );
     const io = req.app.get("io");
-    if (io) io.emit("announcement_acknowledged", { _id: req.params.id });
+    if (io && res2.modifiedCount > 0) io.emit("announcement_acknowledged", { _id: req.params.id });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -254,6 +242,42 @@ exports.deleteAnnouncement = async (req, res) => {
     const io = req.app.get("io");
     if (io) io.emit("announcement_deleted", { _id: String(doc._id) });
     res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @route GET /api/announcements/:id/status  (announcers: per-user watched / pending)
+exports.getAnnouncementStatus = async (req, res) => {
+  try {
+    if (!canAnnounce(req.user)) return res.status(403).json({ message: "Not allowed" });
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid id" });
+    }
+    const a = await Announcement.findById(req.params.id).lean();
+    if (!a) return res.status(404).json({ message: "Announcement not found" });
+
+    const audience = a.audience || "all";
+    const fields = "name role department designation";
+    let targetUsers;
+    if (audience === "all") {
+      targetUsers = await User.find({ ...ACTIVE_FILTER, _id: { $ne: a.sender } }).select(fields).lean();
+    } else {
+      targetUsers = await User.find({ _id: { $in: a.recipients || [] } }).select(fields).lean();
+    }
+    const ackAt = new Map((a.acknowledgedBy || []).map((x) => [String(x.user), x.at]));
+    const brief = (u) => ({
+      _id: String(u._id),
+      name: u.name,
+      role: u.role,
+      department: u.department || "",
+    });
+    const watched = targetUsers
+      .filter((u) => ackAt.has(String(u._id)))
+      .map((u) => ({ ...brief(u), at: ackAt.get(String(u._id)) }))
+      .sort((x, y) => new Date(x.at) - new Date(y.at));
+    const pending = targetUsers.filter((u) => !ackAt.has(String(u._id))).map(brief);
+    res.json({ _id: String(a._id), total: targetUsers.length, watched, pending });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -3748,3 +3748,72 @@ td:first-child {
     animation: none;
   }
 }
+
+/* Announcements page form controls: guaranteed readable text in both themes */
+html textarea.announce-field,
+html input.announce-field {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #4f46e5;
+  opacity: 1;
+}
+html.dark textarea.announce-field,
+html.dark input.announce-field {
+  background-color: #16223c !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.35) !important;
+}
+html.dark textarea.announce-field:focus,
+html.dark input.announce-field:focus {
+  border-color: #818cf8 !important;
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.25) !important;
+}
+html textarea.announce-field::placeholder,
+html input.announce-field::placeholder {
+  color: #94a3b8 !important;
+  -webkit-text-fill-color: #94a3b8 !important;
+}
+html.dark input.announce-field[type="datetime-local"] {
+  color-scheme: dark;
+}
+
+/* Announcements page: segmented tab buttons + send button (explicit colors, beat global button rules) */
+html button.announce-tab {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+html.dark button.announce-tab {
+  background: #16223c !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+}
+html button.announce-tab.is-active {
+  background: #4f46e5 !important;
+  color: #ffffff !important;
+  border-color: #4f46e5 !important;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35) !important;
+}
+html button.announce-tab *,
+html button.announce-send * {
+  color: inherit !important;
+}
+html button.announce-send {
+  background: #4f46e5 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border: 1px solid #6366f1 !important;
+  text-shadow: none !important;
+}
+html button.announce-send:hover:not(:disabled) {
+  background: #6366f1 !important;
+}
+html button.announce-send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed !important;
+}
