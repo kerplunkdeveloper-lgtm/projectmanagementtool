@@ -126,6 +126,25 @@ exports.getAnnouncements = async (req, res) => {
       ];
     }
 
+    // Read-only history for a recipient: everything addressed to me, with my own status
+    if (req.query.history === "true") {
+      const list = await Announcement.find({
+        ...filter,
+        status: { $ne: "scheduled" },
+        sender: { $ne: req.user._id },
+        $or: [{ audience: "all" }, { audience: { $exists: false } }, { recipients: req.user._id }],
+      })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .lean();
+      return res.json(
+        list.map((a) => {
+          const mine = (a.acknowledgedBy || []).find((x) => String(x.user) === me);
+          return { ...toPayload(a), acknowledged: !!mine, acknowledgedAt: mine?.at || null };
+        }),
+      );
+    }
+
     if (req.query.mine === "true" || !canAnnounce(req.user)) {
       const list = await Announcement.find({
         ...filter,

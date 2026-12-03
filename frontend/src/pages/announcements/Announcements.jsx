@@ -8,6 +8,7 @@ import {
   deleteAnnouncementAPI,
 } from "../../features/announcements/announcementApi";
 import { getUsersPageAPI } from "../../features/users/userApi";
+import { useSelector } from "react-redux";
 import { useSocketContext } from "../../context/SocketContext";
 
 const MAX = 2000;
@@ -149,7 +150,121 @@ const AckTable = ({ a }) => {
   );
 };
 
+const CAN_ANNOUNCE = ["admin", "operationmanager", "operation manager", "humanresource", "hr"];
+
+// Everyone else: read-only table of announcements addressed to them
+const AnnouncementsReadOnly = () => {
+  const { socket } = useSocketContext() || {};
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      setRows(await getAnnouncementsAPI({ history: true, limit: 100 }));
+    } catch {
+      /* ignore */
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    socket.on("new_announcement", load);
+    socket.on("announcement_deleted", load);
+    return () => {
+      socket.off("new_announcement", load);
+      socket.off("announcement_deleted", load);
+    };
+  }, [socket, load]);
+
+  return (
+    <div className="w-full max-w-[1500px] mx-auto p-3 sm:p-5 space-y-5">
+      <div className="flex items-center gap-3">
+        <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25">
+          <LuMegaphone size={22} />
+        </span>
+        <div>
+          <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
+            Announcements
+          </h1>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Messages sent to you by Admin, Operation Manager and HR.
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a30] shadow-sm overflow-hidden">
+        <div className="overflow-x-auto custom-scrollbar">
+          <table className="w-full text-left border-collapse min-w-[640px]">
+            <thead>
+              <tr className="bg-slate-50 dark:bg-[#16223c] border-b border-slate-200 dark:border-white/10">
+                {["#", "From", "Announcement", "Received", "Status"].map((h) => (
+                  <th
+                    key={h}
+                    className="py-3 px-4 text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400"
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.07]">
+              {rows.map((r, i) => (
+                <tr key={r._id} className="align-top hover:bg-slate-50/80 dark:hover:bg-white/[0.04] transition-colors">
+                  <td className="py-3 px-4 text-[11px] font-bold text-slate-400">{i + 1}</td>
+                  <td className="py-3 px-4">
+                    <p className="text-xs font-black text-slate-900 dark:text-slate-100">{r.senderName}</p>
+                    <p className="text-[10px] font-semibold text-slate-400">{roleLabel(r.senderRole)}</p>
+                  </td>
+                  <td className="py-3 px-4 text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words max-w-xl">
+                    {r.message}
+                  </td>
+                  <td className="py-3 px-4 text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    {fmtDateTime(r.createdAt)}
+                  </td>
+                  <td className="py-3 px-4">
+                    {r.acknowledged ? (
+                      <span
+                        title={r.acknowledgedAt ? new Date(r.acknowledgedAt).toLocaleString() : ""}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
+                      >
+                        <FiCheck size={11} /> Watched
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30">
+                        <FiClock size={11} /> Not acknowledged
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!rows.length && (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-sm font-semibold text-slate-400">
+                    {loading ? "Loading..." : "No announcements yet"}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const Announcements = () => {
+  const { user } = useSelector((s) => s.auth);
+  const canAnnounce = CAN_ANNOUNCE.includes(String(user?.role || "").toLowerCase());
+  return canAnnounce ? <AnnouncementsManager /> : <AnnouncementsReadOnly />;
+};
+
+const AnnouncementsManager = () => {
   const { socket } = useSocketContext() || {};
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState("all");

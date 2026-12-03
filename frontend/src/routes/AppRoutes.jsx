@@ -618,6 +618,7 @@ const AppRoutes = () => {
           <Route path="crm/leads" element={<Leads />} />
           <Route path="crm/follow-ups" element={<FollowUps />} />
 
+          <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
 
           <Route
@@ -945,6 +946,7 @@ const AppRoutes = () => {
         >
           <Route index element={<Dashboardmain />} />
 
+          <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
 
           <Route path="all-calendar" element={<AllCalendar />} />

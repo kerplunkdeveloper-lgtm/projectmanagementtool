@@ -154,6 +154,7 @@ export const sidebarConfig = {
   team: [
     { name: "Home", path: "/team", icon: FiHome },
     { name: "Sticky Notes", path: "/team/stickynotes", icon: TbPencilHeart },
+    { name: "Announcements", path: "/team/announcements", icon: LuMegaphone },
     { name: "Clients", path: "/team/clients", icon: LuBuilding2, permissionKey: "manage_clients" },
     { name: "Projects", path: "/team/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
     {
@@ -222,6 +223,7 @@ export const sidebarConfig = {
   socialmediamanager: [
     { name: "Home", path: "/socialmediamanager", icon: FiHome },
     { name: "Sticky Notes", path: "/socialmediamanager/stickynotes", icon: TbPencilHeart },
+    { name: "Announcements", path: "/socialmediamanager/announcements", icon: LuMegaphone },
     { name: "Clients", path: "/socialmediamanager/clients", icon: LuBuilding2, permissionKey: "manage_clients" },
     { name: "Projects", path: "/socialmediamanager/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
     {
