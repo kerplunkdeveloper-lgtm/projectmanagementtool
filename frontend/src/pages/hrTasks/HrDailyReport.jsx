@@ -16,10 +16,35 @@ import { isHrLeadership } from "./dailyTask/hrDailyConfig";
 
 const API = "/hr-daily-schedule";
 
-const Stat = ({ label, value, tone }) => (
+const Stat = ({ label, value, tone, loading }) => (
   <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c1220] px-3.5 py-2.5">
     <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
-    <p className={`text-xl font-black tabular-nums ${tone}`}>{value}</p>
+    {loading ? (
+      <div className="skel mt-1 mb-0.5 h-6 w-10 rounded-md" aria-hidden="true" />
+    ) : (
+      <p className={`text-xl font-black tabular-nums ${tone}`}>{value}</p>
+    )}
+  </div>
+);
+
+// First-load placeholder in the shape of the report rows
+const ReportSkeleton = () => (
+  <div aria-busy="true" aria-label="Loading report">
+    {[0, 1, 2, 3, 4].map((i) => (
+      <div
+        key={i}
+        className="flex items-center gap-3 px-4 py-3.5 border-b last:border-b-0 border-slate-100 dark:border-white/5"
+        style={{ opacity: 1 - i * 0.14 }}
+      >
+        <div className="skel w-9 h-9 rounded-xl shrink-0" />
+        <div className="flex-1 space-y-1.5">
+          <div className="skel h-3.5 w-1/3 rounded" />
+          <div className="skel h-2.5 w-1/2 rounded" />
+        </div>
+        <div className="skel hidden sm:block h-6 w-20 rounded-full" />
+        <div className="skel h-6 w-14 rounded-full" />
+      </div>
+    ))}
   </div>
 );
 
@@ -204,6 +229,8 @@ const HrDailyReport = () => {
     [filtered]
   );
 
+  const firstLoad = loading && reports.length === 0 && !error;
+
   const field =
     "px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131d31] text-[12px] font-medium text-slate-700 dark:text-slate-200";
 
@@ -255,16 +282,22 @@ const HrDailyReport = () => {
       </header>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
-        <Stat label="Days" value={totals.days} tone="text-slate-900 dark:text-white" />
-        <Stat label="Submitted" value={totals.submitted} tone="text-indigo-600 dark:text-indigo-400" />
-        <Stat label="On-time ticks" value={totals.onTime} tone="text-emerald-600 dark:text-emerald-400" />
-        <Stat label="Late ticks" value={totals.late} tone="text-amber-600 dark:text-amber-400" />
-        <Stat label="Pending" value={totals.pending} tone="text-rose-600 dark:text-rose-400" />
+        <Stat label="Days" value={totals.days} tone="text-slate-900 dark:text-white" loading={firstLoad} />
+        <Stat label="Submitted" value={totals.submitted} tone="text-indigo-600 dark:text-indigo-400" loading={firstLoad} />
+        <Stat label="On-time ticks" value={totals.onTime} tone="text-emerald-600 dark:text-emerald-400" loading={firstLoad} />
+        <Stat label="Late ticks" value={totals.late} tone="text-amber-600 dark:text-amber-400" loading={firstLoad} />
+        <Stat label="Pending" value={totals.pending} tone="text-rose-600 dark:text-rose-400" loading={firstLoad} />
       </div>
 
-      <section className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 overflow-hidden">
-        {loading && reports.length === 0 ? (
-          <div className="p-10 text-center text-[12.5px] text-slate-400">Loading report…</div>
+      <section className="relative bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 overflow-hidden">
+        {/* Reloading with rows on screen (date / refresh): keep them, show a slim progress bar */}
+        {loading && reports.length > 0 && (
+          <div className="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-indigo-100 dark:bg-indigo-950/60" aria-hidden="true">
+            <div className="loading-bar-indeterminate h-full w-1/3 rounded-full bg-indigo-500" />
+          </div>
+        )}
+        {firstLoad ? (
+          <ReportSkeleton />
         ) : error && reports.length === 0 ? (
           <div className="p-10 text-center">
             <FiAlertTriangle size={22} className="mx-auto text-rose-500 mb-2" />

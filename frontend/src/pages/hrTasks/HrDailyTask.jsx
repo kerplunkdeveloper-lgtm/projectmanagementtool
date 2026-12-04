@@ -18,7 +18,7 @@ const HrDailyTask = () => {
   }, [dispatch, isLeadership, users.length]);
 
   return (
-    <div className="p-3 sm:p-5 max-w-5xl mx-auto">
+    <div className="p-3 sm:p-4 lg:p-5 max-w-[1440px] mx-auto">
       <DailyWorkScheduleTab user={user} users={users} config={HR_DAILY_CONFIG} />
     </div>
   );

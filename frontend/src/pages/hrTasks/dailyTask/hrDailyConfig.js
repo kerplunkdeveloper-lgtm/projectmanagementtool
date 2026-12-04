@@ -158,4 +158,6 @@ export const HR_DAILY_CONFIG = {
   memberUnit: "HR members",
   memberFallback: "HR member",
   cacheScope: "hr",
+  // Timeline + sticky side panel with collapsible slot cards
+  layout: "split",
 };

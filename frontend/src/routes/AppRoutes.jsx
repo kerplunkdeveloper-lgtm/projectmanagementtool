@@ -106,7 +106,7 @@ const ContentCalendar = lazyWithRetry(
   () => import("../pages/socialmedia/ContentCalendar.jsx"),
 );
 const HrTasks = lazyWithRetry(
-  () => import("../pages/hrTasks/HrTasks.jsx"),
+  () => import("../pages/hrTasks/HrTasksTabs.jsx"),
 );
 const HrDailyTask = lazyWithRetry(
   () => import("../pages/hrTasks/HrDailyTask.jsx"),
@@ -151,7 +151,7 @@ export const routePreloaders = {
   eventCalendar: () => import("../pages/calendar/EventCalendar.jsx"),
   smTasks: () => import("../pages/socialmedia/SmTasks.jsx"),
   contentCalendar: () => import("../pages/socialmedia/ContentCalendar.jsx"),
-  hrTasks: () => import("../pages/hrTasks/HrTasks.jsx"),
+  hrTasks: () => import("../pages/hrTasks/HrTasksTabs.jsx"),
   statusOverview: () => import("../pages/tasks/StatusOverview.jsx"),
   leads: () => import("../pages/crm/Leads.jsx"),
   followUps: () => import("../pages/crm/FollowUps.jsx"),

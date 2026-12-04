@@ -19,6 +19,8 @@ import {
   FiSend,
   FiX,
   FiAlertTriangle,
+  FiMaximize2,
+  FiMinimize2,
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import axiosInstance from "../../services/axiosInstance";
@@ -45,7 +47,7 @@ import {
   extractAvatarUrl,
   reconcileSchedule,
 } from "./dailySchedule/scheduleUtils";
-import ScheduleSkeleton, { ExecutivePickerSkeleton } from "./dailySchedule/ScheduleSkeleton";
+import ScheduleSkeleton, { ExecutivePickerSkeleton, SummaryPanelSkeleton } from "./dailySchedule/ScheduleSkeleton";
 import SlotCard from "./dailySchedule/SlotCard";
 import SubmitDayModal from "./dailySchedule/SubmitDayModal";
 import ExecutivePicker from "./dailySchedule/ExecutivePicker";
@@ -147,7 +149,10 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [], config = 
     memberFallback,
     cacheScope,
     getHoliday,
+    // "split": timeline + sticky side panel with collapsible slot cards (HR)
+    layout,
   } = config;
+  const isSplit = layout === "split";
   const authUser = useSelector((state) => state.auth?.user);
   const currentUser = propUser || authUser;
   const isLeadership = useMemo(() => isLeadershipFn(currentUser), [isLeadershipFn, currentUser]);
@@ -222,6 +227,9 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [], config = 
   const [loadErrorKey, setLoadErrorKey] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
+  // Split layout: manual open / closed choice per card, keyed by "slotId:completed" so a
+  // card falls back to its default when it is marked done or pending
+  const [openOverrides, setOpenOverrides] = useState({});
 
   // When the viewed executive/date changes, show its cached (or blank) schedule immediately
   // and close any open submit dialog. Done during render, as React recommends for derived resets.
@@ -231,6 +239,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [], config = 
     setRenderedViewKey(viewKey);
     setScheduleData(GLOBAL_SCHEDULE_CACHE.get(viewKey) || buildInitialScheduleState(selectedDate, BASE_SLOTS));
     setIsSubmitOpen(false);
+    setOpenOverrides({});
   }
 
   // Same for the executives summary when the date changes
@@ -617,6 +626,34 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [], config = 
     [slots, statusFilter, deferredSearch]
   );
 
+  // The slot to focus on today: the one running now, else the next one to start
+  const focusSlotId = useMemo(() => {
+    if (!isToday) return null;
+    return (
+      slots.find((s) => {
+        const state = getSlotLiveState(selectedDate, s, nowMs);
+        return state === "active" || state === "upcoming";
+      })?.slotId || null
+    );
+  }, [isToday, slots, selectedDate, nowMs]);
+
+  const handleToggleExpand = useCallback((slotId, completed, open) => {
+    setOpenOverrides((prev) => ({ ...prev, [`${slotId}:${completed ? 1 : 0}`]: open }));
+  }, []);
+
+  const handleJumpToSlot = useCallback((slotId) => {
+    const scrollToSlot = () =>
+      document.getElementById(`dws-${slotId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (document.getElementById(`dws-${slotId}`)) {
+      scrollToSlot();
+      return;
+    }
+    // Hidden by a filter or search: show everything, then scroll once it renders
+    setStatusFilter("all");
+    setSearchQuery("");
+    setTimeout(scrollToSlot, 80);
+  }, []);
+
   const activeSlot = useMemo(
     () => (isToday ? slots.find((s) => getSlotLiveState(selectedDate, s, nowMs) === "active") : null),
     [isToday, slots, selectedDate, nowMs]
@@ -637,6 +674,189 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [], config = 
 
   const pendingCount = slots.length - (scheduleData?.completedSlotsCount || 0);
   const showSubmitBar = !holiday && !isPlaceholder && !isSubmitted && !isFutureDate;
+
+  // ---------- View pieces ----------
+  // Split layout: which cards are open (manual choice, else the default for the slot's state)
+  const isSlotOpenByDefault = (slot) =>
+    Boolean(deferredSearch) ||
+    slot.slotId === focusSlotId ||
+    (!slot.completed && (isSubmitted || getSlotLiveState(selectedDate, slot, nowMs) === "overdue"));
+  const expandedById = {};
+  if (isSplit) {
+    displayedSlots.forEach((slot) => {
+      expandedById[slot.slotId] =
+        openOverrides[`${slot.slotId}:${slot.completed ? 1 : 0}`] ?? isSlotOpenByDefault(slot);
+    });
+  }
+  const allExpanded = displayedSlots.length > 0 && displayedSlots.every((slot) => expandedById[slot.slotId]);
+  const handleSetAllExpanded = (open) =>
+    setOpenOverrides((prev) => {
+      const next = { ...prev };
+      displayedSlots.forEach((slot) => {
+        next[`${slot.slotId}:${slot.completed ? 1 : 0}`] = open;
+      });
+      return next;
+    });
+
+  const pickerVariant = isSplit ? "list" : "strip";
+  const pickerEl = !isLeadership ? null : pickerExecutives.length === 0 && isLoadingSummary ? (
+    <ExecutivePickerSkeleton variant={pickerVariant} />
+  ) : (
+    <ExecutivePicker
+      title={memberTitle}
+      unit={memberUnit}
+      executives={pickerExecutives}
+      selectedId={effectiveUserId}
+      onSelect={setSelectedExecutiveId}
+      getAvatarUrl={getAvatarUrl}
+      variant={pickerVariant}
+    />
+  );
+
+  const summaryEl = (
+    <DaySummary
+      schedule={scheduleData}
+      activeSlot={activeSlot}
+      isToday={isToday}
+      isFutureDate={isFutureDate}
+      canReopen={isLeadership}
+      onReopen={handleReopen}
+      reopening={isReopening}
+      onOpenSubmit={openSubmit}
+      variant={isSplit ? "panel" : "default"}
+      onJumpToSlot={isSplit ? handleJumpToSlot : undefined}
+    />
+  );
+  const showPanelSummary = !holiday && !loadFailed;
+  const hasSidePanel = showPanelSummary || Boolean(pickerEl);
+
+  const holidayEl = (
+    <HolidayCard holiday={holiday} date={selectedDate} onGoToWorkday={isToday ? undefined : handleSetToday} />
+  );
+
+  const loadFailedEl = (
+    <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-rose-200 dark:border-rose-900/50 p-8 text-center">
+      <FiAlertTriangle size={22} className="mx-auto text-rose-500 mb-2" />
+      <p className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">Couldn't load the schedule</p>
+      <p className="text-[11.5px] text-slate-500 mt-0.5">Check your connection and try again.</p>
+      <button
+        type="button"
+        onClick={handleRefresh}
+        className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700"
+      >
+        <FiRefreshCw size={12} /> Retry
+      </button>
+    </div>
+  );
+
+  const filtersEl = (
+    <div
+      className={`bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-2.5 flex flex-col ${
+        isSplit ? "xl:flex-row xl:items-center" : "md:flex-row md:items-center"
+      } justify-between gap-2.5`}
+    >
+      <div className="flex items-center gap-1 overflow-x-auto" role="tablist" style={{ scrollbarWidth: "none" }}>
+        {FILTERS.map((f) => {
+          const active = statusFilter === f.id;
+          return (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setStatusFilter(f.id)}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11.5px] font-semibold transition-colors ${
+                active
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/5"
+              }`}
+            >
+              {f.label}
+              <span
+                className={`px-1.5 rounded-full text-[10px] tabular-nums ${
+                  active ? "bg-white/20 dark:bg-slate-900/10" : "bg-slate-100 dark:bg-white/10"
+                }`}
+              >
+                {filterCounts[f.id]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className={`flex items-center gap-2 w-full ${isSplit ? "xl:w-auto" : "md:w-auto"}`}>
+        <div className={`relative w-full ${isSplit ? "xl:w-64" : "md:w-64"}`}>
+          <FiSearch size={13} className="absolute left-3 top-1/2 -translate-y-1/2 z-10 text-slate-400 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search slots or tasks"
+            aria-label="Search slots"
+            className="dws-field dws-search w-full py-1.5 text-[12px]"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-700"
+            >
+              <FiX size={13} />
+            </button>
+          )}
+        </div>
+        {isSplit && displayedSlots.length > 0 && (
+          <button
+            type="button"
+            onClick={() => handleSetAllExpanded(!allExpanded)}
+            title={allExpanded ? "Collapse all slots" : "Expand all slots"}
+            aria-label={allExpanded ? "Collapse all slots" : "Expand all slots"}
+            className="shrink-0 p-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131d31] text-slate-500 hover:text-indigo-600 cursor-pointer"
+          >
+            {allExpanded ? <FiMinimize2 size={13} /> : <FiMaximize2 size={13} />}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  const timelineEl =
+    displayedSlots.length === 0 ? (
+      <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-10 text-center">
+        <FiInfo size={22} className="mx-auto text-slate-400 mb-2" />
+        <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">No matching slots</p>
+        <p className="text-[11.5px] text-slate-400 mt-0.5">Try a different filter or search term.</p>
+      </div>
+    ) : (
+      <ol className="pl-0.5">
+        {displayedSlots.map((slot, index) => {
+          const phase = getSlotPhase(slot.slotId);
+          const nextSlot = displayedSlots[index + 1];
+          const liveState = getSlotLiveState(selectedDate, slot, nowMs);
+          return (
+            <SlotCard
+              key={slot.slotId}
+              slot={slot}
+              liveState={liveState}
+              willBeEarly={!slot.completed && !readOnly && isTooEarlyNow(selectedDate, slot, nowMs)}
+              readOnly={readOnly}
+              readOnlyReason={readOnlyReason}
+              isFirst={index === 0}
+              isLast={index === displayedSlots.length - 1}
+              phaseColor={phase.color}
+              nextPhaseColor={nextSlot ? getSlotPhase(nextSlot.slotId).color : null}
+              isSubmitted={isSubmitted}
+              onToggleSlot={handleToggleSlot}
+              onToggleSubtask={handleToggleSubtask}
+              slotIcons={slotIcons}
+              collapsible={isSplit}
+              expanded={isSplit ? expandedById[slot.slotId] : true}
+              onToggleExpand={handleToggleExpand}
+            />
+          );
+        })}
+      </ol>
+    );
 
   return (
     <div className="space-y-3 sm:space-y-4 pb-2">
@@ -717,141 +937,52 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [], config = 
         </div>
       </header>
 
-      {isLeadership && pickerExecutives.length === 0 && isLoadingSummary && <ExecutivePickerSkeleton />}
-      {isLeadership && (pickerExecutives.length > 0 || !isLoadingSummary) && (
-        <ExecutivePicker
-          title={memberTitle}
-          unit={memberUnit}
-          executives={pickerExecutives}
-          selectedId={effectiveUserId}
-          onSelect={setSelectedExecutiveId}
-          getAvatarUrl={getAvatarUrl}
-        />
-      )}
-
-      {holiday ? (
-        <HolidayCard holiday={holiday} date={selectedDate} onGoToWorkday={isToday ? undefined : handleSetToday} />
-      ) : showSkeleton ? (
-        <ScheduleSkeleton />
-      ) : loadFailed ? (
-        <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-rose-200 dark:border-rose-900/50 p-8 text-center">
-          <FiAlertTriangle size={22} className="mx-auto text-rose-500 mb-2" />
-          <p className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">Couldn't load the schedule</p>
-          <p className="text-[11.5px] text-slate-500 mt-0.5">Check your connection and try again.</p>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700"
-          >
-            <FiRefreshCw size={12} /> Retry
-          </button>
+      {isSplit ? (
+        <div className="flex flex-col gap-3 sm:gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+          {hasSidePanel && (
+            <aside className="flex flex-col gap-3 sm:gap-4 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4">
+              {showPanelSummary && (showSkeleton ? <SummaryPanelSkeleton /> : summaryEl)}
+              {/* Phones: pick the member first; desktop: their summary sits on top */}
+              {pickerEl && <div className="-order-1 lg:order-none">{pickerEl}</div>}
+            </aside>
+          )}
+          <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-start-1 lg:row-start-1">
+            {holiday ? (
+              holidayEl
+            ) : showSkeleton ? (
+              <ScheduleSkeleton withSummary={false} />
+            ) : loadFailed ? (
+              loadFailedEl
+            ) : (
+              <>
+                {filtersEl}
+                {timelineEl}
+              </>
+            )}
+          </div>
         </div>
       ) : (
         <>
-      <DaySummary
-        schedule={scheduleData}
-        activeSlot={activeSlot}
-        isToday={isToday}
-        isFutureDate={isFutureDate}
-        canReopen={isLeadership}
-        onReopen={handleReopen}
-        reopening={isReopening}
-        onOpenSubmit={openSubmit}
-      />
-
-      {/* Filters & search */}
-      <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1 overflow-x-auto" role="tablist" style={{ scrollbarWidth: "none" }}>
-          {FILTERS.map((f) => {
-            const active = statusFilter === f.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStatusFilter(f.id)}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11.5px] font-semibold transition-colors ${
-                  active
-                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/5"
-                }`}
-              >
-                {f.label}
-                <span
-                  className={`px-1.5 rounded-full text-[10px] tabular-nums ${
-                    active ? "bg-white/20 dark:bg-slate-900/10" : "bg-slate-100 dark:bg-white/10"
-                  }`}
-                >
-                  {filterCounts[f.id]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="relative w-full md:w-64">
-          <FiSearch size={13} className="absolute left-3 top-1/2 -translate-y-1/2 z-10 text-slate-400 pointer-events-none" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search slots or tasks"
-            aria-label="Search slots"
-            className="dws-field dws-search w-full py-1.5 text-[12px]"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-700"
-            >
-              <FiX size={13} />
-            </button>
+          {pickerEl}
+          {holiday ? (
+            holidayEl
+          ) : showSkeleton ? (
+            <ScheduleSkeleton />
+          ) : loadFailed ? (
+            loadFailedEl
+          ) : (
+            <>
+              {summaryEl}
+              {filtersEl}
+              {timelineEl}
+            </>
           )}
-        </div>
-      </div>
-
-      {/* Timeline */}
-      {displayedSlots.length === 0 ? (
-        <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-10 text-center">
-          <FiInfo size={22} className="mx-auto text-slate-400 mb-2" />
-          <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">No matching slots</p>
-          <p className="text-[11.5px] text-slate-400 mt-0.5">Try a different filter or search term.</p>
-        </div>
-      ) : (
-        <ol className="pl-0.5">
-          {displayedSlots.map((slot, index) => {
-            const phase = getSlotPhase(slot.slotId);
-            const nextSlot = displayedSlots[index + 1];
-            const liveState = getSlotLiveState(selectedDate, slot, nowMs);
-            return (
-              <SlotCard
-                key={slot.slotId}
-                slot={slot}
-                liveState={liveState}
-                willBeEarly={!slot.completed && !readOnly && isTooEarlyNow(selectedDate, slot, nowMs)}
-                readOnly={readOnly}
-                readOnlyReason={readOnlyReason}
-                isFirst={index === 0}
-                isLast={index === displayedSlots.length - 1}
-                phaseColor={phase.color}
-                nextPhaseColor={nextSlot ? getSlotPhase(nextSlot.slotId).color : null}
-                isSubmitted={isSubmitted}
-                onToggleSlot={handleToggleSlot}
-                onToggleSubtask={handleToggleSubtask}
-                slotIcons={slotIcons}
-              />
-            );
-          })}
-        </ol>
-      )}
         </>
       )}
 
       {/* Sticky submit bar */}
       {showSubmitBar && (
-        <div className="sticky bottom-3 z-20">
+        <div className={`${isSplit ? "lg:hidden " : ""}sticky bottom-3 z-20`}>
           <div className="mx-auto max-w-3xl flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-slate-900/95 dark:bg-white/95 text-white dark:text-slate-900 shadow-xl backdrop-blur">
             <p className="text-[12px] font-medium">
               <strong className="tabular-nums">{scheduleData.completedSlotsCount || 0}/{slots.length}</strong> done

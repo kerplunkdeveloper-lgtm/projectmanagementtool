@@ -12,6 +12,8 @@ const { uploadMedia } = require("../config/s3");
 // ------------------------------------------------------------------
 const STATUSES = ["Not Started", "In Progress", "On Hold", "Completed"];
 const OPEN_STATUSES = ["Not Started", "In Progress", "On Hold"];
+// Default list order: active work first, finished work last
+const STATUS_SORT_ORDER = ["In Progress", "On Hold", "Not Started", "Completed"];
 
 // Old statuses from the previous submit/review workflow
 const LEGACY_STATUS_MAP = {
@@ -181,7 +183,7 @@ exports.getHrTasks = async (req, res) => {
       category,
       assignedTo,
       dueDateFilter,
-      sortBy = "createdAt",
+      sortBy,
       sortOrder = "desc",
     } = req.query;
 
@@ -232,9 +234,24 @@ exports.getHrTasks = async (req, res) => {
     }
 
     const allowedSort = ["createdAt", "dueDate", "lastUpdated", "priority", "title", "status"];
-    const sortField = allowedSort.includes(sortBy) ? sortBy : "createdAt";
+    // No explicit sort: group by status (In Progress, On Hold, Not Started,
+    // Completed), newest first inside each group
+    const useStatusOrder = !allowedSort.includes(sortBy);
     // _id is a tie-breaker so pages never overlap or skip rows
-    const sortObj = { [sortField]: sortOrder === "asc" ? 1 : -1, _id: -1 };
+    const sortObj = useStatusOrder
+      ? { statusRank: 1, createdAt: -1, _id: -1 }
+      : { [sortBy]: sortOrder === "asc" ? 1 : -1, _id: -1 };
+    const statusRankStage = {
+      $addFields: {
+        statusRank: {
+          $let: {
+            vars: { idx: { $indexOfArray: [STATUS_SORT_ORDER, "$status"] } },
+            // Unknown / missing status goes to the end
+            in: { $cond: [{ $lt: ["$$idx", 0] }, STATUS_SORT_ORDER.length, "$$idx"] },
+          },
+        },
+      },
+    };
 
     // Pagination (default 20 per page, max 100)
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
@@ -261,11 +278,12 @@ exports.getHrTasks = async (req, res) => {
     // (the details drawer loads them via GET /:id) and send just a comment count.
     const rows = await HrTask.aggregate([
       { $match: query },
+      ...(useStatusOrder ? [statusRankStage] : []),
       { $sort: sortObj },
       { $skip: (page - 1) * limit },
       { $limit: limit },
       { $addFields: { commentsCount: { $size: { $ifNull: ["$comments", []] } } } },
-      { $project: { comments: 0, activityHistory: 0 } },
+      { $project: { comments: 0, activityHistory: 0, statusRank: 0 } },
     ]);
 
     const tasks = await HrTask.populate(rows, listPopulateConfig);
@@ -492,13 +510,44 @@ exports.createHrTask = async (req, res) => {
 
     await newTask.save();
 
-    await sendNotification(req.app.get("io"), {
+    const io = req.app.get("io");
+    const dueLabel = new Date(dueDate).toLocaleDateString();
+
+    await sendNotification(io, {
       recipientId: assignedTo,
       senderId: req.user._id,
       type: "hr_task_assigned",
-      message: `New HR task assigned: "${newTask.title}" (Due: ${new Date(dueDate).toLocaleDateString()})`,
+      message: `New HR task assigned: "${newTask.title}" (Due: ${dueLabel})`,
       hrTaskId: newTask._id,
     });
+
+    // Keep Admin / Operation Manager in the loop on every new HR task (their sidebar shows
+    // the unread count). The creator and the assignee are skipped: the creator made it and
+    // the assignee already got the message above.
+    const overseers = await User.find({
+      role: { $in: ["admin", "operationmanager"] },
+      employmentStatus: { $ne: "relieved" },
+      _id: { $nin: [req.user._id, assignedTo] },
+    })
+      .select("_id")
+      .lean();
+
+    const creatorName = req.user.name || "Someone";
+    const overseerMessage = isSelfAssigned
+      ? `${creatorName} added an HR task: "${newTask.title}" (Due: ${dueLabel})`
+      : `${creatorName} assigned HR task "${newTask.title}" to ${assignedUser.name} (Due: ${dueLabel})`;
+
+    await Promise.all(
+      overseers.map((u) =>
+        sendNotification(io, {
+          recipientId: u._id,
+          senderId: req.user._id,
+          type: "hr_task_assigned",
+          message: overseerMessage,
+          hrTaskId: newTask._id,
+        })
+      )
+    );
 
     res.status(201).json({
       success: true,

@@ -2159,7 +2159,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                             <span className="text-[0.45rem] uppercase tracking-wider">New</span>
                           </span>
                         )}
-                        {item.name === "HR Tasks" && unreadHrTasksCount > 0 && (
+                        {(item.name === "HR Tasks" || item.path?.includes("hr-tasks")) && unreadHrTasksCount > 0 && (
                           <span className="flex h-[1.1rem] min-w-[1.6rem] items-center gap-0.5 justify-center rounded-full bg-gradient-to-r from-rose-500 to-red-600 px-1.5 text-[0.6rem] font-black text-white shadow-sm shadow-rose-500/40 shrink-0 animate-pulse ring-2 ring-rose-500/20">
                             <span>{unreadHrTasksCount > 99 ? "99+" : unreadHrTasksCount}</span>
                             <span className="text-[0.45rem] uppercase tracking-wider">New</span>

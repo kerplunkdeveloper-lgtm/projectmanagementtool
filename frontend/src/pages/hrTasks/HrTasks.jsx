@@ -144,6 +144,21 @@ const getPriorityBadge = (priority) => {
 const HR_STATUSES = ["Not Started", "In Progress", "On Hold", "Completed"];
 const PAGE_SIZE = 20;
 
+// Table order, same as the server's default list sort:
+// status group first, newest first inside each group
+const STATUS_SORT_ORDER = ["In Progress", "On Hold", "Not Started", "Completed"];
+const statusRank = (status) => {
+  const i = STATUS_SORT_ORDER.indexOf(status);
+  return i === -1 ? STATUS_SORT_ORDER.length : i;
+};
+const sortByStatusOrder = (list) =>
+  [...list].sort(
+    (a, b) =>
+      statusRank(a.status) - statusRank(b.status) ||
+      new Date(b.createdAt) - new Date(a.createdAt) ||
+      (b._id > a._id ? 1 : b._id < a._id ? -1 : 0)
+  );
+
 const STATUS_META = {
   // "!" forces the colors over the global select/dark-theme overrides
   "Not Started": {
@@ -219,6 +234,46 @@ const HR_CATEGORIES = [
   "Policy & Audit",
   "Other",
 ];
+
+// First-load placeholder in the shape of the task table (columns match the real header)
+const TABLE_SKELETON_COLS = "grid-cols-[2.2fr_1.3fr_1.2fr_0.8fr_1.1fr_1fr_0.9fr_0.7fr]";
+const HrTableSkeleton = () => (
+  <div className="overflow-hidden" aria-busy="true" aria-label="Loading HR tasks">
+    <div className="min-w-[860px]">
+      <div
+        className={`grid ${TABLE_SKELETON_COLS} gap-4 px-4 sm:px-6 py-3.5 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/40`}
+      >
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className={`skel skel-soft h-2.5 w-16 rounded ${i === 7 ? "justify-self-end" : ""}`} />
+        ))}
+      </div>
+      <div className="divide-y divide-slate-100 dark:divide-white/5">
+        {Array.from({ length: 6 }).map((_, row) => (
+          <div
+            key={row}
+            className={`grid ${TABLE_SKELETON_COLS} gap-4 items-center px-4 sm:px-6 py-3.5`}
+            style={{ opacity: 1 - row * 0.13 }}
+          >
+            <div className="space-y-1.5">
+              <div className="skel h-3.5 w-4/5 rounded" />
+              <div className="skel h-2.5 w-1/2 rounded" />
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="skel w-7 h-7 rounded-full shrink-0" />
+              <div className="skel h-3 w-20 rounded" />
+            </div>
+            <div className="skel h-3 w-20 rounded" />
+            <div className="skel h-5 w-14 rounded-full" />
+            <div className="skel h-7 w-24 rounded-lg" />
+            <div className="skel h-3 w-16 rounded" />
+            <div className="skel h-3 w-12 rounded" />
+            <div className="skel h-7 w-14 rounded-lg justify-self-end" />
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+);
 
 const HrTasks = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
@@ -484,6 +539,21 @@ const HrTasks = () => {
     }
   }, []);
 
+  // A status change moves the row: reorder the table right away, then reload
+  // the page from the server (the task may now belong on another page, and
+  // fetchData also refreshes the metrics cards)
+  const moveTaskAfterStatusChange = (updated) => {
+    setTasks((prev) =>
+      sortByStatusOrder(
+        // Keep list consistent with the active status filter
+        statusFilter !== "all" && statusFilter !== updated.status
+          ? prev.filter((t) => t._id !== updated._id)
+          : prev
+      )
+    );
+    fetchData(true);
+  };
+
   const saveStatus = async (task, status, reason = "") => {
     try {
       setSubmittingAction(true);
@@ -491,11 +561,7 @@ const HrTasks = () => {
       if (res.success) {
         toast.success(`Status updated to ${status}`);
         applyTaskUpdate(res.data);
-        // Keep list consistent with the active status filter
-        if (statusFilter !== "all" && statusFilter !== status) {
-          setTasks((prev) => prev.filter((t) => t._id !== task._id));
-        }
-        refreshMetrics();
+        moveTaskAfterStatusChange(res.data || { ...task, status });
         return true;
       }
     } catch (err) {
@@ -546,11 +612,16 @@ const HrTasks = () => {
 
   // Handle Checklist Item Toggle
   const handleToggleChecklist = async (taskId, itemId) => {
+    const prevStatus =
+      tasks.find((t) => t._id === taskId)?.status ??
+      (selectedTask?._id === taskId ? selectedTask.status : undefined);
     try {
       const res = await hrTaskService.toggleChecklistItem(taskId, itemId);
       if (res.success) {
         applyTaskUpdate(res.data);
-        refreshMetrics();
+        // Ticking the first item moves a "Not Started" task to "In Progress"
+        if (res.data && res.data.status !== prevStatus) moveTaskAfterStatusChange(res.data);
+        else refreshMetrics();
       }
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to update checklist");
@@ -650,6 +721,11 @@ const HrTasks = () => {
 
   const counts = metrics?.counts || {};
 
+  // Skeleton only on a first load; later reloads keep the current rows on screen
+  const showTableSkeleton = loading && tasks.length === 0;
+  const isFilterReload = loading && tasks.length > 0;
+  const isReloading = (loading || refreshing) && tasks.length > 0;
+
   return (
     <div
       style={{ zoom: 0.9 }}
@@ -669,11 +745,7 @@ const HrTasks = () => {
                   {isManager ? "Manager Oversight" : "HR Workspace"}
                 </span>
               </h1>
-              <p className="text-[12px] sm:text-[13px] text-slate-500 dark:text-slate-400">
-                {isManager
-                  ? "Assign work to HR team members and track progress by status: Not Started, In Progress, On Hold, Completed."
-                  : "Work through your tasks, tick off checklist items, and update the status as you go."}
-              </p>
+             
             </div>
           </div>
         </div>
@@ -821,9 +893,14 @@ const HrTasks = () => {
                   <span className="block text-[12px] font-semibold text-slate-600 dark:text-slate-300">
                     {card.label}
                   </span>
-                  <span className={`block mt-1.5 text-2xl leading-none font-extrabold ${card.tone}`}>
-                    {card.value ?? 0}
-                  </span>
+                  {metrics ? (
+                    <span className={`block mt-1.5 text-2xl leading-none font-extrabold ${card.tone}`}>
+                      {card.value ?? 0}
+                    </span>
+                  ) : (
+                    // Counts not loaded yet: shimmer instead of a misleading 0
+                    <span className="skel block mt-1.5 h-6 w-10 rounded-md" aria-hidden="true" />
+                  )}
                   <span className="block mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
                     {card.sub}
                   </span>
@@ -981,14 +1058,15 @@ const HrTasks = () => {
       </div>
 
       {/* 4. TASK TABLE */}
-      <div className="bg-white dark:bg-[#0f1729] rounded-2xl border border-slate-200/80 dark:border-indigo-400/10 shadow-xs overflow-hidden">
-        {loading ? (
-          <div className="p-12 text-center space-y-4">
-            <div className="w-10 h-10 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-[12px] font-semibold uppercase tracking-wider text-slate-400 animate-pulse">
-              Loading HR tasks...
-            </p>
+      <div className="relative bg-white dark:bg-[#0f1729] rounded-2xl border border-slate-200/80 dark:border-indigo-400/10 shadow-xs overflow-hidden">
+        {/* Reloading with rows on screen (filter / page change): keep the rows, show a slim progress bar */}
+        {isReloading && (
+          <div className="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-indigo-100 dark:bg-indigo-950/60" aria-hidden="true">
+            <div className="loading-bar-indeterminate h-full w-1/3 rounded-full bg-[var(--color-brand-primary)]" />
           </div>
+        )}
+        {showTableSkeleton ? (
+          <HrTableSkeleton />
         ) : tasks.length === 0 ? (
           <div className="p-12 text-center space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-[color-mix(in_srgb,var(--color-brand-primary)_12%,transparent)] dark:bg-indigo-950/30 text-[var(--color-brand-primary)] flex items-center justify-center mx-auto">
@@ -1013,7 +1091,11 @@ const HrTasks = () => {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            className={`overflow-x-auto transition-opacity duration-200 ${
+              isFilterReload ? "opacity-55 pointer-events-none" : ""
+            }`}
+          >
             <table className="hr-task-table w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">

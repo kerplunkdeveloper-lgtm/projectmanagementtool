@@ -34,9 +34,10 @@ const SlotSkeleton = ({ lines }) => (
 );
 
 /** Placeholder layout shown until the day's schedule arrives from the server. */
-const ScheduleSkeleton = () => (
+const ScheduleSkeleton = ({ withSummary = true }) => (
   <div className="space-y-3 sm:space-y-4 animate-pulse" aria-busy="true" aria-label="Loading daily schedule">
     {/* Summary */}
+    {withSummary && (
     <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-4">
       <div className="flex flex-col lg:flex-row lg:items-center gap-4">
         <div className="flex items-center gap-4">
@@ -57,6 +58,7 @@ const ScheduleSkeleton = () => (
         <Bar className="h-7 w-28 rounded-xl" />
       </div>
     </div>
+    )}
 
     {/* Filters */}
     <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-2.5 flex justify-between gap-2">
@@ -77,7 +79,29 @@ const ScheduleSkeleton = () => (
   </div>
 );
 
-export const ExecutivePickerSkeleton = () => (
+/** Side-panel summary placeholder for the split layout */
+export const SummaryPanelSkeleton = () => (
+  <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-4 animate-pulse" aria-hidden="true">
+    <div className="flex items-center gap-4">
+      <div className="w-21 h-21 rounded-full border-[7px] border-slate-200 dark:border-white/10 shrink-0" />
+      <div className="flex-1 space-y-2">
+        <Bar className="h-4 w-3/4" />
+        <Bar className="h-3 w-1/2" />
+      </div>
+    </div>
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="h-14 rounded-xl bg-slate-100 dark:bg-white/5" />
+      ))}
+    </div>
+    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-white/10 space-y-2">
+      <Bar className="h-4 w-2/3" />
+      <Bar className="h-9 w-full rounded-xl" />
+    </div>
+  </div>
+);
+
+export const ExecutivePickerSkeleton = ({ variant = "strip" }) => (
   <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-3 sm:p-4 animate-pulse">
     <div className="flex items-center gap-2 mb-3">
       <div className="w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-white/10" />
@@ -86,9 +110,12 @@ export const ExecutivePickerSkeleton = () => (
         <Bar className="h-2.5 w-28" />
       </div>
     </div>
-    <div className="flex gap-2 overflow-hidden">
+    <div className={variant === "list" ? "space-y-1.5" : "flex gap-2 overflow-hidden"}>
       {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="shrink-0 w-48 h-15 rounded-xl bg-slate-100 dark:bg-white/5" />
+        <div
+          key={i}
+          className={`${variant === "list" ? "w-full" : "shrink-0 w-48"} h-15 rounded-xl bg-slate-100 dark:bg-white/5`}
+        />
       ))}
     </div>
   </div>

@@ -28,9 +28,6 @@ import {
   LuChartColumn,
   LuBellRing,
   LuMegaphone,
-  LuClipboardList,
-  LuUserRound,
-  LuFileChartColumn,
 } from "react-icons/lu";
 import { TbPencilHeart } from "react-icons/tb";
 import { FiBarChart2, FiUser, FiHome, FiBell, FiSettings, FiFileText, FiKey } from "react-icons/fi";
@@ -77,16 +74,7 @@ export const sidebarConfig = {
         { name: "Cinematographer Tasks", path: "/admin/cinematographer-tasks", icon: LuVideo, permissionKey: "manage_projects" },
       ],
     },
-    {
-      name: "HR",
-      path: "/admin/hr-daily-task",
-      icon: LuUserRound,
-      children: [
-        { name: "HR Tasks", path: "/admin/hr-tasks", icon: LuBriefcase, permissionKey: "manage_tasks" },
-        { name: "HR Daily Task", path: "/admin/hr-daily-task", icon: LuClipboardList },
-        { name: "HR Daily Report", path: "/admin/hr-daily-report", icon: LuFileChartColumn },
-      ],
-    },
+    { name: "HR", path: "/admin/hr-tasks", icon: LuBriefcase, permissionKey: "manage_tasks" },
     {
       name: "All Calendar",
       path: "/admin/Shootcalendor",
@@ -138,16 +126,7 @@ export const sidebarConfig = {
         { name: "Cinematographer Tasks", path: "/operationmanager/cinematographer-tasks", icon: LuVideo, permissionKey: "manage_projects" },
       ],
     },
-    {
-      name: "HR",
-      path: "/operationmanager/hr-daily-task",
-      icon: LuUserRound,
-      children: [
-        { name: "HR Tasks", path: "/operationmanager/hr-tasks", icon: LuBriefcase, permissionKey: "manage_tasks" },
-        { name: "HR Daily Task", path: "/operationmanager/hr-daily-task", icon: LuClipboardList },
-        { name: "HR Daily Report", path: "/operationmanager/hr-daily-report", icon: LuFileChartColumn },
-      ],
-    },
+    { name: "HR", path: "/operationmanager/hr-tasks", icon: LuBriefcase, permissionKey: "manage_tasks" },
     {
       name: "All Calendar",
       path: "/operationmanager/Shootcalendor",
@@ -219,9 +198,7 @@ export const sidebarConfig = {
     { name: "Sticky Notes", path: "/humanresource/stickynotes", icon: TbPencilHeart },
     { name: "Announcements", path: "/humanresource/announcements", icon: LuMegaphone },
     { name: "Projects", path: "/humanresource/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
-    { name: "HR Tasks", path: "/humanresource/hr-tasks", icon: LuListTodo },
-    { name: "Daily Task", path: "/humanresource/hr-daily-task", icon: LuClipboardList },
-    { name: "Daily Report", path: "/humanresource/hr-daily-report", icon: LuFileChartColumn },
+    { name: "HR", path: "/humanresource/hr-tasks", icon: LuListTodo },
     {
       name: "All Calendar",
       path: "/humanresource/Shootcalendor",

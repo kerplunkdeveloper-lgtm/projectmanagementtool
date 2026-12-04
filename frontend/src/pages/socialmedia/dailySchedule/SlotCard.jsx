@@ -1,5 +1,6 @@
 import { memo } from "react";
-import { FiCheck, FiClock, FiZap, FiTarget, FiAlertCircle, FiLock } from "react-icons/fi";
+import { AnimatePresence, motion } from "framer-motion";
+import { FiCheck, FiClock, FiZap, FiTarget, FiAlertCircle, FiLock, FiChevronDown } from "react-icons/fi";
 import { SLOT_ACTIVITY_ICONS, DEFAULT_SLOT_ICON, getSlotNumber } from "./scheduleConfig";
 import { formatShortTime, formatExactTime, formatSlotStart } from "./scheduleUtils";
 
@@ -92,6 +93,10 @@ const SlotCard = ({
   onToggleSlot,
   onToggleSubtask,
   slotIcons = SLOT_ACTIVITY_ICONS,
+  // Collapsible cards (split layout): only the header row shows until expanded
+  collapsible = false,
+  expanded = true,
+  onToggleExpand,
 }) => {
   const num = getSlotNumber(slot.slotId);
   const activity = slotIcons[slot.slotId] || { ...DEFAULT_SLOT_ICON, Icon: FiClock };
@@ -100,6 +105,20 @@ const SlotCard = ({
   const doneSubtasks = subtasks.filter((st) => st.completed).length;
   const isDone = Boolean(slot.completed);
   const disabled = readOnly;
+  const isOpen = !collapsible || expanded;
+  const toggleOpen = () => onToggleExpand?.(slot.slotId, isDone, !isOpen);
+  const HeaderTag = collapsible ? "button" : "div";
+  const body = (
+    <SlotBody
+      slot={slot}
+      isDone={isDone}
+      subtasks={subtasks}
+      doneSubtasks={doneSubtasks}
+      readOnly={readOnly}
+      willBeEarly={willBeEarly}
+      onToggleSubtask={onToggleSubtask}
+    />
+  );
 
   const buttonTitle = readOnly
     ? readOnlyReason
@@ -108,7 +127,7 @@ const SlotCard = ({
     : undefined;
 
   return (
-    <li className="relative flex gap-3 sm:gap-4">
+    <li id={`dws-${slot.slotId}`} className="relative flex gap-3 sm:gap-4 scroll-mt-4">
       {/* Timeline rail */}
       <div className="relative flex flex-col items-center shrink-0 w-7" aria-hidden="true">
         <div className={`w-0.5 h-4 ${isFirst ? "opacity-0" : ""}`} style={{ backgroundColor: phaseColor }} />
@@ -133,14 +152,25 @@ const SlotCard = ({
 
       {/* Card */}
       <article
-        className={`grow min-w-0 mb-3 rounded-2xl border p-3.5 sm:p-4 transition-[border-color,background-color,box-shadow] duration-200 ${cardTone(
+        className={`grow min-w-0 rounded-2xl border transition-[border-color,background-color,box-shadow,padding] duration-200 ${
+          collapsible ? "mb-2" : "mb-3"
+        } ${isOpen ? "p-3.5 sm:p-4" : "px-3 py-2.5 sm:px-3.5"} ${cardTone(
           slot,
           liveState,
           isSubmitted
         )}`}
       >
-        <div className="flex flex-col sm:flex-row sm:items-start gap-3">
-          <div className="flex items-start gap-3 flex-1 min-w-0">
+        <div
+          className={`flex gap-3 ${
+            !collapsible ? "flex-col sm:flex-row sm:items-start" : isOpen ? "items-start" : "items-center"
+          }`}
+        >
+          <HeaderTag
+            {...(collapsible
+              ? { type: "button", onClick: toggleOpen, "aria-expanded": isOpen }
+              : {})}
+            className={`flex items-start gap-3 flex-1 min-w-0 ${collapsible ? "text-left cursor-pointer" : ""}`}
+          >
             <div
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${activity.bgClass}`}
             >
@@ -153,17 +183,23 @@ const SlotCard = ({
                   {slot.timeRange}
                 </span>
                 <StatusBadge slot={slot} liveState={liveState} isSubmitted={isSubmitted} />
+                {!isOpen && subtasks.length > 0 && (
+                  <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                    {doneSubtasks}/{subtasks.length} checklist
+                  </span>
+                )}
               </div>
               <h4
                 className={`mt-0.5 text-[13.5px] sm:text-sm font-bold leading-snug ${
                   isDone ? "text-slate-700 dark:text-slate-200" : "text-slate-900 dark:text-white"
-                }`}
+                } ${isOpen ? "" : "truncate"}`}
               >
                 {slot.title}
               </h4>
             </div>
-          </div>
+          </HeaderTag>
 
+          {isOpen && (
           <button
             type="button"
             disabled={disabled}
@@ -189,8 +225,51 @@ const SlotCard = ({
               </>
             )}
           </button>
+          )}
+
+          {collapsible && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={toggleOpen}
+              className={`shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-900/5 dark:hover:text-slate-200 dark:hover:bg-white/5 cursor-pointer ${
+                isOpen ? "self-start" : ""
+              }`}
+            >
+              <FiChevronDown
+                size={16}
+                className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+          )}
         </div>
 
+        {collapsible ? (
+          <AnimatePresence initial={false}>
+            {isOpen && (
+              <motion.div
+                key="body"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                style={{ overflow: "hidden" }}
+              >
+                {body}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        ) : (
+          body
+        )}
+      </article>
+    </li>
+  );
+};
+
+const SlotBody = ({ slot, isDone, subtasks, doneSubtasks, readOnly, willBeEarly, onToggleSubtask }) => (
+  <>
         {/* Subtasks */}
         {subtasks.length > 0 && (
           <div className="mt-3 pl-0 sm:pl-12">
@@ -263,9 +342,7 @@ const SlotCard = ({
             <FiZap size={10} /> Starts at {formatSlotStart(slot)}. If you mark it now, it counts as Early, not on-time.
           </p>
         )}
-      </article>
-    </li>
-  );
-};
+  </>
+);
 
 export default memo(SlotCard);

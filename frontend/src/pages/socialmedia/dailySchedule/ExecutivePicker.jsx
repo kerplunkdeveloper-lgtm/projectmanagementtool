@@ -23,7 +23,7 @@ const Avatar = ({ name, url }) => {
   );
 };
 
-const ExecutiveChip = memo(({ exec, avatarUrl, isSelected, onSelect }) => {
+const ExecutiveChip = memo(({ exec, avatarUrl, isSelected, onSelect, fluid = false }) => {
   const user = exec.user || {};
   const total = exec.totalSlotsCount || TOTAL_SLOTS;
   const done = exec.completedSlotsCount || 0;
@@ -34,7 +34,7 @@ const ExecutiveChip = memo(({ exec, avatarUrl, isSelected, onSelect }) => {
       type="button"
       onClick={() => onSelect(user._id)}
       aria-pressed={isSelected}
-      className={`shrink-0 w-48 flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors ${
+      className={`${fluid ? "w-full cursor-pointer" : "shrink-0 w-48"} flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors ${
         isSelected
           ? "bg-indigo-50 border-indigo-400 dark:bg-indigo-950/40 dark:border-indigo-500"
           : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:bg-[#131d31] dark:border-white/10 dark:hover:bg-[#19243a]"
@@ -86,10 +86,46 @@ const ExecutivePicker = ({
   getAvatarUrl,
   title = "Social Media Executives",
   unit = "executives",
+  // "list": vertical list for the split layout's side panel
+  variant = "strip",
 }) => {
   const scrollRef = useRef(null);
   const scrollBy = (offset) => scrollRef.current?.scrollBy({ left: offset, behavior: "smooth" });
   const submittedCount = executives.filter((e) => e.isSubmitted).length;
+
+  if (variant === "list") {
+    return (
+      <section className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-3">
+        <div className="flex items-center gap-2 mb-2.5 px-0.5">
+          <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 flex items-center justify-center">
+            <FiUsers size={14} />
+          </span>
+          <div>
+            <h3 className="text-[12.5px] font-bold text-slate-900 dark:text-white">{title}</h3>
+            <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+              {executives.length} {unit} · {submittedCount} submitted
+            </p>
+          </div>
+        </div>
+        {executives.length === 0 ? (
+          <p className="text-[12px] text-slate-500 py-2 px-0.5">No {unit} found.</p>
+        ) : (
+          <div className="space-y-1.5 max-h-88 overflow-y-auto -mx-1 px-1" style={{ scrollbarWidth: "thin" }}>
+            {executives.map((exec) => (
+              <ExecutiveChip
+                key={exec.user?._id}
+                exec={exec}
+                avatarUrl={getAvatarUrl(exec.user)}
+                isSelected={sameId(selectedId, exec.user?._id)}
+                onSelect={onSelect}
+                fluid
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="bg-white dark:bg-[#0c1220] rounded-2xl border border-slate-200 dark:border-white/10 p-3 sm:p-4">
