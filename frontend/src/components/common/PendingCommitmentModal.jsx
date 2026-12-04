@@ -23,7 +23,7 @@ import {
 } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import { computeAllClientsCommitments } from "../../utils/smCommitmentUtils";
-import CommitmentListView from "./CommitmentListView";
+import CommitmentListView, { PlatformIcons } from "./CommitmentListView";
 import { getUsers } from "../../features/users/userSlice";
 
 const MONTH_NAMES = [
@@ -179,6 +179,11 @@ const PendingCommitmentModal = ({
 
         // Only show clients belonging to the Social Media Executive department!
         if (!belongsToSmmDepartment) {
+          return null;
+        }
+
+        // Skip clients with no deliverables committed and nothing published this month
+        if ((cs.totalCommitted || 0) === 0 && (cs.totalPosted || 0) === 0) {
           return null;
         }
 
@@ -451,14 +456,14 @@ const PendingCommitmentModal = ({
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse" />
-              <span className="text-[11px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 Client Deliverables Commitment
               </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
               {monthName} {currentYear} • Deliverables & Commitments
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
               Live status of posts, reels, and stories committed vs published across each client.
             </p>
           </div>
@@ -977,6 +982,7 @@ const PendingCommitmentModal = ({
                             <FiImage size={12} />
                           </span>
                           <span>Posts Commitment</span>
+                          <PlatformIcons stat={posts} />
                         </div>
                         <span className="text-[11px] font-black font-mono px-2 py-0.5 rounded-md bg-white dark:bg-[#152033] border border-slate-200/80 dark:border-[#243554] text-slate-700 dark:text-slate-200">
                           {posts.posted} / {posts.committed}
@@ -1039,6 +1045,7 @@ const PendingCommitmentModal = ({
                             <FiPlay size={12} />
                           </span>
                           <span>Reels Commitment</span>
+                          <PlatformIcons stat={reels} />
                         </div>
                         <span className="text-[11px] font-black font-mono px-2 py-0.5 rounded-md bg-white dark:bg-[#152033] border border-slate-200/80 dark:border-[#243554] text-slate-700 dark:text-slate-200">
                           {reels.posted} / {reels.committed}
@@ -1101,6 +1108,7 @@ const PendingCommitmentModal = ({
                             <FiZap size={12} />
                           </span>
                           <span>Stories Commitment</span>
+                          <PlatformIcons stat={story} />
                         </div>
                         <span className="text-[11px] font-black font-mono px-2 py-0.5 rounded-md bg-white dark:bg-[#152033] border border-slate-200/80 dark:border-[#243554] text-slate-700 dark:text-slate-200">
                           {story.posted} / {story.committed}
