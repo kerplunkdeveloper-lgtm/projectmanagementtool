@@ -28,7 +28,6 @@ import {
   FiCalendar,
   FiLayers,
   FiMessageSquare,
-  FiTag,
   FiArrowUp,
   FiArrowDown,
   FiChevronDown,
@@ -241,7 +240,7 @@ const parseCsvText = (text) => {
     interest: idx(["requirements", "requirement", "interest", "service"]),
     source: idx(["leadsource", "source", "channel"]),
     status: idx(["status", "stage", "leadstatus"]),
-    column12: idx(["column12"]),
+    column12: idx(["incharge", "column12"]),
     notes: idx(["remarks", "remark", "notes", "note", "comment"]),
   };
   const get = (cols, key) => (col[key] >= 0 ? cols[col[key]] || "" : "");
@@ -845,7 +844,7 @@ const Leads = () => {
 
   const handleDownloadTemplate = () => {
     const csvContent = [
-      "Date,Company Name,Client Name,Industry Type,Contact Number,Location,Requirements,Lead Source,Status,Column 12,Remarks",
+      "Date,Company Name,Client Name,Industry Type,Contact Number,Location,Requirements,Lead Source,Status,Incharge,Remarks",
       "2026-01-15,Sri Textiles,Arjun Kumar,Retail,9876543210,Chennai,Social media marketing,Ads,Need to followup,,Interested in monthly retainer",
       "2026-01-16,Bright Academy,Priya S,Education,9840111223,Coimbatore,Website development,Website,Under followup,,Requested quotation",
     ].join("\n");
@@ -1083,7 +1082,7 @@ const Leads = () => {
                   "Requirements",
                   "Lead Source",
                   "Status",
-                  "Column 12",
+                  "Incharge",
                   "Remarks",
                 ].map((h) => (
                   <th key={h} className="py-2.5 px-3 whitespace-nowrap">
@@ -1353,7 +1352,7 @@ const Leads = () => {
                         </div>
                       </div>
 
-                      <Field label="Column 12" icon={FiTag} className="sm:col-span-2">
+                      <Field label="Incharge" icon={FiUser} className="sm:col-span-2">
                         <input type="text" value={form.column12} onChange={setField("column12")} className={`${inputCls} !pl-9`} />
                       </Field>
                     </div>
@@ -1406,7 +1405,7 @@ const Leads = () => {
                     Upload a <strong>.csv</strong> with columns{" "}
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
                       Date, Company Name, Client Name, Industry Type, Contact Number, Location, Requirements, Lead Source,
-                      Status, Column 12, Remarks
+                      Status, Incharge, Remarks
                     </span>
                     .
                   </p>

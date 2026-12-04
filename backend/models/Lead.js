@@ -4,7 +4,7 @@ const LEAD_STATUSES = ["Need to followup", "Under followup", "Not required", "Co
 
 // Fields mirror the Leads sheet:
 // Date | Company Name | Client Name | Industry Type | Contact Number | Location |
-// Requirements | Lead Source | Status | Column 12 | Remarks
+// Requirements | Lead Source | Status | Incharge | Remarks
 const leadSchema = new mongoose.Schema(
   {
     date: { type: Date, default: Date.now },
@@ -20,7 +20,7 @@ const leadSchema = new mongoose.Schema(
     interest: { type: String, trim: true, default: "" }, // Requirements
     source: { type: String, trim: true, default: "Google" }, // Lead Source
     status: { type: String, enum: LEAD_STATUSES, default: "Need to followup" },
-    column12: { type: String, trim: true, default: "" }, // Column 12
+    column12: { type: String, trim: true, default: "" }, // Incharge
     notes: { type: String, trim: true, default: "" }, // Remarks
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
