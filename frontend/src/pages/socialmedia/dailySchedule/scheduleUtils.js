@@ -143,9 +143,9 @@ export const markSlotPending = (slot) => ({
   timingStatus: "pending",
 });
 
-export const buildInitialScheduleState = (dateStr) => ({
+export const buildInitialScheduleState = (dateStr, baseSlots = DEFAULT_SCHEDULE_SLOTS) => ({
   date: dateStr,
-  slots: DEFAULT_SCHEDULE_SLOTS.map((slot) => ({
+  slots: baseSlots.map((slot) => ({
     ...slot,
     completed: false,
     completedAt: null,
@@ -158,7 +158,7 @@ export const buildInitialScheduleState = (dateStr) => ({
     subtasks: slot.subtasks.map((st) => ({ ...st, completed: false, completedAt: null })),
   })),
   completedSlotsCount: 0,
-  totalSlotsCount: TOTAL_SLOTS,
+  totalSlotsCount: baseSlots.length || TOTAL_SLOTS,
   completionPercentage: 0,
   onTimeSlotsCount: 0,
   earlySlotsCount: 0,

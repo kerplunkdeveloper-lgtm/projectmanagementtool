@@ -91,9 +91,10 @@ const SlotCard = ({
   isSubmitted,
   onToggleSlot,
   onToggleSubtask,
+  slotIcons = SLOT_ACTIVITY_ICONS,
 }) => {
   const num = getSlotNumber(slot.slotId);
-  const activity = SLOT_ACTIVITY_ICONS[slot.slotId] || { ...DEFAULT_SLOT_ICON, Icon: FiClock };
+  const activity = slotIcons[slot.slotId] || { ...DEFAULT_SLOT_ICON, Icon: FiClock };
   const ActivityIcon = activity.Icon;
   const subtasks = slot.subtasks || [];
   const doneSubtasks = subtasks.filter((st) => st.completed).length;

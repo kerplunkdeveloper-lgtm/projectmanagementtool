@@ -994,7 +994,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       if (itemName === "Announcements") return unreadAnnouncements;
       if (itemName === "Client Calls") return unreadClientCallsCount;
       if (itemName === "MOM Points" || itemName === "MOM / Client Calls") return unreadMomCount;
-      if (itemName === "HR Tasks" || itemName === "Tasks") return unreadHrTasksCount;
+      if (itemName === "HR Tasks" || itemName === "HR" || itemName === "Tasks") return unreadHrTasksCount;
       if (itemName === "Reports" && (role === "admin" || role === "operationmanager")) {
         return newReportsCount;
       }

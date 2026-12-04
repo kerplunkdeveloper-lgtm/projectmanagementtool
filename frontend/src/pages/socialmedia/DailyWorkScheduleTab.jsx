@@ -22,7 +22,12 @@ import {
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import axiosInstance from "../../services/axiosInstance";
-import { TOTAL_SLOTS, getSlotPhase } from "./dailySchedule/scheduleConfig";
+import {
+  TOTAL_SLOTS as SM_TOTAL_SLOTS,
+  DEFAULT_SCHEDULE_SLOTS as SM_SLOTS,
+  SLOT_ACTIVITY_ICONS as SM_SLOT_ICONS,
+  getSlotPhase as smGetSlotPhase,
+} from "./dailySchedule/scheduleConfig";
 import {
   currentTimeMs,
   getTodayStr,
@@ -35,7 +40,7 @@ import {
   markSlotPending,
   buildInitialScheduleState,
   sameId,
-  isLeadershipUser,
+  isLeadershipUser as smIsLeadershipUser,
   isSocialMediaExecutive,
   extractAvatarUrl,
   reconcileSchedule,
@@ -45,8 +50,24 @@ import SlotCard from "./dailySchedule/SlotCard";
 import SubmitDayModal from "./dailySchedule/SubmitDayModal";
 import ExecutivePicker from "./dailySchedule/ExecutivePicker";
 import DaySummary from "./dailySchedule/DaySummary";
+import HolidayCard from "./dailySchedule/HolidayCard";
 
-const API = "/socialmedia-task-calendar/daily-schedule";
+// Default (Social Media) configuration. Other departments (e.g. HR) pass their own `config`.
+const SM_CONFIG = {
+  api: "/socialmedia-task-calendar/daily-schedule",
+  summaryPath: "executives-summary",
+  slots: SM_SLOTS,
+  totalSlots: SM_TOTAL_SLOTS,
+  slotIcons: SM_SLOT_ICONS,
+  getSlotPhase: smGetSlotPhase,
+  isLeadership: smIsLeadershipUser,
+  isMember: isSocialMediaExecutive,
+  title: "Daily Work Schedule",
+  memberTitle: "Social Media Executives",
+  memberUnit: "executives",
+  memberFallback: "Executive",
+  cacheScope: "sm",
+};
 const CLOCK_TICK_MS = 30 * 1000;
 
 // Module-level caches survive tab switches and unmounts, so revisiting a day renders instantly
@@ -110,10 +131,26 @@ const matchesSearch = (slot, q) =>
   slot.points?.some((p) => p.toLowerCase().includes(q)) ||
   slot.subtasks?.some((st) => st.text?.toLowerCase().includes(q));
 
-const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
+const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [], config = SM_CONFIG }) => {
+  const {
+    api: API,
+    summaryPath,
+    slots: BASE_SLOTS,
+    totalSlots: TOTAL_SLOTS,
+    slotIcons,
+    getSlotPhase,
+    isLeadership: isLeadershipFn,
+    isMember,
+    title: pageTitle,
+    memberTitle,
+    memberUnit,
+    memberFallback,
+    cacheScope,
+    getHoliday,
+  } = config;
   const authUser = useSelector((state) => state.auth?.user);
   const currentUser = propUser || authUser;
-  const isLeadership = useMemo(() => isLeadershipUser(currentUser), [currentUser]);
+  const isLeadership = useMemo(() => isLeadershipFn(currentUser), [isLeadershipFn, currentUser]);
   // The login response stores the user id as `id` (not `_id`), so accept both
   const currentUserId = currentUser?._id || currentUser?.id || null;
 
@@ -130,13 +167,13 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
   const isFutureDate = selectedDate > todayStr;
 
   // ---------- Executives ----------
-  const smExecutivesFromProps = useMemo(() => (propUsers || []).filter(isSocialMediaExecutive), [propUsers]);
+  const smExecutivesFromProps = useMemo(() => (propUsers || []).filter(isMember), [propUsers, isMember]);
 
   const [selectedExecutiveId, setSelectedExecutiveId] = useState(() =>
     isLeadership ? smExecutivesFromProps[0]?._id ?? null : currentUserId
   );
   const [executivesSummary, setExecutivesSummary] = useState(
-    () => GLOBAL_EXECUTIVES_SUMMARY_CACHE.get(todayStr) || []
+    () => GLOBAL_EXECUTIVES_SUMMARY_CACHE.get(`${cacheScope}_${todayStr}`) || []
   );
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
 
@@ -178,7 +215,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
 
   // ---------- Schedule state ----------
   const [scheduleData, setScheduleData] = useState(
-    () => GLOBAL_SCHEDULE_CACHE.get(`${effectiveUserId}_${todayStr}`) || buildInitialScheduleState(todayStr)
+    () => GLOBAL_SCHEDULE_CACHE.get(`${cacheScope}_${effectiveUserId}_${todayStr}`) || buildInitialScheduleState(todayStr, BASE_SLOTS)
   );
   const [isFetchingSchedule, setIsFetchingSchedule] = useState(false);
   // View key whose first load failed (shows a retry card instead of the skeleton)
@@ -188,11 +225,11 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
 
   // When the viewed executive/date changes, show its cached (or blank) schedule immediately
   // and close any open submit dialog. Done during render, as React recommends for derived resets.
-  const viewKey = `${effectiveUserId}_${selectedDate}`;
+  const viewKey = `${cacheScope}_${effectiveUserId}_${selectedDate}`;
   const [renderedViewKey, setRenderedViewKey] = useState(viewKey);
   if (renderedViewKey !== viewKey) {
     setRenderedViewKey(viewKey);
-    setScheduleData(GLOBAL_SCHEDULE_CACHE.get(viewKey) || buildInitialScheduleState(selectedDate));
+    setScheduleData(GLOBAL_SCHEDULE_CACHE.get(viewKey) || buildInitialScheduleState(selectedDate, BASE_SLOTS));
     setIsSubmitOpen(false);
   }
 
@@ -200,7 +237,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
   const [summaryDate, setSummaryDate] = useState(selectedDate);
   if (isLeadership && summaryDate !== selectedDate) {
     setSummaryDate(selectedDate);
-    const cachedSummary = GLOBAL_EXECUTIVES_SUMMARY_CACHE.get(selectedDate);
+    const cachedSummary = GLOBAL_EXECUTIVES_SUMMARY_CACHE.get(`${cacheScope}_${selectedDate}`);
     if (cachedSummary) setExecutivesSummary(cachedSummary);
   }
 
@@ -243,8 +280,8 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
               }
             : e
         );
-      if (GLOBAL_EXECUTIVES_SUMMARY_CACHE.has(date)) {
-        GLOBAL_EXECUTIVES_SUMMARY_CACHE.set(date, patch(GLOBAL_EXECUTIVES_SUMMARY_CACHE.get(date)));
+      if (GLOBAL_EXECUTIVES_SUMMARY_CACHE.has(`${cacheScope}_${date}`)) {
+        GLOBAL_EXECUTIVES_SUMMARY_CACHE.set(`${cacheScope}_${date}`, patch(GLOBAL_EXECUTIVES_SUMMARY_CACHE.get(`${cacheScope}_${date}`)));
       }
       if (viewRef.current.date === date) setExecutivesSummary(patch);
     },
@@ -254,7 +291,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
   // Store a schedule and show it only if that executive/date is still on screen
   const commitSchedule = useCallback(
     (targetUserId, date, schedule) => {
-      const key = `${targetUserId}_${date}`;
+      const key = `${cacheScope}_${targetUserId}_${date}`;
       const merged = reconcileSchedule(GLOBAL_SCHEDULE_CACHE.get(key), schedule);
       GLOBAL_SCHEDULE_CACHE.set(key, merged);
       if (isViewing(targetUserId, date)) setScheduleData(merged);
@@ -272,7 +309,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
     async (targetUserId, date) => {
       try {
         const res = await fetchSchedule(targetUserId, date);
-        if (res.data?.success && res.data.schedule && !hasPendingMutations(`${targetUserId}_${date}`)) {
+        if (res.data?.success && res.data.schedule && !hasPendingMutations(`${cacheScope}_${targetUserId}_${date}`)) {
           commitSchedule(targetUserId, date, res.data.schedule);
         }
       } catch (err) {
@@ -284,7 +321,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
 
   const runScheduleMutation = useCallback(
     ({ targetUserId, date, request, onSuccess, onSettled }) => {
-      const cacheKey = `${targetUserId}_${date}`;
+      const cacheKey = `${cacheScope}_${targetUserId}_${date}`;
       const queue = mutationQueueRef.current;
       let entry = queue.get(cacheKey);
       if (!entry) {
@@ -333,10 +370,10 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
     (async () => {
       try {
         setIsLoadingSummary(true);
-        const res = await axiosInstance.get(`${API}/executives-summary?date=${selectedDate}`);
+        const res = await axiosInstance.get(`${API}/${summaryPath}?date=${selectedDate}`);
         if (isCancelled || !res.data?.success) return;
         const summary = res.data.summary || [];
-        GLOBAL_EXECUTIVES_SUMMARY_CACHE.set(selectedDate, summary);
+        GLOBAL_EXECUTIVES_SUMMARY_CACHE.set(`${cacheScope}_${selectedDate}`, summary);
         setExecutivesSummary(summary);
         setSelectedExecutiveId((prev) => prev || summary[0]?.user?._id || null);
       } catch (err) {
@@ -355,7 +392,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
   useEffect(() => {
     if (!effectiveUserId) return;
     let isCancelled = false;
-    const cacheKey = `${effectiveUserId}_${selectedDate}`;
+    const cacheKey = `${cacheScope}_${effectiveUserId}_${selectedDate}`;
 
     (async () => {
       try {
@@ -395,7 +432,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
   // ---------- Slot actions (stable identities) ----------
   const getLiveSchedule = () => {
     const { effectiveUserId: userId, selectedDate: date, scheduleData: data } = latestRef.current;
-    return { userId, date, current: GLOBAL_SCHEDULE_CACHE.get(`${userId}_${date}`) || data };
+    return { userId, date, current: GLOBAL_SCHEDULE_CACHE.get(`${cacheScope}_${userId}_${date}`) || data };
   };
 
   const blockIfReadOnly = (current, date) => {
@@ -516,7 +553,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
   const handleSubmitDay = useCallback(
     async (pendingReasons, note) => {
       const { effectiveUserId: userId, selectedDate: date } = latestRef.current;
-      const cacheKey = `${userId}_${date}`;
+      const cacheKey = `${cacheScope}_${userId}_${date}`;
       setIsSubmitting(true);
       try {
         // Let in-flight checkbox updates land first so the server validates the final state
@@ -588,7 +625,8 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
   // Not loaded from the server yet: skeleton (or a retry card if the first load failed)
   const isPlaceholder = Boolean(scheduleData?._placeholder);
   const loadFailed = isPlaceholder && loadErrorKey === viewKey;
-  const showSkeleton = isPlaceholder && !loadFailed;
+  const holiday = getHoliday?.(selectedDate) || null;
+  const showSkeleton = !holiday && isPlaceholder && !loadFailed;
   const isSubmitted = Boolean(scheduleData?.isSubmitted);
   const readOnly = isSubmitted || isFutureDate;
   const readOnlyReason = isSubmitted
@@ -598,7 +636,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
     : undefined;
 
   const pendingCount = slots.length - (scheduleData?.completedSlotsCount || 0);
-  const showSubmitBar = !isPlaceholder && !isSubmitted && !isFutureDate;
+  const showSubmitBar = !holiday && !isPlaceholder && !isSubmitted && !isFutureDate;
 
   return (
     <div className="space-y-3 sm:space-y-4 pb-2">
@@ -611,7 +649,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-[15px] sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Daily Work Schedule
+                {pageTitle}
               </h2>
               {(isFetchingSchedule || isLoadingSummary) && (
                 <FiRefreshCw size={12} className="animate-spin text-indigo-500" aria-label="Syncing" />
@@ -620,7 +658,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
             <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
               {isLeadership && (
                 <>
-                  Viewing <strong className="font-semibold text-indigo-600 dark:text-indigo-400">{viewedUser?.name || "Executive"}</strong>
+                  Viewing <strong className="font-semibold text-indigo-600 dark:text-indigo-400">{viewedUser?.name || memberFallback}</strong>
                   <span className="mx-1.5 text-slate-300">•</span>
                 </>
               )}
@@ -682,6 +720,8 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
       {isLeadership && pickerExecutives.length === 0 && isLoadingSummary && <ExecutivePickerSkeleton />}
       {isLeadership && (pickerExecutives.length > 0 || !isLoadingSummary) && (
         <ExecutivePicker
+          title={memberTitle}
+          unit={memberUnit}
           executives={pickerExecutives}
           selectedId={effectiveUserId}
           onSelect={setSelectedExecutiveId}
@@ -689,7 +729,9 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
         />
       )}
 
-      {showSkeleton ? (
+      {holiday ? (
+        <HolidayCard holiday={holiday} date={selectedDate} onGoToWorkday={isToday ? undefined : handleSetToday} />
+      ) : showSkeleton ? (
         <ScheduleSkeleton />
       ) : loadFailed ? (
         <div className="bg-white dark:bg-[#0c1220] rounded-2xl border border-rose-200 dark:border-rose-900/50 p-8 text-center">
@@ -798,6 +840,7 @@ const DailyWorkScheduleTab = ({ user: propUser, users: propUsers = [] }) => {
                 isSubmitted={isSubmitted}
                 onToggleSlot={handleToggleSlot}
                 onToggleSubtask={handleToggleSubtask}
+                slotIcons={slotIcons}
               />
             );
           })}

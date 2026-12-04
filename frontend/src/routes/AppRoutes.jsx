@@ -108,6 +108,12 @@ const ContentCalendar = lazyWithRetry(
 const HrTasks = lazyWithRetry(
   () => import("../pages/hrTasks/HrTasks.jsx"),
 );
+const HrDailyTask = lazyWithRetry(
+  () => import("../pages/hrTasks/HrDailyTask.jsx"),
+);
+const HrDailyReport = lazyWithRetry(
+  () => import("../pages/hrTasks/HrDailyReport.jsx"),
+);
 const StatusOverview = lazyWithRetry(
   () => import("../pages/tasks/StatusOverview.jsx"),
 );
@@ -171,6 +177,7 @@ export const preloadRoute = (path) => {
   else if (p.endsWith("/sm-tasks") || p.endsWith("/sm-task")) routePreloaders.smTasks?.();
   else if (p.endsWith("/content-calendar") || p.endsWith("/content-calendor")) routePreloaders.contentCalendar?.();
   else if (p.endsWith("/hr-tasks") || p.endsWith("/hr-task")) routePreloaders.hrTasks?.();
+  else if (p.endsWith("/hr-daily-task")) import("../pages/hrTasks/HrDailyTask.jsx");
   else if (p.endsWith("/clients")) routePreloaders.clients?.();
   else if (p.endsWith("/client-split")) routePreloaders.clientSplit?.();
   else if (p.endsWith("/users")) routePreloaders.users?.();
@@ -378,6 +385,8 @@ const AppRoutes = () => {
 
           <Route path="hr-tasks" element={<HrTasks />} />
           <Route path="hr-task" element={<HrTasks />} />
+          <Route path="hr-daily-task" element={<HrDailyTask />} />
+          <Route path="hr-daily-report" element={<HrDailyReport />} />
 
           <Route
             path="users"
@@ -555,6 +564,8 @@ const AppRoutes = () => {
 
           <Route path="hr-tasks" element={<HrTasks />} />
           <Route path="hr-task" element={<HrTasks />} />
+          <Route path="hr-daily-task" element={<HrDailyTask />} />
+          <Route path="hr-daily-report" element={<HrDailyReport />} />
 
           <Route
             path="eod-reports"
@@ -901,6 +912,8 @@ const AppRoutes = () => {
 
           <Route path="hr-tasks" element={<HrTasks />} />
           <Route path="hr-task" element={<HrTasks />} />
+          <Route path="hr-daily-task" element={<HrDailyTask />} />
+          <Route path="hr-daily-report" element={<HrDailyReport />} />
 
           <Route
             path="eod-reports"

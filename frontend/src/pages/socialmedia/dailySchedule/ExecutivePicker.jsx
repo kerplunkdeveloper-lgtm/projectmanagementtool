@@ -79,7 +79,14 @@ const ExecutiveChip = memo(({ exec, avatarUrl, isSelected, onSelect }) => {
 });
 ExecutiveChip.displayName = "ExecutiveChip";
 
-const ExecutivePicker = ({ executives, selectedId, onSelect, getAvatarUrl }) => {
+const ExecutivePicker = ({
+  executives,
+  selectedId,
+  onSelect,
+  getAvatarUrl,
+  title = "Social Media Executives",
+  unit = "executives",
+}) => {
   const scrollRef = useRef(null);
   const scrollBy = (offset) => scrollRef.current?.scrollBy({ left: offset, behavior: "smooth" });
   const submittedCount = executives.filter((e) => e.isSubmitted).length;
@@ -92,9 +99,9 @@ const ExecutivePicker = ({ executives, selectedId, onSelect, getAvatarUrl }) => 
             <FiUsers size={14} />
           </span>
           <div>
-            <h3 className="text-[12.5px] font-bold text-slate-900 dark:text-white">Social Media Executives</h3>
+            <h3 className="text-[12.5px] font-bold text-slate-900 dark:text-white">{title}</h3>
             <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-              {executives.length} executives · {submittedCount} submitted
+              {executives.length} {unit} · {submittedCount} submitted
             </p>
           </div>
         </div>
@@ -119,7 +126,7 @@ const ExecutivePicker = ({ executives, selectedId, onSelect, getAvatarUrl }) => 
       </div>
 
       {executives.length === 0 ? (
-        <p className="text-[12px] text-slate-500 py-2">No social media executives found.</p>
+        <p className="text-[12px] text-slate-500 py-2">No {unit} found.</p>
       ) : (
         <div
           ref={scrollRef}
