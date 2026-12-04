@@ -14,6 +14,7 @@ import { useTheme } from "../../context/ThemeContext";
 import { usePresence } from "../../hooks/usePresence";
 import { SocketProvider, useSocketContext } from "../../context/SocketContext";
 import AnnouncementPopup from "../common/AnnouncementPopup";
+import NotificationPermissionPrompt from "../common/NotificationPermissionPrompt";
 
 // Inner layout — has access to SocketProvider
 const DashboardLayoutInner = ({ role }) => {
@@ -109,6 +110,7 @@ const DashboardLayoutInner = ({ role }) => {
 
   return (
     <div className="h-screen overflow-hidden theme-bg-main relative">
+      <NotificationPermissionPrompt />
       {/* Glassmorphic Background Blobs */}
       <div className="fixed top-[-10%] left-[-10%] w-[350px] h-[350px] rounded-full bg-gradient-to-br from-blue-400/20 to-indigo-500/20 blur-[80px] pointer-events-none z-0 dark:from-indigo-500/10 dark:to-[#3b82f6]/5" />
       <div className="fixed bottom-[20%] left-[-5%] w-[250px] h-[250px] rounded-full bg-gradient-to-br from-pink-400/10 to-purple-500/15 blur-[60px] pointer-events-none z-0 dark:from-purple-500/5 dark:to-blue-500/5" />

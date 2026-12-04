@@ -108,6 +108,37 @@ const playNotificationAudioFile = () => {
   }
 };
 
+let lastSentTimestamp = 0;
+
+/**
+ * Soft "pop" played when YOU send a message (distinct from the incoming chime).
+ */
+export const playMessageSentSound = () => {
+  if (!isSoundEnabled()) return;
+  const now = Date.now();
+  if (now - lastSentTimestamp < 120) return;
+  lastSentTimestamp = now;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(980, t + 0.07);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.22, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.15);
+  } catch {
+    /* audio not available */
+  }
+};
+
 /**
  * Play notification.mp3 for Direct Messages
  */

@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import {
   FiCalendar,
   FiVideo,
@@ -49,6 +49,10 @@ const MessageItem = memo(
     unobserveSeenNode,
   }) => {
     const rowRef = useRef(null);
+    // Messages created in the last few seconds animate in (pop for mine, pop + blink for incoming)
+    const [isFresh] = useState(
+      () => m.createdAt && Date.now() - new Date(m.createdAt).getTime() < 4000
+    );
     const isMe = m.sender?._id === currentUserId;
     const senderInitial = m.sender?.name?.charAt(0) || "?";
     const dateLabel = showDateSeparator
@@ -75,7 +79,7 @@ const MessageItem = memo(
 
     const renderReplyPreview = (replyTo) => (
       <div
-        className={`mb-2 p-2 rounded-lg border-l-[3px] text-[10px] text-left transition-all ${
+        className={`mb-2 p-2 rounded-lg border-l-[3px] text-[9px] text-left transition-all ${
           isMe
             ? "bg-black/30 text-white border-white/80"
             : "bg-slate-200/80 dark:bg-[#0f172a] text-slate-800 dark:text-slate-100 border-[var(--accent-color)]"
@@ -89,7 +93,7 @@ const MessageItem = memo(
           ↩ Replying to {replyTo.sender?.name || "User"}
         </div>
         <div
-          className={`truncate font-semibold text-[10px] ${
+          className={`truncate font-semibold text-[9px] ${
             isMe ? "text-white/90" : "text-slate-700 dark:text-slate-200"
           }`}
         >
@@ -131,7 +135,9 @@ const MessageItem = memo(
             ref={rowRef}
             data-msg-id={m._id}
             onClick={() => onToggleMessageMenu(m._id)}
-            className={`flex items-start gap-2.5 ${isMe ? "flex-row-reverse" : ""} group cursor-pointer`}
+            className={`flex items-start gap-2.5 ${isMe ? "flex-row-reverse" : ""} group cursor-pointer ${
+              isFresh ? (isMe ? "msg-pop-me" : "msg-pop-in msg-blink") : ""
+            }`}
           >
             {!isMe &&
               (m.sender?.profile?.profileImage?.url ? (
@@ -260,7 +266,7 @@ const MessageItem = memo(
                   </div>
                 ) : (
                   <div
-                    className={`px-4 py-2.5 rounded-[1.25rem] text-xs font-medium leading-relaxed break-words shadow-sm border dark:border-0 ${
+                    className={`px-3.5 py-2 rounded-[1.1rem] text-[11px] font-medium leading-snug break-words shadow-sm border dark:border-0 ${
                       isMe
                         ? "text-white font-semibold rounded-tr-none border-white/20"
                         : "bg-slate-100 dark:bg-[#1e293b] text-slate-900 dark:text-white border-slate-200 rounded-tl-none"

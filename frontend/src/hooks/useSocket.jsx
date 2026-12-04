@@ -11,6 +11,7 @@ import { FiBell, FiX, FiMessageSquare, FiArrowRight, FiFileText, FiBriefcase } f
 import { useSocketContext } from "../context/SocketContext";
 
 import { playNotificationSound, playDirectMessageSound } from "../utils/sound";
+import { showDesktopNotification, isTabInBackground } from "../utils/desktopNotify";
 
 const getSenderAvatar = (sender) => {
   if (!sender) return "";
@@ -248,6 +249,7 @@ const useSocket = (externalSocket) => {
 
           // If the user is currently viewing this exact chat conversation, suppress the popup
           if (
+            !isTabInBackground() &&
             activeChatIdRef.current &&
             notification.chatRoomId &&
             activeChatIdRef.current.toString() === notification.chatRoomId.toString()
@@ -283,6 +285,27 @@ const useSocket = (externalSocket) => {
               ? `🔔 ${senderName} mentioned you!`
               : `New message from ${senderName}`
           );
+
+          // OS pop-up when the user is on another tab / app
+          showDesktopNotification({
+            title: isReaction
+              ? `${senderName} reacted to your message`
+              : isGroup
+              ? `${senderName} in ${roomName}`
+              : isMention
+              ? `${senderName} mentioned you`
+              : senderName,
+            body: isReaction ? displayMessage || "Reacted to your message" : displayMessage,
+            icon: senderAvatar || undefined,
+            tag: `chat-${notification.chatRoomId || senderId || "dm"}`,
+            sticky: isMention,
+            onClick: () =>
+              navigate(
+                `/${userRole || "team"}/chat?id=${notification.chatRoomId || ""}${
+                  notification.messageId ? `&messageId=${notification.messageId}` : ""
+                }`
+              ),
+          });
 
           // Render High-End SaaS Floating Notification Popup Card
           toast.custom(
@@ -416,6 +439,33 @@ const useSocket = (externalSocket) => {
 
           // Flash tab title for system notifications
           flashTabTitle(`New Alert: ${notification.message}`);
+
+          // OS pop-up when the user is on another tab / app
+          showDesktopNotification({
+            title: notification.sender?.name
+              ? `${notification.sender.name} · ${
+                  notification.type?.startsWith("task_")
+                    ? "Task update"
+                    : notification.type?.startsWith("mom_")
+                    ? "MOM point"
+                    : notification.type === "shoot_assigned"
+                    ? "Shoot assigned"
+                    : "Alert"
+                }`
+              : "Kerplunk alert",
+            body: notification.message,
+            icon: getSenderAvatar(notification.sender) || undefined,
+            tag: `alert-${notification._id || Date.now()}`,
+            onClick: () => {
+              if (notification.type === "shoot_assigned") navigate(`/${userRole}/Shootcalendor`);
+              else if (notification.type?.startsWith("mom_")) navigate(`/${userRole}/mom-points`);
+              else if (notification.type === "client_assigned") navigate(`/${userRole}/clients`);
+              else if (notification.type?.startsWith("task_")) {
+                const pid = typeof notification.project === "object" ? notification.project?._id : notification.project;
+                navigate(pid ? `/${userRole}/projects?id=${pid}` : `/${userRole}/tasks`);
+              }
+            },
+          });
 
           // Standard Alert Toast
           toast.custom(

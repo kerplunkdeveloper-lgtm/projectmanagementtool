@@ -15,10 +15,19 @@ export const fetchLastMessages = createAsyncThunk(
 
 export const fetchDirectMessages = createAsyncThunk(
   "chat/fetchDirectMessages",
-  async (userId, thunkAPI) => {
+  async (arg, thunkAPI) => {
     try {
-      const response = await axiosInstance.get(`/messages/direct/${userId}`);
-      return response.data.data;
+      const userId = typeof arg === "string" ? arg : arg?.userId;
+      const before = typeof arg === "object" ? arg?.before : null;
+      const limit = (typeof arg === "object" && arg?.limit) || 50;
+      const qs = `limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ""}`;
+      const response = await axiosInstance.get(`/messages/direct/${userId}?${qs}`);
+      return {
+        data: response.data.data,
+        hasMore: !!response.data.hasMore,
+        userId,
+        isLoadMore: typeof arg === "object" ? !!arg.isLoadMore : false,
+      };
     } catch (error) {
       return thunkAPI.rejectWithValue(error.response?.data?.message || "Failed to load direct messages");
     }
@@ -186,6 +195,14 @@ const getIdString = (field) => {
   return field.toString();
 };
 
+// Keep the last page of the 15 most recently opened chats so switching back is instant.
+const writeCache = (state, key, data, hasMore) => {
+  const keys = Object.keys(state.messageCache);
+  if (!(key in state.messageCache) && keys.length >= 15) delete state.messageCache[keys[0]];
+  delete state.messageCache[key]; // re-insert => most recent last
+  state.messageCache[key] = { data: data.slice(-50), hasMore };
+};
+
 const chatSlice = createSlice({
   name: "chat",
   initialState: {
@@ -194,6 +211,7 @@ const chatSlice = createSlice({
     loading: false,
     loadingOlder: false,
     hasMoreGroupMessages: false,
+    messageCache: {}, // chatId -> { data, hasMore } shown instantly while the fresh page loads
     error: null,
     activeChatId: null, // Track the current active chat for proper message routing
     unreadCounts: {},
@@ -203,6 +221,19 @@ const chatSlice = createSlice({
   reducers: {
     setActiveChatId: (state, action) => {
       state.activeChatId = action.payload;
+    },
+    // Real-time room change pushed over the socket. Adds, replaces, or drops (if we were removed).
+    roomUpserted: (state, action) => {
+      const { room, currentUserId } = action.payload || {};
+      if (!room?._id) return;
+      const isMember = (room.members || []).some((m) => String(m._id || m) === String(currentUserId));
+      const idx = state.rooms.findIndex((r) => r._id === room._id);
+      if (!isMember) {
+        if (idx !== -1) state.rooms.splice(idx, 1);
+        return;
+      }
+      if (idx === -1) state.rooms.push(room);
+      else state.rooms[idx] = room;
     },
     updateMessageSeen: (state, action) => {
       const { messageIds, userId, seenAt, user } = action.payload;
@@ -328,23 +359,42 @@ const chatSlice = createSlice({
         }
         delete state.lastMessages[otherUserId];
       })
-      .addCase(fetchDirectMessages.pending, (state) => {
-        state.loading = true;
+      .addCase(fetchDirectMessages.pending, (state, action) => {
+        const arg = action.meta.arg;
+        const isLoadMore = typeof arg === "object" ? !!arg.isLoadMore : false;
+        if (isLoadMore) {
+          state.loadingOlder = true;
+          return;
+        }
         state.error = null;
-        state.messages = []; // Clear old messages immediately to prevent cross-chat bleed
+        const cached = state.messageCache[typeof arg === "string" ? arg : arg?.userId];
+        // Show the cached page instantly (no blank flash); otherwise clear to prevent cross-chat bleed
+        state.messages = cached ? cached.data : [];
+        state.hasMoreGroupMessages = cached ? cached.hasMore : false;
+        state.loading = !cached;
       })
       .addCase(fetchDirectMessages.fulfilled, (state, action) => {
+        const { data, hasMore, userId, isLoadMore } = action.payload;
         // Race condition guard: only apply if this response matches the active chat
-        const requestedUserId = action.meta.arg;
-        if (state.activeChatId === requestedUserId) {
+        if (state.activeChatId !== userId) {
           state.loading = false;
-          state.messages = action.payload;
+          state.loadingOlder = false;
+          return;
+        }
+        state.loading = false;
+        state.loadingOlder = false;
+        state.hasMoreGroupMessages = hasMore;
+        if (isLoadMore) {
+          const existingIds = new Set(state.messages.map((m) => m._id));
+          state.messages = [...data.filter((m) => !existingIds.has(m._id)), ...state.messages];
         } else {
-          state.loading = false;
+          state.messages = data;
+          writeCache(state, userId, data, hasMore);
         }
       })
       .addCase(fetchDirectMessages.rejected, (state, action) => {
         state.loading = false;
+        state.loadingOlder = false;
         state.error = action.payload;
       })
       .addCase(fetchGroupMessages.pending, (state, action) => {
@@ -352,9 +402,13 @@ const chatSlice = createSlice({
         if (isLoadMore) {
           state.loadingOlder = true;
         } else {
-          state.loading = true;
           state.error = null;
-          state.messages = [];
+          const a = action.meta.arg;
+          const key = (typeof a === "string" ? a : a?.roomId) || "group";
+          const cached = state.messageCache[key];
+          state.messages = cached ? cached.data : [];
+          state.hasMoreGroupMessages = cached ? cached.hasMore : false;
+          state.loading = !cached;
         }
       })
       .addCase(fetchGroupMessages.fulfilled, (state, action) => {
@@ -373,6 +427,7 @@ const chatSlice = createSlice({
             state.messages = [...newOldMessages, ...state.messages];
           } else {
             state.messages = data;
+            writeCache(state, roomId, data, !!hasMore);
           }
         } else {
           state.loading = false;
@@ -414,7 +469,8 @@ const chatSlice = createSlice({
         state.lastMessages = action.payload || {};
       })
       .addCase(createRoomAction.fulfilled, (state, action) => {
-        state.rooms.push(action.payload);
+        // The socket "room_updated" event may already have added it
+        if (!state.rooms.some((r) => r._id === action.payload._id)) state.rooms.push(action.payload);
       })
       .addCase(updateRoomAction.fulfilled, (state, action) => {
         state.rooms = state.rooms.map((r) =>
@@ -456,6 +512,7 @@ export const {
   markChatAsRead,
   clearAllUnreadCounts,
   setActiveChatId,
+  roomUpserted,
   clearChatLocal,
   incrementUnreadCount,
   updateMessageSeen,

@@ -121,7 +121,7 @@ export const renderMessageContentWithMentions = (text, messageMentions) => {
         return (
           <span
             key={i}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-black text-amber-900 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-950/70 border border-amber-300/80 dark:border-amber-700/60 text-[11px] mx-0.5 select-none shadow-2xs"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-black text-amber-900 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-950/70 border border-amber-300/80 dark:border-amber-700/60 text-[10px] mx-0.5 select-none shadow-2xs"
           >
             📢 {part}
           </span>

@@ -18,6 +18,7 @@ import {
   fetchLastMessages,
   fetchUnreadChatCounts,
   setActiveChatId,
+  roomUpserted,
   clearChatAction,
   clearChatLocal,
   updateMessageSeen,
@@ -64,9 +65,9 @@ import axiosInstance from "../../services/axiosInstance";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiMail, FiInfo, FiEye } from "react-icons/fi";
 import grouplogo from "../../assets/grouplogo.png";
-import { playDirectMessageSound, playGroupMessageSound } from "../../utils/sound";
+import { playDirectMessageSound, playGroupMessageSound, playMessageSentSound } from "../../utils/sound";
 import ChatSidebar from "./ChatSidebar";
-import MessageItem from "./MessageItem";
+import MessageList from "./MessageList";
 import GroupAvatarPicker, { GroupAvatarImg } from "./GroupAvatar";
 import {
   isDifferentDay,
@@ -594,6 +595,7 @@ const ChatPage = () => {
     const onChatCleared = ({ otherUserId }) => dispatch(clearChatLocal(otherUserId));
     const onMessageSeen = (data) => dispatch(updateMessageSeen(data));
     const onMessageReaction = (data) => dispatch(updateMessageReaction(data));
+    const onRoomUpdated = ({ room }) => dispatch(roomUpserted({ room, currentUserId }));
 
     // Messages that arrived while the tab was hidden are read once the user comes back
     const onVisible = () => {
@@ -609,6 +611,7 @@ const ChatPage = () => {
     ctxSocket.on("chat_cleared",      onChatCleared);
     ctxSocket.on("message:seen:update", onMessageSeen);
     ctxSocket.on("message:reaction",  onMessageReaction);
+    ctxSocket.on("room_updated",      onRoomUpdated);
 
     return () => {
       clearTimeout(readTimer);
@@ -620,6 +623,7 @@ const ChatPage = () => {
       ctxSocket.off("chat_cleared",      onChatCleared);
       ctxSocket.off("message:seen:update", onMessageSeen);
       ctxSocket.off("message:reaction",  onMessageReaction);
+      ctxSocket.off("room_updated",      onRoomUpdated);
       socketRef.current = null;
     };
   }, [currentUserId, dispatch, ctxSocket]);
@@ -748,6 +752,7 @@ const ChatPage = () => {
       };
 
       await dispatch(sendMessageAction(payload)).unwrap();
+      playMessageSentSound();
       toast.success("File sent successfully!", { id: toastId });
     } catch (error) {
       console.error("Upload error:", error);
@@ -884,27 +889,37 @@ const ChatPage = () => {
     setMentions([]);
     setMentionQuery(null);
     setReplyingToMessage(null);
-    await dispatch(sendMessageAction(payload)).unwrap();
+    try {
+      await dispatch(sendMessageAction(payload)).unwrap();
+      playMessageSentSound();
+    } catch (err) {
+      toast.error(typeof err === "string" ? err : "Message failed to send");
+    }
   };
 
   const handleScroll = (e) => {
     const { scrollTop, scrollHeight } = e.currentTarget;
     if (
-      scrollTop === 0 &&
+      scrollTop < 40 &&
       hasMoreGroupMessages &&
       !loadingOlder &&
-      isGroupType &&
       messages.length > 0
     ) {
       const oldestMessage = messages[0];
       if (oldestMessage && oldestMessage.createdAt) {
         const prevScrollHeight = scrollHeight;
         dispatch(
-          fetchGroupMessages({
-            roomId: activeChat,
-            before: oldestMessage.createdAt,
-            isLoadMore: true,
-          }),
+          isGroupType
+            ? fetchGroupMessages({
+                roomId: activeChat,
+                before: oldestMessage.createdAt,
+                isLoadMore: true,
+              })
+            : fetchDirectMessages({
+                userId: activeChat,
+                before: oldestMessage.createdAt,
+                isLoadMore: true,
+              }),
         ).then(() => {
           if (messagesContainerRef.current) {
             const newScrollHeight = messagesContainerRef.current.scrollHeight;
@@ -1523,38 +1538,28 @@ const ChatPage = () => {
               </p>
             </div>
           ) : (
-            messages.map((m, index) => {
-              const prevMsg = index > 0 ? messages[index - 1] : null;
-              const showDateSeparator =
-                !prevMsg || isDifferentDay(m?.createdAt, prevMsg?.createdAt);
-
-              return (
-                <MessageItem
-                  key={m._id || index}
-                  m={m}
-                  showDateSeparator={showDateSeparator}
-                  currentUserId={currentUserId}
-                  isAdmin={isAdmin}
-                  isGroupType={isGroupType}
-                  isReactionPickerOpen={reactionPickerMessage === m._id}
-                  isOptionsOpen={activeOptionsDropdown === m._id}
-                  onToggleMessageMenu={handleToggleMessageMenu}
-                  onSetProfileModalUser={setProfileModalUser}
-                  onJoinCallRoom={joinCallRoom}
-                  onToggleReaction={handleToggleReaction}
-                  onSetSeenModalMessage={setSeenModalMessage}
-                  onToggleReactionPicker={handleToggleReactionPicker}
-                  onOpenFullEmojiModal={handleOpenFullEmojiModal}
-                  onReplyMessage={handleReplyMessage}
-                  onForwardMessage={handleForwardMessage}
-                  onToggleOptionsDropdown={handleToggleOptionsDropdown}
-                  onShareExternal={handleShareExternal}
-                  onDeleteMessage={handleDeleteMessage}
-                  observeSeenNode={observeSeenNode}
-                  unobserveSeenNode={unobserveSeenNode}
-                />
-              );
-            })
+            <MessageList
+              messages={messages}
+              currentUserId={currentUserId}
+              isAdmin={isAdmin}
+              isGroupType={isGroupType}
+              reactionPickerMessage={reactionPickerMessage}
+              activeOptionsDropdown={activeOptionsDropdown}
+              onToggleMessageMenu={handleToggleMessageMenu}
+              onSetProfileModalUser={setProfileModalUser}
+              onJoinCallRoom={joinCallRoom}
+              onToggleReaction={handleToggleReaction}
+              onSetSeenModalMessage={setSeenModalMessage}
+              onToggleReactionPicker={handleToggleReactionPicker}
+              onOpenFullEmojiModal={handleOpenFullEmojiModal}
+              onReplyMessage={handleReplyMessage}
+              onForwardMessage={handleForwardMessage}
+              onToggleOptionsDropdown={handleToggleOptionsDropdown}
+              onShareExternal={handleShareExternal}
+              onDeleteMessage={handleDeleteMessage}
+              observeSeenNode={observeSeenNode}
+              unobserveSeenNode={unobserveSeenNode}
+            />
           )}
           <div ref={messagesEndRef} />
         </div>

@@ -10,13 +10,19 @@ const { uploadMedia } = require("../config/s3");
 exports.getDirectMessages = async (req, res) => {
   try {
     const otherUserId = req.params.userId;
-    const messages = await Message.find({
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const before = req.query.before ? new Date(req.query.before) : null;
+    const cursor = before && !Number.isNaN(before.getTime()) ? { createdAt: { $lt: before } } : {};
+
+    // Newest page first (indexed), then flipped to chronological order below
+    const rawMessages = await Message.find({
       $or: [
-        { sender: req.user.id, recipient: otherUserId, chatRoom: "direct" },
-        { sender: otherUserId, recipient: req.user.id, chatRoom: "direct" },
+        { sender: req.user.id, recipient: otherUserId, chatRoom: "direct", ...cursor },
+        { sender: otherUserId, recipient: req.user.id, chatRoom: "direct", ...cursor },
       ],
     })
-      .sort("createdAt")
+      .sort({ createdAt: -1 })
+      .limit(limit)
       .populate({
         path: "sender",
         select: "name email role profile",
@@ -35,7 +41,8 @@ exports.getDirectMessages = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: messages,
+      data: rawMessages.reverse(),
+      hasMore: rawMessages.length === limit,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -407,6 +414,16 @@ exports.getRooms = async (req, res) => {
 // @desc    Create a custom group
 // @route   POST /api/messages/rooms
 // @access  Private
+// Push a room change to every affected member's personal socket room.
+const emitRoomUpdate = (req, populatedRoom, extraUserIds = []) => {
+  const io = req.app.get("io");
+  if (!io || !populatedRoom) return;
+  const ids = new Set(extraUserIds.map(String));
+  populatedRoom.members.forEach((m) => ids.add(String(m._id || m)));
+  const payload = { room: populatedRoom };
+  ids.forEach((id) => io.to(id).emit("room_updated", payload));
+};
+
 exports.createRoom = async (req, res) => {
   try {
     const { name, description, members, avatar } = req.body;
@@ -430,6 +447,8 @@ exports.createRoom = async (req, res) => {
         populate: { path: "profile" }
       });
 
+    emitRoomUpdate(req, populatedRoom);
+
     res.status(201).json({
       success: true,
       data: populatedRoom,
@@ -451,6 +470,8 @@ exports.updateRoom = async (req, res) => {
       return res.status(404).json({ success: false, message: "Group not found" });
     }
 
+    const previousMemberIds = room.members.map((m) => m.toString());
+
     // Update fields
     if (name) room.name = name;
     if (description !== undefined) room.description = description;
@@ -469,6 +490,9 @@ exports.updateRoom = async (req, res) => {
         select: "name email role profile",
         populate: { path: "profile" }
       });
+
+    // Also notify members who were just removed so their list drops the group.
+    emitRoomUpdate(req, populatedRoom, previousMemberIds);
 
     res.status(200).json({
       success: true,

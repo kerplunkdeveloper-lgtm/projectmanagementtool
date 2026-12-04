@@ -4066,3 +4066,25 @@ textarea.lead-field:focus {
 @keyframes lead-modal-pop { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
 .lead-modal-backdrop { animation: lead-modal-fade 0.15s ease-out; }
 .lead-modal-card { animation: lead-modal-pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Chat: new message pop + blink */
+@keyframes msg-pop-me-kf {
+  0% { opacity: 0; transform: translateY(10px) scale(0.9); }
+  60% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes msg-pop-in-kf {
+  0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+  60% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes msg-blink-kf {
+  0%, 100% { background-color: transparent; }
+  25%, 75% { background-color: color-mix(in srgb, var(--accent-color, #6366f1) 22%, transparent); }
+}
+.msg-pop-me { transform-origin: right bottom; animation: msg-pop-me-kf 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.msg-pop-in { transform-origin: left bottom; animation: msg-pop-in-kf 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.msg-blink { border-radius: 14px; animation: msg-pop-in-kf 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2), msg-blink-kf 1.4s ease-in-out 0.1s 1; }
+@media (prefers-reduced-motion: reduce) {
+  .msg-pop-me, .msg-pop-in, .msg-blink { animation: none; }
+}
