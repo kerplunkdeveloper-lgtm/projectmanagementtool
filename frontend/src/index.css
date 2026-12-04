@@ -4009,3 +4009,60 @@ html button.announce-send:disabled {
   background: color-mix(in srgb, var(--accent-color-dark) 14%, transparent) !important;
   border: 1px solid color-mix(in srgb, var(--accent-color-dark) 30%, transparent) !important;
 }
+
+/* Leads page fields (opt out of the global borderless input style) */
+input.lead-field,
+textarea.lead-field {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04) !important;
+}
+
+input.lead-field::placeholder,
+textarea.lead-field::placeholder {
+  color: #94a3b8 !important;
+}
+
+input.lead-field:hover,
+textarea.lead-field:hover {
+  border-color: #94a3b8 !important;
+}
+
+input.lead-field:focus,
+textarea.lead-field:focus {
+  background-color: #ffffff !important;
+  border: 1px solid #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18) !important;
+  outline: none !important;
+}
+
+.dark input.lead-field,
+.dark textarea.lead-field,
+.dark input.lead-field:focus,
+.dark textarea.lead-field:focus {
+  background-color: #131d31 !important;
+  color: #f1f5f9 !important;
+}
+
+.dark input.lead-field,
+.dark textarea.lead-field {
+  border-color: #334155 !important;
+}
+
+.dark input.lead-field:hover,
+.dark textarea.lead-field:hover {
+  border-color: #475569 !important;
+}
+
+.dark input.lead-field:focus,
+.dark textarea.lead-field:focus {
+  border-color: #10b981 !important;
+}
+
+/* Leads modal entrance */
+@keyframes lead-modal-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lead-modal-pop { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
+.lead-modal-backdrop { animation: lead-modal-fade 0.15s ease-out; }
+.lead-modal-card { animation: lead-modal-pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }

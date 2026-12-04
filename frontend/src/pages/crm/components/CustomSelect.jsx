@@ -18,6 +18,7 @@ const CustomSelect = ({
   placeholder = "Select…",
   searchable = false,
   compact = false,
+  dense = false,
   pill = false,
   className = "",
   icon: LeadIcon,
@@ -122,7 +123,7 @@ const CustomSelect = ({
                 open ? "ring-4 ring-emerald-500/10" : "hover:brightness-95"
               } ${className}`
             : `w-full flex items-center gap-2 text-left rounded-lg border bg-white dark:bg-[#1f1f1f] transition-all cursor-pointer focus:outline-none ${
-                compact ? "px-3 py-2 text-xs" : "px-3 py-2.5 text-xs"
+                dense ? "px-2.5 py-1 text-[10px]" : compact ? "px-3 py-2 text-xs" : "px-3 py-2.5 text-xs"
               } ${
                 open
                   ? "border-emerald-500 ring-4 ring-emerald-500/10"

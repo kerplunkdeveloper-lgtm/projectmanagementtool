@@ -6,11 +6,11 @@ const { LEAD_STATUSES } = Lead;
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const normalizeStatus = (val) => {
-  if (!val) return "New";
+  if (!val) return "Need to followup";
   const match = LEAD_STATUSES.find(
     (s) => s.toLowerCase() === String(val).trim().toLowerCase()
   );
-  return match || "New";
+  return match || "Need to followup";
 };
 
 const normalizeDate = (v) => {
@@ -56,7 +56,7 @@ exports.getClientOptions = async (req, res) => {
 // @route   GET /api/leads
 exports.getLeads = async (req, res) => {
   try {
-    const { search = "", status = "", source = "", page = 1, limit = 50 } = req.query;
+    const { search = "", status = "", source = "", page = 1, limit = 10, withCounts = "1", dateFrom = "", dateTo = "", sort = "desc" } = req.query;
 
     const baseFilter = {};
     if (source && source !== "All" && source !== "All Sources") {
@@ -75,34 +75,58 @@ exports.getLeads = async (req, res) => {
       ];
     }
 
+    // Date range (inclusive, whole days)
+    if (dateFrom || dateTo) {
+      const range = {};
+      if (dateFrom) {
+        const d = new Date(`${dateFrom}T00:00:00.000`);
+        if (!Number.isNaN(d.getTime())) range.$gte = d;
+      }
+      if (dateTo) {
+        const d = new Date(`${dateTo}T23:59:59.999`);
+        if (!Number.isNaN(d.getTime())) range.$lte = d;
+      }
+      if (Object.keys(range).length) baseFilter.date = range;
+    }
+
+    const dir = sort === "asc" ? 1 : -1;
+
     const queryFilter = { ...baseFilter };
     if (status && status !== "All" && status !== "All Leads") {
       queryFilter.status = status;
     }
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
     const skip = (pageNum - 1) * limitNum;
+
+    // Status counts only depend on the base filters, so the client can skip them when just paging.
+    const needCounts = !["0", "false"].includes(String(withCounts));
 
     const [leads, total, statusAgg] = await Promise.all([
       Lead.find(queryFilter)
-        .sort({ date: -1, createdAt: -1 })
+        .sort({ date: dir, createdAt: dir })
         .skip(skip)
         .limit(limitNum)
         .lean(),
       Lead.countDocuments(queryFilter),
-      Lead.aggregate([
-        { $match: baseFilter },
-        { $group: { _id: "$status", count: { $sum: 1 } } },
-      ]),
+      needCounts
+        ? Lead.aggregate([
+            { $match: baseFilter },
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+          ])
+        : Promise.resolve(null),
     ]);
 
-    const counts = { all: 0 };
-    LEAD_STATUSES.forEach((s) => (counts[s] = 0));
-    statusAgg.forEach((row) => {
-      if (counts[row._id] !== undefined) counts[row._id] = row.count;
-      counts.all += row.count;
-    });
+    let counts;
+    if (statusAgg) {
+      counts = { all: 0 };
+      LEAD_STATUSES.forEach((s) => (counts[s] = 0));
+      statusAgg.forEach((row) => {
+        if (counts[row._id] !== undefined) counts[row._id] = row.count;
+        counts.all += row.count;
+      });
+    }
 
     res.status(200).json({
       success: true,
@@ -110,7 +134,8 @@ exports.getLeads = async (req, res) => {
       total,
       page: pageNum,
       limit: limitNum,
-      counts,
+      totalPages: Math.max(1, Math.ceil(total / limitNum)),
+      ...(counts ? { counts } : {}),
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -130,7 +155,7 @@ exports.createLead = async (req, res) => {
     TEXT_FIELDS.forEach((f) => {
       doc[f] = str(body[f]);
     });
-    if (!doc.source) doc.source = "Manual";
+    if (!doc.source) doc.source = "Google";
 
     const lead = await Lead.create(doc);
     emitLeadSync(req, "create", lead);
@@ -224,7 +249,7 @@ exports.importLeads = async (req, res) => {
       TEXT_FIELDS.forEach((f) => {
         doc[f] = str(row?.[f]);
       });
-      if (!doc.source) doc.source = "Manual";
+      if (!doc.source) doc.source = "Google";
       docs.push(doc);
     });
 
