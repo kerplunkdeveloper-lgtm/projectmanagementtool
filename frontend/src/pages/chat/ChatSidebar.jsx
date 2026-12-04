@@ -1,5 +1,6 @@
 import React, { memo } from "react";
 import { FiPlus, FiUsers, FiUser } from "react-icons/fi";
+import { GroupAvatarImg } from "./GroupAvatar";
 import grouplogo from "../../assets/grouplogo.png";
 import {
   displayRole,
@@ -190,15 +191,15 @@ const ChatSidebar = memo(
                       }`}
                     >
                       <div
-                        className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold shrink-0 text-white shadow-sm relative transition-all ${
+                        className={`w-10 h-10 rounded-2xl shrink-0 shadow-sm relative transition-all ${
                           hasUnread ? "ring-2 ring-blue-500/30" : ""
                         }`}
-                        style={{
-                          backgroundColor: "var(--accent-color)",
-                          color: "#ffffff",
-                        }}
                       >
-                        <FiUsers size={16} />
+                        <GroupAvatarImg
+                          src={r.avatar}
+                          size={40}
+                          style={{ backgroundColor: "var(--accent-color)", color: "#ffffff" }}
+                        />
                         {hasUnread && (
                           <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 pointer-events-none">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>

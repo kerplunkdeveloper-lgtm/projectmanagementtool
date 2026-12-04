@@ -11,6 +11,10 @@ const ChatRoomSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    avatar: {
+      type: String,
+      default: "",
+    },
     creator: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

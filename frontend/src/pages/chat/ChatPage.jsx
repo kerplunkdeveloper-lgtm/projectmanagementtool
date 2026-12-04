@@ -67,6 +67,7 @@ import grouplogo from "../../assets/grouplogo.png";
 import { playDirectMessageSound, playGroupMessageSound } from "../../utils/sound";
 import ChatSidebar from "./ChatSidebar";
 import MessageItem from "./MessageItem";
+import GroupAvatarPicker, { GroupAvatarImg } from "./GroupAvatar";
 import {
   isDifferentDay,
   displayRole,
@@ -239,6 +240,10 @@ const ChatPage = () => {
   // Manage Group Form Data
   const [manageGroupName, setManageGroupName] = useState("");
   const [manageGroupDesc, setManageGroupDesc] = useState("");
+  const [groupAvatarFile, setGroupAvatarFile] = useState(null);
+  const [manageAvatarFile, setManageAvatarFile] = useState(null);
+  const [manageAvatarRemoved, setManageAvatarRemoved] = useState(false);
+  const [savingGroup, setSavingGroup] = useState(false);
   const [manageSelectedMembers, setManageSelectedMembers] = useState([]);
 
   // Call System State
@@ -423,6 +428,12 @@ const ChatPage = () => {
   useEffect(() => {
     dispatch(setActiveChatId(activeChat));
   }, [activeChat, dispatch]);
+
+  // Whenever a chat is opened (sidebar click, mobile window shown, deep link), put the cursor in the message box.
+  useEffect(() => {
+    const t = setTimeout(() => inputRef.current?.focus(), 150);
+    return () => clearTimeout(t);
+  }, [activeChat, showChatWindowMobile]);
 
   // Load chat query param & handle auto-joining call via link
   useEffect(() => {
@@ -972,6 +983,15 @@ const ChatPage = () => {
     setShowShareMenu(null);
   }, []);
 
+  const uploadGroupAvatar = async (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await axiosInstance.post("/messages/upload", fd, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return res.data.data.url;
+  };
+
   // Create Group Room Action
   const handleCreateGroup = async (e) => {
     e.preventDefault();
@@ -979,23 +999,29 @@ const ChatPage = () => {
       return toast.error("Please enter a group name");
     }
 
+    setSavingGroup(true);
     try {
+      const avatar = groupAvatarFile ? await uploadGroupAvatar(groupAvatarFile) : "";
       const result = await dispatch(
         createRoomAction({
           name: groupName,
           description: groupDesc,
           members: selectedMembers,
+          avatar,
         }),
       ).unwrap();
 
       toast.success("Group created successfully!");
       setActiveChat(result._id);
       setShowCreateModal(false);
+      setGroupAvatarFile(null);
       setGroupName("");
       setGroupDesc("");
       setSelectedMembers([]);
     } catch (err) {
-      toast.error(err || "Failed to create group");
+      toast.error(typeof err === "string" ? err : "Failed to create group");
+    } finally {
+      setSavingGroup(false);
     }
   };
 
@@ -1007,6 +1033,8 @@ const ChatPage = () => {
     setManageGroupName(activeRoomObj.name);
     setManageGroupDesc(activeRoomObj.description || "");
     setManageSelectedMembers(activeRoomObj.members.map((m) => m._id));
+    setManageAvatarFile(null);
+    setManageAvatarRemoved(false);
     setShowManageModal(true);
   };
 
@@ -1017,22 +1045,24 @@ const ChatPage = () => {
       return toast.error("Group name cannot be empty");
     }
 
+    setSavingGroup(true);
     try {
-      await dispatch(
-        updateRoomAction({
-          id: activeChat,
-          roomData: {
-            name: manageGroupName,
-            description: manageGroupDesc,
-            members: manageSelectedMembers,
-          },
-        }),
-      ).unwrap();
+      const roomData = {
+        name: manageGroupName,
+        description: manageGroupDesc,
+        members: manageSelectedMembers,
+      };
+      if (manageAvatarFile) roomData.avatar = await uploadGroupAvatar(manageAvatarFile);
+      else if (manageAvatarRemoved) roomData.avatar = "";
+
+      await dispatch(updateRoomAction({ id: activeChat, roomData })).unwrap();
 
       toast.success("Group updated successfully!");
       setShowManageModal(false);
     } catch (err) {
-      toast.error(err || "Failed to update group");
+      toast.error(typeof err === "string" ? err : "Failed to update group");
+    } finally {
+      setSavingGroup(false);
     }
   };
 
@@ -1322,9 +1352,11 @@ const ChatPage = () => {
               </>
             ) : activeCustomRoom ? (
               <>
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center font-bold shadow-md shrink-0">
-                  <FiUsers size={16} />
-                </div>
+                <GroupAvatarImg
+                  src={activeCustomRoom.avatar}
+                  size={40}
+                  className="bg-gradient-to-tr from-amber-500 to-orange-600 shadow-md"
+                />
                 <div className="min-w-0">
                   <h3 className="text-xs font-black theme-text-primary leading-tight truncate max-w-[120px] sm:max-w-xs">
                     {activeCustomRoom.name}
@@ -1893,6 +1925,7 @@ const ChatPage = () => {
               <button
                 onClick={() => {
                   setShowCreateModal(false);
+                  setGroupAvatarFile(null);
                   setGroupName("");
                   setGroupDesc("");
                   setSelectedMembers([]);
@@ -1907,6 +1940,11 @@ const ChatPage = () => {
               onSubmit={handleCreateGroup}
               className="space-y-4 overflow-y-auto pr-1 flex-1 scrollbar-thin"
             >
+              <GroupAvatarPicker
+                file={groupAvatarFile}
+                onPick={setGroupAvatarFile}
+                onRemove={() => setGroupAvatarFile(null)}
+              />
               <div>
                 <label className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider block mb-1">
                   Group Name
@@ -1967,6 +2005,7 @@ const ChatPage = () => {
                   type="button"
                   onClick={() => {
                     setShowCreateModal(false);
+                    setGroupAvatarFile(null);
                     setGroupName("");
                     setGroupDesc("");
                     setSelectedMembers([]);
@@ -1977,9 +2016,10 @@ const ChatPage = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-100 hover:shadow-blue-200 transition-all cursor-pointer"
+                  disabled={savingGroup}
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-100 hover:shadow-blue-200 transition-all cursor-pointer"
                 >
-                  Create Group
+                  {savingGroup ? "Creating..." : "Create Group"}
                 </button>
               </div>
             </form>
@@ -2007,6 +2047,20 @@ const ChatPage = () => {
               onSubmit={handleUpdateGroup}
               className="space-y-4 overflow-y-auto pr-1 flex-1 scrollbar-thin"
             >
+              <GroupAvatarPicker
+                file={manageAvatarFile}
+                currentUrl={activeCustomRoom.avatar}
+                removed={manageAvatarRemoved}
+                disabled={!isCreatorOfActiveRoom && !isAdmin}
+                onPick={(f) => {
+                  setManageAvatarFile(f);
+                  setManageAvatarRemoved(false);
+                }}
+                onRemove={() => {
+                  setManageAvatarFile(null);
+                  setManageAvatarRemoved(true);
+                }}
+              />
               <div>
                 <label className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider block mb-1">
                   Group Name
@@ -2134,9 +2188,10 @@ const ChatPage = () => {
                   {(isCreatorOfActiveRoom || isAdmin) && (
                     <button
                       type="submit"
-                      className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-100 hover:shadow-blue-200 transition-all cursor-pointer"
+                      disabled={savingGroup}
+                      className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-100 hover:shadow-blue-200 transition-all cursor-pointer"
                     >
-                      Save Changes
+                      {savingGroup ? "Saving..." : "Save Changes"}
                     </button>
                   )}
                 </div>

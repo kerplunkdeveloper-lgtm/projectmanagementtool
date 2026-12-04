@@ -409,7 +409,7 @@ exports.getRooms = async (req, res) => {
 // @access  Private
 exports.createRoom = async (req, res) => {
   try {
-    const { name, description, members } = req.body;
+    const { name, description, members, avatar } = req.body;
     
     // Always include creator as member
     const uniqueMembers = Array.from(new Set([...members, req.user.id]));
@@ -417,6 +417,7 @@ exports.createRoom = async (req, res) => {
     const room = await ChatRoom.create({
       name,
       description,
+      avatar: typeof avatar === "string" ? avatar : "",
       creator: req.user.id,
       members: uniqueMembers,
     });
@@ -443,7 +444,7 @@ exports.createRoom = async (req, res) => {
 // @access  Private
 exports.updateRoom = async (req, res) => {
   try {
-    const { name, description, members } = req.body;
+    const { name, description, members, avatar } = req.body;
     const room = await ChatRoom.findById(req.params.id);
 
     if (!room) {
@@ -453,6 +454,7 @@ exports.updateRoom = async (req, res) => {
     // Update fields
     if (name) room.name = name;
     if (description !== undefined) room.description = description;
+    if (typeof avatar === "string") room.avatar = avatar;
     if (members) {
       // Ensure creator is always in the room
       room.members = Array.from(new Set([...members, room.creator.toString()]));
