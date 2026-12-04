@@ -718,6 +718,18 @@ thead tr * {
 .dark .hr-task-table thead th * { color: #a5b4fc !important; }
 .dark .hr-task-table tbody tr:hover td { background-color: rgba(99, 102, 241, 0.08) !important; }
 
+/* CRM tables (Leads / Follow-ups): neutral header and body instead of the global accent styling,
+   so the coloured status / source pills carry the colour. */
+.dark .lead-table thead th,
+.dark .lead-table thead tr {
+  background: #1c1c1c !important;
+  color: #94a3b8 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+.dark .lead-table thead th * { color: #94a3b8 !important; }
+.dark .lead-table tbody { background-color: transparent !important; }
+.dark .lead-table tbody tr:hover td { background-color: rgba(255, 255, 255, 0.03) !important; }
+
 /* Client Page Table Refinement */
 .client-page-table th,
 .client-page-table td {

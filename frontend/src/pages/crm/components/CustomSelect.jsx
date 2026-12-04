@@ -4,7 +4,9 @@ import { FiChevronDown, FiSearch, FiCheck } from "react-icons/fi";
 
 /**
  * Themed dropdown rendered in a portal (never clipped by modals/tables).
- * options: [{ value, label, sub?, dot? }]
+ * options: [{ value, label, sub?, dot?, icon?, iconClass?, count? }]
+ *   icon: a react-icons component shown instead of the dot; iconClass tints it (not in pill mode,
+ *   where the icon inherits the pill's text colour).
  * Pass onSearch for server-side search (options are then not filtered locally).
  */
 const CustomSelect = ({
@@ -31,6 +33,7 @@ const CustomSelect = ({
   const menuRef = useRef(null);
 
   const selected = options.find((o) => o.value === value);
+  const SelectedIcon = selected?.icon;
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (onSearch) return options;
@@ -119,7 +122,7 @@ const CustomSelect = ({
         onKeyDown={onKeyDown}
         className={
           pill
-            ? `inline-flex items-center gap-1.5 text-left rounded-full border pl-2.5 pr-2 py-1 text-[11px] font-semibold transition-all cursor-pointer focus:outline-none ${
+            ? `inline-flex items-center gap-1 text-left rounded-full border pl-2 pr-1.5 py-0.5 text-[10px] font-semibold transition-all cursor-pointer focus:outline-none ${
                 open ? "ring-4 ring-emerald-500/10" : "hover:brightness-95"
               } ${className}`
             : `w-full flex items-center gap-2 text-left rounded-lg border bg-white dark:bg-[#1f1f1f] transition-all cursor-pointer focus:outline-none ${
@@ -133,8 +136,15 @@ const CustomSelect = ({
               } ${disabled ? "opacity-60 cursor-not-allowed" : ""} ${className}`
         }
       >
-        {LeadIcon && <LeadIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-        {selected?.dot && <span className={`w-2 h-2 rounded-full shrink-0 ${selected.dot}`} />}
+        {/* The selected option's own icon replaces the generic leading icon */}
+        {SelectedIcon ? (
+          <SelectedIcon
+            className={`shrink-0 ${pill ? "w-3 h-3" : `w-3.5 h-3.5 ${selected.iconClass || "text-slate-400"}`}`}
+          />
+        ) : (
+          LeadIcon && <LeadIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        )}
+        {!SelectedIcon && selected?.dot && <span className={`w-2 h-2 rounded-full shrink-0 ${selected.dot}`} />}
         <span
           className={`truncate ${pill ? "" : "flex-1"} ${
             pill
@@ -146,6 +156,11 @@ const CustomSelect = ({
         >
           {selected ? selected.label : placeholder}
         </span>
+        {selected?.count != null && (
+          <span className="px-1.5 min-w-4.5 text-center rounded-full text-[9px] font-bold bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300 shrink-0">
+            {selected.count}
+          </span>
+        )}
         <FiChevronDown
           className={`shrink-0 transition-transform ${pill ? "w-3 h-3 opacity-60" : "w-3.5 h-3.5 text-slate-400"} ${open ? "rotate-180" : ""}`}
         />
@@ -170,7 +185,7 @@ const CustomSelect = ({
             {searchable && (
               <div className="p-2 border-b border-slate-100 dark:border-white/10">
                 <div className="relative">
-                  <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                  <FiSearch className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 z-10" />
                   <input
                     autoFocus
                     value={query}
@@ -181,7 +196,9 @@ const CustomSelect = ({
                     }}
                     onKeyDown={onKeyDown}
                     placeholder="Search…"
-                    className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-white/5 border border-transparent focus:border-emerald-500 focus:outline-none text-slate-800 dark:text-white placeholder:text-slate-400"
+                    // The global `input { padding }` rule in index.css beats plain utilities, hence the `!`s;
+                    // lead-field gives the themed white box + emerald focus ring used across CRM inputs.
+                    className="lead-field w-full pl-8! pr-2.5! py-1.5! text-xs! rounded-lg! focus:outline-none text-slate-800 dark:text-white placeholder:text-slate-400"
                   />
                 </div>
               </div>
@@ -206,7 +223,11 @@ const CustomSelect = ({
                           : "text-slate-700 dark:text-slate-200"
                       }`}
                     >
-                      {opt.dot && <span className={`w-2 h-2 rounded-full shrink-0 ${opt.dot}`} />}
+                      {opt.icon ? (
+                        <opt.icon className={`w-3.5 h-3.5 shrink-0 ${opt.iconClass || "text-slate-400"}`} />
+                      ) : (
+                        opt.dot && <span className={`w-2 h-2 rounded-full shrink-0 ${opt.dot}`} />
+                      )}
                       <span className="flex-1 min-w-0">
                         <span className="block truncate">{opt.label}</span>
                         {opt.sub && (
@@ -215,6 +236,11 @@ const CustomSelect = ({
                           </span>
                         )}
                       </span>
+                      {opt.count != null && (
+                        <span className="px-1.5 min-w-5 text-center rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300 shrink-0">
+                          {opt.count}
+                        </span>
+                      )}
                       {isSel && <FiCheck className="w-3.5 h-3.5 shrink-0" />}
                     </button>
                   );

@@ -6,6 +6,9 @@ import {
   FiMoreHorizontal,
   FiX,
   FiAlertCircle,
+  FiClock,
+  FiAlertTriangle,
+  FiCheckCircle,
 } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 
@@ -30,9 +33,24 @@ export const OUTCOMES = [
 export const OUTCOME_MAP = Object.fromEntries(OUTCOMES.map((o) => [o.value, o]));
 
 export const STATUS_STYLE = {
-  Scheduled: { dot: "bg-blue-500", cls: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/30" },
-  Overdue: { dot: "bg-rose-500", cls: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/30" },
-  Completed: { dot: "bg-emerald-500", cls: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30" },
+  Scheduled: {
+    dot: "bg-blue-500",
+    icon: FiClock,
+    tint: "text-blue-500",
+    cls: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-400/15 dark:text-blue-300 dark:border-blue-400/35",
+  },
+  Overdue: {
+    dot: "bg-rose-500",
+    icon: FiAlertTriangle,
+    tint: "text-rose-500",
+    cls: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-400/35",
+  },
+  Completed: {
+    dot: "bg-emerald-500",
+    icon: FiCheckCircle,
+    tint: "text-emerald-500",
+    cls: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/35",
+  },
 };
 
 export const REMINDERS = [
@@ -197,7 +215,7 @@ export const IconBtn = ({ title, tone = "emerald", className = "", ...props }) =
       title={title}
       aria-label={title}
       {...props}
-      className={`p-1.5 rounded-lg text-slate-500 dark:text-slate-400 transition-colors cursor-pointer ${tones[tone]} ${className}`}
+      className={`p-1 rounded-md text-slate-500 dark:text-slate-400 transition-colors cursor-pointer ${tones[tone]} ${className}`}
     />
   );
 };

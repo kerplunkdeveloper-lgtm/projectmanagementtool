@@ -30,6 +30,35 @@ export const importLeads = async (leads) => {
   return res.data;
 };
 
+// Estimate / Proposal documents (field: "estimate" | "proposal")
+export const uploadLeadFile = async (id, field, file, onProgress) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await axiosInstance.post(`/leads/${id}/files/${field}`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: onProgress
+      ? (e) => e.total && onProgress(Math.round((e.loaded / e.total) * 100))
+      : undefined,
+  });
+  return res.data;
+};
+
+export const deleteLeadFile = async (id, field) => {
+  const res = await axiosInstance.delete(`/leads/${id}/files/${field}`);
+  return res.data;
+};
+
+// Same-origin copy of the file (via the API) so it can be saved or printed without S3 CORS.
+export const fetchLeadFileBlob = async (id, field) => {
+  const res = await axiosInstance.get(`/leads/${id}/files/${field}`, { responseType: "blob" });
+  return res.data;
+};
+
+export const getLeadFilterOptions = async () => {
+  const res = await axiosInstance.get("/leads/filter-options");
+  return res.data;
+};
+
 export const getLeadClientOptions = async () => {
   const res = await axiosInstance.get("/leads/client-options");
   return res.data;

@@ -105,11 +105,12 @@ const uploadMedia = async (file, folder = "uploads") => {
 
 /**
  * READ — temporary signed URL (works even if the bucket is private).
+ * options are passed to the presigner, e.g. { signingDate } to get a stable URL within a time window.
  */
-const getMediaSignedUrl = async (keyOrUrl, expiresIn = 3600) => {
+const getMediaSignedUrl = async (keyOrUrl, expiresIn = 3600, options = {}) => {
   ensureConfigured();
   const key = getKeyFromUrl(keyOrUrl) || keyOrUrl;
-  return getSignedUrl(s3, new GetObjectCommand({ Bucket: BUCKET, Key: key }), { expiresIn });
+  return getSignedUrl(s3, new GetObjectCommand({ Bucket: BUCKET, Key: key }), { expiresIn, ...options });
 };
 
 /**
@@ -120,6 +121,17 @@ const getMediaInfo = async (keyOrUrl) => {
   const key = getKeyFromUrl(keyOrUrl) || keyOrUrl;
   const head = await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
   return { key, size: head.ContentLength, mimetype: head.ContentType, lastModified: head.LastModified };
+};
+
+/**
+ * READ — open the object as a stream (for proxying downloads through the API,
+ * which avoids S3 CORS so the browser can save or print the file).
+ */
+const getMediaStream = async (keyOrUrl) => {
+  ensureConfigured();
+  const key = getKeyFromUrl(keyOrUrl) || keyOrUrl;
+  const obj = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
+  return { body: obj.Body, contentType: obj.ContentType, contentLength: obj.ContentLength };
 };
 
 /**
@@ -166,6 +178,7 @@ module.exports = {
   uploadMedia,
   getMediaSignedUrl,
   getMediaInfo,
+  getMediaStream,
   deleteMedia,
   replaceMedia,
   getPublicUrl,

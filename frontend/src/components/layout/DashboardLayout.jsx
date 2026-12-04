@@ -71,12 +71,15 @@ const DashboardLayoutInner = ({ role }) => {
     location.pathname.includes("/sm-task") ||
     location.pathname.includes("/sm-tasks");
   const isStatusOverviewPage = location.pathname.includes("/status-overview");
+  // CRM pages carry their own compact header (with a mobile sidebar toggle)
+  const isLeadsPage = /\/crm\/(leads|follow-ups)\/?$/.test(location.pathname);
   const hideNavbar =
     isChatPage ||
     isContentCalendarPage ||
     isShootCalendarPage ||
     isSmTaskPage ||
-    isStatusOverviewPage;
+    isStatusOverviewPage ||
+    isLeadsPage;
   const [sidebarOpen, setSidebarOpen] = useState(
     () => window.innerWidth >= 1024,
   );

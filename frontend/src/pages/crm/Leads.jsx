@@ -1,4 +1,3 @@
-import { createPortal } from "react-dom";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
@@ -9,16 +8,12 @@ import {
   FiEdit2,
   FiTrash2,
   FiPhone,
-  FiChevronLeft,
-  FiChevronRight,
   FiDownload,
   FiFileText,
   FiInbox,
-  FiStar,
   FiTarget,
   FiCheckCircle,
   FiXCircle,
-  FiMessageCircle,
   FiHelpCircle,
   FiFilter,
   FiBriefcase,
@@ -28,12 +23,30 @@ import {
   FiCalendar,
   FiLayers,
   FiMessageSquare,
-  FiArrowUp,
-  FiArrowDown,
-  FiChevronDown,
+  FiUserCheck,
+  FiMenu,
+  FiClock,
+  FiPhoneCall,
+  FiPhoneMissed,
+  FiGlobe,
+  FiPaperclip,
 } from "react-icons/fi";
-import { FaWhatsapp } from "react-icons/fa";
+import { useOutletContext } from "react-router-dom";
+import {
+  FaWhatsapp,
+  FaGoogle,
+  FaHandshake,
+  FaUserTie,
+  FaUserFriends,
+  FaBullhorn,
+  FaIdBadge,
+} from "react-icons/fa";
 import CustomSelect from "./components/CustomSelect";
+import DateFilter from "./components/DateFilter";
+import StatCard from "./components/StatCard";
+import Pager from "./components/Pager";
+import { LeadFileCell, LeadFilePicker, LeadFileViewer } from "./components/LeadFiles";
+import { LEAD_FILE_FIELDS, downloadWithToast } from "./components/leadFileUtils";
 import { useSocketContext } from "../../context/SocketContext";
 import {
   getLeads,
@@ -42,6 +55,9 @@ import {
   deleteLead,
   bulkDeleteLeads,
   importLeads,
+  getLeadFilterOptions,
+  uploadLeadFile,
+  deleteLeadFile,
 } from "../../services/leadService";
 
 const DEFAULT_STATUS = "Need to followup";
@@ -55,17 +71,35 @@ const STATUS_TABS = [
   { key: "No Response", label: "No Response" },
 ];
 
+// Light: solid sheet colours. Dark: tinted glass with light text so pills stay readable on near-black rows.
 const STATUS_STYLES = {
   "Need to followup":
-    "bg-amber-200 text-slate-900 border-amber-300 dark:bg-amber-400/80 dark:text-slate-900 dark:border-amber-300",
+    "bg-amber-200 text-slate-900 border-amber-300 dark:bg-amber-400/15 dark:text-amber-300 dark:border-amber-400/35",
   "Under followup":
-    "bg-sky-200 text-blue-700 border-sky-300 dark:bg-sky-300/80 dark:text-blue-800 dark:border-sky-200",
+    "bg-sky-200 text-blue-700 border-sky-300 dark:bg-sky-400/15 dark:text-sky-300 dark:border-sky-400/35",
   "Not required":
-    "bg-red-400 text-slate-900 border-red-500 dark:bg-red-400/90 dark:text-slate-900 dark:border-red-300",
+    "bg-red-400 text-slate-900 border-red-500 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-400/35",
   Converted:
-    "bg-green-600 text-green-100 border-green-700 dark:bg-green-600 dark:text-green-100 dark:border-green-500",
+    "bg-green-600 text-green-100 border-green-700 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/35",
   "No Response":
-    "bg-neutral-700 text-neutral-100 border-neutral-800 dark:bg-neutral-700 dark:text-neutral-100 dark:border-neutral-500",
+    "bg-neutral-700 text-neutral-100 border-neutral-800 dark:bg-slate-400/15 dark:text-slate-300 dark:border-slate-400/30",
+};
+
+// Content-related status icons (table pills, dropdowns, stat cards, form)
+const STATUS_ICON = {
+  "Need to followup": FiClock,
+  "Under followup": FiPhoneCall,
+  "Not required": FiXCircle,
+  Converted: FiCheckCircle,
+  "No Response": FiPhoneMissed,
+};
+// Icon tint on neutral backgrounds (dropdown menus / filter button)
+const STATUS_ICON_TINT = {
+  "Need to followup": "text-amber-500",
+  "Under followup": "text-sky-500",
+  "Not required": "text-rose-500",
+  Converted: "text-emerald-500",
+  "No Response": "text-slate-500 dark:text-slate-400",
 };
 
 const STATUS_DOT = {
@@ -76,56 +110,13 @@ const STATUS_DOT = {
   "No Response": "bg-neutral-700",
 };
 
-const STAT_THEMES = {
-  slate: {
-    card: "from-slate-100 via-white to-white border-slate-300/70 dark:from-slate-400/15 dark:via-transparent dark:to-transparent dark:border-slate-400/30",
-    tile: "from-slate-600 to-slate-900 shadow-slate-500/30",
-    num: "text-slate-900 dark:text-white",
-    label: "text-slate-600 dark:text-slate-300",
-    bar: "from-slate-500 to-slate-800",
-  },
-  blue: {
-    card: "from-blue-100 via-blue-50/40 to-white border-blue-200 dark:from-blue-500/20 dark:via-transparent dark:to-transparent dark:border-blue-500/30",
-    tile: "from-blue-500 to-indigo-600 shadow-blue-500/30",
-    num: "text-blue-700 dark:text-blue-300",
-    label: "text-blue-700/80 dark:text-blue-300/80",
-    bar: "from-blue-400 to-indigo-600",
-  },
-  amber: {
-    card: "from-amber-100 via-orange-50/40 to-white border-amber-200 dark:from-amber-500/20 dark:via-transparent dark:to-transparent dark:border-amber-500/30",
-    tile: "from-amber-400 to-orange-500 shadow-amber-500/30",
-    num: "text-amber-700 dark:text-amber-300",
-    label: "text-amber-700/80 dark:text-amber-300/80",
-    bar: "from-amber-400 to-orange-500",
-  },
-  emerald: {
-    card: "from-emerald-100 via-emerald-50/40 to-white border-emerald-200 dark:from-emerald-500/20 dark:via-transparent dark:to-transparent dark:border-emerald-500/30",
-    tile: "from-emerald-500 to-green-600 shadow-emerald-500/30",
-    num: "text-emerald-700 dark:text-emerald-300",
-    label: "text-emerald-700/80 dark:text-emerald-300/80",
-    bar: "from-emerald-400 to-green-600",
-  },
-  teal: {
-    card: "from-teal-100 via-cyan-50/40 to-white border-teal-200 dark:from-teal-500/20 dark:via-transparent dark:to-transparent dark:border-teal-500/30",
-    tile: "from-teal-500 to-cyan-600 shadow-teal-500/30",
-    num: "text-teal-700 dark:text-teal-300",
-    label: "text-teal-700/80 dark:text-teal-300/80",
-    bar: "from-teal-400 to-cyan-600",
-  },
-  rose: {
-    card: "from-rose-100 via-rose-50/40 to-white border-rose-200 dark:from-rose-500/20 dark:via-transparent dark:to-transparent dark:border-rose-500/30",
-    tile: "from-rose-500 to-pink-600 shadow-rose-500/30",
-    num: "text-rose-700 dark:text-rose-300",
-    label: "text-rose-700/80 dark:text-rose-300/80",
-    bar: "from-rose-400 to-pink-600",
-  },
-};
 
 const GUIDE_STEPS = [
   { icon: FiPlus, title: "Add a lead", desc: "Click Add Lead, fill the sheet columns. Contact Number is the only required field." },
   { icon: FiUpload, title: "Import from CSV", desc: "Upload a CSV with the same columns. Download the Sample CSV for the right format." },
   { icon: FiTarget, title: "Update status", desc: "Change the status pill in any row. It saves instantly." },
-  { icon: FiSearch, title: "Search & filter", desc: "Search company, client, industry, number, location or requirements. Filter by status tab or lead source." },
+  { icon: FiSearch, title: "Search & filter", desc: "Search company, client, industry, number, location or requirements. Use the filter dropdowns for status, company, client, industry, location, incharge or source." },
+  { icon: FiPaperclip, title: "Estimate & Proposal", desc: "Upload an image or PDF from the form or straight from the table. Click a thumbnail to view full screen, zoom, download or print." },
   { icon: FiPhone, title: "Call or WhatsApp", desc: "Use the phone or chat icon at the end of a row." },
   { icon: FiEdit2, title: "Edit or delete", desc: "Use the pencil to update a lead, or the bin to remove it." },
   { icon: FiTrash2, title: "Bulk delete", desc: "Tick checkboxes (or the header box for the page) and use Delete Selected." },
@@ -135,16 +126,60 @@ const SOURCE_OPTIONS = ["Google", "Website", "BNI", "Client", "Friends", "Ads", 
 const DEFAULT_SOURCE = "Google";
 
 const SOURCE_STYLES = {
-  Google: "bg-sky-200 text-blue-800",
-  Website: "bg-green-200 text-green-800",
-  BNI: "bg-amber-200 text-slate-900",
-  Client: "bg-purple-200 text-purple-900",
-  Friends: "bg-red-200 text-red-700",
-  Ads: "bg-slate-300 text-slate-800",
-  Staff: "bg-purple-900 text-white",
+  Google: "bg-sky-200 text-blue-800 dark:bg-sky-400/15 dark:text-sky-300",
+  Website: "bg-green-200 text-green-800 dark:bg-green-400/15 dark:text-green-300",
+  BNI: "bg-amber-200 text-slate-900 dark:bg-amber-400/15 dark:text-amber-300",
+  Client: "bg-purple-200 text-purple-900 dark:bg-purple-400/15 dark:text-purple-300",
+  Friends: "bg-red-200 text-red-700 dark:bg-red-400/15 dark:text-red-300",
+  Ads: "bg-slate-300 text-slate-800 dark:bg-orange-400/15 dark:text-orange-300",
+  Staff: "bg-purple-900 text-white dark:bg-indigo-400/15 dark:text-indigo-300",
 };
-const SOURCE_SELECT = SOURCE_OPTIONS.map((x) => ({ value: x, label: x }));
-const STATUS_SELECT = Object.keys(STATUS_DOT).map((x) => ({ value: x, label: x, dot: STATUS_DOT[x] }));
+
+// What each source is: search, own site, BNI networking, client referral, friends, paid ads, staff referral
+const SOURCE_ICON = {
+  Google: FaGoogle,
+  Website: FiGlobe,
+  BNI: FaHandshake,
+  Client: FaUserTie,
+  Friends: FaUserFriends,
+  Ads: FaBullhorn,
+  Staff: FaIdBadge,
+};
+const SOURCE_ICON_TINT = {
+  Google: "text-sky-600 dark:text-sky-400",
+  Website: "text-green-600 dark:text-green-400",
+  BNI: "text-amber-600 dark:text-amber-400",
+  Client: "text-purple-600 dark:text-purple-400",
+  Friends: "text-red-500 dark:text-red-400",
+  Ads: "text-orange-500 dark:text-orange-400",
+  Staff: "text-indigo-600 dark:text-indigo-400",
+};
+
+const SOURCE_SELECT = SOURCE_OPTIONS.map((x) => ({
+  value: x,
+  label: x,
+  icon: SOURCE_ICON[x],
+  iconClass: SOURCE_ICON_TINT[x],
+}));
+const STATUS_SELECT = Object.keys(STATUS_DOT).map((x) => ({
+  value: x,
+  label: x,
+  icon: STATUS_ICON[x],
+  iconClass: STATUS_ICON_TINT[x],
+}));
+
+// Toolbar column filters; keys match the /api/leads query params
+const COLUMN_FILTERS = [
+  { key: "company", all: "All Companies", icon: FiBriefcase },
+  { key: "client", all: "All Clients", icon: FiUser },
+  { key: "industry", all: "All Industries", icon: FiLayers },
+  { key: "location", all: "All Locations", icon: FiMapPin },
+  { key: "incharge", all: "All Incharges", icon: FiUserCheck },
+];
+const EMPTY_COLUMN_FILTERS = Object.fromEntries(COLUMN_FILTERS.map((f) => [f.key, "All"]));
+
+const EMPTY_DOCS = { estimate: null, proposal: null };
+const fileLabel = (field) => LEAD_FILE_FIELDS.find((f) => f.key === field)?.label || "File";
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -280,211 +315,23 @@ const inputCls =
 
 const Dash = () => <span className="text-slate-300 dark:text-slate-600">—</span>;
 
-// Compact page list: 1 … 4 5 6 … 23
-const pageList = (page, total) => {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  const set = new Set([1, total, page - 1, page, page + 1]);
-  const nums = [...set].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
-  const out = [];
-  nums.forEach((n, i) => {
-    if (i && n - nums[i - 1] > 1) out.push("…");
-    out.push(n);
-  });
-  return out;
-};
 
-const toYmd = (d) => {
-  const z = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
-};
-
-const DATE_PRESETS = [
-  { key: "today", label: "Today", range: () => { const t = new Date(); return [toYmd(t), toYmd(t)]; } },
-  { key: "yesterday", label: "Yesterday", range: () => { const t = new Date(); t.setDate(t.getDate() - 1); return [toYmd(t), toYmd(t)]; } },
-  { key: "7d", label: "Last 7 days", range: () => { const t = new Date(); const f = new Date(); f.setDate(f.getDate() - 6); return [toYmd(f), toYmd(t)]; } },
-  { key: "30d", label: "Last 30 days", range: () => { const t = new Date(); const f = new Date(); f.setDate(f.getDate() - 29); return [toYmd(f), toYmd(t)]; } },
-  { key: "thisMonth", label: "This month", range: () => { const t = new Date(); return [toYmd(new Date(t.getFullYear(), t.getMonth(), 1)), toYmd(t)]; } },
-  { key: "lastMonth", label: "Last month", range: () => { const t = new Date(); return [toYmd(new Date(t.getFullYear(), t.getMonth() - 1, 1)), toYmd(new Date(t.getFullYear(), t.getMonth(), 0))]; } },
-];
-
-const fmtShort = (ymd) =>
-  ymd ? new Date(`${ymd}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "";
-
-const DateFilter = ({ from, to, sort, onChange }) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const popRef = useRef(null);
-  const [pos, setPos] = useState({ top: 0, left: 0, maxHeight: 480 });
-
-  // Popover is portaled to <body> with fixed coords so the table card's overflow-hidden can't clip it.
-  const place = useCallback(() => {
-    if (!ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    const W = 320;
-    const left = Math.min(Math.max(8, r.left), window.innerWidth - W - 8);
-    const top = r.bottom + 8;
-    setPos({ top, left, maxHeight: Math.max(240, window.innerHeight - top - 12) });
-  }, []);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => {
-      if (ref.current?.contains(e.target) || popRef.current?.contains(e.target)) return;
-      setOpen(false);
-    };
-    const onKey = (e) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
-  }, [open, place]);
-
-  const activePreset = DATE_PRESETS.find((p) => {
-    const [f, t] = p.range();
-    return f === from && t === to;
-  });
-  const hasRange = Boolean(from || to);
-  const label = !hasRange
-    ? "All dates"
-    : activePreset
-      ? activePreset.label
-      : from && to
-        ? from === to ? fmtShort(from) : `${fmtShort(from)} – ${fmtShort(to)}`
-        : from ? `From ${fmtShort(from)}` : `Until ${fmtShort(to)}`;
-
-  return (
-    <div className="relative shrink-0" ref={ref}>
-      <button
-        type="button"
-        onClick={() => { place(); setOpen((o) => !o); }}
-        className={`inline-flex items-center gap-1.5 h-6 pl-2 pr-1.5 rounded-full border text-[10px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-          hasRange
-            ? "border-emerald-500/60 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
-            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-white/10 dark:bg-[#222] dark:text-slate-200"
-        }`}
-      >
-        <FiCalendar className="w-3 h-3" />
-        <span>{label}</span>
-        {sort === "asc" ? <FiArrowUp className="w-3 h-3 opacity-70" /> : <FiArrowDown className="w-3 h-3 opacity-70" />}
-        <FiChevronDown className={`w-3 h-3 opacity-60 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-
-      {open &&
-        createPortal(
-        <div
-          ref={popRef}
-          style={{ position: "fixed", top: pos.top, left: pos.left, maxHeight: pos.maxHeight }}
-          className="lead-modal-card z-[60] w-[320px] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#181818] shadow-2xl p-4 space-y-4"
-        >
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Sort by date</p>
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-white/5">
-              {[
-                { key: "desc", label: "Newest first", icon: FiArrowDown },
-                { key: "asc", label: "Oldest first", icon: FiArrowUp },
-              ].map((o) => (
-                <button
-                  key={o.key}
-                  type="button"
-                  onClick={() => onChange({ sort: o.key })}
-                  className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    sort === o.key
-                      ? "bg-white text-emerald-700 shadow-sm dark:bg-white/15 dark:text-white"
-                      : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
-                  }`}
-                >
-                  <o.icon className="w-3.5 h-3.5" />
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Quick range</p>
-            <div className="flex flex-wrap gap-1.5">
-              {DATE_PRESETS.map((p) => {
-                const on = activePreset?.key === p.key;
-                return (
-                  <button
-                    key={p.key}
-                    type="button"
-                    onClick={() => {
-                      const [f, t] = p.range();
-                      onChange({ from: f, to: t });
-                    }}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                      on
-                        ? "bg-emerald-600 text-white"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Custom range</p>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">From</label>
-                <input
-                  type="date"
-                  value={from}
-                  max={to || undefined}
-                  onChange={(e) => onChange({ from: e.target.value })}
-                  className="lead-field w-full px-2.5 py-2 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">To</label>
-                <input
-                  type="date"
-                  value={to}
-                  min={from || undefined}
-                  onChange={(e) => onChange({ to: e.target.value })}
-                  className="lead-field w-full px-2.5 py-2 text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-1">
-            <button
-              type="button"
-              disabled={!hasRange}
-              onClick={() => onChange({ from: "", to: "" })}
-              className="text-xs font-semibold text-slate-500 hover:text-rose-600 disabled:opacity-40 disabled:hover:text-slate-500 cursor-pointer"
-            >
-              Clear dates
-            </button>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
-        </div>,
-        document.body
-      )}
-    </div>
-  );
-};
-
-const LeadRow = React.memo(function LeadRow({ lead, isChecked, onToggle, onStatusChange, onEdit, onDelete }) {
+const LeadRow = React.memo(function LeadRow({
+  lead,
+  isChecked,
+  onToggle,
+  onStatusChange,
+  onEdit,
+  onDelete,
+  uploadState,
+  onOpenFile,
+  onUploadFile,
+  onDownloadFile,
+}) {
   const wa = phoneDigits(lead.phone);
-  const textCell = "py-2 px-3 text-slate-600 dark:text-slate-400";
+  const source = lead.source || DEFAULT_SOURCE;
+  const SourceIcon = SOURCE_ICON[source] || FiFilter;
+  const textCell = "py-1.5 px-2.5 text-slate-600 dark:text-slate-400";
   return (
         <tr
                     className={`group transition-colors ${
@@ -493,18 +340,18 @@ const LeadRow = React.memo(function LeadRow({ lead, isChecked, onToggle, onStatu
               : "hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
           }`}
         >
-          <td className="py-2 pl-4 pr-2">
+          <td className="py-1.5 pl-3 pr-1.5">
             <input
               type="checkbox"
               checked={isChecked}
               onChange={() => onToggle(lead._id)}
-              className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+              className="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
             />
           </td>
           <td className={`${textCell} whitespace-nowrap tabular-nums`}>
             <span className="inline-flex items-center gap-1.5"><FiCalendar className="w-3 h-3 text-indigo-500 shrink-0" />{formatDate(lead.date || lead.createdAt)}</span>
           </td>
-          <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+          <td className="py-1.5 px-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
             {lead.clientName ? (
               <span className="inline-flex items-center gap-1.5"><FiBriefcase className="w-3 h-3 text-amber-500 shrink-0" />{lead.clientName}</span>
             ) : (
@@ -523,7 +370,7 @@ const LeadRow = React.memo(function LeadRow({ lead, isChecked, onToggle, onStatu
             <Dash />
           )}
           </td>
-          <td className="py-2 px-3 text-slate-700 dark:text-slate-300 whitespace-nowrap font-medium tabular-nums">
+          <td className="py-1.5 px-2.5 text-slate-700 dark:text-slate-300 whitespace-nowrap font-medium tabular-nums">
             <span className="inline-flex items-center gap-1.5"><FiPhone className="w-3 h-3 text-emerald-500 shrink-0" />{lead.phone}</span>
           </td>
           <td className={`${textCell} whitespace-nowrap`}>
@@ -539,10 +386,17 @@ const LeadRow = React.memo(function LeadRow({ lead, isChecked, onToggle, onStatu
           <td className={`${textCell} max-w-[200px] truncate`} title={lead.interest}>
             {lead.interest || <Dash />}
           </td>
-          <td className="py-2 px-3">
-            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${SOURCE_STYLES[lead.source] || "bg-slate-200 text-slate-700"}`}>{lead.source || DEFAULT_SOURCE}</span>
+          <td className="py-1.5 px-2.5">
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-px rounded-full text-[10px] font-medium whitespace-nowrap ${
+                SOURCE_STYLES[source] || "bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300"
+              }`}
+            >
+              <SourceIcon className="w-2.5 h-2.5 shrink-0" />
+              {source}
+            </span>
           </td>
-          <td className="py-2 px-3">
+          <td className="py-1.5 px-2.5">
             <CustomSelect
               pill
               value={lead.status || DEFAULT_STATUS}
@@ -551,19 +405,31 @@ const LeadRow = React.memo(function LeadRow({ lead, isChecked, onToggle, onStatu
               className={STATUS_STYLES[lead.status] || STATUS_STYLES[DEFAULT_STATUS]}
             />
           </td>
+          {LEAD_FILE_FIELDS.map(({ key }) => (
+            <td key={key} className="py-1.5 px-2.5">
+              <LeadFileCell
+                file={lead[key]}
+                field={key}
+                uploading={uploadState?.[key]}
+                onOpen={() => onOpenFile(lead, key)}
+                onUpload={(file) => onUploadFile(lead, key, file)}
+                onDownload={() => onDownloadFile(lead, key)}
+              />
+            </td>
+          ))}
           <td className={`${textCell} whitespace-nowrap`}>{lead.column12 || <Dash />}</td>
           <td className={`${textCell} max-w-[220px] truncate`} title={lead.notes}>
             {lead.notes || <Dash />}
           </td>
-          <td className="py-2 pr-4 pl-3 text-right whitespace-nowrap">
+          <td className="py-1.5 pr-3 pl-2.5 text-right whitespace-nowrap">
             <div className="inline-flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
               {lead.phone && (
                 <a
                   href={`tel:+${wa}`}
                   title="Call"
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-slate-400 dark:hover:text-indigo-400 dark:hover:bg-indigo-500/10 transition-colors"
+                  className="p-1 rounded-md text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-slate-400 dark:hover:text-indigo-400 dark:hover:bg-indigo-500/10 transition-colors"
                 >
-                  <FiPhone className="w-4 h-4" />
+                  <FiPhone className="w-3.5 h-3.5" />
                 </a>
               )}
               {lead.phone && (
@@ -572,26 +438,26 @@ const LeadRow = React.memo(function LeadRow({ lead, isChecked, onToggle, onStatu
                   target="_blank"
                   rel="noreferrer"
                   title="WhatsApp"
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:text-slate-400 dark:hover:text-emerald-400 dark:hover:bg-emerald-500/10 transition-colors"
+                  className="p-1 rounded-md text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:text-slate-400 dark:hover:text-emerald-400 dark:hover:bg-emerald-500/10 transition-colors"
                 >
-                  <FaWhatsapp className="w-4 h-4" />
+                  <FaWhatsapp className="w-3.5 h-3.5" />
                 </a>
               )}
               <button
                 type="button"
                 onClick={() => onEdit(lead)}
                 title="Edit lead"
-                className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:text-slate-400 dark:hover:text-emerald-400 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                className="p-1 rounded-md text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:text-slate-400 dark:hover:text-emerald-400 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer"
               >
-                <FiEdit2 className="w-4 h-4" />
+                <FiEdit2 className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => onDelete(lead._id)}
                 title="Delete lead"
-                className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                className="p-1 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
               >
-                <FiTrash2 className="w-4 h-4" />
+                <FiTrash2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </td>
@@ -601,6 +467,7 @@ const LeadRow = React.memo(function LeadRow({ lead, isChecked, onToggle, onStatu
 
 const Leads = () => {
   const { socket } = useSocketContext() || {};
+  const { setSidebarOpen } = useOutletContext() || {};
   const fileInputRef = useRef(null);
   const fetchSeq = useRef(0);
   const countsKeyRef = useRef(null);
@@ -619,6 +486,8 @@ const Leads = () => {
 
   const [activeStatus, setActiveStatus] = useState("All");
   const [sourceFilter, setSourceFilter] = useState("All");
+  const [colFilters, setColFilters] = useState(EMPTY_COLUMN_FILTERS);
+  const [filterOptions, setFilterOptions] = useState({});
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [sortDir, setSortDir] = useState("desc");
@@ -639,6 +508,12 @@ const Leads = () => {
   const [importRows, setImportRows] = useState([]);
   const [importFileName, setImportFileName] = useState("");
 
+  // Estimate / Proposal documents
+  const [docPending, setDocPending] = useState(EMPTY_DOCS); // Files chosen in the form
+  const [docRemoved, setDocRemoved] = useState({ estimate: false, proposal: false });
+  const [uploads, setUploads] = useState({}); // { [leadId]: { [field]: percent } }
+  const [viewer, setViewer] = useState(null); // { lead, field }
+
   const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   useEffect(() => {
@@ -649,17 +524,34 @@ const Leads = () => {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  // Distinct company/client/industry/location/incharge values for the filter dropdowns.
+  // On failure the dropdowns keep their last loaded options.
+  const loadFilterOptions = useCallback(
+    () =>
+      getLeadFilterOptions()
+        .then((res) => res?.data && setFilterOptions(res.data))
+        .catch(() => {}),
+    []
+  );
+
+  useEffect(() => {
+    loadFilterOptions();
+  }, [loadFilterOptions]);
+
   const fetchLeads = useCallback(
     async ({ silent = false } = {}) => {
       const reqId = ++fetchSeq.current;
-      // Counts only change with source/search/date; skip the aggregation when merely paging or switching status tab.
-      const countsKey = `${sourceFilter}|${debouncedSearch}|${dateFrom}|${dateTo}`;
+      // Silent refreshes follow a data change, so new company/location/etc. values may exist.
+      if (silent) loadFilterOptions();
+      // Counts change with every filter except status; skip the aggregation when merely paging or switching status.
+      const countsKey = JSON.stringify([sourceFilter, colFilters, debouncedSearch, dateFrom, dateTo]);
       const withCounts = silent || countsKeyRef.current !== countsKey;
       if (!silent) setLoading(true);
       try {
         const res = await getLeads({
           status: activeStatus,
           source: sourceFilter,
+          ...colFilters,
           dateFrom,
           dateTo,
           sort: sortDir,
@@ -686,8 +578,56 @@ const Leads = () => {
         if (!silent && reqId === fetchSeq.current) setLoading(false);
       }
     },
-    [activeStatus, sourceFilter, dateFrom, dateTo, sortDir, debouncedSearch, page]
+    [activeStatus, sourceFilter, colFilters, dateFrom, dateTo, sortDir, debouncedSearch, page, loadFilterOptions]
   );
+
+  const colFilterSelects = useMemo(
+    () =>
+      COLUMN_FILTERS.map(({ key, all, icon }) => {
+        const values = filterOptions[key] || [];
+        const sel = colFilters[key];
+        // Keep the current pick listed even if the last lead with that value was edited away
+        const list =
+          sel !== "All" && !values.some((v) => v.toLowerCase() === sel.toLowerCase()) ? [sel, ...values] : values;
+        return {
+          key,
+          icon,
+          options: [{ value: "All", label: all }, ...list.map((v) => ({ value: v, label: v }))],
+        };
+      }),
+    [filterOptions, colFilters]
+  );
+
+  const setColFilter = (key, value) => {
+    setColFilters((f) => ({ ...f, [key]: value }));
+    setPage(1);
+    setSelectedIds([]);
+  };
+
+  const selectStatus = (value) => {
+    setActiveStatus(value);
+    setPage(1);
+    setSelectedIds([]);
+  };
+
+  const narrowingFilters =
+    sourceFilter !== "All" ||
+    !!dateFrom ||
+    !!dateTo ||
+    !!debouncedSearch.trim() ||
+    COLUMN_FILTERS.some((f) => colFilters[f.key] !== "All");
+  const hasActiveFilters = narrowingFilters || activeStatus !== "All" || !!searchInput;
+
+  const clearFilters = () => {
+    setActiveStatus("All");
+    setSourceFilter("All");
+    setColFilters(EMPTY_COLUMN_FILTERS);
+    setDateFrom("");
+    setDateTo("");
+    setSearchInput("");
+    setPage(1);
+    setSelectedIds([]);
+  };
 
   useEffect(() => {
     fetchLeads();
@@ -719,8 +659,83 @@ const Leads = () => {
   const toggleSelectOne = useCallback((id) =>
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id])), []);
 
+  // ---------- Estimate / Proposal ----------
+  const patchLead = useCallback((updated) => {
+    if (!updated?._id) return;
+    setLeads((prev) => prev.map((l) => (l._id === updated._id ? { ...l, ...updated } : l)));
+    setViewer((v) => (v && v.lead._id === updated._id ? { ...v, lead: { ...v.lead, ...updated } } : v));
+  }, []);
+
+  const setUploadPct = useCallback((leadId, field, pct) => {
+    setUploads((u) => {
+      const forLead = { ...u[leadId] };
+      if (pct === null) delete forLead[field];
+      else forLead[field] = pct;
+      const next = { ...u };
+      if (Object.keys(forLead).length) next[leadId] = forLead;
+      else delete next[leadId];
+      return next;
+    });
+  }, []);
+
+  const handleUploadFile = useCallback(
+    async (lead, field, file) => {
+      const label = fileLabel(field);
+      setUploadPct(lead._id, field, 0);
+      try {
+        const res = await uploadLeadFile(lead._id, field, file, (pct) => setUploadPct(lead._id, field, pct));
+        patchLead(res.data);
+        toast.success(res.message || `${label} uploaded`);
+      } catch (err) {
+        toast.error(err.response?.data?.message || `Failed to upload ${label.toLowerCase()}`);
+      } finally {
+        setUploadPct(lead._id, field, null);
+      }
+    },
+    [patchLead, setUploadPct]
+  );
+
+  const handleRemoveFile = useCallback(
+    async (lead, field) => {
+      try {
+        const res = await deleteLeadFile(lead._id, field);
+        patchLead(res.data);
+        toast.success(res.message || `${fileLabel(field)} removed`);
+      } catch (err) {
+        toast.error(err.response?.data?.message || `Failed to remove ${fileLabel(field).toLowerCase()}`);
+      }
+    },
+    [patchLead]
+  );
+
+  const openFileViewer = useCallback((lead, field) => setViewer({ lead, field }), []);
+  const handleDownloadFile = useCallback((lead, field) => downloadWithToast(lead._id, field, lead[field]), []);
+
+  // Live copy from the table so socket refreshes show up in an open viewer.
+  const viewerLead = viewer ? leads.find((l) => l._id === viewer.lead._id) || viewer.lead : null;
+
+  const resetDocs = () => {
+    setDocPending(EMPTY_DOCS);
+    setDocRemoved({ estimate: false, proposal: false });
+  };
+
+  // Apply the form's document changes to a saved lead; returns error lines.
+  const syncLeadDocs = async (saved) => {
+    const failures = [];
+    for (const { key, label } of LEAD_FILE_FIELDS) {
+      try {
+        if (docPending[key]) await uploadLeadFile(saved._id, key, docPending[key]);
+        else if (docRemoved[key] && saved[key]?.url) await deleteLeadFile(saved._id, key);
+      } catch (err) {
+        failures.push(`${label}: ${err.response?.data?.message || "upload failed"}`);
+      }
+    }
+    return failures;
+  };
+
   const openAddModal = (tab = "manual") => {
     setEditingLead(null);
+    resetDocs();
     setForm(EMPTY_FORM());
     setImportRows([]);
     setImportFileName("");
@@ -730,6 +745,8 @@ const Leads = () => {
 
   const openEditModal = useCallback((lead) => {
     setEditingLead(lead);
+    setDocPending(EMPTY_DOCS);
+    setDocRemoved({ estimate: false, proposal: false });
     setForm({
       date: toInputDate(lead.date || lead.createdAt),
       clientName: lead.clientName || "",
@@ -771,12 +788,12 @@ const Leads = () => {
     }
     setSubmitting(true);
     try {
-      if (editingLead) {
-        await updateLead(editingLead._id, form);
-        toast.success("Lead updated");
+      const res = editingLead ? await updateLead(editingLead._id, form) : await createLead(form);
+      const failures = res?.data?._id ? await syncLeadDocs(res.data) : [];
+      if (failures.length) {
+        toast.error(`Lead saved, but ${failures.join(" · ")}`, { duration: 6000 });
       } else {
-        await createLead(form);
-        toast.success("Lead added");
+        toast.success(editingLead ? "Lead updated" : "Lead added");
       }
       setModalOpen(false);
       setEditingLead(null);
@@ -890,50 +907,67 @@ const Leads = () => {
   const startIndex = total === 0 ? 0 : (page - 1) * limit + 1;
   const endIndex = Math.min(page * limit, total);
 
+  // Counts follow every filter except status; clicking a card filters by that status.
   const statCards = [
-    { label: "Total Leads", value: counts.all || 0, icon: FiInbox, theme: "slate", hint: "All entries" },
-    { label: "Need to followup", value: counts["Need to followup"] || 0, icon: FiStar, theme: "amber", hint: "Awaiting follow-up" },
-    { label: "Under followup", value: counts["Under followup"] || 0, icon: FiMessageCircle, theme: "blue", hint: "Follow-up in progress" },
-    { label: "Not required", value: counts["Not required"] || 0, icon: FiXCircle, theme: "rose", hint: "No longer needed" },
-    { label: "Converted", value: counts.Converted || 0, icon: FiCheckCircle, theme: "emerald", hint: "Closed deals" },
-    { label: "No Response", value: counts["No Response"] || 0, icon: FiHelpCircle, theme: "slate", hint: "Not responding" },
-  ];
+    { status: "All", label: "Total Leads", icon: FiInbox, theme: "slate", hint: "All entries" },
+    { status: "Need to followup", label: "Need to followup", theme: "amber", hint: "Awaiting follow-up" },
+    { status: "Under followup", label: "Under followup", theme: "blue", hint: "Follow-up in progress" },
+    { status: "Not required", label: "Not required", theme: "rose", hint: "No longer needed" },
+    { status: "Converted", label: "Converted", theme: "emerald", hint: "Closed deals" },
+    { status: "No Response", label: "No Response", theme: "slate", hint: "Not responding" },
+  ].map((c) => ({ ...c, icon: c.icon || STATUS_ICON[c.status] })).map((card) => {
+    const value = (card.status === "All" ? counts.all : counts[card.status]) || 0;
+    if (!narrowingFilters) return { ...card, value };
+    const pct = counts.all ? Math.round((value / counts.all) * 100) : 0;
+    return { ...card, value, hint: card.status === "All" ? "Matching your filters" : `${pct}% of filtered leads` };
+  });
 
-  const COLS = 12;
+  const COLS = 14;
 
   return (
-    <div className="p-3 sm:p-4 max-w-[1440px] mx-auto space-y-4">
+    <div className="p-2 sm:p-3 max-w-[1440px] mx-auto space-y-3">
       {/* Header */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-white via-white to-emerald-50/60 dark:from-[#171717] dark:via-[#171717] dark:to-emerald-500/[0.07] px-4 sm:px-5 py-3.5">
+      <div className="relative overflow-hidden rounded-xl border border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-white via-white to-emerald-50/60 dark:from-[#171717] dark:via-[#171717] dark:to-emerald-500/[0.07] px-3 sm:px-4 py-2.5">
         <div className="pointer-events-none absolute -right-16 -top-16 w-56 h-56 rounded-full bg-emerald-400/15 blur-3xl" />
-        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30">
-              <FiTarget className="w-4 h-4" />
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="flex items-center gap-3">
+            {/* Navbar is hidden on this page, so mobile needs its own sidebar toggle */}
+            {setSidebarOpen && (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                className="lg:hidden -mr-2 p-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                title="Open Sidebar"
+              >
+                <FiMenu className="w-4 h-4" />
+              </button>
+            )}
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/30">
+              <FiTarget className="w-3.5 h-3.5" />
             </div>
             <div>
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">Leads</h1>
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <h1 className="text-base sm:text-lg font-bold leading-tight text-slate-900 dark:text-white tracking-tight">Leads</h1>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
                 Capture, qualify and convert — your whole pipeline in one place.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => openAddModal("import")}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/5 backdrop-blur text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-white dark:hover:bg-white/10 hover:shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/5 backdrop-blur text-slate-700 dark:text-slate-200 text-[11px] font-semibold hover:bg-white dark:hover:bg-white/10 hover:shadow-sm transition-all cursor-pointer"
             >
-              <FiUpload className="w-4 h-4" />
+              <FiUpload className="w-3.5 h-3.5" />
               Import
             </button>
             <button
               type="button"
               onClick={() => openAddModal("manual")}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/25 hover:shadow-emerald-600/40 hover:-translate-y-px transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-[11px] font-semibold shadow-md shadow-emerald-600/25 hover:shadow-emerald-600/40 hover:-translate-y-px transition-all cursor-pointer"
             >
-              <FiPlus className="w-4 h-4" />
+              <FiPlus className="w-3.5 h-3.5" />
               Add Lead
             </button>
           </div>
@@ -941,135 +975,133 @@ const Leads = () => {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {statCards.map((card) => {
-          const Icon = card.icon;
-          const t = STAT_THEMES[card.theme];
+          const isActive = activeStatus !== "All" && activeStatus === card.status;
           return (
-            <div
+            <StatCard
               key={card.label}
-              className={`relative overflow-hidden rounded-xl border bg-gradient-to-br p-3 hover:shadow-lg hover:-translate-y-0.5 transition-all ${t.card}`}
-            >
-              <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${t.bar}`} />
-              <div className="relative flex items-start justify-between gap-2 pt-1">
-                <div className="min-w-0">
-                  <p className={`text-[10px] font-bold uppercase tracking-wider ${t.label}`}>{card.label}</p>
-                  <p className={`mt-0.5 text-xl sm:text-2xl font-extrabold tabular-nums ${t.num}`}>{card.value}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">{card.hint}</p>
-                </div>
-                <div className={`w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br text-white shadow-md flex items-center justify-center ${t.tile}`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-              </div>
-            </div>
+              {...card}
+              active={isActive}
+              dimmed={activeStatus !== "All" && !isActive && card.status !== "All"}
+              onClick={() => selectStatus(isActive ? "All" : card.status)}
+              title={isActive ? "Show all statuses" : `Show ${card.label.toLowerCase()}`}
+            />
           );
         })}
       </div>
 
       {/* Main Card */}
-      <div className="bg-white dark:bg-[#161616] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-[#161616] rounded-xl border border-slate-200/80 dark:border-white/10 shadow-sm overflow-hidden">
         {/* Toolbar */}
-        <div className="p-3 sm:p-4 flex flex-col xl:flex-row xl:items-center gap-3 border-b border-slate-100 dark:border-white/10">
-          <div className="flex items-center gap-1.5 overflow-x-auto xl:flex-1 min-w-0 [scrollbar-width:none]">
-            {STATUS_TABS.map((tab) => {
-              const countVal = tab.key === "All" ? counts.all : counts[tab.key] || 0;
-              const isActive = activeStatus === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => {
-                    setActiveStatus(tab.key);
-                    setPage(1);
-                    setSelectedIds([]);
-                  }}
-                  className={`inline-flex items-center gap-1 h-6 px-2 rounded-full text-[10px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                    isActive
-                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
-                      : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
-                  }`}
-                >
-                  {tab.key !== "All" && <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[tab.key]}`} />}
-                  <span>{tab.label}</span>
-                  <span
-                    className={`px-1 min-w-[14px] text-center rounded-full text-[8px] font-bold ${
-                      isActive
-                        ? "bg-white/20 text-white dark:bg-slate-900/10 dark:text-slate-900"
-                        : "bg-white text-slate-500 dark:bg-white/10 dark:text-slate-300"
-                    }`}
-                  >
-                    {countVal}
-                  </span>
-                </button>
-              );
-            })}
+        {/* One row on wide screens; wraps on smaller ones */}
+        <div className="p-2.5 sm:p-3 flex flex-wrap items-center gap-1.5 border-b border-slate-100 dark:border-white/10">
+          <div className="relative w-full sm:w-40 shrink-0">
+            <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search leads…"
+              className={`${inputCls} !pl-7 !h-6 !text-[10px] !py-0 !rounded-full`}
+            />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <div className="flex flex-wrap items-center gap-2.5 flex-1 xl:flex-none">
-              <div className="relative flex-1 xl:w-48 min-w-[180px]">
-                <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search leads…"
-                  className={`${inputCls} !pl-7 !h-6 !text-[10px] !py-0 !rounded-full`}
-                />
-              </div>
+          <div className="shrink-0">
+            <DateFilter
+              from={dateFrom}
+              to={dateTo}
+              sort={sortDir}
+              onChange={(patch) => {
+                if ("from" in patch) setDateFrom(patch.from);
+                if ("to" in patch) setDateTo(patch.to);
+                if ("sort" in patch) setSortDir(patch.sort);
+                setPage(1);
+                setSelectedIds([]);
+              }}
+            />
+          </div>
 
-              <div className="w-28 shrink-0">
-                <CustomSelect
-                  compact
-                  dense
-                  icon={FiFilter}
-                  value={sourceFilter}
-                  onChange={(v) => {
-                    setSourceFilter(v);
-                    setPage(1);
-                  }}
-                  options={[{ value: "All", label: "All Sources" }, ...SOURCE_SELECT]}
-                />
-              </div>
+          <div className="flex-1 min-w-32.5">
+            <CustomSelect
+              compact
+              dense
+              value={activeStatus}
+              onChange={selectStatus}
+              options={STATUS_TABS.map((tab) => ({
+                value: tab.key,
+                label: tab.label,
+                icon: tab.key === "All" ? FiInbox : STATUS_ICON[tab.key],
+                iconClass: STATUS_ICON_TINT[tab.key],
+                count: tab.key === "All" ? counts.all : counts[tab.key] || 0,
+              }))}
+            />
+          </div>
 
-              <DateFilter
-                from={dateFrom}
-                to={dateTo}
-                sort={sortDir}
-                onChange={(patch) => {
-                  if ("from" in patch) setDateFrom(patch.from);
-                  if ("to" in patch) setDateTo(patch.to);
-                  if ("sort" in patch) setSortDir(patch.sort);
-                  setPage(1);
-                  setSelectedIds([]);
-                }}
+          {colFilterSelects.map(({ key, icon, options }) => (
+            <div key={key} className="flex-1 min-w-28.75">
+              <CustomSelect
+                compact
+                dense
+                searchable
+                icon={icon}
+                value={colFilters[key]}
+                onChange={(v) => setColFilter(key, v)}
+                options={options}
               />
             </div>
+          ))}
 
-            {selectedIds.length > 0 && (
-              <button
-                type="button"
-                onClick={handleBulkDelete}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                <FiTrash2 className="w-3.5 h-3.5" />
-                Delete Selected ({selectedIds.length})
-              </button>
-            )}
+          <div className="flex-1 min-w-26.25">
+            <CustomSelect
+              compact
+              dense
+              icon={FiFilter}
+              value={sourceFilter}
+              onChange={(v) => {
+                setSourceFilter(v);
+                setPage(1);
+                setSelectedIds([]);
+              }}
+              options={[{ value: "All", label: "All Sources" }, ...SOURCE_SELECT]}
+            />
           </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              title="Clear all filters"
+              className="shrink-0 inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 transition-colors cursor-pointer"
+            >
+              <FiX className="w-3 h-3" />
+              Clear
+            </button>
+          )}
+
+          {selectedIds.length > 0 && (
+            <button
+              type="button"
+              onClick={handleBulkDelete}
+              className="shrink-0 inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[10px] font-semibold transition-colors cursor-pointer"
+            >
+              <FiTrash2 className="w-3 h-3" />
+              Delete ({selectedIds.length})
+            </button>
+          )}
         </div>
 
         {/* Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="lead-table w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/80 dark:bg-white/[0.03] text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <th className="py-2.5 pl-4 pr-2 w-10">
+                <th className="py-2 pl-3 pr-1.5 w-8">
                   <input
                     type="checkbox"
                     checked={allVisibleSelected}
                     onChange={toggleSelectAll}
-                    className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                    className="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                   />
                 </th>
                 {[
@@ -1082,14 +1114,16 @@ const Leads = () => {
                   "Requirements",
                   "Lead Source",
                   "Status",
+                  "Estimate",
+                  "Proposal",
                   "Incharge",
                   "Remarks",
                 ].map((h) => (
-                  <th key={h} className="py-2.5 px-3 whitespace-nowrap">
+                  <th key={h} className="py-2 px-2.5 whitespace-nowrap">
                     {h}
                   </th>
                 ))}
-                <th className="py-2.5 pr-4 pl-3 text-right">Actions</th>
+                <th className="py-2 pr-3 pl-2.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-[11px]">
@@ -1097,7 +1131,7 @@ const Leads = () => {
                 Array.from({ length: 6 }).map((_, r) => (
                   <tr key={r} className="animate-pulse">
                     {Array.from({ length: COLS + 1 }).map((__, c) => (
-                      <td key={c} className="py-4 px-3">
+                      <td key={c} className="py-3 px-2.5">
                         <div className="h-4 w-20 bg-slate-200 dark:bg-white/10 rounded" />
                       </td>
                     ))}
@@ -1141,6 +1175,10 @@ const Leads = () => {
                     onStatusChange={handleInlineStatusChange}
                     onEdit={openEditModal}
                     onDelete={handleDeleteLead}
+                    uploadState={uploads[lead._id]}
+                    onOpenFile={openFileViewer}
+                    onUploadFile={handleUploadFile}
+                    onDownloadFile={handleDownloadFile}
                   />
                 ))
               )}
@@ -1149,59 +1187,29 @@ const Leads = () => {
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-t border-slate-100 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400">
-          <span>
-            Showing{" "}
-            <b className="text-slate-700 dark:text-slate-200">
-              {startIndex}–{endIndex}
-            </b>{" "}
-            of <b className="text-slate-700 dark:text-slate-200">{total}</b> leads
-          </span>
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="p-2 rounded-lg border border-slate-200 dark:border-white/10 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-              >
-                <FiChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="sm:hidden px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/5 font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                {page} / {totalPages}
-              </span>
-              <div className="hidden sm:flex items-center gap-1">
-                {pageList(page, totalPages).map((n, i) =>
-                  n === "…" ? (
-                    <span key={`e${i}`} className="px-1 text-slate-400">…</span>
-                  ) : (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setPage(n)}
-                      className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
-                        n === page
-                          ? "bg-emerald-600 text-white"
-                          : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
-                      }`}
-                    >
-                      {n}
-                    </button>
-                  )
-                )}
-              </div>
-              <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="p-2 rounded-lg border border-slate-200 dark:border-white/10 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-              >
-                <FiChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-        </div>
+        <Pager
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          start={startIndex}
+          end={endIndex}
+          noun="leads"
+          onPage={setPage}
+        />
       </div>
+
+      {/* Estimate / Proposal full-screen viewer */}
+      {viewer && viewerLead && (
+        <LeadFileViewer
+          lead={viewerLead}
+          field={viewer.field}
+          uploading={uploads[viewerLead._id]?.[viewer.field]}
+          onFieldChange={(field) => setViewer((v) => (v ? { ...v, field } : v))}
+          onClose={() => setViewer(null)}
+          onUpload={(field, file) => handleUploadFile(viewerLead, field, file)}
+          onRemove={(field) => handleRemoveFile(viewerLead, field)}
+        />
+      )}
 
       {/* Add / Edit / Import Modal */}
       {modalOpen && (
@@ -1309,6 +1317,7 @@ const Leads = () => {
                         <div className="flex flex-wrap gap-2">
                           {Object.keys(STATUS_STYLES).map((st) => {
                             const on = form.status === st;
+                            const Icon = STATUS_ICON[st];
                             return (
                               <button
                                 key={st}
@@ -1320,7 +1329,7 @@ const Leads = () => {
                                     : "opacity-60 hover:opacity-100"
                                 }`}
                               >
-                                {on && <FiCheck className="w-3.5 h-3.5" />}
+                                {on ? <FiCheck className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
                                 {st}
                               </button>
                             );
@@ -1333,6 +1342,7 @@ const Leads = () => {
                         <div className="flex flex-wrap gap-2">
                           {SOURCE_OPTIONS.map((src) => {
                             const on = form.source === src;
+                            const Icon = SOURCE_ICON[src];
                             return (
                               <button
                                 key={src}
@@ -1344,7 +1354,7 @@ const Leads = () => {
                                     : "opacity-60 hover:opacity-100"
                                 }`}
                               >
-                                {on && <FiCheck className="w-3.5 h-3.5" />}
+                                {on ? <FiCheck className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
                                 {src}
                               </button>
                             );
@@ -1373,6 +1383,32 @@ const Leads = () => {
                       </Field>
                     </div>
                   </section>
+
+                  <section>
+                    <div className="flex items-center gap-2 mb-3">
+                      <FiPaperclip className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Estimate &amp; Proposal</h3>
+                      <div className="flex-1 h-px bg-slate-100 dark:bg-white/10" />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {LEAD_FILE_FIELDS.map(({ key }) => (
+                        <LeadFilePicker
+                          key={key}
+                          field={key}
+                          existing={editingLead?.[key]}
+                          pending={docPending[key]}
+                          removed={docRemoved[key]}
+                          onPick={(file) => setDocPending((p) => ({ ...p, [key]: file }))}
+                          onClear={() =>
+                            docPending[key]
+                              ? setDocPending((p) => ({ ...p, [key]: null }))
+                              : setDocRemoved((r) => ({ ...r, [key]: true }))
+                          }
+                          onUndoRemove={() => setDocRemoved((r) => ({ ...r, [key]: false }))}
+                        />
+                      ))}
+                    </div>
+                  </section>
                 </div>
 
                 <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-t border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03]">
@@ -1393,7 +1429,13 @@ const Leads = () => {
                       className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-emerald-600/25 transition-all cursor-pointer"
                     >
                       <FiCheck className="w-4 h-4" />
-                      {submitting ? "Saving..." : editingLead ? "Save Changes" : "Add Lead"}
+                      {submitting
+                        ? docPending.estimate || docPending.proposal
+                          ? "Uploading…"
+                          : "Saving..."
+                        : editingLead
+                          ? "Save Changes"
+                          : "Add Lead"}
                     </button>
                   </div>
                 </div>
