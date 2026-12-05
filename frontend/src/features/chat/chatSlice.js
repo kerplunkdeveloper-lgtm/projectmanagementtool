@@ -27,6 +27,7 @@ export const fetchDirectMessages = createAsyncThunk(
         hasMore: !!response.data.hasMore,
         userId,
         isLoadMore: typeof arg === "object" ? !!arg.isLoadMore : false,
+        fetchedAt: Date.now(),
       };
     } catch (error) {
       return thunkAPI.rejectWithValue(error.response?.data?.message || "Failed to load direct messages");
@@ -54,10 +55,47 @@ export const fetchGroupMessages = createAsyncThunk(
         hasMore: response.data.hasMore,
         roomId,
         isLoadMore: typeof arg === "object" ? !!arg.isLoadMore : false,
+        fetchedAt: Date.now(),
       };
     } catch (error) {
       return thunkAPI.rejectWithValue(error.response?.data?.message || "Failed to load group messages");
     }
+  }
+);
+
+// Hover-intent prefetch: loads a chat's latest page into the cache before it is clicked,
+// so opening it is instant. Skips the open chat, fresh caches and requests already running.
+const PREFETCH_FRESH_MS = 60 * 1000;
+const prefetchInFlight = new Set();
+export const prefetchChatMessages = createAsyncThunk(
+  "chat/prefetchChatMessages",
+  async ({ chatId, isGroup }) => {
+    prefetchInFlight.add(chatId);
+    try {
+      const url = !isGroup
+        ? `/messages/direct/${chatId}?limit=50`
+        : chatId === "group"
+          ? "/messages/group?limit=50"
+          : `/messages/group/${chatId}?limit=50`;
+      const response = await axiosInstance.get(url);
+      return {
+        chatId,
+        data: response.data.data || [],
+        hasMore: !!response.data.hasMore,
+        fetchedAt: Date.now(),
+      };
+    } finally {
+      prefetchInFlight.delete(chatId);
+    }
+  },
+  {
+    condition: ({ chatId } = {}, { getState }) => {
+      if (!chatId || prefetchInFlight.has(chatId)) return false;
+      const { activeChatId, messageCache } = getState().chat;
+      if (activeChatId === chatId) return false;
+      const cached = messageCache[chatId];
+      return !(cached?.fetchedAt && Date.now() - cached.fetchedAt < PREFETCH_FRESH_MS);
+    },
   }
 );
 
@@ -196,28 +234,48 @@ const getIdString = (field) => {
 };
 
 // Keep the last page of the 15 most recently opened chats so switching back is instant.
-const writeCache = (state, key, data, hasMore) => {
+const writeCache = (state, key, data, hasMore, fetchedAt = 0) => {
   const keys = Object.keys(state.messageCache);
   if (!(key in state.messageCache) && keys.length >= 15) delete state.messageCache[keys[0]];
   delete state.messageCache[key]; // re-insert => most recent last
-  state.messageCache[key] = { data: data.slice(-50), hasMore };
+  state.messageCache[key] = { data: data.slice(-50), hasMore, fetchedAt };
 };
+
+// A deleted message disappears from every cached chat too
+const dropFromCaches = (state, messageId) => {
+  Object.values(state.messageCache).forEach((entry) => {
+    const idx = entry.data.findIndex((m) => m._id === messageId);
+    if (idx !== -1) entry.data.splice(idx, 1);
+  });
+};
+
+const createInitialChatState = () => ({
+  messages: [],
+  rooms: [],
+  loading: false,
+  loadingOlder: false,
+  hasMoreGroupMessages: false,
+  messageCache: {}, // chatId -> { data, hasMore, fetchedAt } shown instantly while the fresh page loads
+  error: null,
+  activeChatId: null, // Track the current active chat for proper message routing
+  unreadCounts: {},
+  totalUnreadCount: 0,
+  lastMessages: {},
+});
+
+// Logout / login / switching accounts happen without a page reload, so the previous
+// user's messages and caches must be wiped (otherwise they could flash for the next user).
+const SESSION_CHANGE_ACTIONS = new Set([
+  "auth/loginUser/fulfilled",
+  "auth/logoutUser/fulfilled",
+  "auth/logoutUser/rejected",
+  "auth/impersonateUser/fulfilled",
+  "auth/exitImpersonation",
+]);
 
 const chatSlice = createSlice({
   name: "chat",
-  initialState: {
-    messages: [],
-    rooms: [],
-    loading: false,
-    loadingOlder: false,
-    hasMoreGroupMessages: false,
-    messageCache: {}, // chatId -> { data, hasMore } shown instantly while the fresh page loads
-    error: null,
-    activeChatId: null, // Track the current active chat for proper message routing
-    unreadCounts: {},
-    totalUnreadCount: 0,
-    lastMessages: {},
-  },
+  initialState: createInitialChatState(),
   reducers: {
     setActiveChatId: (state, action) => {
       state.activeChatId = action.payload;
@@ -242,28 +300,17 @@ const chatSlice = createSlice({
       const messageIdSet = new Set(messageIds.map((id) => id.toString()));
       const userIdStr = userId.toString();
 
-      state.messages = state.messages.map((msg) => {
-        if (messageIdSet.has(msg._id.toString())) {
-          const seenList = msg.seenBy || [];
-          const alreadySeen = seenList.some((s) => {
-            const sId = getIdString(s.userId || s);
-            return sId === userIdStr;
-          });
-
-          if (!alreadySeen) {
-            return {
-              ...msg,
-              seenBy: [
-                ...seenList,
-                {
-                  userId: user || { _id: userId, name: "User" },
-                  seenAt: seenAt || new Date().toISOString(),
-                },
-              ],
-            };
-          }
-        }
-        return msg;
+      // Mutate only the affected messages: Immer then keeps every other message (and the
+      // array itself when nothing changed) identical, so the message list doesn't re-render.
+      state.messages.forEach((msg) => {
+        if (!messageIdSet.has(String(msg._id))) return;
+        if (!msg.seenBy) msg.seenBy = [];
+        const alreadySeen = msg.seenBy.some((s) => getIdString(s.userId || s) === userIdStr);
+        if (alreadySeen) return;
+        msg.seenBy.push({
+          userId: user || { _id: userId, name: "User" },
+          seenAt: seenAt || new Date().toISOString(),
+        });
       });
     },
     receiveMessage: (state, action) => {
@@ -299,6 +346,14 @@ const chatSlice = createSlice({
         }
       }
 
+      // Keep the chat's cache in step (open chat included, so the cache never has gaps):
+      // switching back to it then shows this message instantly
+      const cachedChat = state.messageCache[chatId];
+      if (cachedChat && !cachedChat.data.some((m) => m._id === message._id)) {
+        cachedChat.data.push(message);
+        if (cachedChat.data.length > 50) cachedChat.data.shift();
+      }
+
       // Always update last message for this chat (for instant sidebar preview & sorting)
       state.lastMessages[chatId] = message;
 
@@ -331,6 +386,7 @@ const chatSlice = createSlice({
     },
     removeMessage: (state, action) => {
       state.messages = state.messages.filter((m) => m._id !== action.payload);
+      dropFromCaches(state, action.payload);
     },
     clearMessages: (state) => {
       state.messages = [];
@@ -341,6 +397,7 @@ const chatSlice = createSlice({
         state.messages = [];
       }
       delete state.lastMessages[otherUserId];
+      delete state.messageCache[otherUserId];
     },
     updateMessageReaction: (state, action) => {
       const { messageId, reactions } = action.payload;
@@ -358,6 +415,7 @@ const chatSlice = createSlice({
           state.messages = [];
         }
         delete state.lastMessages[otherUserId];
+        delete state.messageCache[otherUserId];
       })
       .addCase(fetchDirectMessages.pending, (state, action) => {
         const arg = action.meta.arg;
@@ -374,7 +432,7 @@ const chatSlice = createSlice({
         state.loading = !cached;
       })
       .addCase(fetchDirectMessages.fulfilled, (state, action) => {
-        const { data, hasMore, userId, isLoadMore } = action.payload;
+        const { data, hasMore, userId, isLoadMore, fetchedAt } = action.payload;
         // Race condition guard: only apply if this response matches the active chat
         if (state.activeChatId !== userId) {
           state.loading = false;
@@ -389,7 +447,7 @@ const chatSlice = createSlice({
           state.messages = [...data.filter((m) => !existingIds.has(m._id)), ...state.messages];
         } else {
           state.messages = data;
-          writeCache(state, userId, data, hasMore);
+          writeCache(state, userId, data, hasMore, fetchedAt);
         }
       })
       .addCase(fetchDirectMessages.rejected, (state, action) => {
@@ -412,7 +470,7 @@ const chatSlice = createSlice({
         }
       })
       .addCase(fetchGroupMessages.fulfilled, (state, action) => {
-        const { data, hasMore, roomId, isLoadMore } = action.payload;
+        const { data, hasMore, roomId, isLoadMore, fetchedAt } = action.payload;
         const currentActive = state.activeChatId || "group";
         
         if (currentActive === roomId) {
@@ -427,7 +485,7 @@ const chatSlice = createSlice({
             state.messages = [...newOldMessages, ...state.messages];
           } else {
             state.messages = data;
-            writeCache(state, roomId, data, !!hasMore);
+            writeCache(state, roomId, data, !!hasMore, fetchedAt);
           }
         } else {
           state.loading = false;
@@ -461,6 +519,21 @@ const chatSlice = createSlice({
         // Always update lastMessages for sidebar preview
         state.lastMessages[chatId] = message;
       })
+      .addCase(prefetchChatMessages.fulfilled, (state, action) => {
+        const { chatId, data, hasMore, fetchedAt } = action.payload;
+        // Chat page closed (or the user logged out) meanwhile — drop it
+        if (!state.activeChatId) return;
+        // Chat already open and showing its own (fresher) fetch — don't overwrite it with this older page
+        if (state.activeChatId === chatId && !state.loading) return;
+        writeCache(state, chatId, data, hasMore, fetchedAt);
+        // The chat was opened while this prefetch was still loading: show it right away
+        // (the regular request that is also running replaces it with the same/fresher page)
+        if (state.activeChatId === chatId) {
+          state.messages = data;
+          state.hasMoreGroupMessages = hasMore;
+          state.loading = false;
+        }
+      })
       // Rooms/Groups Reducers
       .addCase(fetchRooms.fulfilled, (state, action) => {
         state.rooms = action.payload;
@@ -482,6 +555,7 @@ const chatSlice = createSlice({
       })
       .addCase(deleteMessageAction.fulfilled, (state, action) => {
         state.messages = state.messages.filter((m) => m._id !== action.payload);
+        dropFromCaches(state, action.payload);
       })
       .addCase(toggleReactionAction.fulfilled, (state, action) => {
         const { messageId, reactions } = action.payload;
@@ -501,7 +575,11 @@ const chatSlice = createSlice({
           delete state.unreadCounts[chatRoomId];
           state.totalUnreadCount = Math.max(0, (state.totalUnreadCount || 0) - count);
         }
-      });
+      })
+      .addMatcher(
+        (action) => SESSION_CHANGE_ACTIONS.has(action.type),
+        () => createInitialChatState(),
+      );
   },
 });
 

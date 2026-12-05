@@ -455,11 +455,12 @@ io.on('connection', (socket) => {
         return;
       }
 
-      // If custom group room, verify user is a member
+      // If custom group room, verify user is a member (members are reused for the emit below)
+      let customRoom = null;
       if (chatRoom !== "group" && chatRoom !== "direct") {
-        const room = await ChatRoom.findById(chatRoom);
-        if (!room) return;
-        const isMember = room.members.some((m) => m.toString() === userId.toString());
+        customRoom = await ChatRoom.findById(chatRoom).select('members').lean();
+        if (!customRoom) return;
+        const isMember = customRoom.members.some((m) => m.toString() === userId.toString());
         if (!isMember) return;
       }
 
@@ -483,10 +484,11 @@ io.on('connection', (socket) => {
       );
 
       if (updateResult.modifiedCount > 0) {
-        // Fetch viewer's display info
+        // Fetch viewer's display info (receipts only show name, role and avatar)
         const viewer = await User.findById(userId)
           .select('name role profile')
-          .populate('profile');
+          .populate({ path: 'profile', select: 'profileImage' })
+          .lean();
 
         const seenPayload = {
           messageIds,
@@ -504,16 +506,13 @@ io.on('connection', (socket) => {
         if (chatRoom === 'group') {
           io.to('group_chat').emit('message:seen:update', seenPayload);
         } else if (chatRoom !== 'direct') {
-          const room = await ChatRoom.findById(chatRoom);
-          if (room) {
-            room.members.forEach((memberId) => {
-              io.to(memberId.toString()).emit('message:seen:update', seenPayload);
-            });
-          }
+          customRoom.members.forEach((memberId) => {
+            io.to(memberId.toString()).emit('message:seen:update', seenPayload);
+          });
         } else {
           // It's a direct message, notify both sender and recipient
-          const msg = await Message.findById(messageIds[0]);
-          if (msg) {
+          const msg = await Message.findById(messageIds[0]).select('sender recipient').lean();
+          if (msg && msg.sender && msg.recipient) {
             io.to(msg.sender.toString()).emit('message:seen:update', seenPayload);
             io.to(msg.recipient.toString()).emit('message:seen:update', seenPayload);
           }

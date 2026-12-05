@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo, useEffect, useMemo, useState } from "react";
 import {
   FiPlus,
   FiFilter,
@@ -9,6 +9,79 @@ import {
 } from "react-icons/fi";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import SearchableDropdown from "../../../components/common/SearchableDropdown";
+
+const SEARCH_DEBOUNCE_MS = 300;
+
+/**
+ * Keystrokes stay inside this input (local state) — the page, table and modals only
+ * re-render once the user pauses typing and the debounced term is committed.
+ */
+const UserSearchInput = memo(({ value: committed, onCommit }) => {
+  const [text, setText] = useState(committed);
+  const [prevCommitted, setPrevCommitted] = useState(committed);
+
+  // Filters reset from outside (Reset button) → clear the box too
+  if (committed !== prevCommitted) {
+    setPrevCommitted(committed);
+    if (committed === "" && text !== "") setText("");
+  }
+
+  useEffect(() => {
+    if (text === committed) return;
+    const handler = setTimeout(() => onCommit(text), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(handler);
+  }, [text, committed, onCommit]);
+
+  return (
+    <div className="relative flex items-center flex-1 h-11 bg-slate-100/90 dark:bg-[#1a2234] rounded-xl px-4 border border-slate-200/80 dark:border-0 transition-all focus-within:ring-2 focus-within:ring-blue-500/40">
+      <FiSearch className="text-slate-400 dark:text-slate-300 shrink-0 mr-2.5" size={16} />
+      <input
+        type="text"
+        placeholder="Search by name or email..."
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && text !== committed) onCommit(text); // search now, skip the wait
+        }}
+        className="w-full !bg-transparent !p-0 !border-0 text-sm font-medium text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 outline-none"
+      />
+      {text && (
+        <button
+          type="button"
+          onClick={() => {
+            setText("");
+            onCommit("");
+          }}
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer border-0"
+          title="Clear search"
+        >
+          <FiX size={15} />
+        </button>
+      )}
+    </div>
+  );
+});
+UserSearchInput.displayName = "UserSearchInput";
+
+const getDeptPriority = (deptStr) => {
+  const d = (deptStr || "").toLowerCase().trim();
+  if (d === "hr" || d.includes("human resource")) return 1;
+  if (d === "admin" || d.includes("managing partner")) return 2;
+  if (
+    d.includes("operation manager") ||
+    d === "operations manager" ||
+    d === "operationmanager"
+  )
+    return 3;
+  if (d.includes("social media head") || d.includes("smm head")) return 4;
+  if (
+    d.includes("social media executive") ||
+    d.includes("social media manager") ||
+    d.includes("social media")
+  )
+    return 5;
+  return 100;
+};
 
 const UserHeader = ({
   users,
@@ -28,48 +101,36 @@ const UserHeader = ({
   canCreate,
   onExportExcel,
 }) => {
-  const getDeptPriority = (deptStr) => {
-    const d = (deptStr || "").toLowerCase().trim();
-    if (d === "hr" || d.includes("human resource")) return 1;
-    if (d === "admin" || d.includes("managing partner")) return 2;
-    if (
-      d.includes("operation manager") ||
-      d === "operations manager" ||
-      d === "operationmanager"
-    )
-      return 3;
-    if (d.includes("social media head") || d.includes("smm head")) return 4;
-    if (
-      d.includes("social media executive") ||
-      d.includes("social media manager") ||
-      d.includes("social media")
-    )
-      return 5;
-    return 100;
-  };
+  const uniqueDepts = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (serverDepartments ||
+            (users || []).map((u) =>
+              u.department === "Social Media Manager" ? "Social Media Executive" : u.department,
+            )
+          ).filter((dept) => typeof dept === "string" && dept.trim() !== ""),
+        ),
+      ).sort((a, b) => {
+        const pA = getDeptPriority(a);
+        const pB = getDeptPriority(b);
+        if (pA !== pB) return pA - pB;
+        return a.localeCompare(b);
+      }),
+    [serverDepartments, users],
+  );
 
-  const uniqueDepts = Array.from(
-    new Set(
-      (serverDepartments ||
-        (users || []).map((u) =>
-          u.department === "Social Media Manager" ? "Social Media Executive" : u.department,
-        )
-      ).filter((dept) => typeof dept === "string" && dept.trim() !== ""),
-    ),
-  ).sort((a, b) => {
-    const pA = getDeptPriority(a);
-    const pB = getDeptPriority(b);
-    if (pA !== pB) return pA - pB;
-    return a.localeCompare(b);
-  });
-
-  const uniqueLocs = Array.from(
-    new Set(
-      (serverLocations || (users || []).map((u) => u.location)).filter(
-        (loc) => typeof loc === "string" && loc.trim() !== "",
-      ),
-    ),
-  ).sort();
+  const uniqueLocs = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (serverLocations || (users || []).map((u) => u.location)).filter(
+            (loc) => typeof loc === "string" && loc.trim() !== "",
+          ),
+        ),
+      ).sort(),
+    [serverLocations, users],
+  );
 
   const hasActiveFilters =
     Boolean(searchTerm) ||
@@ -77,7 +138,11 @@ const UserHeader = ({
     Boolean(filterLocation) ||
     (filterRelieved && filterRelieved !== "active");
 
+  // Bumping the key remounts the search box, so text typed but not yet searched is cleared too
+  const [searchBoxKey, setSearchBoxKey] = useState(0);
+
   const handleResetFilters = () => {
+    setSearchBoxKey((k) => k + 1);
     setSearchTerm("");
     setFilterDept("");
     setFilterLocation("");
@@ -134,26 +199,7 @@ const UserHeader = ({
       {/* ── MAIN SEARCH & FILTER BAR ── */}
       <div className=" flex flex-col lg:flex-row lg:items-center gap-2.5 sm:gap-3 relative z-30">
         {/* SEARCH INPUT */}
-        <div className="relative flex items-center flex-1 h-11 bg-slate-100/90 dark:bg-[#1a2234] rounded-xl px-4 border border-slate-200/80 dark:border-0 transition-all focus-within:ring-2 focus-within:ring-blue-500/40">
-          <FiSearch className="text-slate-400 dark:text-slate-300 shrink-0 mr-2.5" size={16} />
-          <input
-            type="text"
-            placeholder="Search by name or email..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full !bg-transparent !p-0 !border-0 text-sm font-medium text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 outline-none"
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={() => setSearchTerm("")}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer border-0"
-              title="Clear search"
-            >
-              <FiX size={15} />
-            </button>
-          )}
-        </div>
+        <UserSearchInput key={searchBoxKey} value={searchTerm} onCommit={setSearchTerm} />
 
         {/* FILTERS CONTAINER */}
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2.5">
@@ -270,4 +316,4 @@ const UserHeader = ({
   );
 };
 
-export default UserHeader;
+export default memo(UserHeader);

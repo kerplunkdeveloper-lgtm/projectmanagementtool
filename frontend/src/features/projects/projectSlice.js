@@ -12,7 +12,10 @@ import {
   deleteProjectAPI,
   assignProjectAPI,
 } from "./projectApi";
+import { shareInFlight } from "../../utils/shareInFlight";
 
+// Concurrent getProjects() dispatches share one request
+const fetchProjectsShared = shareInFlight(getProjectsAPI);
 
 
 // ==========================================
@@ -58,7 +61,7 @@ export const getProjects =
 
       try {
 
-        return await getProjectsAPI();
+        return await fetchProjectsShared();
 
       } catch (err) {
 

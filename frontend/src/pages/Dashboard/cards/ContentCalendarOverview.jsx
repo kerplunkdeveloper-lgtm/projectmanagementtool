@@ -1493,4 +1493,4 @@ const ContentCalendarOverview = () => {
   );
 };
 
-export default ContentCalendarOverview;
+export default React.memo(ContentCalendarOverview);

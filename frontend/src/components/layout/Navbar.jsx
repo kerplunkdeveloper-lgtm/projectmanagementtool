@@ -254,12 +254,15 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
     }
   };
 
-  // Real-time ticker to keep "Just now" and "Xm ago" fresh automatically
+  // Real-time ticker to keep "Just now" and "Xm ago" fresh automatically.
+  // Those labels only exist inside the notifications dropdown, so tick only while it is open
+  // (otherwise the whole navbar re-rendered every 10s on every page).
   const [, setTick] = useState(0);
   useEffect(() => {
+    if (!openNotifications) return undefined;
     const timer = setInterval(() => setTick((t) => t + 1), 10000);
     return () => clearInterval(timer);
-  }, []);
+  }, [openNotifications]);
 
   const getNotificationTimeInfo = (dateStr) => {
     if (!dateStr) return { text: "", isJustNow: false };

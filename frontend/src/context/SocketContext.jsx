@@ -1,9 +1,16 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { io } from "socket.io-client";
 import { useSelector, useDispatch } from "react-redux";
 import { userProfileUpdated } from "../features/users/userSlice";
 
 const SocketContext = createContext(null);
+
+// Same ids (order ignored)? Used to skip presence broadcasts that change nothing.
+const sameIdList = (a, b) => {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((id) => set.has(id));
+};
 
 // Helper to compute clean socket URL
 const getSocketUrl = () => {
@@ -82,23 +89,28 @@ export const SocketProvider = ({ children }) => {
       });
     }
 
-    // Full online list broadcast
+    // Full online list broadcast (sent to everyone whenever anyone joins/leaves).
+    // Keep the previous state when nothing changed so the whole app doesn't re-render.
     socketInstance.on("online_users_list", (userIds) => {
       const ids = Array.isArray(userIds) ? userIds.map((id) => id.toString()) : [];
-      setOnlineUserIds(ids);
+      const idSet = new Set(ids);
+      setOnlineUserIds((prev) => (sameIdList(prev, ids) ? prev : ids));
       setUserPresence((prev) => {
+        let changed = false;
         const next = { ...prev };
         Object.keys(next).forEach((uid) => {
-          if (!ids.includes(uid) && next[uid]?.status === "online") {
+          if (!idSet.has(uid) && next[uid]?.status === "online") {
             next[uid] = { ...next[uid], status: "offline" };
+            changed = true;
           }
         });
         ids.forEach((uid) => {
           if (!next[uid] || next[uid].status !== "online") {
             next[uid] = { ...next[uid], status: "online", lastSeen: new Date() };
+            changed = true;
           }
         });
-        return next;
+        return changed ? next : prev;
       });
     });
 
@@ -125,7 +137,7 @@ export const SocketProvider = ({ children }) => {
           return prev.includes(idStr) ? prev : [...prev, idStr];
         } else {
           // Only "offline" removes from online list
-          return prev.filter((id) => id !== idStr);
+          return prev.includes(idStr) ? prev.filter((id) => id !== idStr) : prev;
         }
       });
     });
@@ -142,25 +154,34 @@ export const SocketProvider = ({ children }) => {
     };
   }, [userId, isImpersonating]);
 
+  // O(1) online lookups ("away" users are in this list too, so they count as online)
+  const onlineIdSet = useMemo(
+    () => new Set(onlineUserIds.map((id) => id.toString())),
+    [onlineUserIds],
+  );
+  const isOnline = useCallback(
+    (targetId) => {
+      if (!targetId) return false;
+      const idStr = (targetId?._id || targetId?.id || targetId).toString();
+      return onlineIdSet.has(idStr);
+    },
+    [onlineIdSet],
+  );
+
+  // Stable value: consumers only re-render when socket/presence actually change,
+  // not every time the layout above re-renders.
+  const value = useMemo(
+    () => ({
+      socket, // STATE-based → children re-render when socket is ready ✅
+      onlineUserIds,
+      userPresence,
+      isOnline,
+    }),
+    [socket, onlineUserIds, userPresence, isOnline],
+  );
+
   return (
-    <SocketContext.Provider
-      value={{
-        socket,          // STATE-based → children re-render when socket is ready ✅
-        onlineUserIds,
-        userPresence,
-        isOnline: (targetId) => {
-          if (!targetId) return false;
-          const idStr = (targetId?._id || targetId?.id || targetId).toString();
-          const presenceStatus = userPresence[idStr]?.status;
-          // "away" is still treated as online
-          return (
-            onlineUserIds.some((id) => id.toString() === idStr)
-
-
-          );
-        },
-      }}
-    >
+    <SocketContext.Provider value={value}>
       {children}
     </SocketContext.Provider>
   );

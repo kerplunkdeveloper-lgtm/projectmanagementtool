@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector, useDispatch, shallowEqual } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 import { getUsers } from "../../features/users/userSlice";
 import {
@@ -24,11 +24,11 @@ import {
   updateMessageSeen,
   toggleReactionAction,
   updateMessageReaction,
+  prefetchChatMessages,
 } from "../../features/chat/chatSlice";
 import {
   FiSend,
   FiUser,
-  FiVideo,
   FiPhone,
   FiSmile,
   FiSearch,
@@ -157,12 +157,44 @@ const STICKERS = [
   "🦔",
 ];
 
+// Bubble-shaped placeholder shown while a conversation loads (instead of plain text)
+const SKELETON_ROWS = [
+  { me: false, w: "w-48" },
+  { me: false, w: "w-64" },
+  { me: true, w: "w-40" },
+  { me: false, w: "w-56" },
+  { me: true, w: "w-64" },
+  { me: true, w: "w-32" },
+];
+const ChatMessagesSkeleton = () => (
+  <div aria-busy="true" aria-label="Loading conversation" className="space-y-4 py-2">
+    {SKELETON_ROWS.map((row, i) => (
+      <div
+        key={i}
+        className={`flex items-end gap-2.5 ${row.me ? "flex-row-reverse" : ""}`}
+      >
+        {!row.me && (
+          <div className="w-7 h-7 rounded-lg shrink-0 animate-pulse bg-slate-200/80 dark:bg-[#1e293b]" />
+        )}
+        <div
+          className={`h-9 ${row.w} max-w-[70%] rounded-[1.1rem] animate-pulse ${
+            row.me
+              ? "rounded-tr-none bg-(--accent-color)/20"
+              : "rounded-tl-none bg-slate-200/80 dark:bg-[#1e293b]"
+          }`}
+        />
+      </div>
+    ))}
+  </div>
+);
+
 const ChatPage = () => {
   const dispatch = useDispatch();
   const [searchParams, setSearchParams] = useSearchParams();
   const { users } = useSelector((s) => s.users);
   const { user } = useSelector((s) => s.auth);
   const currentUserId = user?._id || user?.id;
+  // Pick only the fields this page renders (the message cache etc. changing shouldn't re-render it)
   const {
     messages,
     rooms,
@@ -171,9 +203,25 @@ const ChatPage = () => {
     hasMoreGroupMessages,
     unreadCounts = {},
     lastMessages = {},
-  } = useSelector((s) => s.chat);
+  } = useSelector(
+    (s) => ({
+      messages: s.chat.messages,
+      rooms: s.chat.rooms,
+      loading: s.chat.loading,
+      loadingOlder: s.chat.loadingOlder,
+      hasMoreGroupMessages: s.chat.hasMoreGroupMessages,
+      unreadCounts: s.chat.unreadCounts,
+      lastMessages: s.chat.lastMessages,
+    }),
+    shallowEqual,
+  );
 
-  const [activeChat, setActiveChat] = useState("group"); // 'group' or custom roomId or userId
+  // Deep links (?id=...) open that chat directly instead of loading the main group first
+  const [activeChat, setActiveChat] = useState(
+    () => searchParams.get("id") || "group",
+  ); // 'group' or custom roomId or userId
+  // True once this visit's rooms request has finished (fresh list, even if it failed)
+  const [roomsReady, setRoomsReady] = useState(false);
   const [sidebarTab, setSidebarTab] = useState("groups"); // 'groups' | 'direct'
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDept, setSelectedDept] = useState("All");
@@ -247,15 +295,9 @@ const ChatPage = () => {
   const [savingGroup, setSavingGroup] = useState(false);
   const [manageSelectedMembers, setManageSelectedMembers] = useState([]);
 
-  // Call System State
-  const [activeCall, setActiveCall] = useState(null); // 'video' or 'voice' or null
-  const [callRoomId, setCallRoomId] = useState("");
   const [uploadingFile, setUploadingFile] = useState(false);
   const [activeMessageMenu, setActiveMessageMenu] = useState(null);
   const [profileModalUser, setProfileModalUser] = useState(null);
-
-  const zegoInitializedRef = useRef(false);
-  const zegoInstanceRef = useRef(null);
 
   const socketRef = useRef();
   const activeChatRef = useRef(activeChat);
@@ -379,52 +421,6 @@ const ChatPage = () => {
     [flushSeenBuffer],
   );
 
-  // Join existing Call Room via clicked meeting invitation
-  const joinCallRoom = useCallback(async (roomId, type) => {
-    setCallRoomId(roomId);
-    setActiveCall(type);
-    toast.success("Joined Meeting");
-  }, []);
-
-  // End call and destroy Zego instance
-  const endCall = useCallback(async () => {
-    if (zegoInstanceRef.current) {
-      try {
-        zegoInstanceRef.current.destroy();
-      } catch (e) {
-        console.error("Error destroying Zego instance:", e);
-      }
-      zegoInstanceRef.current = null;
-    }
-    setActiveCall(null);
-    setCallRoomId("");
-    zegoInitializedRef.current = false;
-    toast.success("Call Ended");
-  }, []);
-
-  // Start Zego Video/Audio Call
-  const startCall = async (type) => {
-    const roomId =
-      activeChat === "group" || rooms.some((r) => r._id === activeChat)
-        ? activeChat
-        : [currentUserId, activeChat].sort().join("-");
-
-    setCallRoomId(roomId);
-    setActiveCall(type);
-
-    // Automatically post a join button link to the room
-    const isGroupType =
-      activeChat === "group" || rooms.some((r) => r._id === activeChat);
-    const payload = {
-      recipient: isGroupType ? null : activeChat,
-      chatRoom: isGroupType ? activeChat : "direct",
-      text: `📞 Join my live ${type === "video" ? "Video Meet" : "Audio Call"}! Room ID: ${roomId}`,
-      messageType: "text",
-    };
-    await dispatch(sendMessageAction(payload)).unwrap();
-    toast.success("Meeting Started");
-  };
-
   // Sync active chat ID to Redux state so the reducer can route messages properly
   useEffect(() => {
     dispatch(setActiveChatId(activeChat));
@@ -436,7 +432,7 @@ const ChatPage = () => {
     return () => clearTimeout(t);
   }, [activeChat, showChatWindowMobile]);
 
-  // Load chat query param & handle auto-joining call via link
+  // Open the chat given in the URL (?id=...)
   useEffect(() => {
     const queryId = searchParams.get("id");
     if (queryId) {
@@ -452,12 +448,7 @@ const ChatPage = () => {
         inputRef.current?.focus();
       }, 300);
     }
-    const queryRoomId = searchParams.get("roomID");
-    const queryType = searchParams.get("type");
-    if (queryRoomId && queryType) {
-      joinCallRoom(queryRoomId, queryType);
-    }
-  }, [searchParams, joinCallRoom]);
+  }, [searchParams]);
 
   // Auto-mark chat as read when active chat is open
   useEffect(() => {
@@ -478,7 +469,7 @@ const ChatPage = () => {
   // Load directories and rooms
   useEffect(() => {
     dispatch(getUsers());
-    dispatch(fetchRooms());
+    dispatch(fetchRooms()).finally(() => setRoomsReady(true));
     dispatch(fetchLastMessages());
     dispatch(fetchUnreadChatCounts());
   }, [dispatch]);
@@ -488,35 +479,75 @@ const ChatPage = () => {
   useEffect(() => {
     roomsRef.current = rooms;
   }, [rooms]);
+  const usersRef = useRef(users);
+  useEffect(() => {
+    usersRef.current = users;
+  }, [users]);
 
-  // Load chat history on activeChat change ONLY (not on rooms change)
+  // An id that is neither the main group, a known room nor a known user may be a custom
+  // group whose room list hasn't arrived yet (e.g. opened from a notification link).
+  const isWaitingForRooms = useMemo(() => {
+    if (roomsReady || activeChat === "group") return false;
+    if (rooms.some((r) => r._id === activeChat)) return false;
+    return !(users || []).some((u) => u._id === activeChat);
+  }, [roomsReady, activeChat, rooms, users]);
+
+  // Load chat history when the active chat changes (not on every rooms update).
+  // Unknown ids wait for the rooms list so a custom group isn't fetched as a direct chat.
+  const lastLoadedChatRef = useRef(null);
   useEffect(() => {
     const isGroupType =
       activeChat === "group" ||
       roomsRef.current.some((r) => r._id === activeChat);
+    const isKnownUser = (usersRef.current || []).some((u) => u._id === activeChat);
+    if (!isGroupType && !isKnownUser && !roomsReady) return;
+    if (lastLoadedChatRef.current === activeChat) return;
+    lastLoadedChatRef.current = activeChat;
     if (isGroupType) {
       dispatch(fetchGroupMessages(activeChat));
     } else {
       dispatch(fetchDirectMessages(activeChat));
     }
-  }, [activeChat, dispatch]);
+  }, [activeChat, roomsReady, dispatch]);
 
   // Auto-scroll to bottom only on chat switch or when a new message is appended (not when loading older messages)
   const prevLastMessageIdRef = useRef(null);
   const prevScrolledChatRef = useRef(null);
+  const stickToBottomRef = useRef(true); // true while the user is at (or near) the newest message
   useEffect(() => {
     const lastId = messages.length > 0 ? messages[messages.length - 1]?._id : null;
     const chatChanged = prevScrolledChatRef.current !== activeChat;
     const newMsgAppended = lastId && lastId !== prevLastMessageIdRef.current;
 
     if (chatChanged || newMsgAppended) {
+      stickToBottomRef.current = true;
+      // A conversation that just loaded (list was empty) jumps to the bottom instantly;
+      // only a genuinely new message scrolls smoothly.
+      const wasEmpty = !prevLastMessageIdRef.current;
       messagesEndRef.current?.scrollIntoView({
-        behavior: chatChanged ? "auto" : "smooth",
+        behavior: chatChanged || wasEmpty ? "auto" : "smooth",
       });
     }
     prevLastMessageIdRef.current = lastId;
     prevScrolledChatRef.current = activeChat;
   }, [messages, activeChat]);
+
+  // Photos/videos load after the jump to the bottom and push the content up. While the
+  // user is at the bottom, keep them there as media finishes loading.
+  useEffect(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const onMediaLoad = () => {
+      if (stickToBottomRef.current) el.scrollTop = el.scrollHeight;
+    };
+    // load / loadedmetadata don't bubble, so listen in the capture phase
+    el.addEventListener("load", onMediaLoad, true);
+    el.addEventListener("loadedmetadata", onMediaLoad, true);
+    return () => {
+      el.removeEventListener("load", onMediaLoad, true);
+      el.removeEventListener("loadedmetadata", onMediaLoad, true);
+    };
+  }, []);
 
   // Single shared IntersectionObserver for message seen receipts (prevents memory/CPU leak)
   const seenObserverRef = useRef(null);
@@ -639,83 +670,6 @@ const ChatPage = () => {
     window.addEventListener("click", handleDocClick);
     return () => window.removeEventListener("click", handleDocClick);
   }, []);
-
-  // Zego Meeting Container Callback Ref
-  const zegoMeetingRef = useCallback(
-    (element) => {
-      if (!element) {
-        zegoInitializedRef.current = false;
-        return;
-      }
-      if (zegoInitializedRef.current) return;
-      zegoInitializedRef.current = true;
-
-      const initZego = async () => {
-        try {
-          const appID = parseInt(import.meta.env.VITE_ZEGO_APP_ID);
-          const serverSecret = import.meta.env.VITE_ZEGO_SERVER_SECRET;
-
-          if (!appID || !serverSecret) {
-            toast.error(
-              "Zego App ID or Server Secret is missing. Please check .env",
-            );
-            return;
-          }
-
-          const { ZegoUIKitPrebuilt } =
-            await import("@zegocloud/zego-uikit-prebuilt");
-
-          const room =
-            callRoomId || "room_" + Math.random().toString(36).substring(7);
-          const uID =
-            currentUserId || "user_" + Math.random().toString(36).substring(7);
-          const uName = user?.name || `User_${uID.slice(-4)}`;
-
-          const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(
-            appID,
-            serverSecret,
-            room,
-            uID,
-            uName,
-          );
-
-          const zp = ZegoUIKitPrebuilt.create(kitToken);
-          zegoInstanceRef.current = zp;
-
-          zp.joinRoom({
-            container: element,
-            sharedLinks: [
-              {
-                name: "Join Link",
-                url: `${window.location.origin}${window.location.pathname}?id=${activeChat}&roomID=${room}&type=${activeCall}`,
-              },
-            ],
-            scenario: {
-              mode: ZegoUIKitPrebuilt.GroupCall, // GroupCall supports multi-user video/audio calling
-            },
-            showPreJoinView: false,
-            turnOnMicrophoneWhenJoining: true,
-            turnOnCameraWhenJoining: activeCall === "video",
-            showMyCameraToggleButton: true,
-            showMyMicrophoneToggleButton: true,
-            showAudioVideoSettingsButton: true,
-            showScreenSharingButton: true,
-            showUserList: true,
-            showTextChat: false,
-            onLeaveRoom: () => {
-              endCall();
-            },
-          });
-        } catch (err) {
-          console.error("Zego initialization error:", err);
-          toast.error("Failed to start call");
-        }
-      };
-
-      initZego();
-    },
-    [callRoomId, activeCall, currentUserId, user, activeChat, endCall],
-  );
 
   // Messages form handles
   const handleFileChange = async (e) => {
@@ -856,6 +810,7 @@ const ChatPage = () => {
     e?.preventDefault();
     const trimmedText = inputText.trim();
     if (!trimmedText) return;
+    if (isWaitingForRooms) return; // chat type not known yet — don't send to the wrong place
 
     const isSingleSticker =
       STICKERS.includes(trimmedText) || EMOJIS.includes(trimmedText);
@@ -898,7 +853,8 @@ const ChatPage = () => {
   };
 
   const handleScroll = (e) => {
-    const { scrollTop, scrollHeight } = e.currentTarget;
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    stickToBottomRef.current = scrollHeight - scrollTop - clientHeight < 120;
     if (
       scrollTop < 40 &&
       hasMoreGroupMessages &&
@@ -1261,9 +1217,17 @@ const ChatPage = () => {
     (chatId) => {
       setActiveChat(chatId);
       dispatch(setActiveChatId(chatId));
+      // Badge clears instantly; the server-side mark-as-read is sent once by the activeChat effect
       dispatch(markChatAsRead(chatId));
-      dispatch(markChatAsReadAction(chatId));
       setShowChatWindowMobile(true);
+    },
+    [dispatch],
+  );
+
+  // Hovering a sidebar row warms that chat's message cache so the click opens instantly
+  const handlePrefetchChat = useCallback(
+    (chatId, isGroup) => {
+      dispatch(prefetchChatMessages({ chatId, isGroup }));
     },
     [dispatch],
   );
@@ -1314,6 +1278,7 @@ const ChatPage = () => {
         onOpenCreateModal={handleOpenCreateModal}
         activeChat={activeChat}
         onSelectChat={handleSelectChat}
+        onPrefetchChat={handlePrefetchChat}
         unreadCounts={unreadCounts}
         lastMessages={lastMessages}
         sortedRooms={sortedRooms}
@@ -1492,20 +1457,6 @@ const ChatPage = () => {
                 <FiTrash2 size={13} />
               </button>
             )}
-            <button
-              onClick={() => startCall("voice")}
-              className="w-8 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white dark:bg-[#3b82f6] dark:text-black flex items-center justify-center font-bold transition-all cursor-pointer shadow-sm"
-              title="Voice Call"
-            >
-              <FiPhone size={14} />
-            </button>
-            <button
-              onClick={() => startCall("video")}
-              className="w-8 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white dark:bg-[#3b82f6] dark:text-black flex items-center justify-center font-bold transition-all cursor-pointer shadow-sm"
-              title="Video Call"
-            >
-              <FiVideo size={14} />
-            </button>
           </div>
         </div>
 
@@ -1523,12 +1474,8 @@ const ChatPage = () => {
               </div>
             </div>
           )}
-          {loading ? (
-            <div className="flex items-center justify-center h-full">
-              <span className="text-xs theme-text-secondary font-semibold">
-                Loading conversation...
-              </span>
-            </div>
+          {loading || isWaitingForRooms ? (
+            <ChatMessagesSkeleton />
           ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full theme-text-secondary">
               <FiMessageSquare size={32} className="opacity-20 mb-2" />
@@ -1547,7 +1494,6 @@ const ChatPage = () => {
               activeOptionsDropdown={activeOptionsDropdown}
               onToggleMessageMenu={handleToggleMessageMenu}
               onSetProfileModalUser={setProfileModalUser}
-              onJoinCallRoom={joinCallRoom}
               onToggleReaction={handleToggleReaction}
               onSetSeenModalMessage={setSeenModalMessage}
               onToggleReactionPicker={handleToggleReactionPicker}
@@ -1789,7 +1735,7 @@ const ChatPage = () => {
 
             <button
               type="submit"
-              disabled={!inputText.trim()}
+              disabled={!inputText.trim() || isWaitingForRooms}
               className="w-9 h-9 bg-blue-600 text-white dark:bg-[#3b82f6] dark:text-black rounded-xl flex items-center justify-center hover:bg-blue-700 dark:hover:bg-[#d4ec00] transition-all shadow-md shadow-blue-100 dark:shadow-[#3b82f6]/10 active:scale-95 disabled:opacity-50 disabled:shadow-none shrink-0 cursor-pointer"
             >
               <FiSend size={14} />
@@ -2202,19 +2148,6 @@ const ChatPage = () => {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* PREMIUM CALLING INTERFACE OVERLAY */}
-      {activeCall && (
-        <div className="fixed inset-0 z-[200] bg-slate-900/95 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 animate-fade-in">
-          <div className="bg-slate-800 w-full max-w-5xl rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-700 shadow-2xl flex flex-col relative text-white h-[85vh] sm:h-[80vh]">
-            <div
-              ref={zegoMeetingRef}
-              className="w-full h-full"
-              style={{ width: "100%", height: "100%" }}
-            />
           </div>
         </div>
       )}

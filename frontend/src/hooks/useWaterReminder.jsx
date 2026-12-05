@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import toast from 'react-hot-toast';
-import { logWaterBreak } from '../features/users/userSlice';
+import { logWaterBreak, fetchWaterReminder } from '../features/users/userSlice';
 import { stopWaterReminderSound, playWaterReminderSound } from '../utils/sound';
 import {
   showWaterDesktopNotification,
@@ -108,8 +108,17 @@ export const useWaterReminder = () => {
     return () => window.removeEventListener('storage', handleUserStorage);
   }, [userId]);
 
+  // Always pull fresh settings from the server once per login/page load,
+  // so a reminder the user turned OFF is never treated as ON from stale data.
+  useEffect(() => {
+    if (!userId) return;
+    dispatch(fetchWaterReminder());
+  }, [userId, dispatch]);
+
+  // Until the real settings are known, never start the timer or show anything
+  const settingsKnown = !!(syncedReminder || user?.waterReminder);
   const waterReminder = syncedReminder || user?.waterReminder || {};
-  const isEnabled = !!userId && waterReminder.enabled !== false;
+  const isEnabled = !!userId && settingsKnown && waterReminder.enabled !== false;
   const intervalMinutes = normalizeWaterInterval(waterReminder.interval);
   const targetSeconds = intervalMinutes * 60;
   const whStart = waterReminder.workingHours?.start || '09:00';
@@ -128,16 +137,36 @@ export const useWaterReminder = () => {
   const activeSecondsRef = useRef(activeSeconds);
   activeSecondsRef.current = activeSeconds;
   const isLoggingRef = useRef(false);
+  const todayCountRef = useRef(todayLogsCount);
+  const waterLogs = user?.waterReminder?.logs;
+  const waterLogsRef = useRef(waterLogs);
+  useEffect(() => {
+    todayCountRef.current = todayLogsCount;
+  }, [todayLogsCount]);
+  useEffect(() => {
+    waterLogsRef.current = waterLogs;
+  }, [waterLogs]);
 
   // Sync today's count from user model if available
   useEffect(() => {
-    if (user?.waterReminder?.logs && Array.isArray(user.waterReminder.logs)) {
-      const todayStr = todayKeyDate();
-      const count = user.waterReminder.logs.filter((l) => l.date === todayStr).length;
-      setTodayLogsCount(count);
-      if (userId) writeLS(`water_reminder_today_${userId}_${todayStr}`, count);
-    }
-  }, [user?.waterReminder?.logs, userId]);
+    if (!Array.isArray(waterLogs)) return;
+    const todayStr = todayKeyDate();
+    const count = waterLogs.filter((l) => l.date === todayStr).length;
+    setTodayLogsCount(count);
+    if (userId) writeLS(`water_reminder_today_${userId}_${todayStr}`, count);
+  }, [waterLogs, userId]);
+
+  // Called right before a reminder opens: make sure the count belongs to *today*
+  // (handles midnight rollover and glasses logged from another tab)
+  const refreshTodayCount = useCallback(() => {
+    if (!userId) return;
+    const todayStr = todayKeyDate();
+    const logs = waterLogsRef.current;
+    const fromLogs = Array.isArray(logs) ? logs.filter((l) => l.date === todayStr).length : 0;
+    const count = Math.max(fromLogs, readInt(`water_reminder_today_${userId}_${todayStr}`));
+    todayCountRef.current = count;
+    setTodayLogsCount(count);
+  }, [userId]);
 
   // Keep activeSeconds in sync with user change
   useEffect(() => {
@@ -212,7 +241,8 @@ export const useWaterReminder = () => {
   useEffect(() => {
     if (isEnabled) return;
     closeAllAlerts();
-    if (userId) {
+    // Only wipe progress when we *know* reminders are off (not while settings are still loading)
+    if (userId && settingsKnown) {
       setTimerValue(0);
       try {
         localStorage.removeItem(lastTickKey);
@@ -220,7 +250,7 @@ export const useWaterReminder = () => {
         /* ignore */
       }
     }
-  }, [isEnabled, userId, lastTickKey, closeAllAlerts, setTimerValue]);
+  }, [isEnabled, settingsKnown, userId, lastTickKey, closeAllAlerts, setTimerValue]);
 
   // Main timer: counts elapsed time within working hours, shared across all open tabs
   useEffect(() => {
@@ -233,7 +263,10 @@ export const useWaterReminder = () => {
       // Already due (this tab or another tab reached it) -> show popup here too, stop counting
       if (sharedActive >= targetSeconds) {
         activeSecondsRef.current = sharedActive;
-        if (!isReminderOpen && isWithinWorkingHours(workingHours)) setIsReminderOpen(true);
+        if (!isReminderOpen && isWithinWorkingHours(workingHours)) {
+          refreshTodayCount();
+          setIsReminderOpen(true);
+        }
         writeLS(lastTickKey, now);
         return;
       }
@@ -257,13 +290,19 @@ export const useWaterReminder = () => {
 
       // This tab crossed the threshold -> it owns the sound / desktop notification
       if (nextSeconds >= targetSeconds && !isReminderOpen) {
+        refreshTodayCount();
         setIsReminderOpen(true);
         playWaterReminderSound();
 
         if (document.visibilityState !== 'visible' || !document.hasFocus()) {
+          const drunk = todayCountRef.current;
+          const left = Math.max(0, WATER_DAILY_GOAL - drunk);
           showWaterDesktopNotification({
             title: '💧 Time to drink water!',
-            body: `You've reached your ${intervalMinutes}m hydration goal. Take a refreshing sip of water!`,
+            body:
+              left > 0
+                ? `${drunk} of ${WATER_DAILY_GOAL} glasses today — ${left} more to go. Take a sip!`
+                : `Daily goal reached (${drunk} glasses). A sip now keeps you fresh!`,
             onClick: () => {
               try {
                 window.focus();
@@ -278,7 +317,7 @@ export const useWaterReminder = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isEnabled, activeKey, lastTickKey, targetSeconds, intervalMinutes, workingHours, isReminderOpen]);
+  }, [isEnabled, activeKey, lastTickKey, targetSeconds, workingHours, isReminderOpen, refreshTodayCount]);
 
   // Dismiss (×): close and start a fresh interval
   const handleClose = useCallback(() => {
@@ -338,24 +377,29 @@ export const useWaterReminder = () => {
       isLoggingRef.current = false;
     }
 
+    const left = Math.max(0, WATER_DAILY_GOAL - newCount);
     toast.custom(
       (t) => (
         <div
           role="status"
           aria-live="polite"
-          className={`flex items-center gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-[#121c18] border border-emerald-200 dark:border-emerald-800/60 shadow-xl transition-all duration-300 ${
+          className={`flex items-center gap-3 pl-2 pr-4 py-2 rounded-2xl bg-white dark:bg-[#121c18] border border-emerald-200 dark:border-emerald-800/60 shadow-xl transition-all duration-300 ${
             t.visible ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
           }`}
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-400 to-teal-400 flex items-center justify-center text-white shadow-md text-base">
-            🥛
-          </div>
+          <img
+            src="/assets/water-mascot.png"
+            alt=""
+            aria-hidden="true"
+            className="w-11 h-11 object-contain select-none"
+          />
           <div>
             <p className="text-xs font-black text-slate-800 dark:text-slate-100">
-              Glass of water logged!
+              {left > 0 ? 'Glass logged! 💧' : 'Daily goal reached! 🎉'}
             </p>
             <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-              {newCount} {newCount === 1 ? 'glass' : 'glasses'} logged today. Great job!
+              {newCount} of {WATER_DAILY_GOAL} today
+              {left > 0 ? ` · ${left} more to go` : ' · great job!'}
             </p>
           </div>
         </div>
@@ -373,6 +417,7 @@ export const useWaterReminder = () => {
     isReminderOpen,
     setIsReminderOpen,
     todayLogsCount,
+    remainingToday: Math.max(0, WATER_DAILY_GOAL - todayLogsCount),
     handleClose,
     handleSnooze,
     handleLogGlass,

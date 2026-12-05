@@ -1,5 +1,8 @@
 const mongoose = require("mongoose");
 
+// Preset palette names, or any custom "#rrggbb" picked in the colour picker
+const STICKY_NOTE_COLOR_RE = /^(yellow|green|blue|pink|purple|gray|#[0-9a-fA-F]{6})$/;
+
 const stickyNoteSchema = new mongoose.Schema(
   {
     user: {
@@ -12,9 +15,9 @@ const stickyNoteSchema = new mongoose.Schema(
       required: true,
     },
     color: {
-      type: String,  
+      type: String,
       default: "yellow",
-      enum: ["yellow", "green", "blue", "pink", "purple", "gray"],
+      match: [STICKY_NOTE_COLOR_RE, "Invalid sticky note color"],
     },
   },
   {
@@ -22,4 +25,10 @@ const stickyNoteSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model("StickyNote", stickyNoteSchema);
+// The page lists one user's notes, newest first
+stickyNoteSchema.index({ user: 1, createdAt: -1 });
+
+const StickyNote = mongoose.model("StickyNote", stickyNoteSchema);
+StickyNote.COLOR_RE = STICKY_NOTE_COLOR_RE;
+
+module.exports = StickyNote;

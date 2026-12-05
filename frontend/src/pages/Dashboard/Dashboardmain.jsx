@@ -4,10 +4,20 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import WelcomeUser from "../admin/partnerhub/components/WelcomeUser";
 import DashboardCards from "./cards/DashboardCards";
-import ShootCalendarOverview from "./cards/ShootCalendarOverview";
-import ContentCalendarOverview from "./cards/ContentCalendarOverview";
-import PendingCommitmentChart from "./cards/PendingCommitmentChart";
 import GraphicDesignerDashboardSkeleton from "./cards/GraphicDesignerDashboardSkeleton";
+// Role-specific cards are loaded on demand so their code (and chart.js) is not part of
+// the app's first download for users who never see them.
+const ShootCalendarOverview = React.lazy(() => import("./cards/ShootCalendarOverview"));
+const ContentCalendarOverview = React.lazy(() => import("./cards/ContentCalendarOverview"));
+const PendingCommitmentChart = React.lazy(() => import("./cards/PendingCommitmentChart"));
+
+// Placeholder shown for a moment while a lazy card's code downloads (first visit only)
+const DashboardCardFallback = () => (
+  <div
+    aria-hidden="true"
+    className="w-full min-h-[360px] rounded-2xl border border-slate-200/70 dark:border-white/10 bg-slate-100/60 dark:bg-white/[0.03] animate-pulse"
+  />
+);
 const GraphicDesignerDashboard = React.lazy(
   () => import("./cards/GraphicDesignerDashboard"),
 );
@@ -32,8 +42,6 @@ import {
 } from "../../features/projects/projectSlice";
 import { getClients } from "../../features/clients/clientslice";
 import { getUsers } from "../../features/users/userSlice";
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
-import { Doughnut } from "react-chartjs-2";
 import {
   useGetTasksQuery,
   useUpdateTaskMutation,
@@ -45,8 +53,6 @@ import {
 } from "../../features/api/apiSlice";
 import toast from "react-hot-toast";
 import supermanImg from "../../assets/superman.png";
-
-ChartJS.register(ArcElement, Tooltip, Legend);
 
 import {
   FiCalendar,
@@ -1675,156 +1681,6 @@ const Dashboardmain = () => {
     }
   };
 
-  const [taskTab, setTaskTab] = useState("Upcoming");
-
-  const myTasks = React.useMemo(() => {
-    const currentUserId = (user?._id || user?.id)?.toString();
-    if (!currentUserId) return [];
-    return tasks.filter((t) => {
-      const assignedId = (
-        typeof t.assignedTo === "object" ? t.assignedTo?._id : t.assignedTo
-      )?.toString();
-      const hasSubtask = t.subtasks?.some(
-        (s) =>
-          (typeof s.assignedTo === "object"
-            ? s.assignedTo?._id
-            : s.assignedTo
-          )?.toString() === currentUserId,
-      );
-      return (assignedId && assignedId === currentUserId) || hasSubtask;
-    });
-  }, [tasks, user]);
-
-  const taskStats = React.useMemo(() => {
-    let upcoming = [];
-    let overdue = [];
-    let completed = [];
-
-    myTasks.forEach((t) => {
-      const isCompleted = t.status?.toLowerCase() === "completed";
-      if (isCompleted) {
-        completed.push(t);
-      } else {
-        const days = getDaysRemaining(t.dueDate);
-        if (days !== null && days < 0) {
-          overdue.push(t);
-        } else {
-          upcoming.push(t);
-        }
-      }
-    });
-
-    return { upcoming, overdue, completed };
-  }, [myTasks]);
-
-  const activeTabTasks = React.useMemo(() => {
-    if (taskTab === "Upcoming") return taskStats.upcoming;
-    if (taskTab === "Overdue") return taskStats.overdue;
-    return taskStats.completed;
-  }, [taskTab, taskStats]);
-
-  const recentProjects = React.useMemo(() => {
-    if (!projects) return [];
-    const currentUserId = user?._id || user?.id;
-    return [...projects]
-      .filter((p) => {
-        const creatorId = p.createdBy?._id || p.createdBy;
-        return creatorId === currentUserId;
-      })
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      .slice(0, 5);
-  }, [projects, user]);
-
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  const chartData = React.useMemo(() => {
-    const departmentCounts =
-      users?.reduce((acc, user) => {
-        if (user.department) {
-          acc[user.department] = (acc[user.department] || 0) + 1;
-        }
-        return acc;
-      }, {}) || {};
-
-    return {
-      labels: Object.keys(departmentCounts),
-      datasets: [
-        {
-          data: Object.values(departmentCounts),
-          backgroundColor: [
-            "rgba(59, 130, 246, 0.8)", // blue-500
-            "rgba(16, 185, 129, 0.8)", // emerald-500
-            "rgba(245, 158, 11, 0.8)", // amber-500
-            "rgba(239, 68, 68, 0.8)", // red-500
-            "rgba(139, 92, 246, 0.8)", // violet-500
-            "rgba(236, 72, 153, 0.8)", // pink-500
-            "rgba(6, 182, 212, 0.8)", // cyan-500
-            "rgba(249, 115, 22, 0.8)", // orange-500
-          ],
-          borderColor: [
-            "#3b82f6",
-            "#10b981",
-            "#f59e0b",
-            "#ef4444",
-            "#8b5cf6",
-            "#ec4899",
-            "#06b6d4",
-            "#f97316",
-          ],
-          borderWidth: 1,
-          hoverOffset: 6,
-        },
-      ],
-    };
-  }, [users]);
-
-  const legendColor = isDark ? "#94a3b8" : "#475569";
-
-  const chartOptions = React.useMemo(() => ({
-    plugins: {
-      legend: {
-        position: isMobile ? "bottom" : "right",
-        labels: {
-          color: legendColor,
-          font: {
-            family: "'Inter', sans-serif",
-            size: isMobile ? 9 : 11,
-            weight: 600,
-          },
-          usePointStyle: true,
-          padding: isMobile ? 8 : 16,
-        },
-      },
-      tooltip: {
-        backgroundColor: isDark
-          ? "rgba(15, 23, 42, 0.97)"
-          : "rgba(30, 41, 59, 0.95)",
-        titleColor: "#f1f5f9",
-        bodyColor: "#cbd5e1",
-        padding: 12,
-        cornerRadius: 8,
-        displayColors: true,
-        usePointStyle: true,
-        borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.12)",
-        borderWidth: 1,
-      },
-    },
-    cutout: "72%",
-    maintainAspectRatio: false,
-    animation: {
-      animateScale: true,
-      animateRotate: true,
-    },
-  }), [isMobile, isDark, legendColor]);
-
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [name, setName] = useState("");
   const [clientId, setClientId] = useState("");
@@ -1832,37 +1688,6 @@ const Dashboardmain = () => {
   const [clientSearchQuery, setClientSearchQuery] = useState("");
   const [activeDeptTab, setActiveDeptTab] = useState("Graphic Designer");
   const [access, setAccess] = useState("Private");
-
-  const filterClients = React.useMemo(() => {
-    const uniqueClientsMap = new Map();
-    projects?.forEach((p) => {
-      if (p.client && p.client._id) {
-        uniqueClientsMap.set(p.client._id, p.client);
-      } else if (p.client && typeof p.client === "string") {
-        // Fallback if client is only ID
-        const matched = clients?.find((c) => c._id === p.client);
-        if (matched) uniqueClientsMap.set(matched._id, matched);
-      }
-    });
-    clients?.forEach((c) => {
-      if (c && c._id) {
-        uniqueClientsMap.set(c._id, c);
-      }
-    });
-    return Array.from(uniqueClientsMap.values());
-  }, [projects, clients]);
-
-  const filteredClientsList = React.useMemo(() => {
-    if (!clients) return [];
-    if (!clientSearchQuery) return clients;
-    return clients.filter(
-      (c) =>
-        c.companyName
-          ?.toLowerCase()
-          .includes(clientSearchQuery.toLowerCase()) ||
-        c.industry?.toLowerCase().includes(clientSearchQuery.toLowerCase()),
-    );
-  }, [clients, clientSearchQuery]);
 
   const uniqueDepartments = React.useMemo(() => {
     const depts = (users || [])
@@ -1913,21 +1738,18 @@ const Dashboardmain = () => {
     return name.substring(0, 2).toUpperCase();
   };
 
+  // Load projects / users / clients once per user when the dashboard opens.
+  // (Previously this re-ran whenever the list came back empty or the request failed,
+  // which caused a non-stop request loop for users with no projects or no access.)
   const initialFetchDoneRef = React.useRef(null);
   useEffect(() => {
     const currentUserId = (user?._id || user?.id)?.toString();
-    if (!currentUserId) return;
-
-    if (
-      initialFetchDoneRef.current !== currentUserId ||
-      (!projectsLoading && (!projects || projects.length === 0))
-    ) {
-      initialFetchDoneRef.current = currentUserId;
-      dispatch(getProjects());
-      dispatch(getUsers());
-      dispatch(getClients());
-    }
-  }, [dispatch, user?._id, user?.id, projects?.length, projectsLoading]);
+    if (!currentUserId || initialFetchDoneRef.current === currentUserId) return;
+    initialFetchDoneRef.current = currentUserId;
+    dispatch(getProjects());
+    dispatch(getUsers());
+    dispatch(getClients());
+  }, [dispatch, user?._id, user?.id]);
 
   useEffect(() => {
     if (clients && clients.length > 0 && !clientId && clients[0]?._id) {
@@ -1952,15 +1774,6 @@ const Dashboardmain = () => {
     setStatus("Active");
     setAccess("Private");
   };
-
-  const projectColors = [
-    "bg-fuchsia-300 text-fuchsia-900 dark:bg-fuchsia-400 dark:text-fuchsia-950",
-    "bg-emerald-300 text-emerald-900 dark:bg-emerald-400 dark:text-emerald-950",
-    "bg-lime-300 text-lime-900 dark:bg-lime-400 dark:text-lime-950",
-    "bg-indigo-300 text-indigo-900 dark:bg-indigo-400 dark:text-indigo-950",
-    "bg-rose-300 text-rose-900 dark:bg-rose-400 dark:text-rose-950",
-    "bg-cyan-300 text-cyan-900 dark:bg-cyan-400 dark:text-cyan-950",
-  ];
 
   const handleToggleTaskComplete = async (task) => {
     const isCompleted = task.status === "Completed";
@@ -2804,17 +2617,23 @@ const Dashboardmain = () => {
           {showContentCalendar && (
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
               <div className="w-full flex min-w-0">
-                <ContentCalendarOverview />
+                <React.Suspense fallback={<DashboardCardFallback />}>
+                  <ContentCalendarOverview />
+                </React.Suspense>
               </div>
               <div className="w-full flex min-w-0">
-                <PendingCommitmentChart />
+                <React.Suspense fallback={<DashboardCardFallback />}>
+                  <PendingCommitmentChart />
+                </React.Suspense>
               </div>
             </div>
           )}
 
           {canShowShootCalendar && (
             <div className="w-full flex">
-              <ShootCalendarOverview />
+              <React.Suspense fallback={<DashboardCardFallback />}>
+                <ShootCalendarOverview />
+              </React.Suspense>
             </div>
           )}
         </div>
@@ -2824,13 +2643,17 @@ const Dashboardmain = () => {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4 mb-4 items-stretch">
           {canShowShootCalendar && (
             <div className={`w-full flex ${!showContentCalendar ? "xl:col-span-2" : ""}`}>
-              <ShootCalendarOverview />
+              <React.Suspense fallback={<DashboardCardFallback />}>
+                <ShootCalendarOverview />
+              </React.Suspense>
             </div>
           )}
 
           {showContentCalendar && (
             <div className={`w-full flex ${!canShowShootCalendar ? "xl:col-span-2" : ""}`}>
-              <ContentCalendarOverview />
+              <React.Suspense fallback={<DashboardCardFallback />}>
+                <ContentCalendarOverview />
+              </React.Suspense>
             </div>
           )}
         </div>

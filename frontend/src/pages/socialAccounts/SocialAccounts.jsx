@@ -4,12 +4,12 @@ import React, {
   useMemo,
   useCallback,
   useDeferredValue,
+  memo,
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FiPlus,
-  FiSearch,
   FiEdit3,
   FiTrash2,
   FiCopy,
@@ -47,58 +47,6 @@ import { getUsers } from "../../features/users/userSlice";
 import ClientBadge from "../../components/common/ClientBadge";
 import toast from "react-hot-toast";
 
-const renderUserAvatarSmall = (u, sizeClass = "w-7 h-7 text-[9px]") => {
-  if (!u) return null;
-  const avatarUrl =
-    (typeof u.profile?.profileImage === "object"
-      ? u.profile?.profileImage?.url
-      : u.profile?.profileImage) ||
-    (typeof u.profileImage === "object"
-      ? u.profileImage?.url
-      : u.profileImage) ||
-    u.profilePic ||
-    u.avatar ||
-    u.profile?.profilePic ||
-    u.profile?.avatar;
-
-  if (avatarUrl) {
-    return (
-      <img
-        src={avatarUrl}
-        alt={u.name || "User"}
-        loading="lazy"
-        decoding="async"
-        className={`${sizeClass} rounded-full object-cover border border-slate-200/80 dark:border-white/10 shadow-2xs shrink-0`}
-      />
-    );
-  }
-
-  const initials = (u.name || "U")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .substring(0, 2)
-    .toUpperCase();
-
-  const AVATAR_COLORS = [
-    "from-violet-500 to-indigo-600",
-    "from-cyan-500 to-blue-600",
-    "from-emerald-500 to-teal-600",
-    "from-orange-500 to-amber-600",
-    "from-pink-500 to-rose-600",
-  ];
-  const colorClass =
-    AVATAR_COLORS[((u.name || "U").charCodeAt(0) || 0) % AVATAR_COLORS.length];
-
-  return (
-    <div
-      className={`${sizeClass} rounded-full bg-gradient-to-br ${colorClass} flex items-center justify-center text-white font-black border border-white/10 shadow-2xs shrink-0`}
-    >
-      {initials}
-    </div>
-  );
-};
-
 // Helper to check if a platform object has any content
 const hasPlatformData = (platform) => {
   if (!platform) return false;
@@ -113,7 +61,7 @@ const hasPlatformData = (platform) => {
 };
 
 // Compact, crisp copyable credential pill with high dark-mode contrast
-const CredentialPill = ({
+const CredentialPillView = ({
   label,
   value,
   isPassword = false,
@@ -209,10 +157,11 @@ const CredentialPill = ({
     </div>
   );
 };
+const CredentialPill = memo(CredentialPillView);
 
 // Compact table password cell with eye toggle & copy
 // Compact table password cell with eye toggle & copy
-const TableCredentialCell = ({
+const TableCredentialCellView = ({
   username,
   password,
   email,
@@ -359,6 +308,7 @@ const TableCredentialCell = ({
     </div>
   );
 };
+const TableCredentialCell = memo(TableCredentialCellView);
 
 // Helper to check if ads account has any data
 const hasAdsAccountData = (ads) => {
@@ -378,7 +328,7 @@ const hasAdsAccountData = (ads) => {
 };
 
 // Custom Table Cell for Ads Accounts
-const TableAdsAccountCell = ({ adsAccount }) => {
+const TableAdsAccountCellView = ({ adsAccount }) => {
   const [copiedField, setCopiedField] = useState(null);
   const [showAdminPass, setShowAdminPass] = useState({
     admin1: false,
@@ -563,6 +513,7 @@ const TableAdsAccountCell = ({ adsAccount }) => {
     </div>
   );
 };
+const TableAdsAccountCell = memo(TableAdsAccountCellView);
 
 const initialFormData = {
   client: "",
@@ -806,8 +757,10 @@ const SocialAccounts = () => {
     return map;
   }, [socialAccounts, computeAssignedManagers]);
 
-  const getAssignedManagers = (acc) =>
-    managersByAccount.get(acc._id) ?? computeAssignedManagers(acc);
+  const getAssignedManagers = useCallback(
+    (acc) => managersByAccount.get(acc._id) ?? computeAssignedManagers(acc),
+    [managersByAccount, computeAssignedManagers],
+  );
 
   // Unique client options list
   const clientOptions = useMemo(() => {
@@ -859,7 +812,7 @@ const SocialAccounts = () => {
     return Array.from(managerMap.entries())
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [socialAccounts, users, managersByAccount]);
+  }, [socialAccounts, users, getAssignedManagers]);
 
   // Filter accounts
   // Typing stays instant; the list filters on a deferred value
@@ -946,7 +899,7 @@ const SocialAccounts = () => {
     deferredSearch,
     statusFilter,
     platformFilter,
-    managersByAccount,
+    getAssignedManagers,
   ]);
 
   // Progressive rendering: only the first chunk is in the DOM, "Show more" adds the rest
@@ -989,15 +942,15 @@ const SocialAccounts = () => {
   }, [socialAccounts]);
 
   // Handlers for Add/Edit
-  const handleOpenAdd = () => {
+  const handleOpenAdd = useCallback(() => {
     setEditingId(null);
     setFormData(initialFormData);
     setActiveTab("instagram");
     setShowModalAdminPass({ admin1: false, admin2: false, admin3: false });
     setIsModalOpen(true);
-  };
+  }, []);
 
-  const handleOpenEdit = (acc) => {
+  const handleOpenEdit = useCallback((acc) => {
     setEditingId(acc._id);
     let managerId = acc.accountManager?._id || acc.accountManager || "";
     if (!managerId && acc.createdBy) {
@@ -1095,7 +1048,7 @@ const SocialAccounts = () => {
     setActiveTab("instagram");
     setShowModalAdminPass({ admin1: false, admin2: false, admin3: false });
     setIsModalOpen(true);
-  };
+  }, []);
 
   const handleClientSelect = (clientId) => {
     const found = clients.find((c) => c._id === clientId);
@@ -1289,6 +1242,860 @@ const SocialAccounts = () => {
     document.body.removeChild(link);
     toast.success("Social accounts exported to CSV!");
   };
+
+  // The listing re-renders only when its data / filters change — not on every keystroke in the
+  // add/edit form or search box, and not when a modal opens or closes.
+  const listingSection = useMemo(
+    () => (
+      <>
+            {isLoading && !socialAccounts?.length ? (
+              viewMode === "cards" ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div
+                      key={`sa-card-skel-${idx}`}
+                      className="p-4 rounded-2xl bg-white dark:bg-[#0c1322] border border-slate-200/70 dark:border-white/[0.08] space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="skel w-9 h-9 rounded-xl shrink-0" />
+                          <div className="space-y-1.5">
+                            <div className="skel h-3.5 w-28 rounded" />
+                            <div className="skel h-2.5 w-20 rounded" />
+                          </div>
+                        </div>
+                        <div className="skel h-5 w-16 rounded-full" />
+                      </div>
+                      <div className="flex items-center gap-2 pt-1">
+                        <div className="skel h-6 w-20 rounded-lg" />
+                        <div className="skel h-6 w-20 rounded-lg" />
+                        <div className="skel h-6 w-16 rounded-lg" />
+                      </div>
+                      <div className="space-y-2 pt-1">
+                        <div className="skel h-9 w-full rounded-lg" />
+                        <div className="skel h-9 w-full rounded-lg" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/70 dark:border-white/[0.08] overflow-hidden shadow-xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50/80 dark:bg-white/[0.02] border-b border-slate-200/70 dark:border-white/[0.06] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          <th className="px-4 py-3">Client</th>
+                          <th className="px-4 py-3">Manager</th>
+                          <th className="px-4 py-3">Instagram</th>
+                          <th className="px-4 py-3">Facebook</th>
+                          <th className="px-4 py-3">GMB / Ads</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                        {Array.from({ length: 8 }).map((_, idx) => (
+                          <tr key={`sa-row-skel-${idx}`}>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2.5">
+                                <div className="skel w-7 h-7 rounded-lg shrink-0" />
+                                <div className="skel h-3 w-28 rounded" />
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                <div className="skel w-6 h-6 rounded-full shrink-0" />
+                                <div className="skel h-3 w-20 rounded" />
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="skel h-7 w-32 rounded-lg" />
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="skel h-7 w-32 rounded-lg" />
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="skel h-7 w-24 rounded-lg" />
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="skel h-5 w-16 rounded-full" />
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <div className="skel w-7 h-7 rounded-lg" />
+                                <div className="skel w-7 h-7 rounded-lg" />
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )
+            ) : filteredAccounts.length === 0 ? (
+              <div className="p-12 text-center bg-white dark:bg-[#0c1322] rounded-2xl border border-dashed border-slate-200 dark:border-white/10">
+                <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 flex items-center justify-center mx-auto mb-3">
+                  <FiKey className="w-6 h-6" />
+                </div>
+                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">
+                  No accounts found
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto mb-4">
+                  {deferredSearch ||
+                  statusFilter !== "All" ||
+                  platformFilter !== "All" ||
+                  clientFilter !== "All"
+                    ? "Try adjusting your search query or filters."
+                    : "Add client social media credentials to get started."}
+                </p>
+                <button
+                  onClick={handleOpenAdd}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl theme-bg-accent text-white dark:text-black text-xs font-bold shadow-md transition-all cursor-pointer"
+                >
+                  <FiPlus className="w-3.5 h-3.5" />
+                  <span>Add Account</span>
+                </button>
+              </div>
+            ) : viewMode === "cards" ? (
+              /* CARDS GRID VIEW */
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+                {visibleAccounts.map((acc, idx) => {
+                  const hasIg = hasPlatformData(acc.instagram);
+                  const hasFb = hasPlatformData(acc.facebook);
+                  const gmbData = acc.googleMyBusiness || acc.tiktok;
+                  const hasGmb = hasPlatformData(gmbData);
+                  const hasAds = hasAdsAccountData(acc.adsAccount);
+                  const validOtherPlatforms = (acc.otherPlatforms || []).filter(
+                    hasPlatformData,
+                  );
+                  const hasAnyPlatform =
+                    hasIg || hasFb || hasGmb || hasAds || validOtherPlatforms.length > 0;
+
+                  return (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.15 }}
+                      key={acc._id || `acc-card-${idx}`}
+                      className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/70 dark:border-white/[0.08] shadow-xs hover:shadow-lg hover:border-slate-300 dark:hover:border-white/20 transition-all duration-200 flex flex-col overflow-hidden"
+                    >
+                      {/* Card Top Header */}
+                      <div className="p-3.5 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#0e1628]/80">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className="w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs text-white shadow-xs shrink-0"
+                            style={{
+                              backgroundColor: acc.client?.color || "#6366f1",
+                            }}
+                          >
+                            {(acc.clientName || "C").substring(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                {acc.clientName}
+                              </h3>
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full ${
+                                  acc.status === "Active"
+                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40"
+                                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                                }`}
+                              >
+                                {acc.status}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[10px] text-slate-400 dark:text-slate-400 truncate">
+                              {acc.client?.industry && (
+                                <span>{acc.client.industry}</span>
+                              )}
+                              {(() => {
+                                const managers = getAssignedManagers(acc);
+                                if (!managers || managers.length === 0) return null;
+                                return (
+                                  <span className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-medium truncate">
+                                    • {managers.map((m) => m.name).join(", ")}
+                                  </span>
+                                );
+                              })()}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            onClick={() => handleOpenEdit(acc)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-white/10 dark:hover:text-indigo-300 transition-colors cursor-pointer"
+                            title="Edit Credentials"
+                          >
+                            <FiEdit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              setAccountToDelete(acc);
+                              setDeleteModalOpen(true);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                            title="Delete Account"
+                          >
+                            <FiTrash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Card Body */}
+                      <div className="p-3.5 space-y-3 flex-1">
+                        {/* Common Registered Email / Phone Pill Banner in Card */}
+                        {(acc.registeredEmail ||
+                          acc.registeredPhone ||
+                          acc.instagram?.email ||
+                          acc.instagram?.phoneNumber ||
+                          acc.client?.phoneNumber) && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded-xl bg-slate-50/80 dark:bg-[#141e33] border border-slate-200/80 dark:border-white/10">
+                            <CredentialPill
+                              label="Registered Gmail / Email"
+                              value={
+                                acc.registeredEmail ||
+                                acc.instagram?.email ||
+                                acc.facebook?.email ||
+                                gmbData?.email
+                              }
+                              icon={FiMail}
+                            />
+                            <CredentialPill
+                              label="Registered Phone"
+                              value={
+                                acc.registeredPhone ||
+                                acc.instagram?.phoneNumber ||
+                                acc.facebook?.phoneNumber ||
+                                gmbData?.phoneNumber ||
+                                acc.client?.phoneNumber
+                              }
+                              icon={FiPhone}
+                            />
+                          </div>
+                        )}
+
+                        {!hasAnyPlatform && (
+                          <div className="p-4 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-xl">
+                            <p className="text-[11px] text-slate-400 dark:text-slate-500 italic">
+                              No platform credentials entered for this client yet.
+                            </p>
+                          </div>
+                        )}
+
+                        {/* INSTAGRAM SECTION (Only if has data) */}
+                        {hasIg && (
+                          <div className="p-2.5 rounded-xl bg-pink-500/5 dark:bg-pink-950/20 border border-pink-500/20 dark:border-pink-500/20">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-1.5">
+                                <div className="w-5 h-5 rounded-md bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 flex items-center justify-center text-white text-[10px] shadow-2xs">
+                                  <FaInstagram />
+                                </div>
+                                <span className="text-[11px] font-bold text-slate-900 dark:text-white">
+                                  Instagram
+                                </span>
+                              </div>
+                              {acc.instagram?.username && (
+                                <a
+                                  href={`https://instagram.com/${acc.instagram.username.replace("@", "")}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[10px] font-bold text-pink-600 dark:text-pink-400 flex items-center gap-0.5 hover:underline"
+                                >
+                                  <span>@{acc.instagram.username}</span>
+                                  <FiExternalLink className="w-2.5 h-2.5" />
+                                </a>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              <CredentialPill
+                                label="Username"
+                                value={acc.instagram?.username}
+                                icon={FiUser}
+                              />
+                              <CredentialPill
+                                label="Password"
+                                value={acc.instagram?.password}
+                                isPassword={true}
+                                icon={FiLock}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* FACEBOOK SECTION (Only if has data) */}
+                        {hasFb && (
+                          <div className="p-2.5 rounded-xl bg-blue-500/5 dark:bg-blue-950/20 border border-blue-500/20 dark:border-blue-500/20">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-1.5">
+                                <div className="w-5 h-5 rounded-md bg-blue-600 flex items-center justify-center text-white text-[10px] shadow-2xs">
+                                  <FaFacebookF />
+                                </div>
+                                <span className="text-[11px] font-bold text-slate-900 dark:text-white">
+                                  Facebook
+                                </span>
+                              </div>
+                              {acc.facebook?.username && (
+                                <a
+                                  href={
+                                    acc.facebook?.pageUrl ||
+                                    `https://facebook.com/${acc.facebook.username}`
+                                  }
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[10px] font-bold text-blue-600 dark:text-blue-400 flex items-center gap-0.5 hover:underline"
+                                >
+                                  <span>{acc.facebook.username}</span>
+                                  <FiExternalLink className="w-2.5 h-2.5" />
+                                </a>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              <CredentialPill
+                                label="Username / Page"
+                                value={acc.facebook?.username}
+                                icon={FiUser}
+                              />
+                              <CredentialPill
+                                label="Password"
+                                value={acc.facebook?.password}
+                                isPassword={true}
+                                icon={FiLock}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* GOOGLE MY BUSINESS SECTION (Only if has data) */}
+                        {hasGmb && (
+                          <div className="p-2.5 rounded-xl bg-amber-500/5 dark:bg-amber-950/20 border border-amber-500/20 dark:border-amber-500/20">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-1.5">
+                                <div className="w-5 h-5 rounded-md bg-white dark:bg-slate-800 flex items-center justify-center text-[10px] shadow-2xs border border-slate-200 dark:border-white/10">
+                                  <FaGoogle className="text-[#4285F4]" />
+                                </div>
+                                <span className="text-[11px] font-bold text-slate-900 dark:text-white">
+                                  Google My Business
+                                </span>
+                              </div>
+                              {gmbData?.profileUrl ? (
+                                <a
+                                  href={gmbData.profileUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5 hover:underline"
+                                >
+                                  <span>Maps Profile</span>
+                                  <FiExternalLink className="w-2.5 h-2.5" />
+                                </a>
+                              ) : gmbData?.username ? (
+                                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
+                                  {gmbData.username}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              <CredentialPill
+                                label="GMB Login / Email"
+                                value={gmbData?.username || gmbData?.email}
+                                icon={FiMail}
+                              />
+                              <CredentialPill
+                                label="Password"
+                                value={gmbData?.password}
+                                isPassword={true}
+                                icon={FiLock}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* ADS ACCOUNTS SECTION (Only if has data) */}
+                        {hasAds && (
+                          <div className="p-2.5 rounded-xl bg-amber-500/5 dark:bg-amber-950/20 border border-amber-500/20 dark:border-amber-500/20">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-1.5">
+                                <div className="w-5 h-5 rounded-md bg-white dark:bg-slate-800 flex items-center justify-center text-[10px] shadow-2xs border border-slate-200 dark:border-white/10">
+                                  <FaBullhorn className="text-amber-500" />
+                                </div>
+                                <span className="text-[11px] font-bold text-slate-900 dark:text-white">
+                                  Ads Account
+                                </span>
+                              </div>
+                              {acc.adsAccount?.accountId && (
+                                <span className="text-[10px] font-mono font-bold text-amber-600 dark:text-amber-400">
+                                  {acc.adsAccount.accountId}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                              {acc.adsAccount?.accountName && (
+                                <CredentialPill
+                                  label="Account Name"
+                                  value={acc.adsAccount.accountName}
+                                  icon={FiBriefcase}
+                                />
+                              )}
+                              {acc.adsAccount?.authMethod && (
+                                <div className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 px-1 py-0.5">
+                                  Auth Method: {acc.adsAccount.authMethod}
+                                </div>
+                              )}
+                              {acc.adsAccount?.admin1?.email && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  <CredentialPill
+                                    label="Admin 1 Email"
+                                    value={acc.adsAccount.admin1.email}
+                                    icon={FiMail}
+                                  />
+                                  <CredentialPill
+                                    label="Admin 1 Pass"
+                                    value={acc.adsAccount.admin1.password}
+                                    isPassword={true}
+                                    icon={FiLock}
+                                  />
+                                </div>
+                              )}
+                              {acc.adsAccount?.admin2?.email && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  <CredentialPill
+                                    label="Admin 2 Email"
+                                    value={acc.adsAccount.admin2.email}
+                                    icon={FiMail}
+                                  />
+                                  <CredentialPill
+                                    label="Admin 2 Pass"
+                                    value={acc.adsAccount.admin2.password}
+                                    isPassword={true}
+                                    icon={FiLock}
+                                  />
+                                </div>
+                              )}
+                              {acc.adsAccount?.admin3?.email && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  <CredentialPill
+                                    label="Admin 3 Email"
+                                    value={acc.adsAccount.admin3.email}
+                                    icon={FiMail}
+                                  />
+                                  <CredentialPill
+                                    label="Admin 3 Pass"
+                                    value={acc.adsAccount.admin3.password}
+                                    isPassword={true}
+                                    icon={FiLock}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* OTHER PLATFORMS (Only if has valid data) */}
+                        {validOtherPlatforms.length > 0 && (
+                          <div className="space-y-1.5">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                              Other Platforms ({validOtherPlatforms.length})
+                            </span>
+                            <div className="space-y-1.5">
+                              {validOtherPlatforms.map((op, idx) => (
+                                <div
+                                  key={idx}
+                                  className="p-2 rounded-xl bg-slate-50/80 dark:bg-[#141e33] border border-slate-200/60 dark:border-white/10"
+                                >
+                                  <div className="flex items-center justify-between mb-1">
+                                    <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400">
+                                      {op.platformName}
+                                    </span>
+                                    {op.username && (
+                                      <span className="text-[10px] text-slate-500 dark:text-slate-300 font-medium truncate">
+                                        {op.username}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                                    <CredentialPill
+                                      label="Username"
+                                      value={op.username}
+                                      icon={FiUser}
+                                    />
+                                    <CredentialPill
+                                      label="Password"
+                                      value={op.password}
+                                      isPassword={true}
+                                      icon={FiLock}
+                                    />
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 2FA OR GENERAL NOTES (Only if entered) */}
+                        {(acc.twoFactorNotes || acc.generalNotes) && (
+                          <div className="p-2 rounded-xl bg-amber-500/5 border border-amber-500/20 text-[10px] text-slate-700 dark:text-slate-200 space-y-1">
+                            {acc.twoFactorNotes && (
+                              <p>
+                                <strong className="text-amber-600 dark:text-amber-400 font-bold">
+                                  2FA / Backup:
+                                </strong>{" "}
+                                {acc.twoFactorNotes}
+                              </p>
+                            )}
+                            {acc.generalNotes && (
+                              <p>
+                                <strong className="text-slate-800 dark:text-white font-bold">
+                                  Note:
+                                </strong>{" "}
+                                {acc.generalNotes}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Card Footer */}
+                      <div className="px-3.5 py-2 bg-slate-50/50 dark:bg-[#0e1628]/60 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between text-[10px] text-slate-400">
+                        <span>
+                          Updated{" "}
+                          {acc.updatedAt
+                            ? new Date(acc.updatedAt).toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                              })
+                            : "Recently"}
+                        </span>
+                        {acc.createdBy?.name && <span>By {acc.createdBy.name}</span>}
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            ) : (
+              /* TABLE VIEW WITH PROPER SMOOTH SCROLL, CRISP HEADERS & REVEAL */
+              <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm overflow-hidden">
+                <div className="overflow-x-auto w-full scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
+                  <table className="w-full min-w-[1150px] text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-100/90 dark:!bg-[#111b2f] border-b border-slate-200 dark:border-white/10 text-slate-700 dark:!text-slate-200 font-bold uppercase tracking-wider text-[11px]">
+                        <th className="py-4 px-5 whitespace-nowrap min-w-[210px]">
+                          <div className="flex items-center gap-2">
+                            <FiBriefcase className="w-4 h-4 text-emerald-500 shrink-0" />
+                            <span>Client & Contact</span>
+                          </div>
+                        </th>
+                        <th className="py-4 px-5 whitespace-nowrap min-w-[200px]">
+                          <div className="flex items-center gap-2">
+                            <FaInstagram className="w-4 h-4 text-pink-500 shrink-0" />
+                            <span className="text-slate-800 dark:text-white font-extrabold">Instagram</span>
+                          </div>
+                        </th>
+                        <th className="py-4 px-5 whitespace-nowrap min-w-[200px]">
+                          <div className="flex items-center gap-2">
+                            <FaFacebookF className="w-4 h-4 text-blue-600 shrink-0" />
+                            <span className="text-slate-800 dark:text-white font-extrabold">Facebook</span>
+                          </div>
+                        </th>
+                        <th className="py-4 px-5 whitespace-nowrap min-w-[210px]">
+                          <div className="flex items-center gap-2">
+                            <FaGoogle className="w-4 h-4 text-[#4285F4] shrink-0" />
+                            <span className="text-slate-800 dark:text-white font-extrabold">Google My Business</span>
+                          </div>
+                        </th>
+                        <th className="py-4 px-5 whitespace-nowrap min-w-[240px]">
+                          <div className="flex items-center gap-2">
+                            <FaBullhorn className="w-4 h-4 text-amber-500 shrink-0" />
+                            <span className="text-slate-800 dark:text-white font-extrabold">Google Ads Accounts</span>
+                          </div>
+                        </th>
+                        {hasAnyOtherPlatforms && (
+                          <th className="py-4 px-5 whitespace-nowrap min-w-[170px]">
+                            <div className="flex items-center gap-2 text-purple-500">
+                              <FiGlobe className="w-4 h-4 shrink-0" />
+                              <span className="text-slate-800 dark:text-white font-extrabold">Other Platforms</span>
+                            </div>
+                          </th>
+                        )}
+                        <th className="py-4 px-5 whitespace-nowrap w-24">
+                          Status
+                        </th>
+                        <th className="py-4 px-5 whitespace-nowrap text-right w-24">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                      {visibleAccounts.map((acc, idx) => {
+                        const validOther = (acc.otherPlatforms || []).filter(
+                          hasPlatformData,
+                        );
+                        const gmbData = acc.googleMyBusiness || acc.tiktok || {};
+                        const displayEmail =
+                          acc.registeredEmail ||
+                          acc.instagram?.email ||
+                          acc.facebook?.email ||
+                          gmbData?.email;
+                        const displayPhone =
+                          acc.registeredPhone ||
+                          acc.instagram?.phoneNumber ||
+                          acc.facebook?.phoneNumber ||
+                          gmbData?.phoneNumber ||
+                          acc.client?.phoneNumber;
+                        const clientObj = acc.client?._id
+                          ? acc.client
+                          : findClientForAccount(acc) || {
+                              companyName: acc.clientName,
+                              color: "#6366f1",
+                            };
+
+                        return (
+                          <tr
+                            key={acc._id || `acc-row-${idx}`}
+                            className="hover:bg-slate-50/80 dark:hover:bg-[#131d33]/80 transition-colors group"
+                          >
+
+                            {/* Client Name & Contact */}
+                            <td className="py-4 px-5 align-top">
+                              <div className="space-y-1.5 min-w-[180px]">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <ClientBadge client={clientObj} size="sm" />
+                                  {acc.client?.industry && (
+                                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/5">
+                                      {acc.client.industry}
+                                    </span>
+                                  )}
+                                </div>
+                                {(acc.spoc || acc.client?.spoc || clientObj?.spoc) && (
+                                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-slate-700 dark:text-slate-200">
+                                    <FiUser className="w-3 h-3 text-indigo-500 shrink-0" />
+                                    <span className="truncate">
+                                      {acc.spoc || acc.client?.spoc || clientObj?.spoc}
+                                    </span>
+                                    {(acc.designation ||
+                                      acc.client?.designation ||
+                                      clientObj?.designation) && (
+                                      <span className="text-[9.5px] text-slate-400 dark:text-slate-500 font-normal truncate">
+                                        • {acc.designation || acc.client?.designation || clientObj?.designation}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                                {(displayEmail || displayPhone) && (
+                                  <div className="space-y-1 text-[10px] pt-0.5">
+                                    {displayEmail && (
+                                      <div
+                                        className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium truncate"
+                                        title={displayEmail}
+                                      >
+                                        <FiMail className="w-3 h-3 text-indigo-500 shrink-0" />
+                                        <span className="truncate max-w-[180px]">
+                                          {displayEmail}
+                                        </span>
+                                      </div>
+                                    )}
+                                    {displayPhone && (
+                                      <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
+                                        <FiPhone className="w-3 h-3 text-emerald-500 shrink-0" />
+                                        <span>{displayPhone}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                {(acc.twoFactorNotes || acc.generalNotes) && (
+                                  <div className="inline-flex items-center gap-1.5 text-[9.5px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md mt-1">
+                                    <FiShield className="w-3 h-3 shrink-0" />
+                                    <span>2FA Notes Attached</span>
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Instagram Cell */}
+                            <td className="py-4 px-5 align-top">
+                              <TableCredentialCell
+                                username={acc.instagram?.username}
+                                password={acc.instagram?.password}
+                                email={acc.instagram?.email}
+                                phone={acc.instagram?.phoneNumber}
+                                link={
+                                  acc.instagram?.username
+                                    ? `https://instagram.com/${acc.instagram.username.replace("@", "")}`
+                                    : null
+                                }
+                                icon={FaInstagram}
+                                brandColor="text-pink-500"
+                                brandName="Instagram"
+                              />
+                            </td>
+
+                            {/* Facebook Cell */}
+                            <td className="py-4 px-5 align-top">
+                              <TableCredentialCell
+                                username={acc.facebook?.username}
+                                password={acc.facebook?.password}
+                                email={acc.facebook?.email}
+                                phone={acc.facebook?.phoneNumber}
+                                link={
+                                  acc.facebook?.pageUrl ||
+                                  (acc.facebook?.username
+                                    ? `https://facebook.com/${acc.facebook.username}`
+                                    : null)
+                                }
+                                icon={FaFacebookF}
+                                brandColor="text-blue-600 dark:text-blue-400"
+                                brandName="Facebook"
+                              />
+                            </td>
+
+                            {/* Google My Business Cell */}
+                            <td className="py-4 px-5 align-top">
+                              <TableCredentialCell
+                                username={gmbData.username || gmbData.email}
+                                password={gmbData.password}
+                                email={
+                                  gmbData.email !== gmbData.username
+                                    ? gmbData.email
+                                    : null
+                                }
+                                phone={gmbData.phoneNumber}
+                                link={gmbData.profileUrl || null}
+                                icon={FaGoogle}
+                                brandColor="text-[#4285F4]"
+                                brandName="Google My Business"
+                              />
+                            </td>
+
+                            {/* Ads Accounts Cell */}
+                            <td className="py-4 px-5 align-top">
+                              <TableAdsAccountCell
+                                adsAccount={acc.adsAccount}
+                              />
+                            </td>
+
+                            {/* Other Platforms (if present) */}
+                            {hasAnyOtherPlatforms && (
+                              <td className="py-4 px-5 align-top">
+                                {validOther.length > 0 ? (
+                                  <div className="space-y-1.5">
+                                    {validOther.map((op, oIdx) => (
+                                      <div
+                                        key={oIdx}
+                                        className="p-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.05] text-[10.5px]"
+                                      >
+                                        <div className="font-bold text-purple-600 dark:text-purple-400">
+                                          {op.platformName}
+                                        </div>
+                                        <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                          {op.username || "Set"}
+                                        </div>
+                                        {op.password && (
+                                          <div className="text-[9.5px] font-mono text-slate-400">
+                                            Pass: {op.password}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-white/[0.02] text-slate-400 dark:text-slate-500 text-[10px] font-medium border border-dashed border-slate-200 dark:border-white/10">
+                                    None
+                                  </span>
+                                )}
+                              </td>
+                            )}
+
+                            {/* Status */}
+                            <td className="py-4 px-5 align-top">
+                              <span
+                                className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                                  acc.status === "Active"
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-500/20"
+                                    : "bg-slate-100 text-slate-600 dark:bg-[#1a2538] dark:text-slate-300 border border-slate-200 dark:border-[#2a3850]"
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    acc.status === "Active"
+                                      ? "bg-emerald-500 animate-pulse"
+                                      : "bg-slate-400"
+                                  }`}
+                                ></span>
+                                {acc.status}
+                              </span>
+                            </td>
+
+                            {/* Actions */}
+                            <td className="py-4 px-5 align-top text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => handleOpenEdit(acc)}
+                                  className="p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-white/10 dark:hover:text-white transition-all cursor-pointer shadow-2xs hover:scale-105"
+                                  title="Edit Account"
+                                >
+                                  <FiEdit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setAccountToDelete(acc);
+                                    setDeleteModalOpen(true);
+                                  }}
+                                  className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-all cursor-pointer shadow-2xs hover:scale-105"
+                                  title="Delete Account"
+                                >
+                                  <FiTrash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Show more (progressive rendering) */}
+            {!(isLoading && !socialAccounts?.length) &&
+              filteredAccounts.length > visibleAccounts.length && (
+                <div className="flex flex-col items-center gap-1 mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((c) => c + PAGE_STEP)}
+                    className="px-4 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] cursor-pointer transition-all"
+                  >
+                    Show more ({filteredAccounts.length - visibleAccounts.length} remaining)
+                  </button>
+                  <span className="text-[10px] text-slate-400">
+                    Showing {visibleAccounts.length} of {filteredAccounts.length}
+                  </span>
+                </div>
+              )}
+      </>
+    ),
+    [
+      isLoading,
+      socialAccounts,
+      viewMode,
+      filteredAccounts,
+      visibleAccounts,
+      deferredSearch,
+      statusFilter,
+      platformFilter,
+      clientFilter,
+      hasAnyOtherPlatforms,
+      findClientForAccount,
+      getAssignedManagers,
+      handleOpenAdd,
+      handleOpenEdit,
+    ],
+  );
 
   return (
     <div className="p-2 space-y-4 max-w-[1600px] mx-auto transition-all text-slate-800 dark:text-slate-200">
@@ -1581,836 +2388,7 @@ const SocialAccounts = () => {
       {/* ======================================================== */}
       {/* ACCOUNTS LISTING (CARDS OR TABLE)                        */}
       {/* ======================================================== */}
-      {isLoading && !socialAccounts?.length ? (
-        viewMode === "cards" ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={`sa-card-skel-${idx}`}
-                className="p-4 rounded-2xl bg-white dark:bg-[#0c1322] border border-slate-200/70 dark:border-white/[0.08] space-y-3"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="skel w-9 h-9 rounded-xl shrink-0" />
-                    <div className="space-y-1.5">
-                      <div className="skel h-3.5 w-28 rounded" />
-                      <div className="skel h-2.5 w-20 rounded" />
-                    </div>
-                  </div>
-                  <div className="skel h-5 w-16 rounded-full" />
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <div className="skel h-6 w-20 rounded-lg" />
-                  <div className="skel h-6 w-20 rounded-lg" />
-                  <div className="skel h-6 w-16 rounded-lg" />
-                </div>
-                <div className="space-y-2 pt-1">
-                  <div className="skel h-9 w-full rounded-lg" />
-                  <div className="skel h-9 w-full rounded-lg" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/70 dark:border-white/[0.08] overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50/80 dark:bg-white/[0.02] border-b border-slate-200/70 dark:border-white/[0.06] text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    <th className="px-4 py-3">Client</th>
-                    <th className="px-4 py-3">Manager</th>
-                    <th className="px-4 py-3">Instagram</th>
-                    <th className="px-4 py-3">Facebook</th>
-                    <th className="px-4 py-3">GMB / Ads</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
-                  {Array.from({ length: 8 }).map((_, idx) => (
-                    <tr key={`sa-row-skel-${idx}`}>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="skel w-7 h-7 rounded-lg shrink-0" />
-                          <div className="skel h-3 w-28 rounded" />
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="skel w-6 h-6 rounded-full shrink-0" />
-                          <div className="skel h-3 w-20 rounded" />
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="skel h-7 w-32 rounded-lg" />
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="skel h-7 w-32 rounded-lg" />
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="skel h-7 w-24 rounded-lg" />
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="skel h-5 w-16 rounded-full" />
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <div className="skel w-7 h-7 rounded-lg" />
-                          <div className="skel w-7 h-7 rounded-lg" />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )
-      ) : filteredAccounts.length === 0 ? (
-        <div className="p-12 text-center bg-white dark:bg-[#0c1322] rounded-2xl border border-dashed border-slate-200 dark:border-white/10">
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 flex items-center justify-center mx-auto mb-3">
-            <FiKey className="w-6 h-6" />
-          </div>
-          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">
-            No accounts found
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto mb-4">
-            {searchTerm ||
-            statusFilter !== "All" ||
-            platformFilter !== "All" ||
-            clientFilter !== "All"
-              ? "Try adjusting your search query or filters."
-              : "Add client social media credentials to get started."}
-          </p>
-          <button
-            onClick={handleOpenAdd}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl theme-bg-accent text-white dark:text-black text-xs font-bold shadow-md transition-all cursor-pointer"
-          >
-            <FiPlus className="w-3.5 h-3.5" />
-            <span>Add Account</span>
-          </button>
-        </div>
-      ) : viewMode === "cards" ? (
-        /* CARDS GRID VIEW */
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
-          {visibleAccounts.map((acc, idx) => {
-            const hasIg = hasPlatformData(acc.instagram);
-            const hasFb = hasPlatformData(acc.facebook);
-            const gmbData = acc.googleMyBusiness || acc.tiktok;
-            const hasGmb = hasPlatformData(gmbData);
-            const hasAds = hasAdsAccountData(acc.adsAccount);
-            const validOtherPlatforms = (acc.otherPlatforms || []).filter(
-              hasPlatformData,
-            );
-            const hasAnyPlatform =
-              hasIg || hasFb || hasGmb || hasAds || validOtherPlatforms.length > 0;
-
-            return (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.15 }}
-                key={acc._id || `acc-card-${idx}`}
-                className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/70 dark:border-white/[0.08] shadow-xs hover:shadow-lg hover:border-slate-300 dark:hover:border-white/20 transition-all duration-200 flex flex-col overflow-hidden"
-              >
-                {/* Card Top Header */}
-                <div className="p-3.5 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#0e1628]/80">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className="w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs text-white shadow-xs shrink-0"
-                      style={{
-                        backgroundColor: acc.client?.color || "#6366f1",
-                      }}
-                    >
-                      {(acc.clientName || "C").substring(0, 2).toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                          {acc.clientName}
-                        </h3>
-                        <span
-                          className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full ${
-                            acc.status === "Active"
-                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40"
-                              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                          }`}
-                        >
-                          {acc.status}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[10px] text-slate-400 dark:text-slate-400 truncate">
-                        {acc.client?.industry && (
-                          <span>{acc.client.industry}</span>
-                        )}
-                        {(() => {
-                          const managers = getAssignedManagers(acc);
-                          if (!managers || managers.length === 0) return null;
-                          return (
-                            <span className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-medium truncate">
-                              • {managers.map((m) => m.name).join(", ")}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    <button
-                      onClick={() => handleOpenEdit(acc)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-white/10 dark:hover:text-indigo-300 transition-colors cursor-pointer"
-                      title="Edit Credentials"
-                    >
-                      <FiEdit3 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setAccountToDelete(acc);
-                        setDeleteModalOpen(true);
-                      }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                      title="Delete Account"
-                    >
-                      <FiTrash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Card Body */}
-                <div className="p-3.5 space-y-3 flex-1">
-                  {/* Common Registered Email / Phone Pill Banner in Card */}
-                  {(acc.registeredEmail ||
-                    acc.registeredPhone ||
-                    acc.instagram?.email ||
-                    acc.instagram?.phoneNumber ||
-                    acc.client?.phoneNumber) && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded-xl bg-slate-50/80 dark:bg-[#141e33] border border-slate-200/80 dark:border-white/10">
-                      <CredentialPill
-                        label="Registered Gmail / Email"
-                        value={
-                          acc.registeredEmail ||
-                          acc.instagram?.email ||
-                          acc.facebook?.email ||
-                          gmbData?.email
-                        }
-                        icon={FiMail}
-                      />
-                      <CredentialPill
-                        label="Registered Phone"
-                        value={
-                          acc.registeredPhone ||
-                          acc.instagram?.phoneNumber ||
-                          acc.facebook?.phoneNumber ||
-                          gmbData?.phoneNumber ||
-                          acc.client?.phoneNumber
-                        }
-                        icon={FiPhone}
-                      />
-                    </div>
-                  )}
-
-                  {!hasAnyPlatform && (
-                    <div className="p-4 text-center border border-dashed border-slate-200 dark:border-white/10 rounded-xl">
-                      <p className="text-[11px] text-slate-400 dark:text-slate-500 italic">
-                        No platform credentials entered for this client yet.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* INSTAGRAM SECTION (Only if has data) */}
-                  {hasIg && (
-                    <div className="p-2.5 rounded-xl bg-pink-500/5 dark:bg-pink-950/20 border border-pink-500/20 dark:border-pink-500/20">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-5 h-5 rounded-md bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 flex items-center justify-center text-white text-[10px] shadow-2xs">
-                            <FaInstagram />
-                          </div>
-                          <span className="text-[11px] font-bold text-slate-900 dark:text-white">
-                            Instagram
-                          </span>
-                        </div>
-                        {acc.instagram?.username && (
-                          <a
-                            href={`https://instagram.com/${acc.instagram.username.replace("@", "")}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[10px] font-bold text-pink-600 dark:text-pink-400 flex items-center gap-0.5 hover:underline"
-                          >
-                            <span>@{acc.instagram.username}</span>
-                            <FiExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        <CredentialPill
-                          label="Username"
-                          value={acc.instagram?.username}
-                          icon={FiUser}
-                        />
-                        <CredentialPill
-                          label="Password"
-                          value={acc.instagram?.password}
-                          isPassword={true}
-                          icon={FiLock}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* FACEBOOK SECTION (Only if has data) */}
-                  {hasFb && (
-                    <div className="p-2.5 rounded-xl bg-blue-500/5 dark:bg-blue-950/20 border border-blue-500/20 dark:border-blue-500/20">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-5 h-5 rounded-md bg-blue-600 flex items-center justify-center text-white text-[10px] shadow-2xs">
-                            <FaFacebookF />
-                          </div>
-                          <span className="text-[11px] font-bold text-slate-900 dark:text-white">
-                            Facebook
-                          </span>
-                        </div>
-                        {acc.facebook?.username && (
-                          <a
-                            href={
-                              acc.facebook?.pageUrl ||
-                              `https://facebook.com/${acc.facebook.username}`
-                            }
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[10px] font-bold text-blue-600 dark:text-blue-400 flex items-center gap-0.5 hover:underline"
-                          >
-                            <span>{acc.facebook.username}</span>
-                            <FiExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        <CredentialPill
-                          label="Username / Page"
-                          value={acc.facebook?.username}
-                          icon={FiUser}
-                        />
-                        <CredentialPill
-                          label="Password"
-                          value={acc.facebook?.password}
-                          isPassword={true}
-                          icon={FiLock}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* GOOGLE MY BUSINESS SECTION (Only if has data) */}
-                  {hasGmb && (
-                    <div className="p-2.5 rounded-xl bg-amber-500/5 dark:bg-amber-950/20 border border-amber-500/20 dark:border-amber-500/20">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-5 h-5 rounded-md bg-white dark:bg-slate-800 flex items-center justify-center text-[10px] shadow-2xs border border-slate-200 dark:border-white/10">
-                            <FaGoogle className="text-[#4285F4]" />
-                          </div>
-                          <span className="text-[11px] font-bold text-slate-900 dark:text-white">
-                            Google My Business
-                          </span>
-                        </div>
-                        {gmbData?.profileUrl ? (
-                          <a
-                            href={gmbData.profileUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5 hover:underline"
-                          >
-                            <span>Maps Profile</span>
-                            <FiExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                        ) : gmbData?.username ? (
-                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
-                            {gmbData.username}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        <CredentialPill
-                          label="GMB Login / Email"
-                          value={gmbData?.username || gmbData?.email}
-                          icon={FiMail}
-                        />
-                        <CredentialPill
-                          label="Password"
-                          value={gmbData?.password}
-                          isPassword={true}
-                          icon={FiLock}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ADS ACCOUNTS SECTION (Only if has data) */}
-                  {hasAds && (
-                    <div className="p-2.5 rounded-xl bg-amber-500/5 dark:bg-amber-950/20 border border-amber-500/20 dark:border-amber-500/20">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-5 h-5 rounded-md bg-white dark:bg-slate-800 flex items-center justify-center text-[10px] shadow-2xs border border-slate-200 dark:border-white/10">
-                            <FaBullhorn className="text-amber-500" />
-                          </div>
-                          <span className="text-[11px] font-bold text-slate-900 dark:text-white">
-                            Ads Account
-                          </span>
-                        </div>
-                        {acc.adsAccount?.accountId && (
-                          <span className="text-[10px] font-mono font-bold text-amber-600 dark:text-amber-400">
-                            {acc.adsAccount.accountId}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        {acc.adsAccount?.accountName && (
-                          <CredentialPill
-                            label="Account Name"
-                            value={acc.adsAccount.accountName}
-                            icon={FiBriefcase}
-                          />
-                        )}
-                        {acc.adsAccount?.authMethod && (
-                          <div className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 px-1 py-0.5">
-                            Auth Method: {acc.adsAccount.authMethod}
-                          </div>
-                        )}
-                        {acc.adsAccount?.admin1?.email && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                            <CredentialPill
-                              label="Admin 1 Email"
-                              value={acc.adsAccount.admin1.email}
-                              icon={FiMail}
-                            />
-                            <CredentialPill
-                              label="Admin 1 Pass"
-                              value={acc.adsAccount.admin1.password}
-                              isPassword={true}
-                              icon={FiLock}
-                            />
-                          </div>
-                        )}
-                        {acc.adsAccount?.admin2?.email && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                            <CredentialPill
-                              label="Admin 2 Email"
-                              value={acc.adsAccount.admin2.email}
-                              icon={FiMail}
-                            />
-                            <CredentialPill
-                              label="Admin 2 Pass"
-                              value={acc.adsAccount.admin2.password}
-                              isPassword={true}
-                              icon={FiLock}
-                            />
-                          </div>
-                        )}
-                        {acc.adsAccount?.admin3?.email && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                            <CredentialPill
-                              label="Admin 3 Email"
-                              value={acc.adsAccount.admin3.email}
-                              icon={FiMail}
-                            />
-                            <CredentialPill
-                              label="Admin 3 Pass"
-                              value={acc.adsAccount.admin3.password}
-                              isPassword={true}
-                              icon={FiLock}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* OTHER PLATFORMS (Only if has valid data) */}
-                  {validOtherPlatforms.length > 0 && (
-                    <div className="space-y-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Other Platforms ({validOtherPlatforms.length})
-                      </span>
-                      <div className="space-y-1.5">
-                        {validOtherPlatforms.map((op, idx) => (
-                          <div
-                            key={idx}
-                            className="p-2 rounded-xl bg-slate-50/80 dark:bg-[#141e33] border border-slate-200/60 dark:border-white/10"
-                          >
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400">
-                                {op.platformName}
-                              </span>
-                              {op.username && (
-                                <span className="text-[10px] text-slate-500 dark:text-slate-300 font-medium truncate">
-                                  {op.username}
-                                </span>
-                              )}
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-                              <CredentialPill
-                                label="Username"
-                                value={op.username}
-                                icon={FiUser}
-                              />
-                              <CredentialPill
-                                label="Password"
-                                value={op.password}
-                                isPassword={true}
-                                icon={FiLock}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* 2FA OR GENERAL NOTES (Only if entered) */}
-                  {(acc.twoFactorNotes || acc.generalNotes) && (
-                    <div className="p-2 rounded-xl bg-amber-500/5 border border-amber-500/20 text-[10px] text-slate-700 dark:text-slate-200 space-y-1">
-                      {acc.twoFactorNotes && (
-                        <p>
-                          <strong className="text-amber-600 dark:text-amber-400 font-bold">
-                            2FA / Backup:
-                          </strong>{" "}
-                          {acc.twoFactorNotes}
-                        </p>
-                      )}
-                      {acc.generalNotes && (
-                        <p>
-                          <strong className="text-slate-800 dark:text-white font-bold">
-                            Note:
-                          </strong>{" "}
-                          {acc.generalNotes}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Card Footer */}
-                <div className="px-3.5 py-2 bg-slate-50/50 dark:bg-[#0e1628]/60 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between text-[10px] text-slate-400">
-                  <span>
-                    Updated{" "}
-                    {acc.updatedAt
-                      ? new Date(acc.updatedAt).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                        })
-                      : "Recently"}
-                  </span>
-                  {acc.createdBy?.name && <span>By {acc.createdBy.name}</span>}
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      ) : (
-        /* TABLE VIEW WITH PROPER SMOOTH SCROLL, CRISP HEADERS & REVEAL */
-        <div className="bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm overflow-hidden">
-          <div className="overflow-x-auto w-full scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
-            <table className="w-full min-w-[1150px] text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-100/90 dark:!bg-[#111b2f] border-b border-slate-200 dark:border-white/10 text-slate-700 dark:!text-slate-200 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-4 px-5 whitespace-nowrap min-w-[210px]">
-                    <div className="flex items-center gap-2">
-                      <FiBriefcase className="w-4 h-4 text-emerald-500 shrink-0" />
-                      <span>Client & Contact</span>
-                    </div>
-                  </th>
-                  <th className="py-4 px-5 whitespace-nowrap min-w-[200px]">
-                    <div className="flex items-center gap-2">
-                      <FaInstagram className="w-4 h-4 text-pink-500 shrink-0" />
-                      <span className="text-slate-800 dark:text-white font-extrabold">Instagram</span>
-                    </div>
-                  </th>
-                  <th className="py-4 px-5 whitespace-nowrap min-w-[200px]">
-                    <div className="flex items-center gap-2">
-                      <FaFacebookF className="w-4 h-4 text-blue-600 shrink-0" />
-                      <span className="text-slate-800 dark:text-white font-extrabold">Facebook</span>
-                    </div>
-                  </th>
-                  <th className="py-4 px-5 whitespace-nowrap min-w-[210px]">
-                    <div className="flex items-center gap-2">
-                      <FaGoogle className="w-4 h-4 text-[#4285F4] shrink-0" />
-                      <span className="text-slate-800 dark:text-white font-extrabold">Google My Business</span>
-                    </div>
-                  </th>
-                  <th className="py-4 px-5 whitespace-nowrap min-w-[240px]">
-                    <div className="flex items-center gap-2">
-                      <FaBullhorn className="w-4 h-4 text-amber-500 shrink-0" />
-                      <span className="text-slate-800 dark:text-white font-extrabold">Google Ads Accounts</span>
-                    </div>
-                  </th>
-                  {hasAnyOtherPlatforms && (
-                    <th className="py-4 px-5 whitespace-nowrap min-w-[170px]">
-                      <div className="flex items-center gap-2 text-purple-500">
-                        <FiGlobe className="w-4 h-4 shrink-0" />
-                        <span className="text-slate-800 dark:text-white font-extrabold">Other Platforms</span>
-                      </div>
-                    </th>
-                  )}
-                  <th className="py-4 px-5 whitespace-nowrap w-24">
-                    Status
-                  </th>
-                  <th className="py-4 px-5 whitespace-nowrap text-right w-24">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
-                {visibleAccounts.map((acc, idx) => {
-                  const validOther = (acc.otherPlatforms || []).filter(
-                    hasPlatformData,
-                  );
-                  const gmbData = acc.googleMyBusiness || acc.tiktok || {};
-                  const displayEmail =
-                    acc.registeredEmail ||
-                    acc.instagram?.email ||
-                    acc.facebook?.email ||
-                    gmbData?.email;
-                  const displayPhone =
-                    acc.registeredPhone ||
-                    acc.instagram?.phoneNumber ||
-                    acc.facebook?.phoneNumber ||
-                    gmbData?.phoneNumber ||
-                    acc.client?.phoneNumber;
-                  const managers = getAssignedManagers(acc);
-                  const clientObj = acc.client?._id
-                    ? acc.client
-                    : findClientForAccount(acc) || {
-                        companyName: acc.clientName,
-                        color: "#6366f1",
-                      };
-
-                  return (
-                    <tr
-                      key={acc._id || `acc-row-${idx}`}
-                      className="hover:bg-slate-50/80 dark:hover:bg-[#131d33]/80 transition-colors group"
-                    >
-
-                      {/* Client Name & Contact */}
-                      <td className="py-4 px-5 align-top">
-                        <div className="space-y-1.5 min-w-[180px]">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <ClientBadge client={clientObj} size="sm" />
-                            {acc.client?.industry && (
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/5">
-                                {acc.client.industry}
-                              </span>
-                            )}
-                          </div>
-                          {(acc.spoc || acc.client?.spoc || clientObj?.spoc) && (
-                            <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-slate-700 dark:text-slate-200">
-                              <FiUser className="w-3 h-3 text-indigo-500 shrink-0" />
-                              <span className="truncate">
-                                {acc.spoc || acc.client?.spoc || clientObj?.spoc}
-                              </span>
-                              {(acc.designation ||
-                                acc.client?.designation ||
-                                clientObj?.designation) && (
-                                <span className="text-[9.5px] text-slate-400 dark:text-slate-500 font-normal truncate">
-                                  • {acc.designation || acc.client?.designation || clientObj?.designation}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                          {(displayEmail || displayPhone) && (
-                            <div className="space-y-1 text-[10px] pt-0.5">
-                              {displayEmail && (
-                                <div
-                                  className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium truncate"
-                                  title={displayEmail}
-                                >
-                                  <FiMail className="w-3 h-3 text-indigo-500 shrink-0" />
-                                  <span className="truncate max-w-[180px]">
-                                    {displayEmail}
-                                  </span>
-                                </div>
-                              )}
-                              {displayPhone && (
-                                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
-                                  <FiPhone className="w-3 h-3 text-emerald-500 shrink-0" />
-                                  <span>{displayPhone}</span>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                          {(acc.twoFactorNotes || acc.generalNotes) && (
-                            <div className="inline-flex items-center gap-1.5 text-[9.5px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md mt-1">
-                              <FiShield className="w-3 h-3 shrink-0" />
-                              <span>2FA Notes Attached</span>
-                            </div>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Instagram Cell */}
-                      <td className="py-4 px-5 align-top">
-                        <TableCredentialCell
-                          username={acc.instagram?.username}
-                          password={acc.instagram?.password}
-                          email={acc.instagram?.email}
-                          phone={acc.instagram?.phoneNumber}
-                          link={
-                            acc.instagram?.username
-                              ? `https://instagram.com/${acc.instagram.username.replace("@", "")}`
-                              : null
-                          }
-                          icon={FaInstagram}
-                          brandColor="text-pink-500"
-                          brandName="Instagram"
-                        />
-                      </td>
-
-                      {/* Facebook Cell */}
-                      <td className="py-4 px-5 align-top">
-                        <TableCredentialCell
-                          username={acc.facebook?.username}
-                          password={acc.facebook?.password}
-                          email={acc.facebook?.email}
-                          phone={acc.facebook?.phoneNumber}
-                          link={
-                            acc.facebook?.pageUrl ||
-                            (acc.facebook?.username
-                              ? `https://facebook.com/${acc.facebook.username}`
-                              : null)
-                          }
-                          icon={FaFacebookF}
-                          brandColor="text-blue-600 dark:text-blue-400"
-                          brandName="Facebook"
-                        />
-                      </td>
-
-                      {/* Google My Business Cell */}
-                      <td className="py-4 px-5 align-top">
-                        <TableCredentialCell
-                          username={gmbData.username || gmbData.email}
-                          password={gmbData.password}
-                          email={
-                            gmbData.email !== gmbData.username
-                              ? gmbData.email
-                              : null
-                          }
-                          phone={gmbData.phoneNumber}
-                          link={gmbData.profileUrl || null}
-                          icon={FaGoogle}
-                          brandColor="text-[#4285F4]"
-                          brandName="Google My Business"
-                        />
-                      </td>
-
-                      {/* Ads Accounts Cell */}
-                      <td className="py-4 px-5 align-top">
-                        <TableAdsAccountCell
-                          adsAccount={acc.adsAccount}
-                        />
-                      </td>
-
-                      {/* Other Platforms (if present) */}
-                      {hasAnyOtherPlatforms && (
-                        <td className="py-4 px-5 align-top">
-                          {validOther.length > 0 ? (
-                            <div className="space-y-1.5">
-                              {validOther.map((op, oIdx) => (
-                                <div
-                                  key={oIdx}
-                                  className="p-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.05] text-[10.5px]"
-                                >
-                                  <div className="font-bold text-purple-600 dark:text-purple-400">
-                                    {op.platformName}
-                                  </div>
-                                  <div className="font-semibold text-slate-800 dark:text-slate-200">
-                                    {op.username || "Set"}
-                                  </div>
-                                  {op.password && (
-                                    <div className="text-[9.5px] font-mono text-slate-400">
-                                      Pass: {op.password}
-                                    </div>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-white/[0.02] text-slate-400 dark:text-slate-500 text-[10px] font-medium border border-dashed border-slate-200 dark:border-white/10">
-                              None
-                            </span>
-                          )}
-                        </td>
-                      )}
-
-                      {/* Status */}
-                      <td className="py-4 px-5 align-top">
-                        <span
-                          className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full ${
-                            acc.status === "Active"
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-500/20"
-                              : "bg-slate-100 text-slate-600 dark:bg-[#1a2538] dark:text-slate-300 border border-slate-200 dark:border-[#2a3850]"
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              acc.status === "Active"
-                                ? "bg-emerald-500 animate-pulse"
-                                : "bg-slate-400"
-                            }`}
-                          ></span>
-                          {acc.status}
-                        </span>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-4 px-5 align-top text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => handleOpenEdit(acc)}
-                            className="p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-white/10 dark:hover:text-white transition-all cursor-pointer shadow-2xs hover:scale-105"
-                            title="Edit Account"
-                          >
-                            <FiEdit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              setAccountToDelete(acc);
-                              setDeleteModalOpen(true);
-                            }}
-                            className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-all cursor-pointer shadow-2xs hover:scale-105"
-                            title="Delete Account"
-                          >
-                            <FiTrash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Show more (progressive rendering) */}
-      {!(isLoading && !socialAccounts?.length) &&
-        filteredAccounts.length > visibleAccounts.length && (
-          <div className="flex flex-col items-center gap-1 mt-4">
-            <button
-              type="button"
-              onClick={() => setVisibleCount((c) => c + PAGE_STEP)}
-              className="px-4 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] cursor-pointer transition-all"
-            >
-              Show more ({filteredAccounts.length - visibleAccounts.length} remaining)
-            </button>
-            <span className="text-[10px] text-slate-400">
-              Showing {visibleAccounts.length} of {filteredAccounts.length}
-            </span>
-          </div>
-        )}
+      {listingSection}
 
       {/* ======================================================== */}
       {/* ADD / EDIT MODAL                                         */}

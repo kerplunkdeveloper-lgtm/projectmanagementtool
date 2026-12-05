@@ -876,4 +876,4 @@ const ShootCalendarOverview = () => {
   );
 };
 
-export default ShootCalendarOverview;
+export default React.memo(ShootCalendarOverview);

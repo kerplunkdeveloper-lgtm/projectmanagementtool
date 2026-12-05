@@ -681,6 +681,8 @@ const LiveProductivityCell = React.memo(
   },
 );
 
+const toMinute = (ms) => Math.floor((ms || 0) / 60000) * 60000;
+
 const LiveTotalProductivityCell = React.memo(
   ({
     teamPerformance = [],
@@ -733,13 +735,15 @@ const LiveTotalProductivityCell = React.memo(
       return grandTotal;
     }, [teamPerformance, selectedDate, officeHours, productivityCache]);
 
-    const [liveMs, setLiveMs] = useState(() => calculateGrandTotal());
+    // Only hours & minutes are displayed, so store the value rounded down to the minute:
+    // React skips the re-render while the minute hasn't changed.
+    const [liveMs, setLiveMs] = useState(() => toMinute(calculateGrandTotal()));
 
     useEffect(() => {
-      setLiveMs(calculateGrandTotal());
+      setLiveMs(toMinute(calculateGrandTotal()));
       if (isSelectedDateToday && hasAnyInProgress) {
         const interval = setInterval(() => {
-          setLiveMs(calculateGrandTotal());
+          setLiveMs(toMinute(calculateGrandTotal()));
         }, 1000);
         return () => clearInterval(interval);
       }
@@ -1467,6 +1471,84 @@ const METRIC_CARD_TONES = [
 ];
 
 
+// Sundays are office holidays: show a friendly holiday state instead of an all-zero board.
+// Real activity on that day is never hidden — "View anyway" reveals the normal board.
+const SundayHolidayCard = ({
+  date,
+  activityCount = 0,
+  onPrevDay,
+  onNextDay,
+  onViewAnyway,
+}) => (
+  <div className="relative z-10 overflow-hidden rounded-3xl border border-amber-200 bg-amber-50/60 px-6 py-10 sm:py-12 text-center">
+    <div className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-115 h-60 rounded-full bg-amber-200/50 blur-3xl" />
+
+    <div className="relative mx-auto w-28 h-28">
+      <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-16 h-3 rounded-full bg-amber-700/20 blur-[6px]" />
+      <img
+        src="/Robots/robot-2.png"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+        className="relative w-full h-full object-contain select-none"
+      />
+    </div>
+
+    <span className="relative mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-white/70 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-700">
+      🌴 Office Holiday
+    </span>
+    <h3 className="relative mt-3 text-xl sm:text-2xl font-black tracking-tight text-slate-800 dark:text-white">
+      It’s Sunday — enjoy the break!
+    </h3>
+    <p className="relative mx-auto mt-2 max-w-md text-sm font-medium leading-relaxed text-slate-500 dark:text-[#94a3b8]">
+      {format(date, "EEEE, MMM d")} is a holiday. Work isn’t tracked today —
+      productivity and task timers are paused.
+    </p>
+
+    <div className="relative mt-6 flex flex-wrap items-center justify-center gap-2">
+      <button
+        type="button"
+        onClick={onPrevDay}
+        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#334155] bg-white/80 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-white dark:hover:bg-white/10 transition-colors cursor-pointer"
+      >
+        <FiChevronLeft size={14} />
+        {format(subDays(date, 1), "EEE, MMM d")}
+      </button>
+      <button
+        type="button"
+        onClick={onNextDay}
+        className="inline-flex items-center gap-1.5 rounded-xl bg-[#10b981] hover:bg-[#059669] px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition-colors cursor-pointer"
+      >
+        Next working day: {format(addDays(date, 1), "EEE, MMM d")}
+        <FiChevronRight size={14} />
+      </button>
+    </div>
+
+    {activityCount > 0 ? (
+      <div className="relative mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-200 bg-white/70 px-3.5 py-2 text-xs font-semibold text-slate-600 dark:text-[#cbd5e1]">
+        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+        {activityCount} {activityCount === 1 ? "task has" : "tasks have"} activity on this day
+        <button
+          type="button"
+          onClick={onViewAnyway}
+          className="font-black text-amber-700 underline underline-offset-2 cursor-pointer"
+        >
+          View anyway
+        </button>
+      </div>
+    ) : (
+      // Board stays reachable even with no activity (carry-forward, delayed projects, etc.)
+      <button
+        type="button"
+        onClick={onViewAnyway}
+        className="relative mt-5 inline-block text-xs font-bold text-slate-500 dark:text-[#94a3b8] underline underline-offset-2 hover:text-amber-700 cursor-pointer"
+      >
+        View board anyway
+      </button>
+    )}
+  </div>
+);
+
 const GraphicDesignerDashboard = ({
   targetDept = "Graphic Designer",
   parentTasks = null,
@@ -1571,6 +1653,8 @@ const GraphicDesignerDashboard = ({
   const isLoading = hasParentTasks ? false : isTasksQueryLoading;
 
   const [selectedDate, setSelectedDate] = useState(new Date());
+  // Date (yyyy-MM-dd) of a Sunday whose board the user chose to "View anyway"
+  const [sundayRevealedDate, setSundayRevealedDate] = useState(null);
   const [trendReady, setTrendReady] = useState(false);
   const selectedDateRef = useRef(selectedDate);
   useEffect(() => {
@@ -1968,6 +2052,35 @@ const GraphicDesignerDashboard = ({
       );
     });
   }, [designerTasks, selectedDate]);
+
+  // Sunday holiday view: count tasks that were assigned, worked on, or are running on that Sunday
+  // (computed only when a Sunday is selected).
+  const sundayActivityCount = useMemo(() => {
+    if (selectedDate.getDay() !== 0) return 0;
+    const ids = new Set(todayAssignedDesignerTasks.map((t) => String(t._id)));
+    designerTasks.forEach((task) => {
+      const id = String(task._id);
+      if (ids.has(id)) return;
+      // Completed / rejected on that Sunday also counts as activity
+      const closedAt = task.completedAt || task.rejectedAt;
+      if (closedAt && isSameDay(new Date(closedAt), selectedDate)) {
+        ids.add(id);
+        return;
+      }
+      const cached = productivityCache.get(task._id);
+      if (
+        cached?.isLive ||
+        calculateTaskProductivityForDate(
+          task,
+          selectedDate,
+          { startTime: "00:00", endTime: "23:59" },
+        ) > 0
+      ) {
+        ids.add(id);
+      }
+    });
+    return ids.size;
+  }, [selectedDate, designerTasks, todayAssignedDesignerTasks, productivityCache]);
 
   const metrics = useMemo(() => {
     let completed = 0;
@@ -3043,6 +3156,17 @@ const GraphicDesignerDashboard = ({
     return format(date, "EEEE");
   };
 
+  // Sunday = office holiday. The holiday view replaces the board unless the user
+  // chose "View anyway" for this exact date (resets automatically when the date changes).
+  const selectedDateKey = format(selectedDate, "yyyy-MM-dd");
+  const isSundayHoliday = selectedDate.getDay() === 0;
+  const showSundayHolidayView =
+    isSundayHoliday && sundayRevealedDate !== selectedDateKey;
+  // Leaving the revealed Sunday clears the choice, so coming back shows the holiday view again.
+  if (sundayRevealedDate !== null && sundayRevealedDate !== selectedDateKey) {
+    setSundayRevealedDate(null);
+  }
+
   // Chart configs and data mapping
   const totalAssignedTasksCount = metrics.tasksAssigned || 0;
   const getPercentageString = (count) => {
@@ -3285,10 +3409,17 @@ const GraphicDesignerDashboard = ({
 
         {/* Date Filter & Navigator Group */}
         <div className="flex items-center gap-2">
-          {/* Label indicating Today/Yesterday/Tomorrow */}
-          <span className="text-[11px] font-extrabold text-slate-650 dark:text-slate-300 sidebar-bg  px-3.5 py-2.5 rounded-xl shadow-sm tracking-wide">
-            {getRelativeDateLabel(selectedDate)}
-          </span>
+          {/* Label indicating Today/Yesterday/Tomorrow (Sundays are marked as a holiday) */}
+          {isSundayHoliday ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl shadow-sm tracking-wide whitespace-nowrap">
+              🌴 {getRelativeDateLabel(selectedDate)}
+              <span className="hidden sm:inline">· Holiday</span>
+            </span>
+          ) : (
+            <span className="text-[11px] font-extrabold text-slate-650 dark:text-slate-300 sidebar-bg  px-3.5 py-2.5 rounded-xl shadow-sm tracking-wide">
+              {getRelativeDateLabel(selectedDate)}
+            </span>
+          )}
 
           {/* Date Picker Button */}
           <label className="relative flex items-center gap-2 px-3.5 py-2.5 sidebar-bg rounded-xl text-slate-700 dark:text-slate-200 shadow-sm cursor-pointer transition-all font-bold text-xs">
@@ -3332,6 +3463,28 @@ const GraphicDesignerDashboard = ({
           </div>
         </div>
       </div>
+      {showSundayHolidayView ? (
+        <SundayHolidayCard
+          date={selectedDate}
+          activityCount={sundayActivityCount}
+          onPrevDay={() => setSelectedDate((prev) => subDays(prev, 1))}
+          onNextDay={() => setSelectedDate((prev) => addDays(prev, 1))}
+          onViewAnyway={() => setSundayRevealedDate(selectedDateKey)}
+        />
+      ) : (
+        <>
+      {isSundayHoliday && (
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-700">
+          <span>🌴 Sunday holiday — showing recorded activity for this day.</span>
+          <button
+            type="button"
+            onClick={() => setSundayRevealedDate(null)}
+            className="font-black underline underline-offset-2 cursor-pointer"
+          >
+            Back to holiday view
+          </button>
+        </div>
+      )}
       {/* Premium Metrics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 lg:gap-2 relative z-10">
         {[
@@ -3361,7 +3514,7 @@ const GraphicDesignerDashboard = ({
           {
             label: "Assigned",
             value: metrics.tasksAssigned,
-            cf: metrics.carryForward?.assigned,
+            cf: null,
             cfBadge:
               "bg-indigo-100/90 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-700/50",
             icon: FiLayers,
@@ -4331,6 +4484,8 @@ const GraphicDesignerDashboard = ({
           </div>
         );
       })()}
+        </>
+      )}
       {viewTasksModal.open &&
         createPortal(
           <div className="fixed inset-0 z-[999] flex items-center justify-center p-2 sm:p-4 md:p-6">
@@ -5295,4 +5450,4 @@ const GraphicDesignerDashboard = ({
   );
 };
 
-export default GraphicDesignerDashboard;
+export default React.memo(GraphicDesignerDashboard);

@@ -35,7 +35,6 @@ const MessageItem = memo(
     isOptionsOpen,
     onToggleMessageMenu,
     onSetProfileModalUser,
-    onJoinCallRoom,
     onToggleReaction,
     onSetSeenModalMessage,
     onToggleReactionPicker,
@@ -281,35 +280,8 @@ const MessageItem = memo(
                     }
                   >
                     {m.replyTo && renderReplyPreview(m.replyTo)}
-                    {m.text.includes("Join my live") ? (
-                      <div className="flex flex-col gap-2.5 p-0.5">
-                        <span className="font-semibold">{m.text}</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const match = m.text.match(
-                              /Room ID:\s*([a-zA-Z0-9\-_]+)/,
-                            );
-                            if (match) {
-                              onJoinCallRoom(
-                                match[1],
-                                m.text.includes("Video") ? "video" : "voice",
-                              );
-                            }
-                          }}
-                          className={`w-full py-1.5 px-3 rounded-lg text-[10px] font-black uppercase tracking-wider text-center cursor-pointer transition-all ${
-                            isMe
-                              ? "bg-white text-indigo-600 hover:bg-white/95 dark:bg-red-500 dark:text-white dark:font-bold"
-                              : "bg-blue-600 text-white hover:bg-blue-700 dark:bg-[#3b82f6] dark:text-black dark:font-bold dark:hover:bg-[#d4ec00] shadow shadow-blue-600/20 dark:shadow-[#3b82f6]/20"
-                          }`}
-                        >
-                          Join Call Meeting
-                        </button>
-                      </div>
-                    ) : (
-                      renderMessageContentWithMentions(m.text, m.mentions)
-                    )}
+                    {/* Calls were removed from chat — old call invites now show as plain text */}
+                    {renderMessageContentWithMentions(m.text, m.mentions)}
                   </div>
                 )}
 
@@ -578,7 +550,7 @@ const MessageItem = memo(
                       isMe ? "right-0" : "left-0"
                     } w-36 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl py-1 shadow-2xl z-50 backdrop-blur-xl animate-scale-up overflow-hidden`}
                   >
-                    {m.text && !m.text.includes("Join my live") && (
+                    {m.text && (
                       <button
                         type="button"
                         onClick={(e) => {

@@ -75,13 +75,44 @@ const USER_PRIORITY_STAGE = (() => {
   };
 })();
 
+// Relieved = employmentStatus "relieved" or a deactivated account (same rule as the status filter)
+const RELIEVED_EXPR = {
+  $or: [{ $eq: ['$employmentStatus', 'relieved'] }, { $eq: ['$accountStatus', 'inactive'] }],
+};
+
+// Per-department rows from the stats $group -> card totals + department breakdown
+const buildUserStats = (rows) => {
+  const byDept = new Map();
+  let total = 0;
+  let relieved = 0;
+  rows.forEach((row) => {
+    total += row.total;
+    relieved += row.relieved;
+    const raw = typeof row._id === 'string' ? row._id : '';
+    if (!raw.trim()) return; // users without a department still count in the totals
+    const name = raw.toLowerCase() === 'social media manager' ? 'Social Media Executive' : raw;
+    const entry = byDept.get(name) || { name, total: 0, active: 0, relieved: 0 };
+    entry.total += row.total;
+    entry.relieved += row.relieved;
+    entry.active = entry.total - entry.relieved;
+    byDept.set(name, entry);
+  });
+  return {
+    total,
+    active: total - relieved,
+    relieved,
+    departments: [...byDept.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
+  };
+};
+
 // .....................................................get all user.................................
 
 
 exports.getUsers = async (req, res) => {
   try {
     let query = {};
-    const users = await User.find(query).populate('profile').lean();
+    // Other people's water-reminder logs (up to 200 each) are never shown from this list
+    const users = await User.find(query).select('-waterReminder.logs').populate('profile').lean();
 
     const sanitizedUsers = sanitizeUsersForViewer(users, req.user);
 
@@ -114,23 +145,25 @@ exports.getUsersPaginated = async (req, res) => {
     const location = (req.query.location || '').trim();
     const status = (req.query.status || 'active').trim();
 
-    const and = [];
+    // Search / department / location — the summary cards count within this scope (every status)
+    const scope = [];
 
     if (search) {
       const rx = new RegExp(escapeRegex(search), 'i');
-      and.push({ $or: [{ name: rx }, { email: rx }, { location: rx }] });
+      scope.push({ $or: [{ name: rx }, { email: rx }, { location: rx }] });
     }
 
     if (department) {
       if (department === 'Social Media Executive' || department === 'Social Media Manager') {
-        and.push({ department: { $in: [/^social media executive$/i, /^social media manager$/i] } });
+        scope.push({ department: { $in: [/^social media executive$/i, /^social media manager$/i] } });
       } else {
-        and.push({ department });
+        scope.push({ department });
       }
     }
 
-    if (location) and.push({ location });
+    if (location) scope.push({ location });
 
+    const and = [...scope];
     if (status === 'active') {
       and.push({ employmentStatus: { $ne: 'relieved' }, accountStatus: { $ne: 'inactive' } });
     } else if (status === 'relieved') {
@@ -138,6 +171,7 @@ exports.getUsersPaginated = async (req, res) => {
     }
 
     const match = and.length ? { $and: and } : {};
+    const scopeMatch = scope.length ? { $and: scope } : {};
 
     const pipeline = [
       { $match: match },
@@ -148,16 +182,34 @@ exports.getUsersPaginated = async (req, res) => {
     const skip = wantAll ? 0 : (page - 1) * limit;
     const take = wantAll ? 5000 : limit;
 
-    const [pageIds, total, departments, locations] = await Promise.all([
+    const [pageIds, total, departments, locations, deptBreakdown] = await Promise.all([
       User.aggregate([...pipeline, { $skip: skip }, { $limit: take }, { $project: { _id: 1 } }])
         .collation({ locale: 'en' }),
       User.countDocuments(match),
       User.distinct('department'),
       User.distinct('location'),
+      // Summary cards (not needed for the Excel export)
+      wantAll
+        ? Promise.resolve(null)
+        : User.aggregate([
+            { $match: scopeMatch },
+            {
+              $group: {
+                // Raw value (not trimmed) so clicking a department filters with the exact stored name
+                _id: { $ifNull: ['$department', ''] },
+                total: { $sum: 1 },
+                relieved: { $sum: { $cond: [RELIEVED_EXPR, 1, 0] } },
+              },
+            },
+          ]),
     ]);
 
     const ids = pageIds.map((d) => d._id);
-    const docs = await User.find({ _id: { $in: ids } }).populate('profile').lean();
+    // The list never shows water-reminder logs or pay details — keep them out of the payload
+    const docs = await User.find({ _id: { $in: ids } })
+      .select('-waterReminder -salary -overheadPercent')
+      .populate({ path: 'profile', select: 'profileImage phone' })
+      .lean();
     const byId = new Map(docs.map((d) => [d._id.toString(), d]));
     const ordered = ids.map((id) => byId.get(id.toString())).filter(Boolean);
 
@@ -185,6 +237,7 @@ exports.getUsersPaginated = async (req, res) => {
         departments: normDepts,
         locations: locations.filter((l) => typeof l === 'string' && l.trim()).sort(),
       },
+      ...(deptBreakdown ? { stats: buildUserStats(deptBreakdown) } : {}),
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -972,6 +1025,21 @@ exports.getTeamActivity = async (req, res) => {
       success: false,
       message: err.message,
     });
+  }
+};
+
+// .....................................................get my water reminder.................................
+// Fresh settings + logs for the logged-in user (the client must not assume "enabled" when unknown)
+exports.getWaterReminder = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select('waterReminder');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    res.status(200).json({ success: true, waterReminder: user.waterReminder });
+  } catch (err) {
+    console.error('[getWaterReminder Error]:', err);
+    res.status(500).json({ success: false, message: err.message });
   }
 };
 

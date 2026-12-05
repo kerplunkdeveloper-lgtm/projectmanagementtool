@@ -11,6 +11,7 @@ const {
   relieveUser,
   reactivateUser,
   logWaterBreak,
+  getWaterReminder,
 } = require('../controllers/userController');
 
 const { protect, authorize } = require('../middleware/auth');
@@ -63,6 +64,13 @@ router.get(
     });
   },
   getTeamActivity
+);
+
+// MY WATER REMINDER (any logged-in user) — must stay above '/:id'
+router.get(
+  '/water-reminder',
+  protect,
+  getWaterReminder
 );
 
 router.get(

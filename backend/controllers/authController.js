@@ -184,6 +184,8 @@ const sendTokenResponse = (user, statusCode, res) => {
           permissions: user.permissions || {},
           profileImage: user.profile?.profileImage?.url || null,
           profile: user.profile || null,
+          // Needed on the client so a disabled water reminder stays off after login
+          waterReminder: user.waterReminder || null,
         },
       },
     });

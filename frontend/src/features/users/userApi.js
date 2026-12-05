@@ -75,6 +75,12 @@ export const reactivateUserAPI = async (id) => {
   return response.data;
 };
 
+// GET MY WATER REMINDER (fresh settings + logs)
+export const getWaterReminderAPI = async () => {
+  const response = await axiosInstance.get('/users/water-reminder');
+  return response.data;
+};
+
 // LOG WATER BREAK
 export const logWaterBreakAPI = async () => {
   // Send the user's local date so "today" matches their timezone

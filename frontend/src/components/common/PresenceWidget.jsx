@@ -2,13 +2,31 @@ import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useGetTasksQuery } from "../../features/api/apiSlice";
 
+// Management roles never see this widget
+const HIDDEN_ROLES = [
+  "admin",
+  "operation manager",
+  "social media executive",
+  "social media manager",
+  "socialmediaexecutive",
+  "operationmanager",
+  "socialmediamanager",
+];
+
 const PresenceWidget = ({ presence, layout = "floating" }) => {
   const { user } = useSelector((state) => state.auth);
+  const isHiddenRole = !!user?.role && HIDDEN_ROLES.includes(user.role.toLowerCase());
   // BUG-11 FIX: No polling needed — socket events (user:presence, online_users_list) keep this fresh.
   // Removed pollingInterval: 30000 to reduce API load.
-  const { data: tasksData } = useGetTasksQuery(undefined, {
-    pollingInterval: 120000, // Fallback sync every 2 min only
-  });
+  // Only the user's "In Progress" task is needed, so the light `active_only` list is enough
+  // (same cache entry the dashboard already uses). Skipped entirely when the widget is hidden.
+  const { data: tasksData } = useGetTasksQuery(
+    { active_only: true },
+    {
+      skip: !user || isHiddenRole,
+      pollingInterval: 120000, // Fallback sync every 2 min only
+    },
+  );
 
   const [productiveTime, setProductiveTime] = useState("");
   const [activeTask, setActiveTask] = useState(null);
@@ -101,16 +119,7 @@ const PresenceWidget = ({ presence, layout = "floating" }) => {
   if (!user) return null;
 
   // Do not show widget for management roles
-  const hiddenRoles = [
-    "admin",
-    "operation manager",
-    "social media executive",
-    "social media manager",
-    "socialmediaexecutive",
-    "operationmanager",
-    "socialmediamanager",
-  ];
-  if (user.role && hiddenRoles.includes(user.role.toLowerCase())) {
+  if (isHiddenRole) {
     return null;
   }
 

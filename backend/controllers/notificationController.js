@@ -118,7 +118,7 @@ exports.getUnreadChatCounts = async (req, res) => {
       recipient: userId,
       isRead: false,
       type: { $in: ['message_received', 'mention_received'] },
-    }).select('chatRoomId chatRoomType');
+    }).select('chatRoomId chatRoomType').lean();
 
     const unreadByChat = {};
     unreadNotifications.forEach((n) => {

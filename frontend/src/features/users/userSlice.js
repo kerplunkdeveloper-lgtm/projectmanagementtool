@@ -9,7 +9,12 @@ import {
   relieveUserAPI,
   reactivateUserAPI,
   logWaterBreakAPI,
+  getWaterReminderAPI,
 } from './userApi';
+import { shareInFlight } from '../../utils/shareInFlight';
+
+// Concurrent getUsers() dispatches share one request
+const fetchUsersShared = shareInFlight(getUsersAPI);
 
 
 // GET ALL USERS
@@ -19,7 +24,7 @@ export const getUsers = createAsyncThunk(
 
     try {
 
-      return await getUsersAPI();
+      return await fetchUsersShared();
 
     } catch (err) {
 
@@ -131,6 +136,20 @@ export const reactivateUser = createAsyncThunk(
     } catch (err) {
       return thunkAPI.rejectWithValue(
         err.response?.data?.message || 'Failed to reactivate user'
+      );
+    }
+  }
+);
+
+// GET MY WATER REMINDER (synced into auth.user by authSlice)
+export const fetchWaterReminder = createAsyncThunk(
+  'users/fetchWaterReminder',
+  async (_, thunkAPI) => {
+    try {
+      return await getWaterReminderAPI();
+    } catch (err) {
+      return thunkAPI.rejectWithValue(
+        err.response?.data?.message || 'Failed to load water reminder'
       );
     }
   }

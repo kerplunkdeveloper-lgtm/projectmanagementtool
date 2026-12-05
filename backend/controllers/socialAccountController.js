@@ -3,6 +3,19 @@ const Client = require("../models/Client");
 
 const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Only what the Social Accounts page shows: manager name / department / role (+ relieved
+// status to hide former staff) and the client badge fields. No emails, avatars or updatedBy.
+const MANAGER_FIELDS = "name role department employmentStatus accountStatus";
+const ACCOUNT_POPULATE = [
+  {
+    path: "client",
+    select: "companyName industry phoneNumber color icon assignedTo spoc designation",
+    populate: { path: "assignedTo", select: MANAGER_FIELDS },
+  },
+  { path: "accountManager", select: MANAGER_FIELDS },
+  { path: "createdBy", select: MANAGER_FIELDS },
+];
+
 // @desc    Get all social media accounts
 // @route   GET /api/social-accounts
 // @access  Private
@@ -59,7 +72,7 @@ exports.getSocialAccounts = async (req, res) => {
       isSocialMediaManager;
 
     if (req.user && !isPrivileged) {
-      const assignedClients = await Client.find({ assignedTo: req.user._id }).select("_id companyName");
+      const assignedClients = await Client.find({ assignedTo: req.user._id }).select("_id companyName").lean();
       const assignedClientIds = assignedClients.map((c) => c._id);
       const assignedClientNames = assignedClients.map((c) => c.companyName);
 
@@ -75,17 +88,8 @@ exports.getSocialAccounts = async (req, res) => {
     const finalQuery = queryConditions.length > 0 ? { $and: queryConditions } : {};
 
     const socialAccounts = await SocialAccount.find(finalQuery)
-      .populate({
-        path: "client",
-        select: "companyName industry phoneNumber color icon status assignedTo spoc designation",
-        populate: {
-          path: "assignedTo",
-          select: "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile",
-        },
-      })
-      .populate("accountManager", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
-      .populate("createdBy", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
-      .populate("updatedBy", "name email")
+      .select("-__v")
+      .populate(ACCOUNT_POPULATE)
       .sort({ updatedAt: -1, createdAt: -1 })
       .lean();
 
@@ -110,17 +114,9 @@ exports.getSocialAccounts = async (req, res) => {
 exports.getSocialAccountById = async (req, res) => {
   try {
     const socialAccount = await SocialAccount.findById(req.params.id)
-      .populate({
-        path: "client",
-        select: "companyName industry phoneNumber color icon status assignedTo spoc designation",
-        populate: {
-          path: "assignedTo",
-          select: "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile",
-        },
-      })
-      .populate("accountManager", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
-      .populate("createdBy", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
-      .populate("updatedBy", "name email");
+      .select("-__v")
+      .populate(ACCOUNT_POPULATE)
+      .lean();
 
     if (!socialAccount) {
       return res.status(404).json({
@@ -144,10 +140,12 @@ exports.getSocialAccountById = async (req, res) => {
       const isCreator = socialAccount.createdBy?._id?.toString() === req.user._id.toString();
       let isAssigned = false;
       if (socialAccount.client) {
-        const clientDoc = await Client.findOne({ _id: socialAccount.client, assignedTo: req.user._id });
+        // client is populated here (plain object from .lean()) — query by its id
+        const clientId = socialAccount.client._id || socialAccount.client;
+        const clientDoc = await Client.exists({ _id: clientId, assignedTo: req.user._id });
         if (clientDoc) isAssigned = true;
       } else if (socialAccount.clientName) {
-        const clientDoc = await Client.findOne({ companyName: socialAccount.clientName, assignedTo: req.user._id });
+        const clientDoc = await Client.exists({ companyName: socialAccount.clientName, assignedTo: req.user._id });
         if (clientDoc) isAssigned = true;
       }
       if (!isCreator && !isAssigned) {
@@ -249,17 +247,9 @@ exports.createSocialAccount = async (req, res) => {
     });
 
     const populatedAccount = await SocialAccount.findById(newAccount._id)
-      .populate({
-        path: "client",
-        select: "companyName industry phoneNumber color icon status assignedTo spoc designation",
-        populate: {
-          path: "assignedTo",
-          select: "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile",
-        },
-      })
-      .populate("accountManager", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
-      .populate("createdBy", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
-      .populate("updatedBy", "name email");
+      .select("-__v")
+      .populate(ACCOUNT_POPULATE)
+      .lean();
 
     res.status(201).json({
       success: true,
@@ -305,10 +295,10 @@ exports.updateSocialAccount = async (req, res) => {
       const isCreator = socialAccount.createdBy?.toString() === req.user._id.toString();
       let isAssigned = false;
       if (socialAccount.client) {
-        const clientDoc = await Client.findOne({ _id: socialAccount.client, assignedTo: req.user._id });
+        const clientDoc = await Client.exists({ _id: socialAccount.client, assignedTo: req.user._id });
         if (clientDoc) isAssigned = true;
       } else if (socialAccount.clientName) {
-        const clientDoc = await Client.findOne({ companyName: socialAccount.clientName, assignedTo: req.user._id });
+        const clientDoc = await Client.exists({ companyName: socialAccount.clientName, assignedTo: req.user._id });
         if (clientDoc) isAssigned = true;
       }
       if (!isCreator && !isAssigned) {
@@ -371,17 +361,9 @@ exports.updateSocialAccount = async (req, res) => {
     await socialAccount.save();
 
     const populatedAccount = await SocialAccount.findById(socialAccount._id)
-      .populate({
-        path: "client",
-        select: "companyName industry phoneNumber color icon status assignedTo spoc designation",
-        populate: {
-          path: "assignedTo",
-          select: "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile",
-        },
-      })
-      .populate("accountManager", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
-      .populate("createdBy", "name email profileImage profilePic avatar role department employmentStatus accountStatus status profile")
-      .populate("updatedBy", "name email");
+      .select("-__v")
+      .populate(ACCOUNT_POPULATE)
+      .lean();
 
     res.status(200).json({
       success: true,
@@ -427,10 +409,10 @@ exports.deleteSocialAccount = async (req, res) => {
       const isCreator = socialAccount.createdBy?.toString() === req.user._id.toString();
       let isAssigned = false;
       if (socialAccount.client) {
-        const clientDoc = await Client.findOne({ _id: socialAccount.client, assignedTo: req.user._id });
+        const clientDoc = await Client.exists({ _id: socialAccount.client, assignedTo: req.user._id });
         if (clientDoc) isAssigned = true;
       } else if (socialAccount.clientName) {
-        const clientDoc = await Client.findOne({ companyName: socialAccount.clientName, assignedTo: req.user._id });
+        const clientDoc = await Client.exists({ companyName: socialAccount.clientName, assignedTo: req.user._id });
         if (clientDoc) isAssigned = true;
       }
       if (!isCreator && !isAssigned) {

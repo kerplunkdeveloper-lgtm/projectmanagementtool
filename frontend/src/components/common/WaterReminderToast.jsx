@@ -1,133 +1,115 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { FiX, FiDroplet } from 'react-icons/fi';
+import { FiX } from 'react-icons/fi';
+
+export const WATER_MASCOT_SRC = '/assets/water-mascot.png';
+const MASCOT_FALLBACK_SRC = '/Robots/robot-1.png';
 
 /**
  * WaterReminderToast
- * A high-fidelity, accessible toast matching Sorted's white and mint-green design.
- * Features the 3D mint-green robot holding a fresh glass of water.
+ * Minimal water break card: transparent mascot, today's progress (drunk / left)
+ * as a slim segmented bar, and two actions.
  */
 const WaterReminderToast = ({
   onLog,
   onSnooze,
   onClose,
-  progress = 100,
+  todayCount = 0,
+  dailyGoal = 8,
+  isLogging = false,
+  className = '',
 }) => {
-  const shouldReduceMotion = useReducedMotion();
+  const reduceMotion = useReducedMotion();
+  const titleId = useId();
+  const descId = useId();
+
+  const drunk = Math.max(0, Number(todayCount) || 0);
+  const goal = Math.max(1, Number(dailyGoal) || 8);
+  const left = Math.max(0, goal - drunk);
 
   return (
     <motion.div
-      role="status"
-      aria-live="polite"
-      aria-label="Water break notification"
-      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -20, scale: 0.96 }}
-      animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -15, scale: 0.96 }}
-      transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-      className="relative w-full max-w-[480px] bg-white dark:bg-[#111c16] border border-emerald-100 dark:border-emerald-800/50 rounded-3xl p-4 sm:p-5 shadow-[0_20px_50px_rgba(16,185,129,0.15)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.4)] overflow-hidden pointer-events-auto"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={titleId}
+      aria-describedby={descId}
+      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+      animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+      transition={{ type: 'spring', damping: 28, stiffness: 340 }}
+      className={`w-[340px] max-w-full rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f1513] shadow-lg shadow-slate-900/[0.06] dark:shadow-black/40 ${className}`}
     >
-      {/* Top subtle mint glow border */}
-      <div className="absolute top-0 left-6 right-6 h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent opacity-80" />
-
-      {/* Close button */}
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Dismiss water reminder"
-        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 w-7 h-7 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer z-10"
-      >
-        <FiX size={18} aria-hidden="true" />
-      </button>
-
-      <div className="flex items-center gap-3 sm:gap-5">
-        {/* MASCOT ANIMATION */}
-        <div className="relative shrink-0 flex items-center justify-center w-24 sm:w-28">
-          <motion.div
-            animate={
-              shouldReduceMotion
-                ? {}
-                : {
-                    y: [0, -6, 0],
-                    rotate: [0, -1, 1, 0],
-                  }
+      <div className="flex items-center gap-3 p-3.5">
+        <img
+          src={WATER_MASCOT_SRC}
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+          className="w-14 h-14 shrink-0 object-contain select-none"
+          onError={(e) => {
+            if (!e.currentTarget.src.endsWith(MASCOT_FALLBACK_SRC)) {
+              e.currentTarget.src = MASCOT_FALLBACK_SRC;
             }
-            transition={
-              shouldReduceMotion
-                ? {}
-                : {
-                    duration: 3,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                  }
-            }
-            className="relative"
-          >
-            {/* Soft mint backdrop glow */}
-            <div className="absolute -inset-2 bg-emerald-300/25 dark:bg-emerald-500/15 rounded-full blur-xl pointer-events-none" />
+          }}
+        />
 
-            <img
-              src="/assets/water-reminder.png"
-              alt="Sorted Water Break Robot Mascot"
-              className="w-24 h-24 sm:w-28 sm:h-28 object-contain drop-shadow-md select-none relative z-10"
-              onError={(e) => {
-                // Fallback to robot-1 if public asset loading had any issue
-                e.target.src = '/Robots/robot-1.png';
-              }}
-            />
-          </motion.div>
-        </div>
-
-        {/* CONTENT & ACTIONS */}
-        <div className="flex-1 min-w-0 pr-4 sm:pr-3">
-          <div className="flex items-center gap-1.5">
-            <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
-              Water break!
-            </h3>
-            <span className="text-base animate-bounce" role="img" aria-label="water droplet">
-              💧
-            </span>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 id={titleId} className="text-[15px] font-bold leading-tight text-slate-900">
+                Water break 💧
+              </h3>
+              <p
+                id={descId}
+                className="mt-0.5 text-xs font-medium text-slate-500 dark:text-[#9fb3ab] tabular-nums"
+              >
+                {drunk} of {goal} glasses today
+                <span className="mx-1 opacity-50">·</span>
+                {left > 0 ? `${left} left` : 'goal reached 🎉'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Dismiss water reminder"
+              className="-mt-1 -mr-1 w-7 h-7 shrink-0 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-[#8aa39a] dark:hover:text-[#e6f4ee] dark:hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            >
+              <FiX size={15} />
+            </button>
           </div>
 
-          <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-300 font-medium mt-1 leading-snug">
-            You’ve been working for a while. Take a moment to hydrate.
-          </p>
-
-          {/* MINT-GREEN PROGRESS / CYCLE BAR */}
+          {/* slim segmented progress: one segment per glass */}
           <div
-            className="w-full h-1.5 sm:h-2 bg-emerald-50 dark:bg-emerald-950/60 rounded-full mt-3 overflow-hidden border border-emerald-100/60 dark:border-emerald-900/40"
-            role="progressbar"
-            aria-valuenow={progress}
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-label="Hydration cycle progress"
+            className="mt-2 flex gap-1"
+            role="img"
+            aria-label={`${drunk} of ${goal} glasses drunk today, ${left} left`}
           >
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${Math.min(100, Math.max(10, progress))}%` }}
-              transition={{ duration: 0.8, ease: 'easeOut' }}
-              className="h-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 rounded-full shadow-[0_0_8px_rgba(52,211,153,0.5)]"
-            />
+            {Array.from({ length: goal }).map((_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 flex-1 rounded-full transition-colors ${
+                  i < drunk ? 'bg-emerald-500' : 'bg-slate-200/80 dark:bg-[#24302b]'
+                }`}
+              />
+            ))}
           </div>
 
-          {/* ACTION BUTTONS */}
-          <div className="flex items-center gap-2 sm:gap-3 mt-3.5">
+          <div className="mt-3 flex items-center gap-1">
             <button
               type="button"
               onClick={onLog}
-              aria-label="Log a glass of water"
-              className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-600 hover:to-teal-500 shadow-md shadow-emerald-500/25 hover:shadow-lg hover:shadow-emerald-500/35 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 cursor-pointer"
+              disabled={isLogging}
+              className="h-8 px-3.5 rounded-full text-xs font-semibold text-white bg-[#10b981] hover:bg-[#059669] active:scale-95 transition-all disabled:opacity-70 disabled:cursor-wait cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0f1513]"
             >
-              <FiDroplet className="text-white fill-white/30 text-xs sm:text-sm" aria-hidden="true" />
-              <span>Log a glass</span>
+              {isLogging ? 'Logging…' : 'Log a glass'}
             </button>
-
             <button
               type="button"
               onClick={onSnooze}
-              aria-label="Remind me later in 30 minutes"
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-xl cursor-pointer"
+              title="Remind me again in 30 minutes"
+              className="h-8 px-3 rounded-full text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:text-[#8aa39a] dark:hover:text-[#e6f4ee] dark:hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
-              Remind me later
+              Later
             </button>
           </div>
         </div>

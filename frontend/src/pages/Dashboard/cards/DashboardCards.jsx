@@ -265,4 +265,4 @@ const DashboardCards = () => {
   );
 };
 
-export default DashboardCards;
+export default React.memo(DashboardCards);

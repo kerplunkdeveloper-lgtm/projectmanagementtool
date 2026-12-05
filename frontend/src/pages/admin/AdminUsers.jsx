@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 import { useDispatch, useSelector } from "react-redux";
@@ -23,8 +23,31 @@ import UserModal from "./users/UserModel";
 import DeleteUserModal from "./users/DeleteUserModal";
 import PermissionsModal from "./users/PermissionsModal";
 import RelieveUserModal from "./users/RelieveUserModal";
+import UserStatsCards from "./users/UserStatsCards";
 
 const USERS_PER_PAGE = 10;
+
+// Recently viewed pages (per viewer + filters). Revisits and page flips render
+// instantly from here while the fresh copy loads in the background.
+const USERS_PAGE_CACHE_LIMIT = 30;
+const usersPageCache = new Map();
+const rememberUsersPage = (key, entry) => {
+  usersPageCache.delete(key);
+  usersPageCache.set(key, entry);
+  if (usersPageCache.size > USERS_PAGE_CACHE_LIMIT) {
+    usersPageCache.delete(usersPageCache.keys().next().value);
+  }
+};
+const toPageEntry = (key, res) => ({
+  key,
+  users: res?.data || [],
+  total: res?.pagination?.total ?? 0,
+  totalPages: res?.pagination?.totalPages ?? 1,
+  filters: res?.filters || null,
+  stats: res?.stats || null,
+});
+const isCanceledRequest = (err) => err?.code === "ERR_CANCELED" || err?.name === "CanceledError";
+const ACTION_ERROR_TOAST = "users-action-error";
 
 const AdminUsers = () => {
   const dispatch = useDispatch();
@@ -88,15 +111,8 @@ const AdminUsers = () => {
     };
   }, []);
 
+  // Committed (already debounced) search term — the input keeps its own keystroke state
   const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-    }, 300);
-    return () => clearTimeout(handler);
-  }, [searchTerm]);
 
   const [filterDept, setFilterDept] = useState(
     () => localStorage.getItem("adminUsers_filterDept") || "",
@@ -128,71 +144,122 @@ const AdminUsers = () => {
   const [relieveMode, setRelieveMode] = useState("relieve");
   const [relieveLoading, setRelieveLoading] = useState(false);
 
-  // SERVER-SIDE PAGE OF USERS (filter + sort + pagination run in MongoDB)
-  const [pageUsers, setPageUsers] = useState([]);
-  const [pageMeta, setPageMeta] = useState({ total: 0, totalPages: 1 });
-  const [filterOptions, setFilterOptions] = useState({
-    departments: null,
-    locations: null,
-  });
-  const [pageLoading, setPageLoading] = useState(true);
-  const [reloadKey, setReloadKey] = useState(0);
-  const reloadUsers = useCallback(() => setReloadKey((k) => k + 1), []);
+  // Filter changes go back to page 1 in the same render — no extra request for the old page
+  const changeSearchTerm = useCallback(
+    (value) => {
+      // A trailing space isn't a new search — don't refetch or jump back to page 1
+      const next = (value || "").trim();
+      if (next === searchTerm) return;
+      setSearchTerm(next);
+      setCurrentPage(1);
+    },
+    [searchTerm],
+  );
+  const changeFilterDept = useCallback(
+    (value) => {
+      if (value === filterDept) return;
+      setFilterDept(value);
+      setCurrentPage(1);
+    },
+    [filterDept],
+  );
+  const changeFilterLocation = useCallback(
+    (value) => {
+      if (value === filterLocation) return;
+      setFilterLocation(value);
+      setCurrentPage(1);
+    },
+    [filterLocation],
+  );
+  const changeFilterRelieved = useCallback(
+    (value) => {
+      if (value === filterRelieved) return;
+      setFilterRelieved(value);
+      setCurrentPage(1);
+    },
+    [filterRelieved],
+  );
 
-  const buildParams = useCallback(
-    (extra = {}) => ({
-      search: debouncedSearchTerm.trim(),
+  // SERVER-SIDE PAGE OF USERS (filter + sort + pagination run in MongoDB)
+  const viewerId = user?._id || user?.id || "";
+  const queryParams = useMemo(
+    () => ({
+      search: searchTerm.trim(),
       department: filterDept,
       location: filterLocation,
       status: filterRelieved || "active",
-      ...extra,
     }),
-    [debouncedSearchTerm, filterDept, filterLocation, filterRelieved],
+    [searchTerm, filterDept, filterLocation, filterRelieved],
   );
+  const buildParams = useCallback((extra = {}) => ({ ...queryParams, ...extra }), [queryParams]);
+  const pageKeyFor = useCallback(
+    (page) => JSON.stringify([viewerId, page, queryParams]),
+    [viewerId, queryParams],
+  );
+  const cacheKey = pageKeyFor(currentPage);
+
+  const [result, setResult] = useState(null); // newest response
+  const [fetchingKey, setFetchingKey] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reloadUsers = useCallback(() => {
+    usersPageCache.clear(); // data changed — cached pages are out of date
+    setReloadKey((k) => k + 1);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    setPageLoading(true);
+    setFetchingKey(cacheKey);
     (async () => {
       try {
         const res = await getUsersPageAPI(
-          buildParams({ page: currentPage, limit: USERS_PER_PAGE }),
+          { ...queryParams, page: currentPage, limit: USERS_PER_PAGE },
           controller.signal,
         );
-        setPageUsers(res.data || []);
-        setPageMeta({
-          total: res.pagination?.total ?? 0,
-          totalPages: res.pagination?.totalPages ?? 1,
-        });
-        if (res.filters) setFilterOptions(res.filters);
+        const entry = toPageEntry(cacheKey, res);
+        rememberUsersPage(cacheKey, entry);
+        setResult(entry);
+        setLoadFailed(false);
+
+        // Warm the next page so "Next" opens instantly
+        const nextKey = pageKeyFor(currentPage + 1);
+        if (currentPage < entry.totalPages && !usersPageCache.has(nextKey)) {
+          getUsersPageAPI(
+            { ...queryParams, page: currentPage + 1, limit: USERS_PER_PAGE },
+            controller.signal,
+          )
+            .then((nextRes) => rememberUsersPage(nextKey, toPageEntry(nextKey, nextRes)))
+            .catch(() => {});
+        }
       } catch (err) {
-        if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError") return;
+        if (isCanceledRequest(err)) return;
+        setLoadFailed(true); // stop the skeletons — show the empty state instead
         toast.error(err?.response?.data?.message || "Failed to load users");
       } finally {
-        if (!controller.signal.aborted) setPageLoading(false);
+        if (!controller.signal.aborted) setFetchingKey(null);
       }
     })();
     return () => controller.abort();
-  }, [buildParams, currentPage, reloadKey]);
+  }, [cacheKey, currentPage, queryParams, pageKeyFor, reloadKey]);
+
+  // What to show: this exact page (fresh or cached), else the previous rows dimmed while loading
+  const view = result?.key === cacheKey ? result : usersPageCache.get(cacheKey) || result;
+  const isCurrentView = view?.key === cacheKey;
+  const isFetching = fetchingKey !== null;
+  const isStaleView = Boolean(view) && !isCurrentView;
+  const isFirstLoad = !view && !loadFailed; // nothing to show yet
+  const pageUsers = view?.users || [];
+  const pageMeta = { total: view?.total ?? 0, totalPages: view?.totalPages ?? 1 };
+  const filterOptions = view?.filters || { departments: null, locations: null };
 
   // ERROR
   useEffect(() => {
     if (error) {
-      toast.error(error);
+      toast.error(error, { id: ACTION_ERROR_TOAST });
 
       dispatch(clearUserError());
     }
   }, [error, dispatch]);
-
-  // RESET PAGE ON FILTER (skip the first run so the saved page survives a reload)
-  const filtersMounted = useRef(false);
-  useEffect(() => {
-    if (!filtersMounted.current) {
-      filtersMounted.current = true;
-      return;
-    }
-    setCurrentPage(1);
-  }, [debouncedSearchTerm, filterDept, filterLocation, filterRelieved]);
 
   // CREATE USER
   const handleCreateUser = async (userData) => {
@@ -211,7 +278,7 @@ const AdminUsers = () => {
 
   const handleUpdateUser = async (userData) => {
     try {
-      const targetId = editUser?._id || permissionsUser?._id;
+      const targetId = editUser?._id;
       if (!targetId) return;
 
       await dispatch(
@@ -226,9 +293,31 @@ const AdminUsers = () => {
 
       setOpenModal(false);
       setEditUser(null);
+    } catch (err) {
+      // Handled by global state error listener
+    }
+  };
+
+  // Permissions always go to the user the permissions modal was opened for
+  // (never a leftover edit-modal user)
+  const handleUpdatePermissions = async (permissions) => {
+    try {
+      const targetId = permissionsUser?._id;
+      if (!targetId) return;
+
+      await dispatch(
+        updateUser({
+          id: targetId,
+          userData: { permissions },
+        }),
+      ).unwrap();
+
+      toast.success("User Updated Successfully");
+      reloadUsers();
+
       setOpenPermissionsModal(false);
       setPermissionsUser(null);
-    } catch (err) {
+    } catch {
       // Handled by global state error listener
     }
   };
@@ -290,7 +379,8 @@ const AdminUsers = () => {
       setRelieveTargetUser(null);
       reloadUsers();
     } catch (err) {
-      toast.error(err || "Action failed");
+      // Same toast id as the global listener, so the error shows once
+      toast.error(err || "Action failed", { id: ACTION_ERROR_TOAST });
     } finally {
       setRelieveLoading(false);
     }
@@ -302,32 +392,32 @@ const AdminUsers = () => {
 
   // Clamp the page if rows were removed / filters shrank the result set
   useEffect(() => {
-    if (!pageLoading && currentPage > totalPages) {
+    if (isCurrentView && !isFetching && currentPage > totalPages) {
       setCurrentPage(Math.max(totalPages, 1));
     }
-  }, [totalPages, currentPage, pageLoading]);
+  }, [totalPages, currentPage, isCurrentView, isFetching]);
 
   const startIndex = (currentPage - 1) * USERS_PER_PAGE;
   const startEntry = totalEntries === 0 ? 0 : startIndex + 1;
   const endEntry = Math.min(startIndex + pageUsers.length, totalEntries);
 
-  const { onlineUserIds, isOnline } = useSocketContext() || {
-    onlineUserIds: [],
-    isOnline: () => false,
-  };
-
-  const checkUserOnline = (u) => {
-    if (!u) return false;
-    const uid = (u._id || u.id)?.toString();
-    if (!uid) return false;
-    if (isOnline && isOnline(uid)) return true;
-    if (onlineUserIds && onlineUserIds.some((id) => id.toString() === uid))
-      return true;
-    return u.presenceStatus === "online";
-  };
+  // Presence is only read when exporting — keep it in a ref so the export handler stays stable
+  const { isOnline } = useSocketContext() || { isOnline: () => false };
+  const isOnlineRef = useRef(isOnline);
+  useEffect(() => {
+    isOnlineRef.current = isOnline;
+  }, [isOnline]);
 
   // EXCEL EXPORT HANDLER
-  const handleExportExcel = async () => {
+  const handleExportExcel = useCallback(async () => {
+    const checkUserOnline = (u) => {
+      if (!u) return false;
+      const uid = (u._id || u.id)?.toString();
+      if (!uid) return false;
+      if (isOnlineRef.current && isOnlineRef.current(uid)) return true;
+      return u.presenceStatus === "online";
+    };
+
     let dataToExport = [];
     try {
       const res = await getUsersPageAPI(buildParams({ all: true }));
@@ -401,7 +491,7 @@ const AdminUsers = () => {
           })
         : "-";
 
-      const relieveReason = u.relieveReason || "-";
+      const relieveReason = u.relievedReason || u.relieveReason || "-";
 
       return [
         escapeCsv(u.name || "-"),
@@ -440,10 +530,21 @@ const AdminUsers = () => {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     toast.success(`Exported ${dataToExport.length} users to Excel!`);
-  };
+  }, [buildParams, isHr, filterDept]);
 
   return (
     <div className="w-full">
+      {/* SUMMARY CARDS (follow the search / department / location filters) */}
+      <UserStatsCards
+        stats={view?.stats || null}
+        loading={isFirstLoad}
+        refreshing={isStaleView && isFetching}
+        status={filterRelieved || "active"}
+        onStatusChange={changeFilterRelieved}
+        filterDept={filterDept}
+        onDeptChange={changeFilterDept}
+      />
+
       {/* HEADER */}
       <UserHeader
         users={users}
@@ -452,30 +553,38 @@ const AdminUsers = () => {
         setOpenModal={setOpenModal}
         setEditUser={setEditUser}
         searchTerm={searchTerm}
-        setSearchTerm={setSearchTerm}
+        setSearchTerm={changeSearchTerm}
         filterDept={filterDept}
-        setFilterDept={setFilterDept}
+        setFilterDept={changeFilterDept}
         filterLocation={filterLocation}
-        setFilterLocation={setFilterLocation}
+        setFilterLocation={changeFilterLocation}
         filterRelieved={filterRelieved}
-        setFilterRelieved={setFilterRelieved}
+        setFilterRelieved={changeFilterRelieved}
         isReadOnly={isReadOnly}
         canCreate={canCreate}
         onExportExcel={handleExportExcel}
       />
 
-      <UserTable
-        users={pageUsers}
-        loading={pageLoading && pageUsers.length === 0}
-        handleDeleteUser={requestDeleteUser}
-        handleRequestRelieve={handleRequestRelieve}
-        handleRequestReactivate={handleRequestReactivate}
-        setOpenModal={setOpenModal}
-        setEditUser={setEditUser}
-        isReadOnly={isReadOnly}
-        setOpenPermissionsModal={setOpenPermissionsModal}
-        setPermissionsUser={setPermissionsUser}
-      />
+      {/* Previous rows stay visible (dimmed) while a new filter/page loads — no blank flash */}
+      <div
+        className={`transition-opacity duration-200 ${
+          isStaleView && isFetching ? "opacity-60 pointer-events-none" : "opacity-100"
+        }`}
+        aria-busy={isFetching}
+      >
+        <UserTable
+          users={pageUsers}
+          loading={isFirstLoad}
+          handleDeleteUser={requestDeleteUser}
+          handleRequestRelieve={handleRequestRelieve}
+          handleRequestReactivate={handleRequestReactivate}
+          setOpenModal={setOpenModal}
+          setEditUser={setEditUser}
+          isReadOnly={isReadOnly}
+          setOpenPermissionsModal={setOpenPermissionsModal}
+          setPermissionsUser={setPermissionsUser}
+        />
+      </div>
 
       {/* PAGINATION & COUNT */}
       {totalEntries > 0 && (
@@ -602,7 +711,7 @@ const AdminUsers = () => {
         open={openPermissionsModal}
         setOpen={setOpenPermissionsModal}
         user={permissionsUser}
-        handleUpdateUser={(permissions) => handleUpdateUser({ permissions })}
+        handleUpdateUser={handleUpdatePermissions}
       />
     </div>
   );

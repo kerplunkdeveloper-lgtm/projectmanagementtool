@@ -40,9 +40,18 @@ const WelcomeUser = () => {
   ];
   const [robotIndex, setRobotIndex] = useState(0);
 
+  // The card only shows hours & minutes, so only re-render when the minute changes
+  // (checking every second keeps the minute flip on time).
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentTime(new Date());
+      const now = new Date();
+      setCurrentTime((prev) =>
+        prev.getMinutes() === now.getMinutes() &&
+        prev.getHours() === now.getHours() &&
+        prev.getDate() === now.getDate()
+          ? prev
+          : now,
+      );
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -708,4 +717,4 @@ const WelcomeUser = () => {
   );
 };
 
-export default WelcomeUser;
+export default React.memo(WelcomeUser);

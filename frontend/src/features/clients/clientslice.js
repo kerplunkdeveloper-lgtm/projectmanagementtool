@@ -13,6 +13,10 @@ import {
   updateClientAPI,
   deleteClientAPI,
 } from "./clientApi";
+import { shareInFlight } from "../../utils/shareInFlight";
+
+// Concurrent getClients() dispatches share one request
+const fetchClientsShared = shareInFlight(getClientsAPI);
 
 
 
@@ -25,7 +29,7 @@ export const getClients =
     "clients/getClients",
     async (_, thunkAPI) => {
       try {
-        return await getClientsAPI();
+        return await fetchClientsShared();
       } catch (error) {
         return thunkAPI.rejectWithValue(
           error.response.data.message

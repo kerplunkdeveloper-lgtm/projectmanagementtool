@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { memo, useState, useEffect, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { Bar, Doughnut } from "react-chartjs-2";
 import {
@@ -560,4 +560,4 @@ const PendingCommitmentChart = () => {
   );
 };
 
-export default PendingCommitmentChart;
+export default memo(PendingCommitmentChart);

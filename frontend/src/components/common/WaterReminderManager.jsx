@@ -1,72 +1,97 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence } from 'framer-motion';
 import useWaterReminder, { WATER_DAILY_GOAL } from '../../hooks/useWaterReminder.jsx';
-import WaterReminderPopup from './WaterReminderPopup';
+import WaterReminderToast from './WaterReminderToast';
+import { playWaterReminderSound, stopWaterReminderSound } from '../../utils/sound';
 
 /**
  * WaterReminderManager
- * Global component that connects water reminder timer logic with Popup modal presentation.
- * Displays interactive modal dialog and plays drinkwater.mp3 song.
+ * Global component: connects the water reminder timer with the compact toast card
+ * (top-center, non-blocking) and plays drinkwater.mp3 while it is open.
  */
 const WaterReminderManager = () => {
-  const {
-    isReminderOpen,
-    handleClose,
-    handleSnooze,
-    handleLogGlass,
-    todayLogsCount,
-  } = useWaterReminder();
+  const { isReminderOpen, handleClose, handleSnooze, handleLogGlass, todayLogsCount } =
+    useWaterReminder();
 
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isLogging, setIsLogging] = useState(false);
+  const isLoggingRef = useRef(false);
 
-  // Support manual preview trigger from Settings or anywhere in the app
+  // Manual preview trigger from Settings (works even when reminders are off)
   useEffect(() => {
-    const handlePreview = () => {
-      setIsPreviewOpen(true);
-    };
-
+    const handlePreview = () => setIsPreviewOpen(true);
     window.addEventListener('trigger-water-reminder-preview', handlePreview);
-    return () => {
-      window.removeEventListener('trigger-water-reminder-preview', handlePreview);
-    };
+    return () => window.removeEventListener('trigger-water-reminder-preview', handlePreview);
   }, []);
 
-  const isModalOpen = isReminderOpen || isPreviewOpen;
+  const isOpen = isReminderOpen || isPreviewOpen;
 
-  const handleModalClose = () => {
-    if (isPreviewOpen) {
-      setIsPreviewOpen(false);
-    }
-    if (isReminderOpen) {
-      handleClose();
-    }
-  };
+  // Sound follows the card: play while open, stop when it closes / unmounts
+  useEffect(() => {
+    if (isOpen) playWaterReminderSound();
+    else stopWaterReminderSound();
+  }, [isOpen]);
 
-  const handleModalSnooze = (mins = 30) => {
-    if (isPreviewOpen) {
-      setIsPreviewOpen(false);
-    }
+  useEffect(() => () => stopWaterReminderSound(), []);
+
+  const handleToastClose = useCallback(() => {
+    stopWaterReminderSound();
+    setIsPreviewOpen(false);
+    if (isReminderOpen) handleClose();
+  }, [isReminderOpen, handleClose]);
+
+  const handleToastSnooze = useCallback(() => {
+    stopWaterReminderSound();
+    setIsPreviewOpen(false);
     // Preview snooze must not touch the real reminder timer
-    if (isReminderOpen) {
-      handleSnooze(mins);
-    }
-  };
+    if (isReminderOpen) handleSnooze(30);
+  }, [isReminderOpen, handleSnooze]);
 
-  const handleModalLog = async () => {
-    if (isPreviewOpen) {
-      setIsPreviewOpen(false);
+  const handleToastLog = useCallback(async () => {
+    if (isLoggingRef.current) return;
+    isLoggingRef.current = true;
+    setIsLogging(true);
+    stopWaterReminderSound();
+    setIsPreviewOpen(false);
+    try {
+      await handleLogGlass();
+    } finally {
+      isLoggingRef.current = false;
+      setIsLogging(false);
     }
-    await handleLogGlass();
-  };
+  }, [handleLogGlass]);
 
-  return (
-    <WaterReminderPopup
-      isOpen={isModalOpen}
-      onLog={handleModalLog}
-      onSnooze={handleModalSnooze}
-      onClose={handleModalClose}
-      todayLogsCount={todayLogsCount}
-      dailyGoal={WATER_DAILY_GOAL}
-    />
+  // Escape dismisses the card
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') handleToastClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, handleToastClose]);
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="pointer-events-none fixed z-99990 top-4 inset-x-0 px-3 flex justify-center">
+      <AnimatePresence>
+        {isOpen && (
+          <WaterReminderToast
+            key="water-reminder"
+            className="pointer-events-auto"
+            onLog={handleToastLog}
+            onSnooze={handleToastSnooze}
+            onClose={handleToastClose}
+            todayCount={todayLogsCount}
+            dailyGoal={WATER_DAILY_GOAL}
+            isLogging={isLogging}
+          />
+        )}
+      </AnimatePresence>
+    </div>,
+    document.body
   );
 };
 
@@ -77,4 +102,3 @@ export const triggerWaterReminderPreview = () => {
 };
 
 export default WaterReminderManager;
-

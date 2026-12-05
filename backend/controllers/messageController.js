@@ -1,8 +1,40 @@
+const mongoose = require("mongoose");
 const Message = require("../models/Message");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
 const ChatRoom = require("../models/ChatRoom");
 const { uploadMedia } = require("../config/s3");
+
+// Populate only what the chat UI renders, so chat payloads stay small and fast.
+// The sender keeps phone/bio for the profile modal; everyone else only needs the avatar.
+const SENDER_POPULATE = {
+  path: "sender",
+  select: "name email role profile",
+  populate: { path: "profile", select: "profileImage phone bio" },
+};
+const RECIPIENT_POPULATE = {
+  path: "recipient",
+  select: "name email role profile",
+  populate: { path: "profile", select: "profileImage" },
+};
+const REPLY_TO_POPULATE = {
+  path: "replyTo",
+  select: "sender text sticker messageType file",
+  populate: { path: "sender", select: "name" },
+};
+const SEEN_BY_POPULATE = {
+  path: "seenBy.userId",
+  select: "name role profile",
+  populate: { path: "profile", select: "profileImage" },
+};
+const MENTIONS_POPULATE = { path: "mentions.userId", select: "name role" };
+const ROOM_MEMBERS_POPULATE = {
+  path: "members",
+  select: "name email role profile",
+  populate: { path: "profile", select: "profileImage" },
+};
+// Sidebar previews never show read receipts, reactions or mentions
+const LAST_MESSAGE_EXCLUDE = "-seenBy -reactions -mentions";
 
 // @desc    Get direct messages between logged in user and another user
 // @route   GET /api/messages/direct/:userId
@@ -23,20 +55,9 @@ exports.getDirectMessages = async (req, res) => {
     })
       .sort({ createdAt: -1 })
       .limit(limit)
-      .populate({
-        path: "sender",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      })
-      .populate({
-        path: "recipient",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      })
-      .populate({
-        path: "replyTo",
-        populate: { path: "sender", select: "name" }
-      })
+      .populate(SENDER_POPULATE)
+      .populate(RECIPIENT_POPULATE)
+      .populate(REPLY_TO_POPULATE)
       .lean();
 
     res.status(200).json({
@@ -55,12 +76,12 @@ exports.getDirectMessages = async (req, res) => {
 exports.getGroupMessages = async (req, res) => {
   try {
     const roomId = req.params.roomId || "group";
-    const limit = parseInt(req.query.limit) || 50;
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
     const before = req.query.before;
 
     // If it's a custom group room, verify user is a member
     if (roomId !== "group") {
-      const room = await ChatRoom.findById(roomId);
+      const room = await ChatRoom.findById(roomId).select("members").lean();
       if (!room) {
         return res.status(404).json({ success: false, message: "Group room not found" });
       }
@@ -80,24 +101,10 @@ exports.getGroupMessages = async (req, res) => {
     const rawMessages = await Message.find(query)
       .sort({ createdAt: -1 })
       .limit(limit)
-      .populate({
-        path: "sender",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      })
-      .populate({
-        path: "replyTo",
-        populate: { path: "sender", select: "name" }
-      })
-      .populate({
-        path: "seenBy.userId",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      })
-      .populate({
-        path: "mentions.userId",
-        select: "name role"
-      })
+      .populate(SENDER_POPULATE)
+      .populate(REPLY_TO_POPULATE)
+      .populate(SEEN_BY_POPULATE)
+      .populate(MENTIONS_POPULATE)
       .lean();
 
     // Reverse to chronological order (oldest to newest)
@@ -131,8 +138,10 @@ exports.sendMessage = async (req, res) => {
       });
     }
 
+    let customRoom = null; // reused for delivery below (saves a second lookup)
     if (chatRoom !== "direct" && chatRoom !== "group") {
       const room = await ChatRoom.findById(chatRoom);
+      customRoom = room;
       if (!room || (!room.members.some((m) => m.toString() === req.user.id.toString()) && req.user.role !== "admin")) {
         return res.status(403).json({
           message: "You are not a member of this chat room",
@@ -186,206 +195,199 @@ exports.sendMessage = async (req, res) => {
     });
 
     const populatedMessage = await Message.findById(message._id)
-      .populate({
-        path: "sender",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      })
-      .populate({
-        path: "recipient",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      })
-      .populate({
-        path: "replyTo",
-        populate: { path: "sender", select: "name" }
-      })
-      .populate({
-        path: "seenBy.userId",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      })
-      .populate({
-        path: "mentions.userId",
-        select: "name role"
-      })
+      .populate(SENDER_POPULATE)
+      .populate(RECIPIENT_POPULATE)
+      .populate(REPLY_TO_POPULATE)
+      .populate(SEEN_BY_POPULATE)
+      .populate(MENTIONS_POPULATE)
       .lean();
 
-    const io = req.app.get("io");
-    const mentionedUserIds = new Set(validMentions.filter((m) => m.userId).map((m) => m.userId.toString()));
-    const notificationText = text || (messageType === 'sticker' ? 'Sent a sticker' : messageType === 'file' ? `Sent a file: ${file?.filename || 'Attachment'}` : 'Call log');
+    // Reply to the sender right away. Real-time delivery and the notification fan-out
+    // (one notification per member) continue below without keeping the sender waiting.
+    res.status(201).json({
+      success: true,
+      data: populatedMessage,
+    });
 
-    if (chatRoom === "group") {
-      if (io) {
-        io.to("group_chat").emit("group_message", populatedMessage);
+    try {
+      const io = req.app.get("io");
+      const mentionedUserIds = new Set(validMentions.filter((m) => m.userId).map((m) => m.userId.toString()));
+      const notificationText = text || (messageType === 'sticker' ? 'Sent a sticker' : messageType === 'file' ? `Sent a file: ${file?.filename || 'Attachment'}` : 'Call log');
 
-        // insertMany skips the Notification pre-save hook, so replicate its
-        // "no notifications for relieved/inactive users" rule in the query.
-        const allUsers = await User.find({
-          _id: { $ne: req.user.id },
-          accountStatus: { $ne: 'inactive' },
-          employmentStatus: { $ne: 'relieved' },
-        }).select('_id').lean();
+      if (chatRoom === "group") {
+        if (io) {
+          io.to("group_chat").emit("group_message", populatedMessage);
 
-        // Bulk path: one insertMany + one sender lookup instead of 2 DB calls per user.
-        const notificationDocs = allUsers.map((otherUser) => {
-          const isMentioned = isMentionAll || mentionedUserIds.has(otherUser._id.toString());
-          return {
-            recipient: otherUser._id,
-            sender: req.user.id,
-            type: isMentioned ? "mention_received" : "message_received",
-            message: isMentionAll
-              ? `📢 ${req.user.name} mentioned @all in Kerplunk Group: "${notificationText}"`
-              : isMentioned
-              ? `${req.user.name} mentioned you in Kerplunk Group: "${notificationText}"`
-              : `New message in General Group Chat from ${req.user.name}: "${notificationText}"`,
-            chatRoomId: "group",
-            chatRoomType: "group",
-            roomName: "Kerplunk Group",
-            messageData: {
-              text: notificationText,
-              messageType: messageType || "text",
-              filename: file?.filename || "",
-              sticker: sticker || "",
-            },
-            messageId: message._id,
-          };
-        });
+          // insertMany skips the Notification pre-save hook, so replicate its
+          // "no notifications for relieved/inactive users" rule in the query.
+          const allUsers = await User.find({
+            _id: { $ne: req.user.id },
+            accountStatus: { $ne: 'inactive' },
+            employmentStatus: { $ne: 'relieved' },
+          }).select('_id').lean();
 
-        const createdNotifications = notificationDocs.length
-          ? await Notification.insertMany(notificationDocs)
-          : [];
-        const senderDoc = await User.findById(req.user.id)
-          .select("name profile role department profileImage")
-          .populate({ path: "profile", select: "profileImage" })
-          .lean();
-
-        for (const created of createdNotifications) {
-          const otherUserIdStr = created.recipient.toString();
-          const isMentioned = isMentionAll || mentionedUserIds.has(otherUserIdStr);
-          const populatedNotification = { ...created.toObject(), sender: senderDoc };
-
-          io.to(otherUserIdStr).emit("notification", populatedNotification);
-
-          if (isMentioned) {
-            io.to(otherUserIdStr).emit("mention:notification", {
-              messageId: message._id,
+          // Bulk path: one insertMany + one sender lookup instead of 2 DB calls per user.
+          const notificationDocs = allUsers.map((otherUser) => {
+            const isMentioned = isMentionAll || mentionedUserIds.has(otherUser._id.toString());
+            return {
+              recipient: otherUser._id,
+              sender: req.user.id,
+              type: isMentioned ? "mention_received" : "message_received",
+              message: isMentionAll
+                ? `📢 ${req.user.name} mentioned @all in Kerplunk Group: "${notificationText}"`
+                : isMentioned
+                ? `${req.user.name} mentioned you in Kerplunk Group: "${notificationText}"`
+                : `New message in General Group Chat from ${req.user.name}: "${notificationText}"`,
               chatRoomId: "group",
-              sender: { _id: req.user.id, name: req.user.name, profile: req.user.profile },
-              groupName: "Kerplunk Group",
-              text: notificationText,
-              isAll: isMentionAll,
-            });
-          }
-        }
-      }
-    } else if (chatRoom !== "direct") {
-      // Custom Group Chat Room
-      const room = await ChatRoom.findById(chatRoom);
-      if (room && io) {
-        const senderIdStr = req.user.id.toString();
+              chatRoomType: "group",
+              roomName: "Kerplunk Group",
+              messageData: {
+                text: notificationText,
+                messageType: messageType || "text",
+                filename: file?.filename || "",
+                sticker: sticker || "",
+              },
+              messageId: message._id,
+            };
+          });
 
-        // Deliver the message to every member first (no DB work in between)
-        for (const memberId of room.members) {
-          io.to(memberId.toString()).emit("group_message", populatedMessage);
-        }
-
-        // Bulk path: one insertMany + one sender lookup instead of 2 DB calls per member.
-        // Same relieved/inactive rule as the Notification pre-save hook (skipped by insertMany).
-        const eligibleUsers = await User.find({
-          _id: { $in: room.members.filter((m) => m.toString() !== senderIdStr) },
-          accountStatus: { $ne: 'inactive' },
-          employmentStatus: { $ne: 'relieved' },
-        }).select('_id').lean();
-        const recipients = eligibleUsers.map((u) => u._id);
-        const notificationDocs = recipients.map((memberId) => {
-          const isMentioned = isMentionAll || mentionedUserIds.has(memberId.toString());
-          return {
-            recipient: memberId,
-            sender: req.user.id,
-            type: isMentioned ? "mention_received" : "message_received",
-            message: isMentionAll
-              ? `📢 ${req.user.name} mentioned @all in ${room.name}: "${notificationText}"`
-              : isMentioned
-              ? `${req.user.name} mentioned you in ${room.name}: "${notificationText}"`
-              : `New message in ${room.name} from ${req.user.name}: "${notificationText}"`,
-            chatRoomId: room._id.toString(),
-            chatRoomType: "group",
-            roomName: room.name,
-            messageData: {
-              text: notificationText,
-              messageType: messageType || "text",
-              filename: file?.filename || "",
-              sticker: sticker || "",
-            },
-            messageId: message._id,
-          };
-        });
-
-        if (notificationDocs.length) {
-          const createdNotifications = await Notification.insertMany(notificationDocs);
+          const createdNotifications = notificationDocs.length
+            ? await Notification.insertMany(notificationDocs)
+            : [];
           const senderDoc = await User.findById(req.user.id)
             .select("name profile role department profileImage")
             .populate({ path: "profile", select: "profileImage" })
             .lean();
 
           for (const created of createdNotifications) {
-            const memberIdStr = created.recipient.toString();
-            const isMentioned = isMentionAll || mentionedUserIds.has(memberIdStr);
+            const otherUserIdStr = created.recipient.toString();
+            const isMentioned = isMentionAll || mentionedUserIds.has(otherUserIdStr);
+            const populatedNotification = { ...created.toObject(), sender: senderDoc };
 
-            io.to(memberIdStr).emit("notification", { ...created.toObject(), sender: senderDoc });
+            io.to(otherUserIdStr).emit("notification", populatedNotification);
 
             if (isMentioned) {
-              io.to(memberIdStr).emit("mention:notification", {
+              io.to(otherUserIdStr).emit("mention:notification", {
                 messageId: message._id,
-                chatRoomId: room._id.toString(),
+                chatRoomId: "group",
                 sender: { _id: req.user.id, name: req.user.name, profile: req.user.profile },
-                groupName: room.name,
+                groupName: "Kerplunk Group",
                 text: notificationText,
                 isAll: isMentionAll,
               });
             }
           }
         }
-      }
-    } else {
-      // Direct message
-      if (io) {
-        io.to(req.user.id.toString()).emit("direct_message", populatedMessage);
-        io.to(recipient.toString()).emit("direct_message", populatedMessage);
-        
-        const notification = await Notification.create({
-          recipient,
-          sender: req.user.id,
-          type: "message_received",
-          message: `New message from ${req.user.name}: "${notificationText}"`,
-          chatRoomId: req.user.id.toString(),
-          chatRoomType: "direct",
-          roomName: req.user.name,
-          messageData: {
-            text: notificationText,
-            messageType: messageType || "text",
-            filename: file?.filename || "",
-            sticker: sticker || "",
-          },
-          messageId: message._id,
-        });
-        
-        const populatedNotification = await Notification.findById(notification._id).populate({
-          path: "sender",
-          select: "name profile role department profileImage",
-          populate: { path: "profile", select: "profileImage" }
-        });
-        io.to(recipient.toString()).emit("notification", populatedNotification);
-      }
-    }
+      } else if (chatRoom !== "direct") {
+        // Custom Group Chat Room
+        const room = customRoom || (await ChatRoom.findById(chatRoom));
+        if (room && io) {
+          const senderIdStr = req.user.id.toString();
 
-    res.status(201).json({
-      success: true,
-      data: populatedMessage,
-    });
+          // Deliver the message to every member first (no DB work in between)
+          for (const memberId of room.members) {
+            io.to(memberId.toString()).emit("group_message", populatedMessage);
+          }
+
+          // Bulk path: one insertMany + one sender lookup instead of 2 DB calls per member.
+          // Same relieved/inactive rule as the Notification pre-save hook (skipped by insertMany).
+          const eligibleUsers = await User.find({
+            _id: { $in: room.members.filter((m) => m.toString() !== senderIdStr) },
+            accountStatus: { $ne: 'inactive' },
+            employmentStatus: { $ne: 'relieved' },
+          }).select('_id').lean();
+          const recipients = eligibleUsers.map((u) => u._id);
+          const notificationDocs = recipients.map((memberId) => {
+            const isMentioned = isMentionAll || mentionedUserIds.has(memberId.toString());
+            return {
+              recipient: memberId,
+              sender: req.user.id,
+              type: isMentioned ? "mention_received" : "message_received",
+              message: isMentionAll
+                ? `📢 ${req.user.name} mentioned @all in ${room.name}: "${notificationText}"`
+                : isMentioned
+                ? `${req.user.name} mentioned you in ${room.name}: "${notificationText}"`
+                : `New message in ${room.name} from ${req.user.name}: "${notificationText}"`,
+              chatRoomId: room._id.toString(),
+              chatRoomType: "group",
+              roomName: room.name,
+              messageData: {
+                text: notificationText,
+                messageType: messageType || "text",
+                filename: file?.filename || "",
+                sticker: sticker || "",
+              },
+              messageId: message._id,
+            };
+          });
+
+          if (notificationDocs.length) {
+            const createdNotifications = await Notification.insertMany(notificationDocs);
+            const senderDoc = await User.findById(req.user.id)
+              .select("name profile role department profileImage")
+              .populate({ path: "profile", select: "profileImage" })
+              .lean();
+
+            for (const created of createdNotifications) {
+              const memberIdStr = created.recipient.toString();
+              const isMentioned = isMentionAll || mentionedUserIds.has(memberIdStr);
+
+              io.to(memberIdStr).emit("notification", { ...created.toObject(), sender: senderDoc });
+
+              if (isMentioned) {
+                io.to(memberIdStr).emit("mention:notification", {
+                  messageId: message._id,
+                  chatRoomId: room._id.toString(),
+                  sender: { _id: req.user.id, name: req.user.name, profile: req.user.profile },
+                  groupName: room.name,
+                  text: notificationText,
+                  isAll: isMentionAll,
+                });
+              }
+            }
+          }
+        }
+      } else {
+        // Direct message
+        if (io) {
+          io.to(req.user.id.toString()).emit("direct_message", populatedMessage);
+          io.to(recipient.toString()).emit("direct_message", populatedMessage);
+        
+          const notification = await Notification.create({
+            recipient,
+            sender: req.user.id,
+            type: "message_received",
+            message: `New message from ${req.user.name}: "${notificationText}"`,
+            chatRoomId: req.user.id.toString(),
+            chatRoomType: "direct",
+            roomName: req.user.name,
+            messageData: {
+              text: notificationText,
+              messageType: messageType || "text",
+              filename: file?.filename || "",
+              sticker: sticker || "",
+            },
+            messageId: message._id,
+          });
+        
+          const populatedNotification = await Notification.findById(notification._id).populate({
+            path: "sender",
+            select: "name profile role department profileImage",
+            populate: { path: "profile", select: "profileImage" }
+          });
+          io.to(recipient.toString()).emit("notification", populatedNotification);
+        }
+      }
+    } catch (fanOutError) {
+      // The response is already sent — just log delivery/notification failures
+      console.error("[sendMessage] delivery/notification error:", fanOutError);
+    }
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, message: error.message });
+    } else {
+      console.error("[sendMessage] error after response:", error);
+    }
   }
 };
 
@@ -396,11 +398,8 @@ exports.getRooms = async (req, res) => {
   try {
     const rooms = await ChatRoom.find({ members: req.user.id })
       .populate("creator", "name email role")
-      .populate({
-        path: "members",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      });
+      .populate(ROOM_MEMBERS_POPULATE)
+      .lean();
 
     res.status(200).json({
       success: true,
@@ -441,11 +440,7 @@ exports.createRoom = async (req, res) => {
 
     const populatedRoom = await ChatRoom.findById(room._id)
       .populate("creator", "name email role")
-      .populate({
-        path: "members",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      });
+      .populate(ROOM_MEMBERS_POPULATE);
 
     emitRoomUpdate(req, populatedRoom);
 
@@ -485,11 +480,7 @@ exports.updateRoom = async (req, res) => {
 
     const populatedRoom = await ChatRoom.findById(room._id)
       .populate("creator", "name email role")
-      .populate({
-        path: "members",
-        select: "name email role profile",
-        populate: { path: "profile" }
-      });
+      .populate(ROOM_MEMBERS_POPULATE);
 
     // Also notify members who were just removed so their list drops the group.
     emitRoomUpdate(req, populatedRoom, previousMemberIds);
@@ -619,45 +610,53 @@ exports.deleteMessage = async (req, res) => {
 exports.getLastMessages = async (req, res) => {
   try {
     const userId = req.user.id;
-    
-    // Find all direct messages involving the logged-in user
-    const directMessages = await Message.find({
-      chatRoom: "direct",
-      $or: [{ sender: userId }, { recipient: userId }]
-    }).sort({ createdAt: -1 });
+    const userObjectId = new mongoose.Types.ObjectId(String(req.user._id || userId));
 
-    // Find all custom rooms the user is a member of
-    const userRooms = await ChatRoom.find({ members: userId });
-    const userRoomIds = userRooms.map(r => r._id.toString());
-    // Also include the global "group" room
-    userRoomIds.push("group");
+    // Previously this loaded every direct message AND the whole group history just to keep
+    // the newest one per chat. Now the database returns only one message per chat.
+    const [directLast, userRooms] = await Promise.all([
+      // Newest message of each direct conversation (grouped by the other user)
+      Message.aggregate([
+        {
+          $match: {
+            chatRoom: "direct",
+            recipient: { $ne: null },
+            $or: [{ sender: userObjectId }, { recipient: userObjectId }],
+          },
+        },
+        // Drop the heavy arrays before sorting so the in-memory sort stays small
+        // (no allowDiskUse — it isn't supported on every MongoDB/Atlas tier)
+        { $project: { seenBy: 0, reactions: 0, mentions: 0 } },
+        { $sort: { createdAt: -1 } },
+        {
+          $group: {
+            _id: { $cond: [{ $eq: ["$sender", userObjectId] }, "$recipient", "$sender"] },
+            msg: { $first: "$$ROOT" },
+          },
+        },
+      ]),
+      // Custom rooms the user is a member of
+      ChatRoom.find({ members: userId }).select("_id").lean(),
+    ]);
 
-    // Find all group messages for rooms the user is a member of
-    const groupMessages = await Message.find({
-      chatRoom: { $in: userRoomIds }
-    }).sort({ createdAt: -1 });
+    // Newest message per room (global "group" included) — one indexed lookup each
+    const roomIds = [...userRooms.map((r) => r._id.toString()), "group"];
+    const roomLast = await Promise.all(
+      roomIds.map((roomId) =>
+        Message.findOne({ chatRoom: roomId })
+          .sort({ createdAt: -1 })
+          .select(LAST_MESSAGE_EXCLUDE)
+          .lean()
+      )
+    );
 
     const lastMessagesMap = {};
-
-    // Group direct messages by the other user's ID and keep the newest
-    for (const msg of directMessages) {
-      if (!msg.sender || !msg.recipient) continue;
-      const otherUserId = msg.sender.toString() === userId.toString()
-        ? msg.recipient.toString()
-        : msg.sender.toString();
-      if (!lastMessagesMap[otherUserId]) {
-        lastMessagesMap[otherUserId] = msg;
-      }
+    for (const { _id: otherUserId, msg } of directLast) {
+      if (otherUserId && msg) lastMessagesMap[otherUserId.toString()] = msg;
     }
-
-    // Group room messages by chatRoom (roomId) and keep the newest
-    for (const msg of groupMessages) {
-      if (!msg.chatRoom) continue;
-      const roomId = msg.chatRoom.toString();
-      if (!lastMessagesMap[roomId]) {
-        lastMessagesMap[roomId] = msg;
-      }
-    }
+    roomIds.forEach((roomId, i) => {
+      if (roomLast[i]) lastMessagesMap[roomId] = roomLast[i];
+    });
 
     res.status(200).json({
       success: true,

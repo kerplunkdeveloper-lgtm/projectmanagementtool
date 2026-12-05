@@ -158,6 +158,27 @@ const avatarGrad = (name) =>
   AVATAR_COLORS[(name?.charCodeAt(0) || 0) % AVATAR_COLORS.length];
 
 /* ─── Tooltip action button (Memoized) ───────────────────────── */
+// Presence dot on the avatar: online = green with a blinking ripple, offline = red.
+// Fixed hex colours so accent themes / dark mode can't remap them.
+const PresenceDot = ({ online }) => (
+  <span
+    className="absolute -bottom-0.5 -right-0.5 flex w-3.5 h-3.5"
+    title={online ? "Online" : "Offline"}
+    aria-label={online ? "Online" : "Offline"}
+  >
+    {online && (
+      <span className="absolute inline-flex w-full h-full rounded-full bg-[#22c55e] opacity-75 animate-ping motion-reduce:animate-none" />
+    )}
+    <span
+      className={`relative inline-flex w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#111827] ${
+        online
+          ? "bg-[#22c55e] shadow-[0_0_6px_rgba(34,197,94,0.9)]"
+          : "bg-[#ef4444] shadow-[0_0_4px_rgba(239,68,68,0.6)]"
+      }`}
+    />
+  </span>
+);
+
 const ActionBtn = React.memo(({ onClick, label, colorClass, children }) => (
   <div className="relative group/tip">
     <button
@@ -265,13 +286,13 @@ const UserTableRow = React.memo(
       >
         {/* ── USER ─────────────────────────────────── */}
         <td className="px-4 py-2 align-middle">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             {/* Avatar */}
             <div className="relative shrink-0">
               <div
-                className={`w-7 h-7 rounded-full bg-gradient-to-br ${avatarGrad(
+                className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarGrad(
                   user.name,
-                )} flex items-center justify-center text-white font-bold text-xs overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-150 ${
+                )} flex items-center justify-center text-white font-bold text-sm overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-150 ${
                   isRelieved ? "grayscale" : ""
                 }`}
               >
@@ -289,13 +310,7 @@ const UserTableRow = React.memo(
                 )}
               </div>
               {/* Online indicator dot */}
-              {!isRelieved && (
-                <span
-                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900 transition-colors duration-200 ${
-                    isOnline ? "bg-emerald-500" : "bg-slate-400"
-                  }`}
-                />
-              )}
+              {!isRelieved && <PresenceDot online={isOnline} />}
             </div>
 
             {/* Name */}
@@ -603,9 +618,9 @@ const UserMobileCard = React.memo(
             {/* Avatar */}
             <div className="relative shrink-0">
               <div
-                className={`w-9 h-9 rounded-full bg-gradient-to-br ${avatarGrad(
+                className={`w-11 h-11 rounded-full bg-gradient-to-br ${avatarGrad(
                   user.name,
-                )} flex items-center justify-center text-white font-bold text-sm overflow-hidden shadow-xs ${
+                )} flex items-center justify-center text-white font-bold text-base overflow-hidden shadow-xs ${
                   isRelieved ? "grayscale" : ""
                 }`}
               >
@@ -622,13 +637,7 @@ const UserMobileCard = React.memo(
                   user?.name?.charAt(0)?.toUpperCase() || "U"
                 )}
               </div>
-              {!isRelieved && (
-                <span
-                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-[#111827] ${
-                    isOnline ? "bg-emerald-500" : "bg-slate-400"
-                  }`}
-                />
-              )}
+              {!isRelieved && <PresenceDot online={isOnline} />}
             </div>
 
             {/* Name & Role */}
@@ -943,7 +952,7 @@ const UserTable = React.memo(
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="skel w-9 h-9 rounded-full shrink-0" />
+                    <div className="skel w-11 h-11 rounded-full shrink-0" />
                     <div className="space-y-1.5">
                       <div className="skel h-3.5 w-28 rounded" />
                       <div className="skel h-2.5 w-36 rounded" />
@@ -1046,7 +1055,7 @@ const UserTable = React.memo(
                     <tr key={`user-skel-${idx}`}>
                       <td className="px-4 py-2.5 align-middle">
                         <div className="flex items-center gap-2.5">
-                          <div className="skel w-7 h-7 rounded-full shrink-0" />
+                          <div className="skel w-10 h-10 rounded-full shrink-0" />
                           <div
                             className="skel h-3 rounded"
                             style={{ width: `${90 + ((idx * 17) % 45)}px` }}
