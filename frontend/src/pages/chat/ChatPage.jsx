@@ -1639,7 +1639,7 @@ const ChatPage = () => {
 
           {/* Sticker Picker Drawer */}
           {showStickerPicker && (
-            <div className="absolute bottom-16 left-2 right-2 sm:left-4 sm:right-auto theme-bg-card border theme-border rounded-2xl p-3 shadow-xl z-20 w-auto sm:w-80">
+            <div className="absolute bottom-16 left-2 right-2 sm:left-4 sm:right-auto theme-bg-card border theme-border rounded-2xl p-3 shadow-xl z-20 w-auto sm:w-96">
               <div className="flex items-center justify-between mb-2 pb-2 border-b theme-border">
                 <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-white/5">
                   {[
@@ -1669,7 +1669,7 @@ const ChatPage = () => {
                 </button>
               </div>
               {stickerTab === "stickers" ? (
-                <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
+                <div className="grid grid-cols-3 gap-1.5 max-h-72 overflow-y-auto pr-1">
                   {IMAGE_STICKERS.map((s) => (
                     <button
                       key={s.id}
@@ -1683,7 +1683,7 @@ const ChatPage = () => {
                         alt={s.label}
                         loading="lazy"
                         draggable={false}
-                        className="w-full h-24 object-contain transition-transform group-hover:scale-105"
+                        className="w-full h-20 object-contain transition-transform group-hover:scale-105"
                       />
                       <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">
                         {s.label}
