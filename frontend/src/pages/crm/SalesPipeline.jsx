@@ -31,6 +31,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import CustomSelect from "./components/CustomSelect";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
+import { BoardSkeleton, TableSkeleton } from "./components/CrmSkeleton";
 import { useSocketContext } from "../../context/SocketContext";
 import {
   getPipeline,
@@ -378,7 +379,8 @@ export default function SalesPipeline() {
     if (!deal || deal.pipelineStage === nextStage) return;
     const prevDeals = deals;
     const nextCol = ALL_STAGES.find((c) => c.key === nextStage);
-    const nextProb = nextStage === "Won" ? 100 : deal.probability ?? nextCol?.defaultProb ?? 10;
+    // Server resets probability to the new stage's default on a move
+    const nextProb = nextStage === "Won" ? 100 : nextCol?.defaultProb ?? 10;
 
     setDeals((curr) =>
       curr.map((d) =>
@@ -386,8 +388,8 @@ export default function SalesPipeline() {
           ? {
               ...d,
               pipelineStage: nextStage,
-              probability: nextStage === "Won" ? 100 : d.probability,
-              closedAt: nextStage === "Won" ? d.closedAt || new Date().toISOString() : null,
+              probability: nextProb,
+              closedAt: nextStage === "Won" || nextStage === "Lost" ? new Date().toISOString() : null,
             }
           : d
       )
@@ -574,20 +576,20 @@ export default function SalesPipeline() {
       {/* 5 KPI Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         {kpiCards.map((card) => (
-          <StatCard key={card.label} {...card} />
+          <StatCard key={card.label} {...card} loading={loading && deals.length === 0} />
         ))}
       </div>
 
       {/* Filter & Action Toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#171717] p-2.5 shadow-xs">
         <div className="relative flex-1 min-w-[200px]">
-          <FiSearch className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <FiSearch className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
           <input
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search deals, company, contact..."
-            className="w-full pl-9 pr-8 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            className="lead-field w-full h-8 !pl-9 !pr-8 !py-1.5 !text-xs !rounded-lg text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
           />
           {searchInput && (
             <button
@@ -688,14 +690,17 @@ export default function SalesPipeline() {
 
       {/* Main Content: Board or List */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          {PIPELINE_COLUMNS.map((col) => (
-            <div
-              key={col.key}
-              className="h-96 rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-100/60 dark:bg-white/5 animate-pulse"
-            />
-          ))}
-        </div>
+        viewMode === "board" ? (
+          <BoardSkeleton columns={columns.length} />
+        ) : (
+          <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#181818] overflow-hidden">
+            <table className="w-full">
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                <TableSkeleton rows={8} cols={8} />
+              </tbody>
+            </table>
+          </div>
+        )
       ) : viewMode === "board" ? (
         <div className="overflow-x-auto pb-2">
           <div

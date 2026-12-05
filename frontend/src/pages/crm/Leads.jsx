@@ -22,7 +22,6 @@ import {
   FiMapPin,
   FiCalendar,
   FiLayers,
-  FiMessageSquare,
   FiUserCheck,
   FiMenu,
   FiClock,
@@ -30,6 +29,8 @@ import {
   FiPhoneMissed,
   FiGlobe,
   FiPaperclip,
+  FiTag,
+  FiDollarSign,
 } from "react-icons/fi";
 import { useOutletContext } from "react-router-dom";
 import {
@@ -40,12 +41,14 @@ import {
   FaUserFriends,
   FaBullhorn,
   FaIdBadge,
+  FaRegStickyNote,
 } from "react-icons/fa";
 import CustomSelect from "./components/CustomSelect";
 import DateFilter from "./components/DateFilter";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
 import Pager from "./components/Pager";
+import { TableSkeleton } from "./components/CrmSkeleton";
 import { LeadFileCell, LeadFilePicker, LeadFileViewer } from "./components/LeadFiles";
 import { LEAD_FILE_FIELDS, downloadWithToast } from "./components/leadFileUtils";
 import { useSocketContext } from "../../context/SocketContext";
@@ -116,7 +119,7 @@ const GUIDE_STEPS = [
   { icon: FiPlus, title: "Add a lead", desc: "Click Add Lead, fill the sheet columns. Contact Number is the only required field." },
   { icon: FiUpload, title: "Import from CSV", desc: "Upload a CSV with the same columns. Download the Sample CSV for the right format." },
   { icon: FiTarget, title: "Update status", desc: "Change the status pill in any row. It saves instantly." },
-  { icon: FiSearch, title: "Search & filter", desc: "Search company, client, industry, number, location or requirements. Use the filter dropdowns for status, company, client, industry, location, incharge or source." },
+  { icon: FiSearch, title: "Search & filter", desc: "Search company, client, industry, service, number, location or requirements. Use the filter dropdowns for status, company, client, industry, service, location, incharge or source." },
   { icon: FiPaperclip, title: "Estimate & Proposal", desc: "Upload an image or PDF from the form or straight from the table. Click a thumbnail to view full screen, zoom, download or print." },
   { icon: FiPhone, title: "Call or WhatsApp", desc: "Use the phone or chat icon at the end of a row." },
   { icon: FiEdit2, title: "Edit or delete", desc: "Use the pencil to update a lead, or the bin to remove it." },
@@ -125,6 +128,22 @@ const GUIDE_STEPS = [
 
 const SOURCE_OPTIONS = ["Google", "Website", "BNI", "Client", "Friends", "Ads", "Staff"];
 const DEFAULT_SOURCE = "Google";
+
+const SERVICE_OPTIONS = [
+  "Digital Marketing",
+  "Branding",
+  "Website Development",
+  "Mobile App Development",
+  "Wordpress Development",
+  "SEO",
+  "Video shoot",
+  "Ai Video Editing",
+  "Designs",
+];
+const SERVICE_SELECT = [
+  { value: "", label: "Not selected" },
+  ...SERVICE_OPTIONS.map((x) => ({ value: x, label: x, icon: FiTag, iconClass: "text-teal-500" })),
+];
 
 const SOURCE_STYLES = {
   Google: "bg-sky-200 text-blue-800 dark:bg-sky-400/15 dark:text-sky-300",
@@ -174,6 +193,7 @@ const COLUMN_FILTERS = [
   { key: "company", all: "All Companies", icon: FiBriefcase },
   { key: "client", all: "All Clients", icon: FiUser },
   { key: "industry", all: "All Industries", icon: FiLayers },
+  { key: "service", all: "All Services", icon: FiTag, fixed: SERVICE_OPTIONS },
   { key: "location", all: "All Locations", icon: FiMapPin },
   { key: "incharge", all: "All Incharges", icon: FiUserCheck },
 ];
@@ -181,6 +201,8 @@ const EMPTY_COLUMN_FILTERS = Object.fromEntries(COLUMN_FILTERS.map((f) => [f.key
 
 const EMPTY_DOCS = { estimate: null, proposal: null };
 const fileLabel = (field) => LEAD_FILE_FIELDS.find((f) => f.key === field)?.label || "File";
+
+const formatINR = (amount) => `₹${(Number(amount) || 0).toLocaleString("en-IN")}`;
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -192,6 +214,8 @@ const EMPTY_FORM = () => ({
   phone: "",
   location: "",
   interest: "", // Requirements
+  service: "",
+  dealValue: "", // Expected Value (₹)
   source: DEFAULT_SOURCE,
   status: DEFAULT_STATUS,
   column12: "",
@@ -278,7 +302,9 @@ const parseCsvText = (text) => {
     industry: idx(["industrytype", "industry", "category"]),
     phone: idx(["contactnumber", "phone", "phonenumber", "mobile", "contact"]),
     location: idx(["location", "city", "place", "area"]),
-    interest: idx(["requirements", "requirement", "interest", "service"]),
+    interest: idx(["requirements", "requirement", "interest"]),
+    service: idx(["service", "services"]),
+    dealValue: idx(["expectedvalue", "dealvalue", "value", "amount"]),
     source: idx(["leadsource", "source", "channel"]),
     status: idx(["status", "stage", "leadstatus"]),
     column12: idx(["incharge", "column12"]),
@@ -294,6 +320,8 @@ const parseCsvText = (text) => {
     phone: get(cols, "phone"),
     location: get(cols, "location"),
     interest: get(cols, "interest"),
+    service: get(cols, "service"),
+    dealValue: get(cols, "dealValue"),
     source: get(cols, "source") || DEFAULT_SOURCE,
     status: get(cols, "status") || DEFAULT_STATUS,
     column12: get(cols, "column12"),
@@ -301,23 +329,68 @@ const parseCsvText = (text) => {
   }));
 };
 
+const FieldLabel = ({ children, required }) => (
+  <label className="flex items-center gap-0.5 text-[11.5px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+    {children}
+    {required && <span className="text-rose-500">*</span>}
+  </label>
+);
+
 const Field = ({ label, icon: Icon, required, className = "", children }) => (
   <div className={className}>
-    <label className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-      {label}
-      {required && <span className="text-rose-500">*</span>}
-    </label>
+    <FieldLabel required={required}>{label}</FieldLabel>
     <div className="relative">
       {Icon && (
-        <Icon className="pointer-events-none absolute left-3 top-[13px] w-4 h-4 text-slate-400 dark:text-slate-500 z-10" />
+        <Icon className="pointer-events-none absolute left-2.5 top-[11px] w-3.5 h-3.5 text-slate-400 dark:text-slate-500 z-10" />
       )}
       {children}
     </div>
   </div>
 );
 
+// White card grouping related fields inside the lead modal
+const FormSection = ({ icon: Icon, title, desc, cols = "sm:grid-cols-2 lg:grid-cols-3", children }) => (
+  <section className="rounded-lg border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#181818] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <header className="flex items-center gap-2.5 px-4 py-2.5 border-b border-slate-100 dark:border-white/5">
+      <Icon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+      <div className="min-w-0 flex items-baseline gap-2 flex-wrap">
+        <h3 className="text-[12.5px] font-semibold text-slate-800 dark:text-slate-100">{title}</h3>
+        {desc && <p className="text-[11px] text-slate-400 dark:text-slate-500">{desc}</p>}
+      </div>
+    </header>
+    <div className={`grid grid-cols-1 ${cols} gap-x-3.5 gap-y-3 p-4`}>{children}</div>
+  </section>
+);
+
+// Single-choice chips: neutral when idle, coloured when picked
+const ChipGroup = ({ options, value, onChange, icons, tints, activeStyles }) => (
+  <div className="flex flex-wrap gap-1.5" role="radiogroup">
+    {options.map((opt) => {
+      const on = value === opt;
+      const Icon = on ? FiCheck : icons[opt];
+      return (
+        <button
+          key={opt}
+          type="button"
+          role="radio"
+          aria-checked={on}
+          onClick={() => onChange(opt)}
+          className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11.5px] font-medium transition-all cursor-pointer ${
+            on
+              ? `${activeStyles[opt]} border-transparent shadow-sm`
+              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-transparent dark:text-slate-300 dark:hover:bg-white/5"
+          }`}
+        >
+          {Icon && <Icon className={`w-3 h-3 shrink-0 ${on ? "" : tints[opt] || ""}`} />}
+          {opt}
+        </button>
+      );
+    })}
+  </div>
+);
+
 const inputCls =
-  "lead-field w-full px-3 py-2.5 text-[13px] rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#222] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all";
+  "lead-field w-full h-9 px-3 py-2 text-[12.5px] rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#222] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all";
 
 const Dash = () => <span className="text-slate-300 dark:text-slate-600">—</span>;
 
@@ -327,6 +400,7 @@ const LeadRow = React.memo(function LeadRow({
   isChecked,
   onToggle,
   onStatusChange,
+  onServiceChange,
   onEdit,
   onDelete,
   uploadState,
@@ -392,6 +466,23 @@ const LeadRow = React.memo(function LeadRow({
           <td className={`${textCell} max-w-[200px] truncate`} title={lead.interest}>
             {lead.interest || <Dash />}
           </td>
+          <td className="py-1.5 px-2.5 min-w-[150px]">
+            <CustomSelect
+              compact
+              dense
+              value={lead.service || ""}
+              onChange={(v) => onServiceChange(lead, v)}
+              options={
+                lead.service && !SERVICE_OPTIONS.includes(lead.service)
+                  ? [...SERVICE_SELECT, { value: lead.service, label: lead.service, icon: FiTag }]
+                  : SERVICE_SELECT
+              }
+              placeholder="Select service"
+            />
+          </td>
+          <td className={`${textCell} whitespace-nowrap tabular-nums font-medium`}>
+            {Number(lead.dealValue) > 0 ? formatINR(lead.dealValue) : <Dash />}
+          </td>
           <td className="py-1.5 px-2.5">
             <span
               className={`inline-flex items-center gap-1 px-2 py-px rounded-full text-[10px] font-medium whitespace-nowrap ${
@@ -423,9 +514,18 @@ const LeadRow = React.memo(function LeadRow({
               />
             </td>
           ))}
-          <td className={`${textCell} whitespace-nowrap`}>{lead.column12 || <Dash />}</td>
+          <td className={`${textCell} whitespace-nowrap`}>{lead.column12 ? (
+            <span className="inline-flex items-center gap-1.5"><FiUserCheck className="w-3 h-3 text-cyan-600 dark:text-cyan-400 shrink-0" />{lead.column12}</span>
+          ) : (
+            <Dash />
+          )}
+          </td>
           <td className={`${textCell} max-w-[220px] truncate`} title={lead.notes}>
-            {lead.notes || <Dash />}
+            {lead.notes ? (
+              <span className="inline-flex items-center gap-1.5 max-w-full"><FaRegStickyNote className="w-3 h-3 text-amber-500 shrink-0" /><span className="truncate">{lead.notes}</span></span>
+            ) : (
+              <Dash />
+            )}
           </td>
           <td className="py-1.5 pr-3 pl-2.5 text-right whitespace-nowrap">
             <div className="inline-flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
@@ -590,8 +690,12 @@ const Leads = () => {
 
   const colFilterSelects = useMemo(
     () =>
-      COLUMN_FILTERS.map(({ key, all, icon }) => {
-        const values = filterOptions[key] || [];
+      COLUMN_FILTERS.map(({ key, all, icon, fixed }) => {
+        const dbValues = filterOptions[key] || [];
+        // Fixed lists (e.g. services) always show every option, plus any off-list values saved earlier
+        const values = fixed
+          ? [...fixed, ...dbValues.filter((v) => !fixed.some((f) => f.toLowerCase() === v.toLowerCase()))]
+          : dbValues;
         const sel = colFilters[key];
         // Keep the current pick listed even if the last lead with that value was edited away
         const list =
@@ -762,6 +866,8 @@ const Leads = () => {
       phone: lead.phone || "",
       location: lead.location || "",
       interest: lead.interest || "",
+      service: lead.service || "",
+      dealValue: Number(lead.dealValue) > 0 ? String(lead.dealValue) : "",
       source: lead.source || DEFAULT_SOURCE,
       status: lead.status || DEFAULT_STATUS,
       column12: lead.column12 || "",
@@ -826,6 +932,20 @@ const Leads = () => {
     }
   }, [fetchLeads]);
 
+  const handleInlineServiceChange = useCallback(async (lead, nextService) => {
+    const previous = lead.service || "";
+    if (previous === nextService) return;
+    setLeads((prev) => prev.map((i) => (i._id === lead._id ? { ...i, service: nextService } : i)));
+    try {
+      await updateLead(lead._id, { service: nextService });
+      toast.success(nextService ? `Service updated to ${nextService}` : "Service cleared");
+      fetchLeads({ silent: true });
+    } catch (err) {
+      setLeads((prev) => prev.map((i) => (i._id === lead._id ? { ...i, service: previous } : i)));
+      toast.error(err.response?.data?.message || "Failed to update service");
+    }
+  }, [fetchLeads]);
+
   const handleDeleteLead = useCallback(async (id) => {
     try {
       await deleteLead(id);
@@ -868,9 +988,9 @@ const Leads = () => {
 
   const handleDownloadTemplate = () => {
     const csvContent = [
-      "Date,Company Name,Client Name,Industry Type,Contact Number,Location,Requirements,Lead Source,Status,Incharge,Remarks",
-      "2026-01-15,Sri Textiles,Arjun Kumar,Retail,9876543210,Chennai,Social media marketing,Ads,New lead,,Interested in monthly retainer",
-      "2026-01-16,Bright Academy,Priya S,Education,9840111223,Coimbatore,Website development,Website,Under followup,,Requested quotation",
+      "Date,Company Name,Client Name,Industry Type,Contact Number,Location,Requirements,Service,Expected Value,Lead Source,Status,Incharge,Remarks",
+      "2026-01-15,Sri Textiles,Arjun Kumar,Retail,9876543210,Chennai,Social media marketing,Digital Marketing,25000,Ads,New lead,,Interested in monthly retainer",
+      "2026-01-16,Bright Academy,Priya S,Education,9840111223,Coimbatore,Website development,Website Development,40000,Website,Under followup,,Requested quotation",
     ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -917,6 +1037,8 @@ const Leads = () => {
         "Contact Number",
         "Location",
         "Requirements",
+        "Service",
+        "Expected Value",
         "Lead Source",
         "Status",
         "Incharge",
@@ -933,6 +1055,8 @@ const Leads = () => {
           lead.phone,
           lead.location,
           lead.interest,
+          lead.service,
+          Number(lead.dealValue) > 0 ? lead.dealValue : "",
           lead.source,
           lead.status,
           lead.column12,
@@ -1006,7 +1130,7 @@ const Leads = () => {
     return { ...card, value, hint: card.status === "All" ? "Matching your filters" : `${pct}% of filtered leads` };
   });
 
-  const COLS = 14;
+  const COLS = 16;
 
   return (
     <div className="p-2 sm:p-3 max-w-[1440px] mx-auto space-y-3">
@@ -1086,6 +1210,7 @@ const Leads = () => {
           const isActive = activeStatus !== "All" && activeStatus === card.status;
           return (
             <StatCard
+              loading={loading && leads.length === 0}
               key={card.label}
               {...card}
               active={isActive}
@@ -1218,6 +1343,8 @@ const Leads = () => {
                   "Contact Number",
                   "Location",
                   "Requirements",
+                  "Service",
+                  "Expected Value",
                   "Lead Source",
                   "Status",
                   "Estimate",
@@ -1234,15 +1361,7 @@ const Leads = () => {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-[11px]">
               {loading && leads.length === 0 ? (
-                Array.from({ length: 6 }).map((_, r) => (
-                  <tr key={r} className="animate-pulse">
-                    {Array.from({ length: COLS + 1 }).map((__, c) => (
-                      <td key={c} className="py-3 px-2.5">
-                        <div className="h-4 w-20 bg-slate-200 dark:bg-white/10 rounded" />
-                      </td>
-                    ))}
-                  </tr>
-                ))
+                <TableSkeleton rows={10} cols={COLS + 1} checkbox />
               ) : leads.length === 0 ? (
                 <tr>
                   <td colSpan={COLS + 1} className="py-10 text-center">
@@ -1279,6 +1398,7 @@ const Leads = () => {
                     isChecked={selectedSet.has(lead._id)}
                     onToggle={toggleSelectOne}
                     onStatusChange={handleInlineStatusChange}
+                    onServiceChange={handleInlineServiceChange}
                     onEdit={openEditModal}
                     onDelete={handleDeleteLead}
                     uploadState={uploads[lead._id]}
@@ -1325,23 +1445,24 @@ const Leads = () => {
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <div className="lead-modal-card w-full max-w-2xl max-h-[92vh] flex flex-col bg-white dark:bg-[#181818] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden">
-            <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-100 dark:border-white/10">
-              <div className="flex items-start justify-between gap-3">
+          <div className="lead-modal-card w-full max-w-3xl max-h-[92vh] flex flex-col bg-white dark:bg-[#161616] rounded-xl border border-slate-200/80 dark:border-white/10 shadow-[0_24px_64px_-12px_rgba(15,23,42,0.35)] overflow-hidden">
+            {/* Header */}
+            <div className="px-5 sm:px-6 pt-4 border-b border-slate-200/80 dark:border-white/10">
+              <div className="flex items-start justify-between gap-3 pb-4">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-600/25 flex items-center justify-center shrink-0">
-                    {modalTab === "import" ? <FiUpload className="w-5 h-5" /> : editingLead ? <FiEdit2 className="w-5 h-5" /> : <FiPlus className="w-5 h-5" />}
+                  <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-600/15 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-400/20 flex items-center justify-center shrink-0">
+                    {modalTab === "import" ? <FiUpload className="w-4 h-4" /> : editingLead ? <FiEdit2 className="w-4 h-4" /> : <FiPlus className="w-4 h-4" />}
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-base sm:text-lg font-bold leading-tight text-slate-900 dark:text-white">
-                      {editingLead ? "Edit Lead" : modalTab === "import" ? "Import Leads" : "Add New Lead"}
+                    <h2 className="text-[15px] font-semibold tracking-tight leading-5 text-slate-900 dark:text-white">
+                      {editingLead ? "Edit Lead" : modalTab === "import" ? "Import Leads" : "New Lead"}
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <p className="text-[12px] leading-4 text-slate-500 dark:text-slate-400 truncate">
                       {editingLead
-                        ? editingLead.clientName || editingLead.name || editingLead.phone
+                        ? [editingLead.clientName, editingLead.name, editingLead.phone].filter(Boolean).join(" · ")
                         : modalTab === "import"
                           ? "Bulk upload leads from a CSV file"
-                          : "Only Contact Number is required"}
+                          : "Capture the enquiry details. Only Contact Number is required."}
                     </p>
                   </div>
                 </div>
@@ -1349,14 +1470,14 @@ const Leads = () => {
                   type="button"
                   onClick={closeModal}
                   aria-label="Close"
-                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                  className="p-1.5 -mr-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                 >
-                  <FiX className="w-5 h-5" />
+                  <FiX className="w-4 h-4" />
                 </button>
               </div>
 
               {!editingLead && (
-                <div className="mt-4 inline-flex p-1 rounded-xl bg-slate-100 dark:bg-white/5">
+                <div className="flex gap-5 -mb-px">
                   {[
                     { key: "manual", label: "Add manually", icon: FiEdit2 },
                     { key: "import", label: "Import CSV", icon: FiUpload },
@@ -1365,10 +1486,10 @@ const Leads = () => {
                       key={t.key}
                       type="button"
                       onClick={() => setModalTab(t.key)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 pb-2.5 border-b-2 text-[12px] font-medium transition-colors cursor-pointer ${
                         modalTab === t.key
-                          ? "bg-white text-emerald-700 shadow-sm dark:bg-white/15 dark:text-white"
-                          : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+                          ? "border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
+                          : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
                       }`}
                     >
                       <t.icon className="w-3.5 h-3.5" />
@@ -1381,167 +1502,126 @@ const Leads = () => {
 
             {modalTab === "manual" ? (
               <form onSubmit={handleSaveLead} className="flex flex-col min-h-0">
-                <div className="p-5 sm:p-6 space-y-6 overflow-y-auto">
-                  <section>
-                    <div className="flex items-center gap-2 mb-3">
-                      <FiBriefcase className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Company Details</h3>
-                      <div className="flex-1 h-px bg-slate-100 dark:bg-white/10" />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <Field label="Company Name" icon={FiBriefcase}>
-                        <input type="text" autoFocus value={form.clientName} onChange={setField("clientName")} placeholder="Enter company name" className={`${inputCls} !pl-9`} />
-                      </Field>
-                      <Field label="Client Name" icon={FiUser}>
-                        <input type="text" value={form.name} onChange={setField("name")} placeholder="Enter client name" className={`${inputCls} !pl-9`} />
-                      </Field>
-                      <Field label="Industry Type" icon={FiLayers}>
-                        <input type="text" value={form.industry} onChange={setField("industry")} placeholder="e.g. Retail, Education" className={`${inputCls} !pl-9`} />
-                      </Field>
-                      <Field label="Location" icon={FiMapPin}>
-                        <input type="text" value={form.location} onChange={setField("location")} placeholder="City / area" className={`${inputCls} !pl-9`} />
-                      </Field>
-                    </div>
-                  </section>
+                <div className="px-5 sm:px-6 py-5 space-y-4 overflow-y-auto bg-slate-50/70 dark:bg-[#111]">
+                  <FormSection icon={FiBriefcase} title="Client details" desc="Who the enquiry is from">
+                    <Field label="Company Name" icon={FiBriefcase}>
+                      <input type="text" autoFocus value={form.clientName} onChange={setField("clientName")} placeholder="e.g. Sri Textiles" className={`${inputCls} !pl-8`} />
+                    </Field>
+                    <Field label="Client Name" icon={FiUser}>
+                      <input type="text" value={form.name} onChange={setField("name")} placeholder="Contact person" className={`${inputCls} !pl-8`} />
+                    </Field>
+                    <Field label="Contact Number" icon={FiPhone} required>
+                      <input type="tel" required value={form.phone} onChange={setField("phone")} placeholder="10-digit mobile number" className={`${inputCls} !pl-8`} />
+                    </Field>
+                    <Field label="Industry Type" icon={FiLayers}>
+                      <input type="text" value={form.industry} onChange={setField("industry")} placeholder="e.g. Retail, Education" className={`${inputCls} !pl-8`} />
+                    </Field>
+                    <Field label="Location" icon={FiMapPin}>
+                      <input type="text" value={form.location} onChange={setField("location")} placeholder="City / area" className={`${inputCls} !pl-8`} />
+                    </Field>
+                    <Field label="Enquiry Date" icon={FiCalendar}>
+                      <input type="date" value={form.date} onChange={setField("date")} className={`${inputCls} !pl-8`} />
+                    </Field>
+                  </FormSection>
 
-                  <section>
-                    <div className="flex items-center gap-2 mb-3">
-                      <FiPhone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Contact &amp; Lead Info</h3>
-                      <div className="flex-1 h-px bg-slate-100 dark:bg-white/10" />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <Field label="Contact Number" icon={FiPhone} required>
-                        <input type="tel" required value={form.phone} onChange={setField("phone")} placeholder="Enter contact number" className={`${inputCls} !pl-9`} />
-                      </Field>
-                      <Field label="Date" icon={FiCalendar}>
-                        <input type="date" value={form.date} onChange={setField("date")} className={`${inputCls} !pl-9`} />
-                      </Field>
+                  <FormSection icon={FiTarget} title="Opportunity" desc="What they need and what it's worth">
+                    <Field label="Service">
+                      <CustomSelect
+                        icon={FiTag}
+                        value={form.service}
+                        onChange={(v) => setForm((f) => ({ ...f, service: v }))}
+                        options={
+                          form.service && !SERVICE_OPTIONS.includes(form.service)
+                            ? [...SERVICE_SELECT, { value: form.service, label: form.service, icon: FiTag }]
+                            : SERVICE_SELECT
+                        }
+                        placeholder="Select service"
+                      />
+                    </Field>
+                    <Field label="Expected Value" icon={FiDollarSign}>
+                      <input type="number" min="0" step="1" inputMode="numeric" value={form.dealValue} onChange={setField("dealValue")} placeholder="₹ 0" className={`${inputCls} !pl-8 tabular-nums`} />
+                    </Field>
+                    <Field label="Incharge" icon={FiUserCheck}>
+                      <input type="text" value={form.column12} onChange={setField("column12")} placeholder="Assigned to" className={`${inputCls} !pl-8`} />
+                    </Field>
+                    <Field label="Requirements" icon={FiFileText} className="sm:col-span-2 lg:col-span-3">
+                      <textarea rows={2} value={form.interest} onChange={setField("interest")} placeholder="What does the client need?" className={`${inputCls} !h-auto !pl-8 resize-none`} />
+                    </Field>
+                  </FormSection>
 
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">Status</label>
-                        <div className="flex flex-wrap gap-2">
-                          {Object.keys(STATUS_STYLES).map((st) => {
-                            const on = form.status === st;
-                            const Icon = STATUS_ICON[st];
-                            return (
-                              <button
-                                key={st}
-                                type="button"
-                                onClick={() => setForm({ ...form, status: st })}
-                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer ${STATUS_STYLES[st]} ${
-                                  on
-                                    ? "ring-2 ring-offset-2 ring-emerald-500 dark:ring-offset-[#181818] scale-[1.03]"
-                                    : "opacity-60 hover:opacity-100"
-                                }`}
-                              >
-                                {on ? <FiCheck className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
-                                {st}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
+                  <FormSection icon={FiCheckCircle} title="Status & source" desc="Where the lead stands and how it reached you">
+                    <div className="sm:col-span-2 lg:col-span-3">
+                      <FieldLabel>Status</FieldLabel>
+                      <ChipGroup
+                        options={Object.keys(STATUS_STYLES)}
+                        value={form.status}
+                        onChange={(st) => setForm((f) => ({ ...f, status: st }))}
+                        icons={STATUS_ICON}
+                        tints={STATUS_ICON_TINT}
+                        activeStyles={STATUS_STYLES}
+                      />
+                    </div>
+                    <div className="sm:col-span-2 lg:col-span-3">
+                      <FieldLabel>Lead Source</FieldLabel>
+                      <ChipGroup
+                        options={SOURCE_OPTIONS}
+                        value={form.source}
+                        onChange={(src) => setForm((f) => ({ ...f, source: src }))}
+                        icons={SOURCE_ICON}
+                        tints={SOURCE_ICON_TINT}
+                        activeStyles={SOURCE_STYLES}
+                      />
+                    </div>
+                  </FormSection>
 
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">Lead Source</label>
-                        <div className="flex flex-wrap gap-2">
-                          {SOURCE_OPTIONS.map((src) => {
-                            const on = form.source === src;
-                            const Icon = SOURCE_ICON[src];
-                            return (
-                              <button
-                                key={src}
-                                type="button"
-                                onClick={() => setForm({ ...form, source: src })}
-                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${SOURCE_STYLES[src]} ${
-                                  on
-                                    ? "ring-2 ring-offset-2 ring-emerald-500 dark:ring-offset-[#181818] scale-[1.03]"
-                                    : "opacity-60 hover:opacity-100"
-                                }`}
-                              >
-                                {on ? <FiCheck className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
-                                {src}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <Field label="Incharge" icon={FiUser} className="sm:col-span-2">
-                        <input type="text" value={form.column12} onChange={setField("column12")} className={`${inputCls} !pl-9`} />
-                      </Field>
-                    </div>
-                  </section>
-
-                  <section>
-                    <div className="flex items-center gap-2 mb-3">
-                      <FiFileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Requirements &amp; Remarks</h3>
-                      <div className="flex-1 h-px bg-slate-100 dark:bg-white/10" />
-                    </div>
-                    <div className="space-y-4">
-                      <Field label="Requirements" icon={FiFileText}>
-                        <textarea rows={2} value={form.interest} onChange={setField("interest")} placeholder="What does the client need?" className={`${inputCls} !pl-9 resize-none`} />
-                      </Field>
-                      <Field label="Remarks" icon={FiMessageSquare}>
-                        <textarea rows={3} value={form.notes} onChange={setField("notes")} placeholder="Add remarks (optional)" className={`${inputCls} !pl-9 resize-none`} />
-                      </Field>
-                    </div>
-                  </section>
-
-                  <section>
-                    <div className="flex items-center gap-2 mb-3">
-                      <FiPaperclip className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Estimate &amp; Proposal</h3>
-                      <div className="flex-1 h-px bg-slate-100 dark:bg-white/10" />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {LEAD_FILE_FIELDS.map(({ key }) => (
-                        <LeadFilePicker
-                          key={key}
-                          field={key}
-                          existing={editingLead?.[key]}
-                          pending={docPending[key]}
-                          removed={docRemoved[key]}
-                          onPick={(file) => setDocPending((p) => ({ ...p, [key]: file }))}
-                          onClear={() =>
-                            docPending[key]
-                              ? setDocPending((p) => ({ ...p, [key]: null }))
-                              : setDocRemoved((r) => ({ ...r, [key]: true }))
-                          }
-                          onUndoRemove={() => setDocRemoved((r) => ({ ...r, [key]: false }))}
-                        />
-                      ))}
-                    </div>
-                  </section>
+                  <FormSection icon={FiPaperclip} title="Notes & documents" desc="Remarks, estimate and proposal (image or PDF)" cols="sm:grid-cols-2">
+                    <Field label="Remarks" icon={FaRegStickyNote} className="sm:col-span-2">
+                      <textarea rows={2} value={form.notes} onChange={setField("notes")} placeholder="Add remarks (optional)" className={`${inputCls} !h-auto !pl-8 resize-none`} />
+                    </Field>
+                    {LEAD_FILE_FIELDS.map(({ key }) => (
+                      <LeadFilePicker
+                        key={key}
+                        field={key}
+                        existing={editingLead?.[key]}
+                        pending={docPending[key]}
+                        removed={docRemoved[key]}
+                        onPick={(file) => setDocPending((p) => ({ ...p, [key]: file }))}
+                        onClear={() =>
+                          docPending[key]
+                            ? setDocPending((p) => ({ ...p, [key]: null }))
+                            : setDocRemoved((r) => ({ ...r, [key]: true }))
+                        }
+                        onUndoRemove={() => setDocRemoved((r) => ({ ...r, [key]: false }))}
+                      />
+                    ))}
+                  </FormSection>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-t border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03]">
+                <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3 border-t border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161616]">
                   <p className="text-[11px] text-slate-400 hidden sm:block">
-                    <span className="text-rose-500">*</span> Required · Press <kbd className="px-1 rounded bg-slate-200/70 dark:bg-white/10 text-[10px]">Esc</kbd> to close
+                    <span className="text-rose-500">*</span> Required · <kbd className="px-1 py-px rounded border border-slate-200 dark:border-white/10 text-[10px] font-medium">Esc</kbd> to close
                   </p>
-                  <div className="flex items-center gap-2.5 ml-auto">
+                  <div className="flex items-center gap-2 ml-auto">
                     <button
                       type="button"
                       onClick={closeModal}
-                      className="px-5 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-white dark:hover:bg-white/5 transition-colors cursor-pointer"
+                      className="h-8 px-3.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-transparent text-slate-700 dark:text-slate-200 text-[12.5px] font-medium hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-emerald-600/25 transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-8 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[12.5px] font-medium shadow-sm shadow-emerald-900/10 transition-colors cursor-pointer"
                     >
-                      <FiCheck className="w-4 h-4" />
+                      <FiCheck className="w-3.5 h-3.5" />
                       {submitting
                         ? docPending.estimate || docPending.proposal
                           ? "Uploading…"
-                          : "Saving..."
+                          : "Saving…"
                         : editingLead
                           ? "Save Changes"
-                          : "Add Lead"}
+                          : "Create Lead"}
                     </button>
                   </div>
                 </div>
@@ -1552,7 +1632,7 @@ const Leads = () => {
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Upload a <strong>.csv</strong> with columns{" "}
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      Date, Company Name, Client Name, Industry Type, Contact Number, Location, Requirements, Lead Source,
+                      Date, Company Name, Client Name, Industry Type, Contact Number, Location, Requirements, Service, Expected Value, Lead Source,
                       Status, Incharge, Remarks
                     </span>
                     .

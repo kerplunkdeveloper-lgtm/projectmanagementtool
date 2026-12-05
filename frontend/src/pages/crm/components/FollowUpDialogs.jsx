@@ -400,8 +400,9 @@ export const CompleteModal = ({ item, onClose, onDone }) => {
   const [outcomeErr, setOutcomeErr] = useState("");
   const [nextErr, setNextErr] = useState("");
 
+  // Lead status this outcome moves the lead to (pipeline stage follows on the server)
   const leadImpact =
-    outcome === "Converted" ? "Won" : outcome === "Not interested" ? "Lost" : "";
+    { Converted: "Won", "Not interested": "Not required", "No response": "No Response" }[outcome] || "";
 
   const submit = async () => {
     let bad = false;

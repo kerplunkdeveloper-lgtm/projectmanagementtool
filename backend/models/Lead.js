@@ -11,6 +11,17 @@ const PIPELINE_STAGES = [
   "Lost",
 ];
 const PIPELINE_PRIORITIES = ["Low", "Medium", "High"];
+const LEAD_SERVICES = [
+  "Digital Marketing",
+  "Branding",
+  "Website Development",
+  "Mobile App Development",
+  "Wordpress Development",
+  "SEO",
+  "Video shoot",
+  "Ai Video Editing",
+  "Designs",
+];
 
 // Uploaded document (stored in S3). One per slot; replacing it deletes the old object.
 const leadFileSchema = new mongoose.Schema(
@@ -47,6 +58,7 @@ const leadSchema = new mongoose.Schema(
     }, // Contact Number
     location: { type: String, trim: true, default: "" },
     interest: { type: String, trim: true, default: "" }, // Requirements
+    service: { type: String, trim: true, default: "" }, // Service (one of LEAD_SERVICES)
     source: { type: String, trim: true, default: "Google" }, // Lead Source
     status: { type: String, enum: LEAD_STATUSES, default: "New lead" },
     pipelineStage: { type: String, enum: PIPELINE_STAGES, default: "New Lead" },
@@ -70,9 +82,12 @@ leadSchema.index({ status: 1, date: -1 });
 leadSchema.index({ source: 1, status: 1, date: -1 });
 leadSchema.index({ date: -1, createdAt: -1 });
 leadSchema.index({ phone: 1 });
+leadSchema.index({ updatedAt: -1 }); // Contacts list sort
+leadSchema.index({ column12: 1 }); // Incharge / owner filter
 
 module.exports = mongoose.model("Lead", leadSchema);
 module.exports.LEAD_STATUSES = LEAD_STATUSES;
 module.exports.LEAD_FILE_FIELDS = LEAD_FILE_FIELDS;
 module.exports.PIPELINE_STAGES = PIPELINE_STAGES;
 module.exports.PIPELINE_PRIORITIES = PIPELINE_PRIORITIES;
+module.exports.LEAD_SERVICES = LEAD_SERVICES;

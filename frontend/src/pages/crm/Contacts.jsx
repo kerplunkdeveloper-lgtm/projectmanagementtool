@@ -39,6 +39,7 @@ import CustomSelect from "./components/CustomSelect";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
 import Pager from "./components/Pager";
+import { TableSkeleton, ActivitySkeleton } from "./components/CrmSkeleton";
 import { useSocketContext } from "../../context/SocketContext";
 import {
   getContacts,
@@ -230,6 +231,10 @@ export default function Contacts() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [selectedContact, setSelectedContact] = useState(null);
+  const selectedContactIdRef = useRef(null);
+  useEffect(() => {
+    selectedContactIdRef.current = selectedContact?._id || null;
+  }, [selectedContact]);
   const [drawerTab, setDrawerTab] = useState("overview"); // "overview" | "deals" | "activities" | "notes"
   const [drawerActivities, setDrawerActivities] = useState([]);
   const [loadingActivities, setLoadingActivities] = useState(false);
@@ -294,8 +299,10 @@ export default function Contacts() {
         setContacts(list);
         if (res.tags) setAvailableTags(res.tags);
         if (res.kpis) setKpis(res.kpis);
-        if (selectedContact) {
-          const updated = list.find((c) => c._id === selectedContact._id);
+        // Refresh the open drawer (read via ref so this callback doesn't change on every selection)
+        const openId = selectedContactIdRef.current;
+        if (openId) {
+          const updated = list.find((c) => c._id === openId);
           if (updated) {
             setSelectedContact(updated);
             setDrawerNotes(updated.notes || "");
@@ -309,7 +316,7 @@ export default function Contacts() {
         if (!silent && reqId === fetchSeq.current) setLoading(false);
       }
     },
-    [debouncedSearch, lifecycleFilter, companyFilter, ownerFilter, tagFilter, dateFrom, dateTo, loadFilterOptions, selectedContact]
+    [debouncedSearch, lifecycleFilter, companyFilter, ownerFilter, tagFilter, dateFrom, dateTo, loadFilterOptions]
   );
 
   useEffect(() => {
@@ -691,7 +698,8 @@ export default function Contacts() {
     { value: "Under Followup", label: "Under Followup" },
     { value: "Customer", label: "Customer (Won)" },
     { value: "Not Required", label: "Not Required" },
-    { value: "Lost", label: "Lost" },
+    { value: "No Response", label: "No Response" },
+    { value: "Lost", label: "Lost (Not Required + No Response)" },
   ];
 
   const companyOptions = useMemo(
@@ -802,20 +810,20 @@ export default function Contacts() {
           {/* 4 KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             {kpiCards.map((c) => (
-              <StatCard key={c.label} {...c} />
+              <StatCard key={c.label} {...c} loading={loading && contacts.length === 0} />
             ))}
           </div>
 
           {/* Filter Bar */}
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#171717] p-2.5 shadow-xs">
             <div className="relative flex-1 min-w-[210px]">
-              <FiSearch className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <FiSearch className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search contacts (name, company, email, phone...)"
-                className="w-full pl-9 pr-8 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                className="lead-field w-full h-8 !pl-9 !pr-8 !py-1.5 !text-xs !rounded-lg text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
               />
               {searchInput && (
                 <button
@@ -949,11 +957,7 @@ export default function Contacts() {
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                     {loading ? (
-                      <tr>
-                        <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
-                          Loading contacts...
-                        </td>
-                      </tr>
+                      <TableSkeleton rows={10} cols={9} checkbox avatar />
                     ) : pagedContacts.length === 0 ? (
                       <tr>
                         <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
@@ -1462,7 +1466,7 @@ export default function Contacts() {
                       <FiChevronRight className="w-4 h-4 text-slate-400" />
                     </button>
                     <div
-                      onClick={() => navigate("../deals", { relative: "path" })}
+                      onClick={() => navigate(`../deals?deal=${selectedContact._id}`, { relative: "path" })}
                       className="rounded-xl border border-emerald-200/80 dark:border-emerald-500/25 bg-emerald-50/70 dark:bg-emerald-500/10 p-3 flex items-center justify-between gap-2 cursor-pointer hover:bg-emerald-100/60 transition-colors"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -1489,7 +1493,7 @@ export default function Contacts() {
                   {linkedDeals.map((d) => (
                     <div
                       key={d._id}
-                      onClick={() => navigate("../deals", { relative: "path" })}
+                      onClick={() => navigate(`../deals?deal=${d._id}`, { relative: "path" })}
                       className="rounded-xl border border-slate-200/80 dark:border-white/10 p-3 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
                     >
                       <div className="min-w-0">
@@ -1509,7 +1513,7 @@ export default function Contacts() {
               {drawerTab === "activities" && (
                 <div className="space-y-2.5">
                   {loadingActivities ? (
-                    <div className="py-8 text-center text-slate-400">Loading activities...</div>
+                    <ActivitySkeleton />
                   ) : drawerActivities.length === 0 ? (
                     <div className="py-8 text-center text-slate-400">
                       No follow-up activities recorded yet.

@@ -2,6 +2,20 @@ const mongoose = require("mongoose");
 const FollowUp = require("../models/FollowUp");
 const Lead = require("../models/Lead");
 const { FOLLOWUP_TYPES, FOLLOWUP_OUTCOMES } = FollowUp;
+const { resolveTransition } = require("../utils/leadFlow");
+
+const emitLeadSync = (req, leadId) => {
+  const io = req.app.get("io");
+  if (io) io.emit("lead_updated", { action: "update", leadId });
+};
+
+// Move a lead's status (and pipeline stage) through the shared flow rules.
+const moveLead = async (req, leadId, status) => {
+  const existing = await Lead.findById(leadId).select("status pipelineStage closedAt").lean();
+  if (!existing || existing.status === status) return;
+  await Lead.updateOne({ _id: leadId }, { $set: resolveTransition(existing, { status }) });
+  emitLeadSync(req, leadId);
+};
 
 const isId = (v) => mongoose.Types.ObjectId.isValid(v);
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -186,6 +200,9 @@ exports.createFollowUp = async (req, res) => {
     const { value, error } = await validatePayload(req.body);
     if (error) return res.status(400).json({ success: false, message: error });
     const doc = await FollowUp.create({ ...value, createdBy: req.user?._id });
+    // Scheduling the first follow-up means the lead is being worked: New lead -> Under followup (Contacted)
+    const lead = await Lead.findById(doc.lead).select("status").lean();
+    if (lead?.status === "New lead") await moveLead(req, doc.lead, "Under followup");
     emitSync(req, "create", doc._id);
     res.status(201).json({ success: true, data: await loadPopulated(doc._id) });
   } catch (err) {
@@ -246,10 +263,15 @@ exports.completeFollowUp = async (req, res) => {
     await doc.save();
 
     if (updateLeadStatus) {
-      const map = { Converted: "Won", "Not interested": "Lost" };
-      if (map[outcome]) await Lead.findByIdAndUpdate(doc.lead, { status: map[outcome] });
-      const io = req.app.get("io");
-      if (io) io.emit("lead_updated", { action: "update", leadId: doc.lead });
+      // Outcome -> lead status (valid Lead statuses only; pipeline stage follows automatically)
+      const map = {
+        Converted: "Won",
+        "Not interested": "Not required",
+        "No response": "No Response",
+        Interested: "Under followup",
+        "Needs more time": "Under followup",
+      };
+      if (map[outcome]) await moveLead(req, doc.lead, map[outcome]);
     }
 
     emitSync(req, "complete", doc._id);

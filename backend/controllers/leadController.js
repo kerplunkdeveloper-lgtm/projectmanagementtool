@@ -4,40 +4,7 @@ const Client = require("../models/Client");
 const FollowUp = require("../models/FollowUp");
 const { uploadMedia, deleteMedia, getMediaStream, getMediaSignedUrl } = require("../config/s3");
 const { LEAD_STATUSES, LEAD_FILE_FIELDS, PIPELINE_STAGES, PIPELINE_PRIORITIES } = Lead;
-
-const STAGE_DEFAULT_PROB = {
-  "New Lead": 10,
-  Contacted: 20,
-  Qualified: 40,
-  "Proposal Sent": 60,
-  Negotiation: 75,
-  Won: 100,
-  Lost: 0,
-};
-
-const stageToStatus = (stage) => {
-  if (stage === "New Lead") return "New lead";
-  if (stage === "Won") return "Won";
-  if (stage === "Lost") return "Not required";
-  if (["Contacted", "Qualified", "Proposal Sent", "Negotiation"].includes(stage)) return "Under followup";
-  return "New lead";
-};
-
-const derivePipelineStage = (lead) => {
-  const status = lead?.status;
-  const stage = lead?.pipelineStage;
-  if (status === "Won") return "Won";
-  if (status === "Not required" || status === "No Response") return "Lost";
-  if (status === "New lead") {
-    return ["New Lead", "Contacted", "Qualified", "Proposal Sent", "Negotiation"].includes(stage) && stage !== "Won" && stage !== "Lost"
-      ? (stage || "New Lead")
-      : "New Lead";
-  }
-  if (status === "Under followup") {
-    return ["Contacted", "Qualified", "Proposal Sent", "Negotiation"].includes(stage) ? stage : "Contacted";
-  }
-  return PIPELINE_STAGES.includes(stage) ? stage : "New Lead";
-};
+const { STAGE_DEFAULT_PROB, derivePipelineStage, resolveTransition } = require("../utils/leadFlow");
 
 const normalizeStage = (val) => {
   if (!val) return null;
@@ -104,6 +71,7 @@ const TEXT_FIELDS = [
   "phone",
   "location",
   "interest",
+  "service",
   "source",
   "column12",
   "notes",
@@ -162,6 +130,7 @@ const COLUMN_FILTERS = {
   company: "clientName",
   client: "name",
   industry: "industry",
+  service: "service",
   location: "location",
   incharge: "column12",
 };
@@ -220,6 +189,7 @@ exports.getLeads = async (req, res) => {
         { phone: regex },
         { location: regex },
         { interest: regex },
+        { service: regex },
         { notes: regex },
       ];
     }
@@ -504,16 +474,47 @@ exports.getContacts = async (req, res) => {
       else if (lifecycle === "Under Followup") filter.status = "Under followup";
       else if (lifecycle === "Customer" || lifecycle === "Won") filter.status = "Won";
       else if (lifecycle === "Not Required") filter.status = "Not required";
+      else if (lifecycle === "No Response") filter.status = "No Response";
       else if (lifecycle === "Lost") filter.status = { $in: ["Not required", "No Response"] };
     }
 
-    const [rawLeads, latestFollowUps, allLeadsForMeta] = await Promise.all([
-      Lead.find(filter).sort({ updatedAt: -1, date: -1 }).lean(),
-      FollowUp.aggregate([
-        { $group: { _id: "$lead", lastActivityAt: { $max: "$updatedAt" }, count: { $sum: 1 } } },
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    // KPIs + tag list are computed in MongoDB instead of loading every lead into Node.
+    const [rawLeads, [meta = {}] = []] = await Promise.all([
+      Lead.find(filter).select("-__v").sort({ updatedAt: -1, date: -1 }).lean(),
+      Lead.aggregate([
+        {
+          $facet: {
+            totals: [
+              {
+                $group: {
+                  _id: null,
+                  totalContacts: { $sum: 1 },
+                  newThisMonth: {
+                    $sum: { $cond: [{ $gte: [{ $ifNull: ["$date", "$createdAt"] }, monthStart] }, 1, 0] },
+                  },
+                  activeProspects: {
+                    $sum: { $cond: [{ $in: ["$status", ["New lead", "Under followup"]] }, 1, 0] },
+                  },
+                  customers: { $sum: { $cond: [{ $eq: ["$status", "Won"] }, 1, 0] } },
+                },
+              },
+            ],
+            tags: [{ $unwind: "$tags" }, { $group: { _id: "$tags" } }],
+          },
+        },
       ]),
-      Lead.find({}).select("status date createdAt tags clientName").lean(),
     ]);
+
+    // Follow-up activity only for the contacts being returned
+    const latestFollowUps = rawLeads.length
+      ? await FollowUp.aggregate([
+          { $match: { lead: { $in: rawLeads.map((l) => l._id) } } },
+          { $group: { _id: "$lead", lastActivityAt: { $max: "$updatedAt" }, count: { $sum: 1 } } },
+        ])
+      : [];
 
     const activityMap = new Map();
     latestFollowUps.forEach((row) => {
@@ -541,22 +542,11 @@ exports.getContacts = async (req, res) => {
       };
     });
 
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    let newThisMonth = 0;
-    let activeProspects = 0;
-    let customers = 0;
+    const totals = meta.totals?.[0] || {};
     const tagSet = new Map();
-
-    allLeadsForMeta.forEach((l) => {
-      const dt = new Date(l.date || l.createdAt);
-      if (!Number.isNaN(dt.getTime()) && dt >= monthStart) newThisMonth += 1;
-      if (l.status === "New lead" || l.status === "Under followup") activeProspects += 1;
-      if (l.status === "Won") customers += 1;
-      (l.tags || []).forEach((t) => {
-        const clean = str(t);
-        if (clean && !tagSet.has(clean.toLowerCase())) tagSet.set(clean.toLowerCase(), clean);
-      });
+    (meta.tags || []).forEach(({ _id }) => {
+      const clean = str(_id);
+      if (clean && !tagSet.has(clean.toLowerCase())) tagSet.set(clean.toLowerCase(), clean);
     });
 
     res.status(200).json({
@@ -564,10 +554,10 @@ exports.getContacts = async (req, res) => {
       data: contacts,
       tags: [...tagSet.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })),
       kpis: {
-        totalContacts: allLeadsForMeta.length,
-        newThisMonth,
-        activeProspects,
-        customers,
+        totalContacts: totals.totalContacts || 0,
+        newThisMonth: totals.newThisMonth || 0,
+        activeProspects: totals.activeProspects || 0,
+        customers: totals.customers || 0,
       },
     });
   } catch (err) {
@@ -585,20 +575,17 @@ exports.createLead = async (req, res) => {
       return res.status(400).json({ success: false, message: "Contact number is required" });
     }
 
-    const explicitStage = normalizeStage(body.pipelineStage);
-    const resolvedStatus =
-      body.status !== undefined
-        ? normalizeStatus(body.status)
-        : explicitStage
-          ? stageToStatus(explicitStage)
-          : "New lead";
-
     const doc = {
       date: normalizeDate(body.date),
-      status: resolvedStatus,
       createdBy: req.user?._id,
+      ...resolveTransition(null, {
+        status: body.status !== undefined ? normalizeStatus(body.status) : null,
+        stage: normalizeStage(body.pipelineStage) || (body.status === undefined ? "New Lead" : null),
+        closedAt: toOptionalDate(body.closedAt),
+        probabilityGiven: body.probability !== undefined,
+      }),
     };
-    doc.pipelineStage = explicitStage || derivePipelineStage({ status: resolvedStatus });
+    if (doc.probability === null) delete doc.probability;
     if (body.dealValue !== undefined) doc.dealValue = Math.max(0, Number(body.dealValue) || 0);
     if (body.probability !== undefined) {
       const p = toNumOrNull(body.probability);
@@ -608,10 +595,6 @@ exports.createLead = async (req, res) => {
     if (body.priority !== undefined) doc.priority = normalizePriority(body.priority);
     if (body.tags !== undefined) doc.tags = normalizeTags(body.tags);
     if (body.isStarred !== undefined) doc.isStarred = Boolean(body.isStarred);
-    if (doc.pipelineStage === "Won") {
-      doc.closedAt = toOptionalDate(body.closedAt) || new Date();
-      if (doc.probability === undefined) doc.probability = 100;
-    }
 
     TEXT_FIELDS.forEach((f) => {
       doc[f] = str(body[f]);
@@ -645,36 +628,21 @@ exports.updateLead = async (req, res) => {
     if (req.body.tags !== undefined) updates.tags = normalizeTags(req.body.tags);
     if (req.body.isStarred !== undefined) updates.isStarred = Boolean(req.body.isStarred);
 
+    // Status / stage changes go through the shared flow rules so every CRM page stays in sync.
     const nextStage = normalizeStage(req.body.pipelineStage);
-    if (nextStage) {
-      updates.pipelineStage = nextStage;
-      if (req.body.status === undefined) updates.status = stageToStatus(nextStage);
-      if (nextStage === "Won") {
-        updates.closedAt = toOptionalDate(req.body.closedAt) || new Date();
-        if (req.body.probability === undefined) updates.probability = 100;
-      } else if (req.body.closedAt === undefined) {
-        updates.closedAt = null;
-      }
-    } else if (req.body.status !== undefined) {
-      updates.status = normalizeStatus(req.body.status);
-      const existing = await Lead.findById(req.params.id).select("pipelineStage closedAt").lean();
-      if (updates.status === "New lead") {
-        updates.pipelineStage = "New Lead";
-        updates.closedAt = null;
-      } else if (updates.status === "Won") {
-        updates.pipelineStage = "Won";
-        updates.closedAt = existing?.closedAt || new Date();
-        if (req.body.probability === undefined) updates.probability = 100;
-      } else if (updates.status === "Not required" || updates.status === "No Response") {
-        updates.pipelineStage = "Lost";
-        updates.closedAt = null;
-      } else if (updates.status === "Under followup") {
-        const cur = existing?.pipelineStage;
-        if (!["Contacted", "Qualified", "Proposal Sent", "Negotiation"].includes(cur)) {
-          updates.pipelineStage = "Contacted";
-        }
-        updates.closedAt = null;
-      }
+    const nextStatus = req.body.status !== undefined ? normalizeStatus(req.body.status) : null;
+    if (nextStage || nextStatus) {
+      const existing = await Lead.findById(req.params.id).select("status pipelineStage closedAt").lean();
+      if (!existing) return res.status(404).json({ success: false, message: "Lead not found" });
+      Object.assign(
+        updates,
+        resolveTransition(existing, {
+          status: nextStatus,
+          stage: nextStage,
+          closedAt: toOptionalDate(req.body.closedAt),
+          probabilityGiven: req.body.probability !== undefined,
+        })
+      );
     }
 
     if (updates.phone !== undefined && !updates.phone) {
@@ -884,11 +852,18 @@ exports.importLeads = async (req, res) => {
         skippedCount += 1;
         return;
       }
-      const doc = { date: normalizeDate(row?.date), status: normalizeStatus(row?.status), createdBy: req.user?._id };
+      const doc = {
+        date: normalizeDate(row?.date),
+        createdBy: req.user?._id,
+        ...resolveTransition(null, { status: normalizeStatus(row?.status) }),
+      };
+      if (doc.probability === null) delete doc.probability;
       TEXT_FIELDS.forEach((f) => {
         doc[f] = str(row?.[f]);
       });
       if (!doc.source) doc.source = "Google";
+      const value = Number(String(row?.dealValue ?? "").replace(/[^0-9.]/g, ""));
+      if (value > 0) doc.dealValue = value;
       docs.push(doc);
     });
 

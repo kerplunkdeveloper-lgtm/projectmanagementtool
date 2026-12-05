@@ -2,7 +2,8 @@ import { STAT_THEMES } from "./crmUi";
 
 // Clickable gradient stat card used on the CRM pages (Leads, Follow-ups).
 // active: this card is the current filter · dimmed: another card is the current filter
-const StatCard = ({ label, value, hint, icon: Icon, theme = "slate", active = false, dimmed = false, onClick, title }) => {
+// loading: first load, shows a shimmer instead of a misleading 0
+const StatCard = ({ label, value, hint, icon: Icon, theme = "slate", active = false, dimmed = false, loading = false, onClick, title }) => {
   const t = STAT_THEMES[theme] || STAT_THEMES.slate;
   return (
     <button
@@ -17,8 +18,17 @@ const StatCard = ({ label, value, hint, icon: Icon, theme = "slate", active = fa
       <div className="relative flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className={`text-[9px] font-bold uppercase tracking-wider truncate ${t.label}`}>{label}</p>
-          <p className={`text-lg sm:text-xl leading-tight font-extrabold tabular-nums ${t.num}`}>{value}</p>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{hint}</p>
+          {loading ? (
+            <>
+              <div className="skel h-5 w-14 rounded-md my-1" />
+              <div className="skel skel-soft h-2 w-20 rounded-full mt-1.5" />
+            </>
+          ) : (
+            <>
+              <p className={`text-lg sm:text-xl leading-tight font-extrabold tabular-nums ${t.num}`}>{value}</p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{hint}</p>
+            </>
+          )}
         </div>
         <div className={`w-6 h-6 shrink-0 rounded-lg bg-gradient-to-br text-white shadow-sm flex items-center justify-center ${t.tile}`}>
           <Icon className="w-3 h-3" />

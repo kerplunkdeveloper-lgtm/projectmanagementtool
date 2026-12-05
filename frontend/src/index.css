@@ -4120,3 +4120,17 @@ textarea.lead-field:focus {
 @media (prefers-reduced-motion: reduce) {
   .msg-pop-me, .msg-pop-in, .msg-blink { animation: none; }
 }
+
+/* Leads modal typography: crisp Inter with tabular figures, regardless of the app font setting */
+html body .lead-modal-card,
+html body .lead-modal-card * {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+.lead-modal-card textarea.lead-field { line-height: 1.45; }
+
+/* CRM skeleton rows fade in one after another */
+@keyframes crm-skel-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.crm-skel-row { animation: crm-skel-in 0.35s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .crm-skel-row { animation: none; } }

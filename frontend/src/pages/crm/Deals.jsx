@@ -30,11 +30,12 @@ import {
   FiSave,
 } from "react-icons/fi";
 import { FaWhatsapp, FaRupeeSign } from "react-icons/fa";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import CustomSelect from "./components/CustomSelect";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
 import Pager from "./components/Pager";
+import { TableSkeleton, ActivitySkeleton } from "./components/CrmSkeleton";
 import { LeadFileCell, LeadFileViewer } from "./components/LeadFiles";
 import { LEAD_FILE_FIELDS } from "./components/leadFileUtils";
 import { useSocketContext } from "../../context/SocketContext";
@@ -232,6 +233,10 @@ export default function Deals() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [selectedDeal, setSelectedDeal] = useState(null);
+  const selectedDealIdRef = useRef(null);
+  useEffect(() => {
+    selectedDealIdRef.current = selectedDeal?._id || null;
+  }, [selectedDeal]);
   const [drawerTab, setDrawerTab] = useState("overview"); // "overview" | "activities" | "notes" | "files"
   const [drawerActivities, setDrawerActivities] = useState([]);
   const [loadingActivities, setLoadingActivities] = useState(false);
@@ -292,8 +297,10 @@ export default function Deals() {
         const list = res.data || [];
         setDeals(list);
         if (res.kpis) setKpis(res.kpis);
-        if (selectedDeal) {
-          const updated = list.find((d) => d._id === selectedDeal._id);
+        // Refresh the open drawer (read via ref so this callback doesn't change on every selection)
+        const openId = selectedDealIdRef.current;
+        if (openId) {
+          const updated = list.find((d) => d._id === openId);
           if (updated) {
             setSelectedDeal(updated);
             setDrawerNotes(updated.notes || "");
@@ -307,7 +314,7 @@ export default function Deals() {
         if (!silent && reqId === fetchSeq.current) setLoading(false);
       }
     },
-    [debouncedSearch, ownerFilter, dateFrom, dateTo, loadFilterOptions, selectedDeal]
+    [debouncedSearch, ownerFilter, dateFrom, dateTo, loadFilterOptions]
   );
 
   useEffect(() => {
@@ -424,6 +431,21 @@ export default function Deals() {
     setDrawerNotes(deal.notes || "");
     setDrawerTab("overview");
   };
+
+  // Deep link from Contacts / Leads: /crm/deals?deal=<leadId> opens that deal's drawer
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedDealId = searchParams.get("deal");
+  useEffect(() => {
+    if (!linkedDealId || loading) return;
+    const match = deals.find((d) => d._id === linkedDealId);
+    if (match) openDrawer(match);
+    else toast.error("That deal is outside the current filters");
+    setSearchParams((p) => {
+      p.delete("deal");
+      return p;
+    }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedDealId, loading, deals]);
 
   const openAddDeal = () => {
     setEditingDeal(null);
@@ -648,7 +670,7 @@ export default function Deals() {
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {kpiCards.map((c) => (
-          <StatCard key={c.label} {...c} />
+          <StatCard key={c.label} {...c} loading={loading && deals.length === 0} />
         ))}
       </div>
 
@@ -714,13 +736,13 @@ export default function Deals() {
               {/* Filter Bar */}
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#171717] p-2.5 shadow-xs">
                 <div className="relative flex-1 min-w-[200px]">
-                  <FiSearch className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <FiSearch className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                   <input
                     type="text"
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                     placeholder="Search deals, company or contact..."
-                    className="w-full pl-9 pr-8 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    className="lead-field w-full h-8 !pl-9 !pr-8 !py-1.5 !text-xs !rounded-lg text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
                   />
                   {searchInput && (
                     <button
@@ -843,11 +865,14 @@ export default function Deals() {
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                       {loading ? (
-                        <tr>
-                          <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
-                            Loading deals...
-                          </td>
-                        </tr>
+                        <TableSkeleton
+                          rows={10}
+                          checkbox
+                          cols={
+                            5 +
+                            ["company", "contact", "probability", "expectedClose", "owner"].filter((k) => visibleCols[k]).length
+                          }
+                        />
                       ) : pagedDeals.length === 0 ? (
                         <tr>
                           <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
@@ -1278,7 +1303,7 @@ export default function Deals() {
               {drawerTab === "activities" && (
                 <div className="space-y-2.5">
                   {loadingActivities ? (
-                    <div className="py-8 text-center text-slate-400">Loading activities...</div>
+                    <ActivitySkeleton />
                   ) : drawerActivities.length === 0 ? (
                     <div className="py-8 text-center text-slate-400">
                       No follow-up activities logged for this deal yet.
