@@ -61,6 +61,16 @@ const normalizeDate = (v) => {
 
 const str = (v) => String(v ?? "").trim();
 
+// Services: array (or "A, B" / "A | B" string from CSV) -> unique trimmed list
+const normalizeServices = (val) => {
+  if (val === undefined || val === null || val === "") return [];
+  const arr = Array.isArray(val) ? val : String(val).split(/[,|;]/);
+  const seen = new Set();
+  return arr
+    .map(str)
+    .filter((v) => v && !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()));
+};
+
 // Writable lead fields (sheet columns)
 const TEXT_FIELDS = [
   "dealName",
@@ -71,7 +81,6 @@ const TEXT_FIELDS = [
   "phone",
   "location",
   "interest",
-  "service",
   "source",
   "column12",
   "notes",
@@ -148,7 +157,7 @@ exports.getLeadFilterOptions = async (req, res) => {
     const data = {};
     Object.keys(COLUMN_FILTERS).forEach((key) => {
       const seen = new Map(); // lowercased -> first spelling seen
-      (row?.[key] || []).forEach((v) => {
+      (row?.[key] || []).flat().forEach((v) => {
         const val = str(v);
         if (val && !seen.has(val.toLowerCase())) seen.set(val.toLowerCase(), val);
       });
@@ -599,6 +608,7 @@ exports.createLead = async (req, res) => {
     TEXT_FIELDS.forEach((f) => {
       doc[f] = str(body[f]);
     });
+    doc.service = normalizeServices(body.service);
     if (!doc.source) doc.source = "Google";
 
     const lead = await Lead.create(doc);
@@ -617,6 +627,7 @@ exports.updateLead = async (req, res) => {
     TEXT_FIELDS.forEach((f) => {
       if (req.body[f] !== undefined) updates[f] = str(req.body[f]);
     });
+    if (req.body.service !== undefined) updates.service = normalizeServices(req.body.service);
     if (req.body.date !== undefined) updates.date = normalizeDate(req.body.date);
     if (req.body.dealValue !== undefined) updates.dealValue = Math.max(0, Number(req.body.dealValue) || 0);
     if (req.body.probability !== undefined) {
@@ -861,6 +872,7 @@ exports.importLeads = async (req, res) => {
       TEXT_FIELDS.forEach((f) => {
         doc[f] = str(row?.[f]);
       });
+      doc.service = normalizeServices(row?.service);
       if (!doc.source) doc.source = "Google";
       const value = Number(String(row?.dealValue ?? "").replace(/[^0-9.]/g, ""));
       if (value > 0) doc.dealValue = value;

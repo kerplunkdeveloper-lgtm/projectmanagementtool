@@ -44,6 +44,7 @@ import {
   FaRegStickyNote,
 } from "react-icons/fa";
 import CustomSelect from "./components/CustomSelect";
+import MultiSelect from "./components/MultiSelect";
 import DateFilter from "./components/DateFilter";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
@@ -140,10 +141,8 @@ const SERVICE_OPTIONS = [
   "Ai Video Editing",
   "Designs",
 ];
-const SERVICE_SELECT = [
-  { value: "", label: "Not selected" },
-  ...SERVICE_OPTIONS.map((x) => ({ value: x, label: x, icon: FiTag, iconClass: "text-teal-500" })),
-];
+// Lead.service is an array; older records may still hold a single string
+const toServices = (v) => (Array.isArray(v) ? v.filter(Boolean) : v ? [v] : []);
 
 const SOURCE_STYLES = {
   Google: "bg-sky-200 text-blue-800 dark:bg-sky-400/15 dark:text-sky-300",
@@ -214,7 +213,7 @@ const EMPTY_FORM = () => ({
   phone: "",
   location: "",
   interest: "", // Requirements
-  service: "",
+  service: [], // Services (multi-select)
   dealValue: "", // Expected Value (₹)
   source: DEFAULT_SOURCE,
   status: DEFAULT_STATUS,
@@ -466,18 +465,16 @@ const LeadRow = React.memo(function LeadRow({
           <td className={`${textCell} max-w-[200px] truncate`} title={lead.interest}>
             {lead.interest || <Dash />}
           </td>
-          <td className="py-1.5 px-2.5 min-w-[150px]">
-            <CustomSelect
+          <td className="py-1.5 px-2.5 min-w-[200px] max-w-[320px]">
+            <MultiSelect
               compact
-              dense
-              value={lead.service || ""}
+              commitOnClose
+              icon={FiTag}
+              iconClass="text-teal-500"
+              value={toServices(lead.service)}
+              options={SERVICE_OPTIONS}
               onChange={(v) => onServiceChange(lead, v)}
-              options={
-                lead.service && !SERVICE_OPTIONS.includes(lead.service)
-                  ? [...SERVICE_SELECT, { value: lead.service, label: lead.service, icon: FiTag }]
-                  : SERVICE_SELECT
-              }
-              placeholder="Select service"
+              placeholder="Select services"
             />
           </td>
           <td className={`${textCell} whitespace-nowrap tabular-nums font-medium`}>
@@ -866,7 +863,7 @@ const Leads = () => {
       phone: lead.phone || "",
       location: lead.location || "",
       interest: lead.interest || "",
-      service: lead.service || "",
+      service: toServices(lead.service),
       dealValue: Number(lead.dealValue) > 0 ? String(lead.dealValue) : "",
       source: lead.source || DEFAULT_SOURCE,
       status: lead.status || DEFAULT_STATUS,
@@ -933,12 +930,11 @@ const Leads = () => {
   }, [fetchLeads]);
 
   const handleInlineServiceChange = useCallback(async (lead, nextService) => {
-    const previous = lead.service || "";
-    if (previous === nextService) return;
+    const previous = lead.service;
     setLeads((prev) => prev.map((i) => (i._id === lead._id ? { ...i, service: nextService } : i)));
     try {
       await updateLead(lead._id, { service: nextService });
-      toast.success(nextService ? `Service updated to ${nextService}` : "Service cleared");
+      toast.success(nextService.length ? `Services updated (${nextService.length})` : "Services cleared");
       fetchLeads({ silent: true });
     } catch (err) {
       setLeads((prev) => prev.map((i) => (i._id === lead._id ? { ...i, service: previous } : i)));
@@ -988,8 +984,8 @@ const Leads = () => {
 
   const handleDownloadTemplate = () => {
     const csvContent = [
-      "Date,Company Name,Client Name,Industry Type,Contact Number,Location,Requirements,Service,Expected Value,Lead Source,Status,Incharge,Remarks",
-      "2026-01-15,Sri Textiles,Arjun Kumar,Retail,9876543210,Chennai,Social media marketing,Digital Marketing,25000,Ads,New lead,,Interested in monthly retainer",
+      "Date,Company Name,Client Name,Industry Type,Contact Number,Location,Requirements,Services,Expected Value,Lead Source,Status,Incharge,Remarks",
+      "2026-01-15,Sri Textiles,Arjun Kumar,Retail,9876543210,Chennai,Social media marketing,Digital Marketing | SEO,25000,Ads,New lead,,Interested in monthly retainer",
       "2026-01-16,Bright Academy,Priya S,Education,9840111223,Coimbatore,Website development,Website Development,40000,Website,Under followup,,Requested quotation",
     ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -1037,7 +1033,7 @@ const Leads = () => {
         "Contact Number",
         "Location",
         "Requirements",
-        "Service",
+        "Services",
         "Expected Value",
         "Lead Source",
         "Status",
@@ -1055,7 +1051,7 @@ const Leads = () => {
           lead.phone,
           lead.location,
           lead.interest,
-          lead.service,
+          toServices(lead.service).join(" | "),
           Number(lead.dealValue) > 0 ? lead.dealValue : "",
           lead.source,
           lead.status,
@@ -1343,7 +1339,7 @@ const Leads = () => {
                   "Contact Number",
                   "Location",
                   "Requirements",
-                  "Service",
+                  "Services",
                   "Expected Value",
                   "Lead Source",
                   "Status",
@@ -1525,17 +1521,14 @@ const Leads = () => {
                   </FormSection>
 
                   <FormSection icon={FiTarget} title="Opportunity" desc="What they need and what it's worth">
-                    <Field label="Service">
-                      <CustomSelect
+                    <Field label="Services" className="sm:col-span-2 lg:col-span-3">
+                      <MultiSelect
                         icon={FiTag}
+                        iconClass="text-teal-500"
                         value={form.service}
+                        options={SERVICE_OPTIONS}
                         onChange={(v) => setForm((f) => ({ ...f, service: v }))}
-                        options={
-                          form.service && !SERVICE_OPTIONS.includes(form.service)
-                            ? [...SERVICE_SELECT, { value: form.service, label: form.service, icon: FiTag }]
-                            : SERVICE_SELECT
-                        }
-                        placeholder="Select service"
+                        placeholder="Select one or more services"
                       />
                     </Field>
                     <Field label="Expected Value" icon={FiDollarSign}>
@@ -1632,7 +1625,7 @@ const Leads = () => {
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Upload a <strong>.csv</strong> with columns{" "}
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      Date, Company Name, Client Name, Industry Type, Contact Number, Location, Requirements, Service, Expected Value, Lead Source,
+                      Date, Company Name, Client Name, Industry Type, Contact Number, Location, Requirements, Services (separate with |), Expected Value, Lead Source,
                       Status, Incharge, Remarks
                     </span>
                     .

@@ -58,7 +58,7 @@ const leadSchema = new mongoose.Schema(
     }, // Contact Number
     location: { type: String, trim: true, default: "" },
     interest: { type: String, trim: true, default: "" }, // Requirements
-    service: { type: String, trim: true, default: "" }, // Service (one of LEAD_SERVICES)
+    service: { type: [{ type: String, trim: true }], default: [] }, // Services (multi-select, from LEAD_SERVICES)
     source: { type: String, trim: true, default: "Google" }, // Lead Source
     status: { type: String, enum: LEAD_STATUSES, default: "New lead" },
     pipelineStage: { type: String, enum: PIPELINE_STAGES, default: "New Lead" },
