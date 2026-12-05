@@ -43,6 +43,7 @@ import {
   FiUpload,
   FiCheckSquare,
   FiSquare,
+  FiBriefcase,
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -147,6 +148,36 @@ const STATUSES = [
   "Published Live",
 ];
 const COMMITMENTS = ["All", "Yes", "No"];
+
+const CLIENT_FALLBACK_COLORS = [
+  "#4f46e5", // Indigo
+  "#059669", // Emerald
+  "#e11d48", // Rose
+  "#d97706", // Amber
+  "#0284c7", // Sky
+  "#7c3aed", // Violet
+  "#db2777", // Pink
+  "#0d9488", // Teal
+  "#ea580c", // Orange
+  "#2563eb", // Blue
+];
+
+/**
+ * Returns the client's configured color, or a deterministic distinct color
+ * derived from the client name so each client has a consistent visual identity.
+ */
+const getClientDisplayColor = (clientName, clientColor) => {
+  if (clientColor && typeof clientColor === "string" && clientColor.trim()) {
+    return clientColor.trim();
+  }
+  const name = String(clientName || "").trim();
+  if (!name) return "#6366f1";
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return CLIENT_FALLBACK_COLORS[hash % CLIENT_FALLBACK_COLORS.length];
+};
 
 const ContentCalendar = () => {
   const dispatch = useDispatch();
@@ -1501,52 +1532,59 @@ const ContentCalendar = () => {
         return {
           bg: "bg-fuchsia-50 dark:bg-[#290d2e] text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-900/70",
           label: "REEL",
+          icon: FiFilm,
+          iconColor: "text-pink-600 dark:text-pink-400",
         };
       case "story":
       case "stories":
         return {
           bg: "bg-amber-50 dark:bg-[#2d1b06] text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/70",
           label: "STORY",
+          icon: FiZap,
+          iconColor: "text-amber-500 dark:text-amber-400",
         };
       case "others task":
       case "other":
         return {
           bg: "bg-slate-100 dark:bg-[#1a2333] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#2b3c5a]",
           label: "TASK",
-        };
-        return {
-          bg: "bg-fuchsia-50 dark:bg-[#290d2e] text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-900/70",
-          label: "REEL",
+          icon: FiCheckSquare,
+          iconColor: "text-slate-500 dark:text-slate-400",
         };
       case "post":
         return {
           bg: "bg-blue-50 dark:bg-[#0c223d] text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900/70",
           label: "POST",
+          icon: FiImage,
+          iconColor: "text-emerald-600 dark:text-emerald-400",
         };
       case "carousel":
         return {
           bg: "bg-violet-50 dark:bg-[#1f1238] text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-900/70",
           label: "CAROUSEL",
-        };
-      case "story":
-        return {
-          bg: "bg-amber-50 dark:bg-[#2d1b06] text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/70",
-          label: "STORY",
+          icon: FiLayers,
+          iconColor: "text-violet-600 dark:text-violet-400",
         };
       case "youtube":
         return {
           bg: "bg-rose-50 dark:bg-[#2b0c14] text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/70",
           label: "YT",
+          icon: FaYoutube,
+          iconColor: "text-rose-600 dark:text-rose-400",
         };
       case "gmb":
         return {
           bg: "bg-emerald-50 dark:bg-[#09261a] text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/70",
           label: "GMB",
+          icon: FaGoogle,
+          iconColor: "text-emerald-600 dark:text-emerald-400",
         };
       default:
         return {
           bg: "bg-slate-100 dark:bg-[#1a2333] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#2b3c5a]",
           label: (contentType || "POST").toUpperCase(),
+          icon: FiImage,
+          iconColor: "text-emerald-600 dark:text-emerald-400",
         };
     }
   };
@@ -2226,7 +2264,7 @@ const ContentCalendar = () => {
                         {/* Posts Cards inside cell */}
                         <div className="space-y-1.5 flex-1 overflow-hidden">
                           {displayedPosts.map((post) => {
-                            const clientColor = post.clientColor || "#6366f1";
+                            const clientColor = getClientDisplayColor(post.clientName, post.clientColor);
                             const isRisk = isTaskAtRisk(post);
                             const typeStyle = getContentTypeStyle(post.contentType);
                             const statusStyle = getStatusCardStyles(post.status, isRisk);
@@ -2271,25 +2309,29 @@ const ContentCalendar = () => {
                                     <span
                                       className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase tracking-wide border shrink-0 ${typeStyle.bg} inline-flex items-center gap-1`}
                                     >
+                                      {typeStyle.icon && <typeStyle.icon size={10} className={`shrink-0 ${typeStyle.iconColor || ""}`} />}
                                       <span>{typeStyle.label}</span>
                                     </span>
                                   </div>
                                 </div>
 
-                                {/* Middle Row: Client - Content Type */}
+                                {/* Task Title (Top, Bold) */}
                                 <div
-                                  className="text-[11px] font-extrabold text-slate-900 dark:text-white leading-tight truncate"
-                                  title={`${post.clientName} - ${post.contentType}${post.taskTitle ? ` : ${post.taskTitle}` : ""}`}
+                                  className="text-[11.5px] font-extrabold text-slate-900 dark:text-white leading-snug line-clamp-2"
+                                  title={post.taskTitle || "Untitled Task"}
                                 >
-                                  {post.clientName} - {post.contentType}
+                                  {post.taskTitle || "Untitled Task"}
                                 </div>
 
-                                {/* Task Title */}
-                                {post.taskTitle ? (
-                                  <div className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate" title={post.taskTitle}>
-                                    {post.taskTitle}
-                                  </div>
-                                ) : null}
+                                {/* Client Name with Icon & Client Color (Below Task Title) */}
+                                <div
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold leading-tight truncate"
+                                  style={{ color: clientColor }}
+                                  title={`Client: ${post.clientName}`}
+                                >
+                                  <FiBriefcase size={10} className="shrink-0" />
+                                  <span className="truncate">{post.clientName}</span>
+                                </div>
 
                                 {/* Dynamic Platforms Checklist (Only platforms assigned to this task with Tick option) */}
                                 {(() => {
@@ -2504,7 +2546,7 @@ const ContentCalendar = () => {
                           className={`p-2 rounded-xl border ${statusStyle.card} text-xs shadow-2xs hover:shadow-md transition-all cursor-pointer space-y-1.5 ${
                             selectedIdSet.has(p._id) ? "ring-2 ring-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/50" : ""
                           }`}
-                          style={{ borderLeftWidth: "3.5px", borderLeftColor: p.clientColor || "#6366f1" }}
+                          style={{ borderLeftWidth: "3.5px", borderLeftColor: getClientDisplayColor(p.clientName, p.clientColor) }}
                         >
                           <div className="flex items-center justify-between gap-1 text-[10px]">
                             <div className="flex items-center gap-1 min-w-0">
@@ -2520,8 +2562,9 @@ const ContentCalendar = () => {
                               <span className="font-mono font-bold text-slate-600 dark:text-slate-300">
                                 {formatCardTime(p.publishDate)}
                               </span>
-                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase tracking-wide border ${typeStyle.bg}`}>
-                                {typeStyle.label}
+                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase tracking-wide border ${typeStyle.bg} inline-flex items-center gap-1`}>
+                                {typeStyle.icon && <typeStyle.icon size={10} className={`shrink-0 ${typeStyle.iconColor || ""}`} />}
+                                <span>{typeStyle.label}</span>
                               </span>
                             </div>
                             <div className="shrink-0">
@@ -2534,8 +2577,13 @@ const ContentCalendar = () => {
                           </div>
 
                           <div className={`flex items-center justify-between pt-1 border-t ${statusStyle.divider} text-[10px]`}>
-                            <span className="font-bold truncate max-w-[70px]" style={{ color: p.clientColor || "#6366f1" }} title={p.clientName}>
-                              {p.clientName}
+                            <span
+                              className="inline-flex items-center gap-1 font-bold truncate max-w-[90px]"
+                              style={{ color: getClientDisplayColor(p.clientName, p.clientColor) }}
+                              title={`Client: ${p.clientName}`}
+                            >
+                              <FiBriefcase size={10} className="shrink-0" />
+                              <span className="truncate">{p.clientName}</span>
                             </span>
                             <div className="flex items-center gap-1 shrink-0 max-w-[95px]" title={`${creator.isAssignee ? "Assigned to" : "Created by"}: ${creator.name}`}>
                               <div className="relative shrink-0 w-4 h-4 rounded-full overflow-hidden ring-1 ring-slate-200 dark:ring-slate-700 shadow-2xs">
@@ -2660,7 +2708,7 @@ const ContentCalendar = () => {
                     className={`p-3.5 rounded-xl border ${statusStyle.card} hover:shadow-xs transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 ${
                       selectedIdSet.has(task._id) ? "ring-2 ring-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40" : ""
                     }`}
-                    style={{ borderLeftWidth: "4px", borderLeftColor: task.clientColor || "#6366f1" }}
+                    style={{ borderLeftWidth: "4px", borderLeftColor: getClientDisplayColor(task.clientName, task.clientColor) }}
                   >
                     <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                       {!isReadOnly && (
@@ -2683,16 +2731,21 @@ const ContentCalendar = () => {
                       </div>
 
                       <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-xs" style={{ color: task.clientColor || "#6366f1" }}>
-                            {task.clientName}
-                          </span>
-                          <span className={`text-[9.5px] font-extrabold px-1.5 py-0.2 rounded border uppercase tracking-wider ${typeStyle.bg}`}>
-                            {typeStyle.label}
-                          </span>
-                        </div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-1">
+                        <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug line-clamp-1">
                           {task.taskTitle || "Untitled Task"}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className="inline-flex items-center gap-1 font-bold text-xs"
+                            style={{ color: getClientDisplayColor(task.clientName, task.clientColor) }}
+                          >
+                            <FiBriefcase size={11} className="shrink-0" />
+                            <span>{task.clientName}</span>
+                          </span>
+                          <span className={`text-[9.5px] font-extrabold px-1.5 py-0.2 rounded border uppercase tracking-wider ${typeStyle.bg} inline-flex items-center gap-1`}>
+                            {typeStyle.icon && <typeStyle.icon size={10} className={`shrink-0 ${typeStyle.iconColor || ""}`} />}
+                            <span>{typeStyle.label}</span>
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -2846,7 +2899,7 @@ const ContentCalendar = () => {
                         ? "ring-2 ring-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40"
                         : ""
                     }`}
-                    style={{ borderLeftWidth: "4px", borderLeftColor: post.clientColor || "#6366f1" }}
+                    style={{ borderLeftWidth: "4px", borderLeftColor: getClientDisplayColor(post.clientName, post.clientColor) }}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -2862,8 +2915,9 @@ const ContentCalendar = () => {
                         <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300">
                           {formatCardTime(post.publishDate)}
                         </span>
-                        <span className={`text-[9.5px] font-extrabold px-1.5 py-0.2 rounded border uppercase tracking-wider ${typeStyle.bg}`}>
-                          {typeStyle.label}
+                        <span className={`text-[9.5px] font-extrabold px-1.5 py-0.2 rounded border uppercase tracking-wider ${typeStyle.bg} inline-flex items-center gap-1`}>
+                          {typeStyle.icon && <typeStyle.icon size={10} className={`shrink-0 ${typeStyle.iconColor || ""}`} />}
+                          <span>{typeStyle.label}</span>
                         </span>
                       </div>
                       <div>{renderStatusBadge(post.status, isRisk)}</div>
@@ -2919,8 +2973,12 @@ const ContentCalendar = () => {
                     )}
 
                     <div className={`flex items-center justify-between pt-1.5 border-t ${statusStyle.divider} text-xs`}>
-                      <span className="font-bold text-[11px]" style={{ color: post.clientColor || "#6366f1" }}>
-                        {post.clientName}
+                      <span
+                        className="inline-flex items-center gap-1 font-bold text-[11px]"
+                        style={{ color: getClientDisplayColor(post.clientName, post.clientColor) }}
+                      >
+                        <FiBriefcase size={11} className="shrink-0" />
+                        <span>{post.clientName}</span>
                       </span>
                       <div className="flex items-center gap-1.5" title={`${creator.isAssignee ? "Assigned to" : "Created by"}: ${creator.name}`}>
                         <div className="relative w-4.5 h-4.5 rounded-full overflow-hidden ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 shadow-2xs">
