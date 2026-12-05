@@ -69,6 +69,7 @@ import { playDirectMessageSound, playGroupMessageSound, playMessageSentSound } f
 import ChatSidebar from "./ChatSidebar";
 import MessageList from "./MessageList";
 import GroupAvatarPicker, { GroupAvatarImg } from "./GroupAvatar";
+import { IMAGE_STICKERS, stickerCode, stickerLabel } from "./stickerPacks";
 import {
   isDifferentDay,
   displayRole,
@@ -227,6 +228,7 @@ const ChatPage = () => {
   const [selectedDept, setSelectedDept] = useState("All");
   const [inputText, setInputText] = useState("");
   const [showStickerPicker, setShowStickerPicker] = useState(false);
+  const [stickerTab, setStickerTab] = useState("stickers"); // "stickers" | "emojis"
   const [showChatWindowMobile, setShowChatWindowMobile] = useState(false);
   // Online presence from shared SocketContext (single socket, no duplicates)
   const { socket: ctxSocket, onlineUserIds, userPresence, isOnline } = useSocketContext() || {};
@@ -852,6 +854,27 @@ const ChatPage = () => {
     }
   };
 
+  // Tap a built-in image sticker: sends straight away as its own message
+  const handleSendImageSticker = async (s) => {
+    if (isWaitingForRooms) return;
+    const payload = {
+      recipient: isGroupType ? null : activeChat,
+      chatRoom: isGroupType ? activeChat : "direct",
+      sticker: stickerCode(s),
+      messageType: "sticker",
+      replyTo: replyingToMessage?._id || null,
+      mentions: [],
+    };
+    setShowStickerPicker(false);
+    setReplyingToMessage(null);
+    try {
+      await dispatch(sendMessageAction(payload)).unwrap();
+      playMessageSentSound();
+    } catch (err) {
+      toast.error(typeof err === "string" ? err : "Sticker failed to send");
+    }
+  };
+
   const handleScroll = (e) => {
     const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
     stickToBottomRef.current = scrollHeight - scrollTop - clientHeight < 120;
@@ -939,7 +962,7 @@ const ChatPage = () => {
     if (msg.messageType === "file" && msg.file) {
       shareText = `Shared File: ${msg.file.filename}\nLink: ${msg.file.url}`;
     } else if (msg.messageType === "sticker") {
-      shareText = `Shared Sticker: ${msg.sticker}`;
+      shareText = `Shared Sticker: ${stickerLabel(msg.sticker)}`;
     } else {
       shareText = msg.text;
     }
@@ -1616,33 +1639,74 @@ const ChatPage = () => {
 
           {/* Sticker Picker Drawer */}
           {showStickerPicker && (
-            <div className="absolute bottom-16 left-2 right-2 sm:left-4 sm:right-auto theme-bg-card border theme-border rounded-2xl p-3 shadow-xl z-20 w-auto sm:w-72">
+            <div className="absolute bottom-16 left-2 right-2 sm:left-4 sm:right-auto theme-bg-card border theme-border rounded-2xl p-3 shadow-xl z-20 w-auto sm:w-80">
               <div className="flex items-center justify-between mb-2 pb-2 border-b theme-border">
-                <span className="text-[10px] font-black uppercase tracking-wider theme-text-primary px-1">
-                  Emojis
-                </span>
+                <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-white/5">
+                  {[
+                    { key: "stickers", label: "Stickers" },
+                    { key: "emojis", label: "Emojis" },
+                  ].map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      onClick={() => setStickerTab(t.key)}
+                      className={`px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer ${
+                        stickerTab === t.key
+                          ? "bg-white dark:bg-white/15 theme-text-primary shadow-sm"
+                          : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowStickerPicker(false)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 >
                   <FiX size={12} />
                 </button>
               </div>
-              <div className="grid grid-cols-6 gap-2 max-h-48 overflow-y-auto pr-1">
-                {EMOJIS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => {
-                      setInputText((prev) => prev + s);
-                    }}
-                    className="text-2xl p-1 hover:theme-bg-main active:scale-90 transition-all rounded-lg cursor-pointer flex items-center justify-center"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+              {stickerTab === "stickers" ? (
+                <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
+                  {IMAGE_STICKERS.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      title={`Send "${s.label}"`}
+                      onClick={() => handleSendImageSticker(s)}
+                      className="group p-1.5 rounded-xl hover:theme-bg-main hover:bg-slate-100 dark:hover:bg-white/5 active:scale-95 transition-all cursor-pointer flex flex-col items-center gap-1"
+                    >
+                      <img
+                        src={s.src}
+                        alt={s.label}
+                        loading="lazy"
+                        draggable={false}
+                        className="w-full h-24 object-contain transition-transform group-hover:scale-105"
+                      />
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">
+                        {s.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-6 gap-2 max-h-48 overflow-y-auto pr-1">
+                  {EMOJIS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => {
+                        setInputText((prev) => prev + s);
+                      }}
+                      className="text-2xl p-1 hover:theme-bg-main active:scale-90 transition-all rounded-lg cursor-pointer flex items-center justify-center"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -1662,7 +1726,7 @@ const ChatPage = () => {
                     {replyingToMessage.messageType === "file"
                       ? `📁 ${replyingToMessage.file?.filename}`
                       : replyingToMessage.messageType === "sticker"
-                        ? `🎨 Sticker: ${replyingToMessage.sticker}`
+                        ? `🎨 Sticker: ${stickerLabel(replyingToMessage.sticker)}`
                         : replyingToMessage.text}
                   </span>
                 </div>

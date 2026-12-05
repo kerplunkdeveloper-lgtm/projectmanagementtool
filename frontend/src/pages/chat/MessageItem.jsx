@@ -23,6 +23,7 @@ import {
   formatDateSeparator,
   renderMessageContentWithMentions,
 } from "./chatHelpers";
+import { getImageSticker, stickerLabel } from "./stickerPacks";
 
 const MessageItem = memo(
   ({
@@ -99,7 +100,7 @@ const MessageItem = memo(
           {replyTo.messageType === "file"
             ? `📁 ${replyTo.file?.filename || "Attachment"}`
             : replyTo.messageType === "sticker"
-              ? `🎨 Sticker: ${replyTo.sticker}`
+              ? `🎨 Sticker: ${stickerLabel(replyTo.sticker)}`
               : replyTo.text}
         </div>
       </div>
@@ -173,7 +174,16 @@ const MessageItem = memo(
               )}
 
               <div className="relative group/msg-bubble">
-                {m.messageType === "sticker" ? (
+                {m.messageType === "sticker" && getImageSticker(m.sticker) ? (
+                  <img
+                    src={getImageSticker(m.sticker).src}
+                    alt={getImageSticker(m.sticker).label}
+                    title={getImageSticker(m.sticker).label}
+                    loading="lazy"
+                    draggable={false}
+                    className="w-40 sm:w-44 h-auto select-none py-1 transform active:scale-95 transition-transform"
+                  />
+                ) : m.messageType === "sticker" ? (
                   <div className="text-5xl select-none py-1 filter drop-shadow-md transform active:scale-90 transition-transform">
                     {m.sticker}
                   </div>

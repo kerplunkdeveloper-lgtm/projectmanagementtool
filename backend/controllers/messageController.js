@@ -783,7 +783,7 @@ exports.toggleReaction = async (req, res) => {
         try {
           const messagePreview = message.text
             ? (message.text.length > 35 ? message.text.substring(0, 35) + "..." : message.text)
-            : (message.messageType === "file" ? message.file?.filename || "Attachment" : message.sticker || "Message");
+            : (message.messageType === "file" ? message.file?.filename || "Attachment" : message.messageType === "sticker" ? (String(message.sticker || "").startsWith("img:") ? "Sticker" : message.sticker || "Sticker") : "Message");
 
           let roomName = "";
           if (message.chatRoom === "group") {
