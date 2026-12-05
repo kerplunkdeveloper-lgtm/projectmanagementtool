@@ -60,26 +60,26 @@ import {
   deleteLeadFile,
 } from "../../services/leadService";
 
-const DEFAULT_STATUS = "Need to followup";
+const DEFAULT_STATUS = "New lead";
 
 const STATUS_TABS = [
   { key: "All", label: "All Leads" },
-  { key: "Need to followup", label: "Need to followup" },
+  { key: "New lead", label: "New lead" },
   { key: "Under followup", label: "Under followup" },
   { key: "Not required", label: "Not required" },
-  { key: "Converted", label: "Converted" },
+  { key: "Won", label: "Won" },
   { key: "No Response", label: "No Response" },
 ];
 
 // Light: solid sheet colours. Dark: tinted glass with light text so pills stay readable on near-black rows.
 const STATUS_STYLES = {
-  "Need to followup":
+  "New lead":
     "bg-amber-200 text-slate-900 border-amber-300 dark:bg-amber-400/15 dark:text-amber-300 dark:border-amber-400/35",
   "Under followup":
     "bg-sky-200 text-blue-700 border-sky-300 dark:bg-sky-400/15 dark:text-sky-300 dark:border-sky-400/35",
   "Not required":
     "bg-red-400 text-slate-900 border-red-500 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-400/35",
-  Converted:
+  Won:
     "bg-green-600 text-green-100 border-green-700 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/35",
   "No Response":
     "bg-neutral-700 text-neutral-100 border-neutral-800 dark:bg-slate-400/15 dark:text-slate-300 dark:border-slate-400/30",
@@ -87,26 +87,26 @@ const STATUS_STYLES = {
 
 // Content-related status icons (table pills, dropdowns, stat cards, form)
 const STATUS_ICON = {
-  "Need to followup": FiClock,
+  "New lead": FiClock,
   "Under followup": FiPhoneCall,
   "Not required": FiXCircle,
-  Converted: FiCheckCircle,
+  Won: FiCheckCircle,
   "No Response": FiPhoneMissed,
 };
 // Icon tint on neutral backgrounds (dropdown menus / filter button)
 const STATUS_ICON_TINT = {
-  "Need to followup": "text-amber-500",
+  "New lead": "text-amber-500",
   "Under followup": "text-sky-500",
   "Not required": "text-rose-500",
-  Converted: "text-emerald-500",
+  Won: "text-emerald-500",
   "No Response": "text-slate-500 dark:text-slate-400",
 };
 
 const STATUS_DOT = {
-  "Need to followup": "bg-amber-400",
+  "New lead": "bg-amber-400",
   "Under followup": "bg-sky-400",
   "Not required": "bg-red-500",
-  Converted: "bg-green-600",
+  Won: "bg-green-600",
   "No Response": "bg-neutral-700",
 };
 
@@ -207,6 +207,11 @@ const formatDate = (d) => {
 const toInputDate = (d) => {
   const dt = d ? new Date(d) : null;
   return dt && !Number.isNaN(dt.getTime()) ? dt.toISOString().slice(0, 10) : todayISO();
+};
+
+const escapeCsvCell = (val) => {
+  const s = String(val ?? "");
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 const phoneDigits = (phone) => {
@@ -476,10 +481,10 @@ const Leads = () => {
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({
     all: 0,
-    "Need to followup": 0,
+    "New lead": 0,
     "Under followup": 0,
     "Not required": 0,
-    Converted: 0,
+    Won: 0,
     "No Response": 0,
   });
   const [loading, setLoading] = useState(true);
@@ -507,6 +512,7 @@ const Leads = () => {
 
   const [importRows, setImportRows] = useState([]);
   const [importFileName, setImportFileName] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   // Estimate / Proposal documents
   const [docPending, setDocPending] = useState(EMPTY_DOCS); // Files chosen in the form
@@ -862,7 +868,7 @@ const Leads = () => {
   const handleDownloadTemplate = () => {
     const csvContent = [
       "Date,Company Name,Client Name,Industry Type,Contact Number,Location,Requirements,Lead Source,Status,Incharge,Remarks",
-      "2026-01-15,Sri Textiles,Arjun Kumar,Retail,9876543210,Chennai,Social media marketing,Ads,Need to followup,,Interested in monthly retainer",
+      "2026-01-15,Sri Textiles,Arjun Kumar,Retail,9876543210,Chennai,Social media marketing,Ads,New lead,,Interested in monthly retainer",
       "2026-01-16,Bright Academy,Priya S,Education,9840111223,Coimbatore,Website development,Website,Under followup,,Requested quotation",
     ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -872,6 +878,83 @@ const Leads = () => {
     link.download = "leads-import-template.csv";
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportCsv = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const baseParams = {
+        status: activeStatus,
+        source: sourceFilter,
+        ...colFilters,
+        dateFrom,
+        dateTo,
+        sort: sortDir,
+        search: debouncedSearch,
+        limit: 100,
+        withCounts: 0,
+      };
+      const first = await getLeads({ ...baseParams, page: 1 });
+      const allLeads = [...(first.data || [])];
+      const pages = first.totalPages || 1;
+      for (let p = 2; p <= pages; p += 1) {
+        const next = await getLeads({ ...baseParams, page: p });
+        if (next.data?.length) allLeads.push(...next.data);
+      }
+
+      if (allLeads.length === 0) {
+        toast.error("No leads to export");
+        return;
+      }
+
+      const headers = [
+        "Date",
+        "Company Name",
+        "Client Name",
+        "Industry Type",
+        "Contact Number",
+        "Location",
+        "Requirements",
+        "Lead Source",
+        "Status",
+        "Incharge",
+        "Remarks",
+      ];
+      const rows = allLeads.map((lead) => {
+        const dt = lead.date ? new Date(lead.date) : null;
+        const dateStr = dt && !Number.isNaN(dt.getTime()) ? dt.toISOString().slice(0, 10) : "";
+        return [
+          dateStr,
+          lead.clientName,
+          lead.name,
+          lead.industry,
+          lead.phone,
+          lead.location,
+          lead.interest,
+          lead.source,
+          lead.status,
+          lead.column12,
+          lead.notes,
+        ]
+          .map(escapeCsvCell)
+          .join(",");
+      });
+
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `leads-export-${todayISO()}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${allLeads.length} lead${allLeads.length === 1 ? "" : "s"} to CSV`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to export leads");
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleImportSubmit = async () => {
@@ -910,10 +993,10 @@ const Leads = () => {
   // Counts follow every filter except status; clicking a card filters by that status.
   const statCards = [
     { status: "All", label: "Total Leads", icon: FiInbox, theme: "slate", hint: "All entries" },
-    { status: "Need to followup", label: "Need to followup", theme: "amber", hint: "Awaiting follow-up" },
+    { status: "New lead", label: "New lead", theme: "amber", hint: "Awaiting follow-up" },
     { status: "Under followup", label: "Under followup", theme: "blue", hint: "Follow-up in progress" },
     { status: "Not required", label: "Not required", theme: "rose", hint: "No longer needed" },
-    { status: "Converted", label: "Converted", theme: "emerald", hint: "Closed deals" },
+    { status: "Won", label: "Won", theme: "emerald", hint: "Closed deals" },
     { status: "No Response", label: "No Response", theme: "slate", hint: "Not responding" },
   ].map((c) => ({ ...c, icon: c.icon || STATUS_ICON[c.status] })).map((card) => {
     const value = (card.status === "All" ? counts.all : counts[card.status]) || 0;
@@ -954,6 +1037,16 @@ const Leads = () => {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={exporting}
+              title="Export filtered leads to CSV"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/5 backdrop-blur text-slate-700 dark:text-slate-200 text-[11px] font-semibold hover:bg-white dark:hover:bg-white/10 hover:shadow-sm transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <FiDownload className="w-3.5 h-3.5" />
+              {exporting ? "Exporting..." : "Export CSV"}
+            </button>
             <button
               type="button"
               onClick={() => openAddModal("import")}

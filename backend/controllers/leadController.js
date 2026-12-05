@@ -8,11 +8,11 @@ const { LEAD_STATUSES, LEAD_FILE_FIELDS } = Lead;
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const normalizeStatus = (val) => {
-  if (!val) return "Need to followup";
+  if (!val) return "New lead";
   const match = LEAD_STATUSES.find(
     (s) => s.toLowerCase() === String(val).trim().toLowerCase()
   );
-  return match || "Need to followup";
+  return match || "New lead";
 };
 
 const normalizeDate = (v) => {

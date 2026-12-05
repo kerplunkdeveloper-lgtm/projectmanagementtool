@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const LEAD_STATUSES = ["Need to followup", "Under followup", "Not required", "Converted", "No Response"];
+const LEAD_STATUSES = ["New lead", "Under followup", "Not required", "Won", "No Response"];
 
 // Uploaded document (stored in S3). One per slot; replacing it deletes the old object.
 const leadFileSchema = new mongoose.Schema(
@@ -36,7 +36,7 @@ const leadSchema = new mongoose.Schema(
     location: { type: String, trim: true, default: "" },
     interest: { type: String, trim: true, default: "" }, // Requirements
     source: { type: String, trim: true, default: "Google" }, // Lead Source
-    status: { type: String, enum: LEAD_STATUSES, default: "Need to followup" },
+    status: { type: String, enum: LEAD_STATUSES, default: "New lead" },
     column12: { type: String, trim: true, default: "" }, // Incharge
     notes: { type: String, trim: true, default: "" }, // Remarks
     estimate: { type: leadFileSchema, default: null },
