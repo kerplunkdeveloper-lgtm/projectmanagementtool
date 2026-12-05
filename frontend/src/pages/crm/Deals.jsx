@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
+  FiTag,
   FiSearch,
   FiPlus,
   FiX,
@@ -32,6 +33,8 @@ import {
 import { FaWhatsapp, FaRupeeSign } from "react-icons/fa";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import CustomSelect from "./components/CustomSelect";
+import MultiSelect from "./components/MultiSelect";
+import { SERVICE_OPTIONS, toServices } from "./components/leadServices";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
 import Pager from "./components/Pager";
@@ -177,6 +180,7 @@ const EMPTY_FORM = () => ({
   industry: "",
   location: "",
   interest: "",
+  service: [],
   source: "Google",
   column12: "",
   pipelineStage: "New Lead",
@@ -224,6 +228,7 @@ export default function Deals() {
   const [visibleCols, setVisibleCols] = useState({
     company: true,
     contact: true,
+    services: true,
     probability: true,
     expectedClose: true,
     owner: true,
@@ -465,6 +470,7 @@ export default function Deals() {
       industry: deal.industry || "",
       location: deal.location || "",
       interest: deal.interest || "",
+      service: toServices(deal.service),
       source: deal.source || "Google",
       column12: deal.column12 || "",
       pipelineStage: deal.pipelineStage || "New Lead",
@@ -496,6 +502,7 @@ export default function Deals() {
         industry: form.industry.trim(),
         location: form.location.trim(),
         interest: form.interest.trim(),
+        service: form.service,
         source: form.source || "Google",
         column12: form.column12.trim(),
         pipelineStage: form.pipelineStage,
@@ -519,6 +526,20 @@ export default function Deals() {
       toast.error(err.response?.data?.message || "Failed to save deal");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Inline Services edit from the table (saved once when the dropdown closes)
+  const handleServicesChange = async (deal, nextServices) => {
+    const previous = deal.service;
+    setDeals((curr) => curr.map((d) => (d._id === deal._id ? { ...d, service: nextServices } : d)));
+    try {
+      await updateLead(deal._id, { service: nextServices });
+      toast.success(nextServices.length ? `Services updated (${nextServices.length})` : "Services cleared");
+      fetchDeals({ silent: true });
+    } catch (err) {
+      setDeals((curr) => curr.map((d) => (d._id === deal._id ? { ...d, service: previous } : d)));
+      toast.error(err.response?.data?.message || "Failed to update services");
     }
   };
 
@@ -807,6 +828,7 @@ export default function Deals() {
                       {[
                         ["company", "Company"],
                         ["contact", "Contact"],
+                        ["services", "Services"],
                         ["probability", "Probability"],
                         ["expectedClose", "Expected Close"],
                         ["owner", "Owner"],
@@ -851,6 +873,7 @@ export default function Deals() {
                         <th className="px-3 py-2.5 font-semibold">Deal Name</th>
                         {visibleCols.company && <th className="px-3 py-2.5 font-semibold">Company</th>}
                         {visibleCols.contact && <th className="px-3 py-2.5 font-semibold">Contact</th>}
+                        {visibleCols.services && <th className="px-3 py-2.5 font-semibold">Services</th>}
                         <th className="px-3 py-2.5 font-semibold">Stage</th>
                         <th className="px-3 py-2.5 font-semibold">Value</th>
                         {visibleCols.probability && (
@@ -870,7 +893,7 @@ export default function Deals() {
                           checkbox
                           cols={
                             5 +
-                            ["company", "contact", "probability", "expectedClose", "owner"].filter((k) => visibleCols[k]).length
+                            ["company", "contact", "services", "probability", "expectedClose", "owner"].filter((k) => visibleCols[k]).length
                           }
                         />
                       ) : pagedDeals.length === 0 ? (
@@ -930,6 +953,20 @@ export default function Deals() {
                                     <FiPhone className="w-3 h-3 text-emerald-500 shrink-0" />
                                     <span>{deal.phone}</span>
                                   </div>
+                                </td>
+                              )}
+                              {visibleCols.services && (
+                                <td className="px-3 py-2 min-w-[200px] max-w-[320px]" onClick={(e) => e.stopPropagation()}>
+                                  <MultiSelect
+                                    compact
+                                    commitOnClose
+                                    icon={FiTag}
+                                    iconClass="text-teal-500"
+                                    value={toServices(deal.service)}
+                                    options={SERVICE_OPTIONS}
+                                    onChange={(v) => handleServicesChange(deal, v)}
+                                    placeholder="Select services"
+                                  />
                                 </td>
                               )}
                               <td className="px-3 py-2.5 whitespace-nowrap">
@@ -1538,9 +1575,20 @@ export default function Deals() {
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-900 dark:text-white"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Services</label>
+                  <MultiSelect
+                    icon={FiTag}
+                    iconClass="text-teal-500"
+                    value={form.service}
+                    options={SERVICE_OPTIONS}
+                    onChange={(v) => setForm((f) => ({ ...f, service: v }))}
+                    placeholder="Select one or more services"
+                  />
+                </div>
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Service / Requirements
+                    Requirements
                   </label>
                   <input
                     type="text"

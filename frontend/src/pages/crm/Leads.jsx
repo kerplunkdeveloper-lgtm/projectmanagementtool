@@ -45,6 +45,7 @@ import {
 } from "react-icons/fa";
 import CustomSelect from "./components/CustomSelect";
 import MultiSelect from "./components/MultiSelect";
+import { SERVICE_OPTIONS, toServices } from "./components/leadServices";
 import DateFilter from "./components/DateFilter";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
@@ -129,20 +130,6 @@ const GUIDE_STEPS = [
 
 const SOURCE_OPTIONS = ["Google", "Website", "BNI", "Client", "Friends", "Ads", "Staff"];
 const DEFAULT_SOURCE = "Google";
-
-const SERVICE_OPTIONS = [
-  "Digital Marketing",
-  "Branding",
-  "Website Development",
-  "Mobile App Development",
-  "Wordpress Development",
-  "SEO",
-  "Video shoot",
-  "Ai Video Editing",
-  "Designs",
-];
-// Lead.service is an array; older records may still hold a single string
-const toServices = (v) => (Array.isArray(v) ? v.filter(Boolean) : v ? [v] : []);
 
 const SOURCE_STYLES = {
   Google: "bg-sky-200 text-blue-800 dark:bg-sky-400/15 dark:text-sky-300",

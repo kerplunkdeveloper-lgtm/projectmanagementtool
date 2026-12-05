@@ -293,6 +293,10 @@ exports.getPipeline = async (req, res) => {
     const filter = {};
     if (owner && owner !== "All") filter.column12 = new RegExp(`^${escapeRegex(owner)}$`, "i");
     if (industry && industry !== "All") filter.industry = new RegExp(`^${escapeRegex(industry)}$`, "i");
+    // service is an array: matches deals that include this service
+    if (req.query.service && req.query.service !== "All") {
+      filter.service = new RegExp(`^${escapeRegex(str(req.query.service))}$`, "i");
+    }
 
     if (search && search.trim()) {
       const regex = new RegExp(escapeRegex(search.trim()), "i");
@@ -303,6 +307,7 @@ exports.getPipeline = async (req, res) => {
         { industry: regex },
         { location: regex },
         { interest: regex },
+        { service: regex },
         { column12: regex },
         { notes: regex },
       ];

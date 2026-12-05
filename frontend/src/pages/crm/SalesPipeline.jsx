@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
+  FiTag,
   FiSearch,
   FiPlus,
   FiX,
@@ -29,6 +30,8 @@ import {
 import { FaWhatsapp, FaHandshake, FaRupeeSign } from "react-icons/fa";
 import { Link, useOutletContext } from "react-router-dom";
 import CustomSelect from "./components/CustomSelect";
+import MultiSelect from "./components/MultiSelect";
+import { SERVICE_OPTIONS, toServices } from "./components/leadServices";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
 import { BoardSkeleton, TableSkeleton } from "./components/CrmSkeleton";
@@ -207,6 +210,7 @@ const EMPTY_DEAL_FORM = (stage = "New Lead") => {
     industry: "",
     location: "",
     interest: "",
+    service: [],
     source: "Google",
     column12: "",
     pipelineStage: col.key,
@@ -244,6 +248,7 @@ export default function SalesPipeline() {
   const [dateTo, setDateTo] = useState("");
   const [ownerFilter, setOwnerFilter] = useState("All");
   const [industryFilter, setIndustryFilter] = useState("All");
+  const [serviceFilter, setServiceFilter] = useState("All");
   const [dealSize, setDealSize] = useState("all");
   const [includeLost, setIncludeLost] = useState(false);
   const [viewMode, setViewMode] = useState("board"); // "board" | "list"
@@ -301,6 +306,7 @@ export default function SalesPipeline() {
           dateTo,
           owner: ownerFilter,
           industry: industryFilter,
+          service: serviceFilter,
           dealSize,
           includeLost: includeLost ? 1 : 0,
         });
@@ -315,7 +321,7 @@ export default function SalesPipeline() {
         if (!silent && reqId === fetchSeq.current) setLoading(false);
       }
     },
-    [debouncedSearch, period, dateFrom, dateTo, ownerFilter, industryFilter, dealSize, includeLost, loadFilterOptions]
+    [debouncedSearch, period, dateFrom, dateTo, ownerFilter, industryFilter, serviceFilter, dealSize, includeLost, loadFilterOptions]
   );
 
   useEffect(() => {
@@ -374,6 +380,28 @@ export default function SalesPipeline() {
     ],
     [filterOptions.industry]
   );
+
+  const serviceOptions = useMemo(
+    () => [
+      { value: "All", label: "All Services" },
+      ...SERVICE_OPTIONS.map((v) => ({ value: v, label: v, icon: FiTag, iconClass: "text-teal-500" })),
+    ],
+    []
+  );
+
+  // Inline Services edit from the list view (saved once when the dropdown closes)
+  const handleServicesChange = async (deal, nextServices) => {
+    const previous = deal.service;
+    setDeals((curr) => curr.map((d) => (d._id === deal._id ? { ...d, service: nextServices } : d)));
+    try {
+      await updateLead(deal._id, { service: nextServices });
+      toast.success(nextServices.length ? `Services updated (${nextServices.length})` : "Services cleared");
+      fetchPipeline({ silent: true });
+    } catch (err) {
+      setDeals((curr) => curr.map((d) => (d._id === deal._id ? { ...d, service: previous } : d)));
+      toast.error(err.response?.data?.message || "Failed to update services");
+    }
+  };
 
   const handleMoveStage = async (deal, nextStage) => {
     if (!deal || deal.pipelineStage === nextStage) return;
@@ -434,6 +462,7 @@ export default function SalesPipeline() {
       industry: deal.industry || "",
       location: deal.location || "",
       interest: deal.interest || "",
+      service: toServices(deal.service),
       source: deal.source || "Google",
       column12: deal.column12 || "",
       pipelineStage: deal.pipelineStage || "New Lead",
@@ -472,6 +501,7 @@ export default function SalesPipeline() {
         industry: form.industry.trim(),
         location: form.location.trim(),
         interest: form.interest.trim(),
+        service: form.service,
         source: form.source || "Google",
         column12: form.column12.trim(),
         pipelineStage: form.pipelineStage,
@@ -629,6 +659,15 @@ export default function SalesPipeline() {
           />
         </div>
 
+        <div className="w-[170px]">
+          <CustomSelect
+            value={serviceFilter}
+            onChange={setServiceFilter}
+            options={serviceOptions}
+            icon={FiTag}
+          />
+        </div>
+
         <div className="w-[150px]">
           <CustomSelect
             value={dealSize}
@@ -696,7 +735,7 @@ export default function SalesPipeline() {
           <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#181818] overflow-hidden">
             <table className="w-full">
               <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                <TableSkeleton rows={8} cols={8} />
+                <TableSkeleton rows={8} cols={10} />
               </tbody>
             </table>
           </div>
@@ -925,6 +964,21 @@ export default function SalesPipeline() {
                             </span>
                           </div>
 
+                          {/* Services */}
+                          {toServices(deal.service).length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1">
+                              {toServices(deal.service).map((sv) => (
+                                <span
+                                  key={sv}
+                                  className="inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[9.5px] font-medium bg-teal-50 text-teal-700 ring-1 ring-teal-600/15 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-400/20"
+                                >
+                                  <FiTag className="w-2.5 h-2.5" />
+                                  {sv}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
                           {/* Value + Probability / Won badge */}
                           <div className="mt-2.5 flex items-center justify-between gap-2">
                             <span className="text-sm font-bold text-slate-900 dark:text-white">
@@ -1000,6 +1054,7 @@ export default function SalesPipeline() {
                 <tr>
                   <th className="px-3.5 py-2.5 font-semibold">Deal / Company</th>
                   <th className="px-3.5 py-2.5 font-semibold">Contact</th>
+                  <th className="px-3.5 py-2.5 font-semibold">Services</th>
                   <th className="px-3.5 py-2.5 font-semibold">Stage</th>
                   <th className="px-3.5 py-2.5 font-semibold">Value</th>
                   <th className="px-3.5 py-2.5 font-semibold">Prob.</th>
@@ -1012,7 +1067,7 @@ export default function SalesPipeline() {
               <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                 {deals.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
+                    <td colSpan={10} className="px-4 py-10 text-center text-slate-400">
                       No deals match your filters.
                     </td>
                   </tr>
@@ -1034,6 +1089,18 @@ export default function SalesPipeline() {
                       <td className="px-3.5 py-2.5 text-slate-600 dark:text-slate-300">
                         <div>{deal.name || "—"}</div>
                         <div className="text-[10px] text-slate-400">{deal.phone}</div>
+                      </td>
+                      <td className="px-3.5 py-2 min-w-[200px] max-w-[320px] normal-case">
+                        <MultiSelect
+                          compact
+                          commitOnClose
+                          icon={FiTag}
+                          iconClass="text-teal-500"
+                          value={toServices(deal.service)}
+                          options={SERVICE_OPTIONS}
+                          onChange={(v) => handleServicesChange(deal, v)}
+                          placeholder="Select services"
+                        />
                       </td>
                       <td className="px-3.5 py-2.5">
                         <select
@@ -1293,6 +1360,18 @@ export default function SalesPipeline() {
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-900 dark:text-white"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Services</label>
+                <MultiSelect
+                  icon={FiTag}
+                  iconClass="text-teal-500"
+                  value={form.service}
+                  options={SERVICE_OPTIONS}
+                  onChange={(v) => setForm((f) => ({ ...f, service: v }))}
+                  placeholder="Select one or more services"
+                />
               </div>
 
               <div>

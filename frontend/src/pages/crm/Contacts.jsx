@@ -36,6 +36,8 @@ import {
 import { FaWhatsapp, FaHandshake } from "react-icons/fa";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import CustomSelect from "./components/CustomSelect";
+import MultiSelect from "./components/MultiSelect";
+import { SERVICE_OPTIONS, toServices } from "./components/leadServices";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
 import Pager from "./components/Pager";
@@ -190,6 +192,7 @@ const EMPTY_FORM = () => ({
   column12: "",
   lifecycleStage: "New Lead",
   interest: "",
+  service: [],
   tags: "",
   notes: "",
 });
@@ -429,6 +432,7 @@ export default function Contacts() {
       column12: contact.column12 || "",
       lifecycleStage: contact.lifecycleStage || "New Lead",
       interest: contact.interest || "",
+      service: toServices(contact.service),
       tags: (contact.tags || []).join(", "),
       notes: contact.notes || "",
     });
@@ -453,6 +457,7 @@ export default function Contacts() {
         column12: form.column12.trim(),
         status: meta.status,
         interest: form.interest.trim(),
+        service: form.service,
         tags: form.tags
           .split(",")
           .map((t) => t.trim())
@@ -472,6 +477,21 @@ export default function Contacts() {
       toast.error(err.response?.data?.message || "Failed to save contact");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Inline Services edit from the table (saved once when the dropdown closes)
+  const handleServicesChange = async (contact, nextServices) => {
+    const previous = contact.service;
+    const apply = (val) => setContacts((curr) => curr.map((c) => (c._id === contact._id ? { ...c, service: val } : c)));
+    apply(nextServices);
+    try {
+      await updateLead(contact._id, { service: nextServices });
+      toast.success(nextServices.length ? `Services updated (${nextServices.length})` : "Services cleared");
+      fetchContacts({ silent: true });
+    } catch (err) {
+      apply(previous);
+      toast.error(err.response?.data?.message || "Failed to update services");
     }
   };
 
@@ -561,6 +581,7 @@ export default function Contacts() {
       "Company",
       "Email",
       "Phone",
+      "Services",
       "Lifecycle Stage",
       "Last Activity",
       "Owner",
@@ -574,6 +595,7 @@ export default function Contacts() {
         c.clientName,
         c.email,
         c.phone,
+        toServices(c.service).join(" | "),
         c.lifecycleStage,
         formatDate(c.lastActivityAt),
         c.column12,
@@ -944,6 +966,7 @@ export default function Contacts() {
                       </th>
                       <th className="px-3 py-2.5 font-semibold">Email</th>
                       <th className="px-3 py-2.5 font-semibold">Phone</th>
+                      <th className="px-3 py-2.5 font-semibold">Services</th>
                       <th className="px-3 py-2.5 font-semibold">Lifecycle Stage</th>
                       <th
                         onClick={() => toggleSort("lastActivity")}
@@ -957,10 +980,10 @@ export default function Contacts() {
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                     {loading ? (
-                      <TableSkeleton rows={10} cols={9} checkbox avatar />
+                      <TableSkeleton rows={10} cols={10} checkbox avatar />
                     ) : pagedContacts.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
+                        <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
                           No contacts found.
                         </td>
                       </tr>
@@ -1028,6 +1051,18 @@ export default function Contacts() {
                                 <FiPhone className="w-3 h-3 text-emerald-500 shrink-0" />
                                 <span>{contact.phone}</span>
                               </div>
+                            </td>
+                            <td className="px-3 py-2 min-w-[200px] max-w-[320px]" onClick={(e) => e.stopPropagation()}>
+                              <MultiSelect
+                                compact
+                                commitOnClose
+                                icon={FiTag}
+                                iconClass="text-teal-500"
+                                value={toServices(contact.service)}
+                                options={SERVICE_OPTIONS}
+                                onChange={(v) => handleServicesChange(contact, v)}
+                                placeholder="Select services"
+                              />
                             </td>
                             <td className="px-3 py-2.5 whitespace-nowrap">
                               <span
@@ -1339,6 +1374,23 @@ export default function Contacts() {
                       <div className="flex items-center gap-2">
                         <FiUser className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <span>Owner: {selectedContact.column12 || "Unassigned"}</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <FiTag className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                        {toServices(selectedContact.service).length ? (
+                          <div className="flex flex-wrap gap-1">
+                            {toServices(selectedContact.service).map((sv) => (
+                              <span
+                                key={sv}
+                                className="px-1.5 py-px rounded-md text-[10.5px] font-medium bg-teal-50 text-teal-700 ring-1 ring-teal-600/15 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-400/20"
+                              >
+                                {sv}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span>No services</span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1675,6 +1727,17 @@ export default function Contacts() {
                     onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
                     placeholder="e.g. Pondicherry"
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Services</label>
+                  <MultiSelect
+                    icon={FiTag}
+                    iconClass="text-teal-500"
+                    value={form.service}
+                    options={SERVICE_OPTIONS}
+                    onChange={(v) => setForm((f) => ({ ...f, service: v }))}
+                    placeholder="Select one or more services"
                   />
                 </div>
                 <div>
