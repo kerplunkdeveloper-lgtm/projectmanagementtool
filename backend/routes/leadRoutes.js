@@ -4,6 +4,8 @@ const multer = require("multer");
 const { protect } = require("../middleware/auth");
 const {
   getLeads,
+  getPipeline,
+  getContacts,
   createLead,
   updateLead,
   deleteLead,
@@ -43,6 +45,8 @@ router.use(protect);
 
 router.get("/client-options", getClientOptions);
 router.get("/filter-options", getLeadFilterOptions);
+router.get("/pipeline", getPipeline);
+router.get("/contacts", getContacts);
 router.post("/import", importLeads);
 router.post("/bulk-delete", bulkDeleteLeads);
 

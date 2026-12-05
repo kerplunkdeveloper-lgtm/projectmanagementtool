@@ -43,6 +43,7 @@ import {
 } from "react-icons/fa";
 import CustomSelect from "./components/CustomSelect";
 import DateFilter from "./components/DateFilter";
+import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
 import Pager from "./components/Pager";
 import { LeadFileCell, LeadFilePicker, LeadFileViewer } from "./components/LeadFiles";
@@ -1010,8 +1011,10 @@ const Leads = () => {
   return (
     <div className="p-2 sm:p-3 max-w-[1440px] mx-auto space-y-3">
       {/* Header */}
-      <div className="relative overflow-hidden rounded-xl border border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-white via-white to-emerald-50/60 dark:from-[#171717] dark:via-[#171717] dark:to-emerald-500/[0.07] px-3 sm:px-4 py-2.5">
-        <div className="pointer-events-none absolute -right-16 -top-16 w-56 h-56 rounded-full bg-emerald-400/15 blur-3xl" />
+      <div className="relative rounded-xl border border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-white via-white to-emerald-50/60 dark:from-[#171717] dark:via-[#171717] dark:to-emerald-500/[0.07] px-3 sm:px-4 py-2.5">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
+          <div className="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-emerald-400/15 blur-3xl" />
+        </div>
         <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div className="flex items-center gap-3">
             {/* Navbar is hidden on this page, so mobile needs its own sidebar toggle */}
@@ -1036,7 +1039,17 @@ const Leads = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CrmPeriodFilter
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+              onChange={({ dateFrom: df, dateTo: dt }) => {
+                setDateFrom(df);
+                setDateTo(dt);
+                setPage(1);
+                setSelectedIds([]);
+              }}
+            />
             <button
               type="button"
               onClick={handleExportCsv}

@@ -1,6 +1,16 @@
 const mongoose = require("mongoose");
 
 const LEAD_STATUSES = ["New lead", "Under followup", "Not required", "Won", "No Response"];
+const PIPELINE_STAGES = [
+  "New Lead",
+  "Contacted",
+  "Qualified",
+  "Proposal Sent",
+  "Negotiation",
+  "Won",
+  "Lost",
+];
+const PIPELINE_PRIORITIES = ["Low", "Medium", "High"];
 
 // Uploaded document (stored in S3). One per slot; replacing it deletes the old object.
 const leadFileSchema = new mongoose.Schema(
@@ -25,8 +35,10 @@ const LEAD_FILE_FIELDS = ["estimate", "proposal"];
 const leadSchema = new mongoose.Schema(
   {
     date: { type: Date, default: Date.now },
+    dealName: { type: String, trim: true, default: "" },
     clientName: { type: String, trim: true, default: "" }, // Company Name
     name: { type: String, trim: true, default: "" }, // Client Name
+    email: { type: String, trim: true, default: "" },
     industry: { type: String, trim: true, default: "" }, // Industry Type
     phone: {
       type: String,
@@ -37,8 +49,16 @@ const leadSchema = new mongoose.Schema(
     interest: { type: String, trim: true, default: "" }, // Requirements
     source: { type: String, trim: true, default: "Google" }, // Lead Source
     status: { type: String, enum: LEAD_STATUSES, default: "New lead" },
+    pipelineStage: { type: String, enum: PIPELINE_STAGES, default: "New Lead" },
+    dealValue: { type: Number, min: 0, default: 0 },
+    probability: { type: Number, min: 0, max: 100, default: null },
+    expectedCloseDate: { type: Date, default: null },
+    closedAt: { type: Date, default: null },
+    priority: { type: String, enum: PIPELINE_PRIORITIES, default: "Medium" },
     column12: { type: String, trim: true, default: "" }, // Incharge
     notes: { type: String, trim: true, default: "" }, // Remarks
+    tags: { type: [String], default: [] },
+    isStarred: { type: Boolean, default: false },
     estimate: { type: leadFileSchema, default: null },
     proposal: { type: leadFileSchema, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
@@ -54,3 +74,5 @@ leadSchema.index({ phone: 1 });
 module.exports = mongoose.model("Lead", leadSchema);
 module.exports.LEAD_STATUSES = LEAD_STATUSES;
 module.exports.LEAD_FILE_FIELDS = LEAD_FILE_FIELDS;
+module.exports.PIPELINE_STAGES = PIPELINE_STAGES;
+module.exports.PIPELINE_PRIORITIES = PIPELINE_PRIORITIES;

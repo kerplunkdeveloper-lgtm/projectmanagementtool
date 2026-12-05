@@ -5,6 +5,16 @@ export const getLeads = async (params = {}) => {
   return res.data;
 };
 
+export const getPipeline = async (params = {}) => {
+  const res = await axiosInstance.get("/leads/pipeline", { params });
+  return res.data;
+};
+
+export const getContacts = async (params = {}) => {
+  const res = await axiosInstance.get("/leads/contacts", { params });
+  return res.data;
+};
+
 export const createLead = async (data) => {
   const res = await axiosInstance.post("/leads", data);
   return res.data;

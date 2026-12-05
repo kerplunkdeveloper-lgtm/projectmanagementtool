@@ -30,7 +30,7 @@ import {
   LuMegaphone,
 } from "react-icons/lu";
 import { TbPencilHeart } from "react-icons/tb";
-import { FiBarChart2, FiUser, FiHome, FiBell, FiSettings, FiFileText, FiKey } from "react-icons/fi";
+import { FiBarChart2, FiUser, FiHome, FiBell, FiSettings, FiFileText, FiKey, FiTrendingUp } from "react-icons/fi";
 
 // Quality dropdown (Error Log, Client Escalations, QC Review, Reports)
 const qualityMenu = (base) => ({
@@ -52,7 +52,9 @@ const crmMenu = (base) => ({
   icon: LuTarget,
   children: [
     { name: "Leads", path: `/${base}/crm/leads`, icon: LuContact },
-    { name: "Follow-ups", path: `/${base}/crm/follow-ups`, icon: LuBellRing },
+    { name: "Sales Pipeline", path: `/${base}/crm/sales-pipeline`, icon: FiTrendingUp },
+    { name: "Deals", path: `/${base}/crm/deals`, icon: LuHandshake },
+    { name: "Contacts", path: `/${base}/crm/contacts`, icon: LuUsers },
   ],
 });
 
@@ -91,7 +93,9 @@ export const sidebarConfig = {
       icon: LuTarget,
       children: [
         { name: "Leads", path: "/admin/crm/leads", icon: LuContact },
-        { name: "Follow-ups", path: "/admin/crm/follow-ups", icon: LuBellRing },
+        { name: "Sales Pipeline", path: "/admin/crm/sales-pipeline", icon: FiTrendingUp },
+        { name: "Deals", path: "/admin/crm/deals", icon: LuHandshake },
+        { name: "Contacts", path: "/admin/crm/contacts", icon: LuUsers },
       ],
     },
     qualityMenu("admin"),

@@ -3,7 +3,78 @@ const Lead = require("../models/Lead");
 const Client = require("../models/Client");
 const FollowUp = require("../models/FollowUp");
 const { uploadMedia, deleteMedia, getMediaStream, getMediaSignedUrl } = require("../config/s3");
-const { LEAD_STATUSES, LEAD_FILE_FIELDS } = Lead;
+const { LEAD_STATUSES, LEAD_FILE_FIELDS, PIPELINE_STAGES, PIPELINE_PRIORITIES } = Lead;
+
+const STAGE_DEFAULT_PROB = {
+  "New Lead": 10,
+  Contacted: 20,
+  Qualified: 40,
+  "Proposal Sent": 60,
+  Negotiation: 75,
+  Won: 100,
+  Lost: 0,
+};
+
+const stageToStatus = (stage) => {
+  if (stage === "New Lead") return "New lead";
+  if (stage === "Won") return "Won";
+  if (stage === "Lost") return "Not required";
+  if (["Contacted", "Qualified", "Proposal Sent", "Negotiation"].includes(stage)) return "Under followup";
+  return "New lead";
+};
+
+const derivePipelineStage = (lead) => {
+  const status = lead?.status;
+  const stage = lead?.pipelineStage;
+  if (status === "Won") return "Won";
+  if (status === "Not required" || status === "No Response") return "Lost";
+  if (status === "New lead") {
+    return ["New Lead", "Contacted", "Qualified", "Proposal Sent", "Negotiation"].includes(stage) && stage !== "Won" && stage !== "Lost"
+      ? (stage || "New Lead")
+      : "New Lead";
+  }
+  if (status === "Under followup") {
+    return ["Contacted", "Qualified", "Proposal Sent", "Negotiation"].includes(stage) ? stage : "Contacted";
+  }
+  return PIPELINE_STAGES.includes(stage) ? stage : "New Lead";
+};
+
+const normalizeStage = (val) => {
+  if (!val) return null;
+  return PIPELINE_STAGES.find((s) => s.toLowerCase() === String(val).trim().toLowerCase()) || null;
+};
+
+const normalizePriority = (val) => {
+  if (!val) return "Medium";
+  return PIPELINE_PRIORITIES.find((p) => p.toLowerCase() === String(val).trim().toLowerCase()) || "Medium";
+};
+
+const toNumOrNull = (val) => {
+  if (val === "" || val === null || val === undefined) return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
+};
+
+const toOptionalDate = (v) => {
+  if (!v) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+const normalizeTags = (val) => {
+  if (!val) return [];
+  const arr = Array.isArray(val) ? val : String(val).split(",");
+  const seen = new Set();
+  const out = [];
+  arr.forEach((t) => {
+    const clean = str(t);
+    if (clean && !seen.has(clean.toLowerCase())) {
+      seen.add(clean.toLowerCase());
+      out.push(clean);
+    }
+  });
+  return out;
+};
 
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -25,8 +96,10 @@ const str = (v) => String(v ?? "").trim();
 
 // Writable lead fields (sheet columns)
 const TEXT_FIELDS = [
+  "dealName",
   "clientName",
   "name",
+  "email",
   "industry",
   "phone",
   "location",
@@ -75,9 +148,14 @@ exports.getClientOptions = async (req, res) => {
     const clients = await Client.find({}).select("companyName").sort({ companyName: 1 }).lean();
     res.status(200).json({ success: true, data: clients });
   } catch (err) {
+    console.error("getPipeline error:", err);
     res.status(500).json({ success: false, message: err.message });
   }
 };
+
+
+
+
 
 // Column filters: query param -> lead field (matched case-insensitively, whole value)
 const COLUMN_FILTERS = {
@@ -110,9 +188,14 @@ exports.getLeadFilterOptions = async (req, res) => {
 
     res.status(200).json({ success: true, data });
   } catch (err) {
+    console.error("getPipeline error:", err);
     res.status(500).json({ success: false, message: err.message });
   }
 };
+
+
+
+
 
 // @desc    Get leads with filters, pagination, and status counts
 // @route   GET /api/leads
@@ -204,6 +287,291 @@ exports.getLeads = async (req, res) => {
       ...(counts ? { counts } : {}),
     });
   } catch (err) {
+    console.error("getPipeline error:", err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+
+
+
+
+// @desc    Get sales pipeline deals + KPIs (continuous with Leads)
+// @route   GET /api/leads/pipeline
+exports.getPipeline = async (req, res) => {
+  try {
+    const {
+      search = "",
+      owner = "",
+      industry = "",
+      dealSize = "",
+      period = "all",
+      dateFrom = "",
+      dateTo = "",
+      includeLost = "0",
+    } = req.query;
+
+    const filter = {};
+    if (owner && owner !== "All") filter.column12 = new RegExp(`^${escapeRegex(owner)}$`, "i");
+    if (industry && industry !== "All") filter.industry = new RegExp(`^${escapeRegex(industry)}$`, "i");
+
+    if (search && search.trim()) {
+      const regex = new RegExp(escapeRegex(search.trim()), "i");
+      filter.$or = [
+        { clientName: regex },
+        { name: regex },
+        { phone: regex },
+        { industry: regex },
+        { location: regex },
+        { interest: regex },
+        { column12: regex },
+        { notes: regex },
+      ];
+    }
+
+    // Explicit dateFrom/dateTo takes precedence; otherwise fall back to period preset
+    if (dateFrom || dateTo) {
+      const range = {};
+      if (dateFrom) {
+        const d = new Date(`${dateFrom}T00:00:00.000`);
+        if (!Number.isNaN(d.getTime())) range.$gte = d;
+      }
+      if (dateTo) {
+        const d = new Date(`${dateTo}T23:59:59.999`);
+        if (!Number.isNaN(d.getTime())) range.$lte = d;
+      }
+      if (Object.keys(range).length) filter.date = range;
+    } else if (period && period !== "all") {
+      const now = new Date();
+      let start = null;
+      if (period === "month") {
+        start = new Date(now.getFullYear(), now.getMonth(), 1);
+      } else if (period === "30d") {
+        start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      } else if (period === "quarter") {
+        const qMonth = Math.floor(now.getMonth() / 3) * 3;
+        start = new Date(now.getFullYear(), qMonth, 1);
+      } else if (period === "year") {
+        start = new Date(now.getFullYear(), 0, 1);
+      }
+      if (start) filter.date = { $gte: start };
+    }
+
+    if (dealSize && dealSize !== "all") {
+      if (dealSize === "lt1l") filter.dealValue = { $lt: 100000 };
+      else if (dealSize === "1l-5l") filter.dealValue = { $gte: 100000, $lt: 500000 };
+      else if (dealSize === "5l-20l") filter.dealValue = { $gte: 500000, $lt: 2000000 };
+      else if (dealSize === "gt20l") filter.dealValue = { $gte: 2000000 };
+    }
+
+    const rawLeads = await Lead.find(filter)
+      .sort({ date: -1, createdAt: -1 })
+      .lean();
+
+    const showLost = ["1", "true"].includes(String(includeLost));
+
+    const deals = [];
+    let activeCount = 0;
+    let openCount = 0;
+    let pipelineValue = 0;
+    let wonValue = 0;
+    let wonCount = 0;
+    let wonThisMonthCount = 0;
+    let wonThisMonthValue = 0;
+    let lostCount = 0;
+    let cycleSumDays = 0;
+    let cycleCount = 0;
+
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    for (const raw of rawLeads) {
+      const stage = derivePipelineStage(raw);
+      const val = Number(raw.dealValue) || 0;
+      const prob =
+        raw.probability !== null && raw.probability !== undefined
+          ? raw.probability
+          : (STAGE_DEFAULT_PROB[stage] ?? 10);
+
+      if (stage === "Lost") {
+        lostCount += 1;
+        if (!showLost) continue;
+      } else {
+        activeCount += 1;
+        if (stage === "Won") {
+          wonCount += 1;
+          wonValue += val;
+          const closedDt = new Date(raw.closedAt || raw.updatedAt || raw.date || raw.createdAt);
+          if (!Number.isNaN(closedDt.getTime()) && closedDt >= monthStart) {
+            wonThisMonthCount += 1;
+            wonThisMonthValue += val;
+          }
+          const startDt = new Date(raw.date || raw.createdAt);
+          const endDt = new Date(raw.closedAt || raw.updatedAt || Date.now());
+          if (!Number.isNaN(startDt.getTime()) && !Number.isNaN(endDt.getTime())) {
+            const days = Math.max(0, Math.round((endDt - startDt) / (1000 * 60 * 60 * 24)));
+            cycleSumDays += days;
+            cycleCount += 1;
+          }
+        } else {
+          openCount += 1;
+          pipelineValue += val;
+        }
+      }
+
+      deals.push({
+        ...raw,
+        pipelineStage: stage,
+        probability: prob,
+        dealValue: val,
+        priority: raw.priority || "Medium",
+      });
+    }
+
+    const closedTotal = wonCount + lostCount;
+    const winRateBase = closedTotal > 0 ? closedTotal : activeCount;
+    const winRate = winRateBase > 0 ? Math.round((wonCount / winRateBase) * 1000) / 10 : 0;
+    const avgSalesCycleDays = cycleCount > 0 ? Math.round(cycleSumDays / cycleCount) : 0;
+
+    res.status(200).json({
+      success: true,
+      data: await Promise.all(deals.map(withViewUrls)),
+      kpis: {
+        totalDeals: activeCount,
+        openDeals: openCount,
+        pipelineValue,
+        wonValue,
+        wonCount,
+        wonThisMonthCount,
+        wonThisMonthValue,
+        lostCount,
+        winRate,
+        avgSalesCycleDays,
+      },
+    });
+  } catch (err) {
+    console.error("getPipeline error:", err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// @desc    Get contacts list + KPIs (continuous with Leads, Deals, FollowUps)
+// @route   GET /api/leads/contacts
+exports.getContacts = async (req, res) => {
+  try {
+    const {
+      search = "",
+      lifecycle = "All",
+      company = "All",
+      owner = "All",
+      tag = "All",
+      dateFrom = "",
+      dateTo = "",
+    } = req.query;
+
+    const filter = {};
+    if (dateFrom || dateTo) {
+      const range = {};
+      if (dateFrom) {
+        const d = new Date(`${dateFrom}T00:00:00.000`);
+        if (!Number.isNaN(d.getTime())) range.$gte = d;
+      }
+      if (dateTo) {
+        const d = new Date(`${dateTo}T23:59:59.999`);
+        if (!Number.isNaN(d.getTime())) range.$lte = d;
+      }
+      if (Object.keys(range).length) filter.date = range;
+    }
+    if (company && company !== "All") filter.clientName = new RegExp(`^${escapeRegex(company)}$`, "i");
+    if (owner && owner !== "All") filter.column12 = new RegExp(`^${escapeRegex(owner)}$`, "i");
+    if (tag && tag !== "All") filter.tags = new RegExp(`^${escapeRegex(tag)}$`, "i");
+
+    if (search && search.trim()) {
+      const regex = new RegExp(escapeRegex(search.trim()), "i");
+      filter.$or = [
+        { name: regex },
+        { clientName: regex },
+        { email: regex },
+        { phone: regex },
+        { location: regex },
+        { column12: regex },
+        { tags: regex },
+      ];
+    }
+
+    if (lifecycle && lifecycle !== "All") {
+      if (lifecycle === "New Lead") filter.status = "New lead";
+      else if (lifecycle === "Under Followup") filter.status = "Under followup";
+      else if (lifecycle === "Customer" || lifecycle === "Won") filter.status = "Won";
+      else if (lifecycle === "Not Required") filter.status = "Not required";
+      else if (lifecycle === "Lost") filter.status = { $in: ["Not required", "No Response"] };
+    }
+
+    const [rawLeads, latestFollowUps, allLeadsForMeta] = await Promise.all([
+      Lead.find(filter).sort({ updatedAt: -1, date: -1 }).lean(),
+      FollowUp.aggregate([
+        { $group: { _id: "$lead", lastActivityAt: { $max: "$updatedAt" }, count: { $sum: 1 } } },
+      ]),
+      Lead.find({}).select("status date createdAt tags clientName").lean(),
+    ]);
+
+    const activityMap = new Map();
+    latestFollowUps.forEach((row) => {
+      if (row._id) activityMap.set(String(row._id), { lastActivityAt: row.lastActivityAt, followUpCount: row.count });
+    });
+
+    const contacts = rawLeads.map((lead) => {
+      const stage = derivePipelineStage(lead);
+      const act = activityMap.get(String(lead._id));
+      const lastActivityAt = act?.lastActivityAt || lead.updatedAt || lead.date || lead.createdAt;
+      let lifecycleStage = "New Lead";
+      if (lead.status === "Won") lifecycleStage = "Won";
+      else if (lead.status === "Under followup") lifecycleStage = "Under Followup";
+      else if (lead.status === "Not required") lifecycleStage = "Not Required";
+      else if (lead.status === "No Response") lifecycleStage = "No Response";
+
+      return {
+        ...lead,
+        pipelineStage: stage,
+        lifecycleStage,
+        lastActivityAt,
+        followUpCount: act?.followUpCount || 0,
+        tags: Array.isArray(lead.tags) ? lead.tags : [],
+        isStarred: Boolean(lead.isStarred),
+      };
+    });
+
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    let newThisMonth = 0;
+    let activeProspects = 0;
+    let customers = 0;
+    const tagSet = new Map();
+
+    allLeadsForMeta.forEach((l) => {
+      const dt = new Date(l.date || l.createdAt);
+      if (!Number.isNaN(dt.getTime()) && dt >= monthStart) newThisMonth += 1;
+      if (l.status === "New lead" || l.status === "Under followup") activeProspects += 1;
+      if (l.status === "Won") customers += 1;
+      (l.tags || []).forEach((t) => {
+        const clean = str(t);
+        if (clean && !tagSet.has(clean.toLowerCase())) tagSet.set(clean.toLowerCase(), clean);
+      });
+    });
+
+    res.status(200).json({
+      success: true,
+      data: contacts,
+      tags: [...tagSet.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })),
+      kpis: {
+        totalContacts: allLeadsForMeta.length,
+        newThisMonth,
+        activeProspects,
+        customers,
+      },
+    });
+  } catch (err) {
+    console.error("getContacts error:", err);
     res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -217,7 +585,34 @@ exports.createLead = async (req, res) => {
       return res.status(400).json({ success: false, message: "Contact number is required" });
     }
 
-    const doc = { date: normalizeDate(body.date), status: normalizeStatus(body.status), createdBy: req.user?._id };
+    const explicitStage = normalizeStage(body.pipelineStage);
+    const resolvedStatus =
+      body.status !== undefined
+        ? normalizeStatus(body.status)
+        : explicitStage
+          ? stageToStatus(explicitStage)
+          : "New lead";
+
+    const doc = {
+      date: normalizeDate(body.date),
+      status: resolvedStatus,
+      createdBy: req.user?._id,
+    };
+    doc.pipelineStage = explicitStage || derivePipelineStage({ status: resolvedStatus });
+    if (body.dealValue !== undefined) doc.dealValue = Math.max(0, Number(body.dealValue) || 0);
+    if (body.probability !== undefined) {
+      const p = toNumOrNull(body.probability);
+      if (p !== null) doc.probability = Math.min(100, Math.max(0, p));
+    }
+    if (body.expectedCloseDate !== undefined) doc.expectedCloseDate = toOptionalDate(body.expectedCloseDate);
+    if (body.priority !== undefined) doc.priority = normalizePriority(body.priority);
+    if (body.tags !== undefined) doc.tags = normalizeTags(body.tags);
+    if (body.isStarred !== undefined) doc.isStarred = Boolean(body.isStarred);
+    if (doc.pipelineStage === "Won") {
+      doc.closedAt = toOptionalDate(body.closedAt) || new Date();
+      if (doc.probability === undefined) doc.probability = 100;
+    }
+
     TEXT_FIELDS.forEach((f) => {
       doc[f] = str(body[f]);
     });
@@ -239,8 +634,48 @@ exports.updateLead = async (req, res) => {
     TEXT_FIELDS.forEach((f) => {
       if (req.body[f] !== undefined) updates[f] = str(req.body[f]);
     });
-    if (req.body.status !== undefined) updates.status = normalizeStatus(req.body.status);
     if (req.body.date !== undefined) updates.date = normalizeDate(req.body.date);
+    if (req.body.dealValue !== undefined) updates.dealValue = Math.max(0, Number(req.body.dealValue) || 0);
+    if (req.body.probability !== undefined) {
+      const p = toNumOrNull(req.body.probability);
+      updates.probability = p === null ? null : Math.min(100, Math.max(0, p));
+    }
+    if (req.body.expectedCloseDate !== undefined) updates.expectedCloseDate = toOptionalDate(req.body.expectedCloseDate);
+    if (req.body.priority !== undefined) updates.priority = normalizePriority(req.body.priority);
+    if (req.body.tags !== undefined) updates.tags = normalizeTags(req.body.tags);
+    if (req.body.isStarred !== undefined) updates.isStarred = Boolean(req.body.isStarred);
+
+    const nextStage = normalizeStage(req.body.pipelineStage);
+    if (nextStage) {
+      updates.pipelineStage = nextStage;
+      if (req.body.status === undefined) updates.status = stageToStatus(nextStage);
+      if (nextStage === "Won") {
+        updates.closedAt = toOptionalDate(req.body.closedAt) || new Date();
+        if (req.body.probability === undefined) updates.probability = 100;
+      } else if (req.body.closedAt === undefined) {
+        updates.closedAt = null;
+      }
+    } else if (req.body.status !== undefined) {
+      updates.status = normalizeStatus(req.body.status);
+      const existing = await Lead.findById(req.params.id).select("pipelineStage closedAt").lean();
+      if (updates.status === "New lead") {
+        updates.pipelineStage = "New Lead";
+        updates.closedAt = null;
+      } else if (updates.status === "Won") {
+        updates.pipelineStage = "Won";
+        updates.closedAt = existing?.closedAt || new Date();
+        if (req.body.probability === undefined) updates.probability = 100;
+      } else if (updates.status === "Not required" || updates.status === "No Response") {
+        updates.pipelineStage = "Lost";
+        updates.closedAt = null;
+      } else if (updates.status === "Under followup") {
+        const cur = existing?.pipelineStage;
+        if (!["Contacted", "Qualified", "Proposal Sent", "Negotiation"].includes(cur)) {
+          updates.pipelineStage = "Contacted";
+        }
+        updates.closedAt = null;
+      }
+    }
 
     if (updates.phone !== undefined && !updates.phone) {
       return res.status(400).json({ success: false, message: "Contact number cannot be empty" });
@@ -344,9 +779,14 @@ exports.deleteLeadFile = async (req, res) => {
     emitLeadSync(req, "update", lead);
     res.status(200).json({ success: true, data: await withViewUrls(lead), message: `${FILE_LABELS[field]} removed` });
   } catch (err) {
+    console.error("getPipeline error:", err);
     res.status(500).json({ success: false, message: err.message });
   }
 };
+
+
+
+
 
 // @desc    Stream a lead's estimate / proposal file (used for download & print)
 // @route   GET /api/leads/:id/files/:field[?download=1]
@@ -394,9 +834,14 @@ exports.deleteLead = async (req, res) => {
     emitLeadSync(req, "delete", lead);
     res.status(200).json({ success: true, message: "Lead deleted" });
   } catch (err) {
+    console.error("getPipeline error:", err);
     res.status(500).json({ success: false, message: err.message });
   }
 };
+
+
+
+
 
 // @desc    Bulk delete leads
 // @route   POST /api/leads/bulk-delete
@@ -413,9 +858,14 @@ exports.bulkDeleteLeads = async (req, res) => {
     emitLeadSync(req, "bulk_delete");
     res.status(200).json({ success: true, deletedCount: result.deletedCount || 0 });
   } catch (err) {
+    console.error("getPipeline error:", err);
     res.status(500).json({ success: false, message: err.message });
   }
 };
+
+
+
+
 
 // @desc    Bulk import leads from parsed CSV rows
 // @route   POST /api/leads/import
