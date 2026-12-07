@@ -60,6 +60,7 @@ import {
   hasReport,
   idOf,
   isActiveUser,
+  isCinematographer,
   isHttpUrl,
   isKey,
   isoToKey,
@@ -609,12 +610,14 @@ function DeliverablesTab({ shoot, users, refreshToken }) {
 
   const userOptions = useMemo(
     () =>
-      users.filter(isActiveUser).map((user) => ({
-        value: idOf(user),
-        label: user.name || "Unnamed",
-        sub: personSubtitle(user),
-        user,
-      })),
+      users
+        .filter((user) => isActiveUser(user) && isCinematographer(user))
+        .map((user) => ({
+          value: idOf(user),
+          label: user.name || "Unnamed",
+          sub: personSubtitle(user),
+          user,
+        })),
     [users],
   );
 

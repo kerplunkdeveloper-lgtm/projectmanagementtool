@@ -27,8 +27,8 @@ const isSmmUser = (user) => {
 
 // Same rule the calendar has always used for the camera team.
 const isCinematographerUser = (user) => {
-  if (!user || isAdminUser(user) || isOpsUser(user)) return false;
-  const text = `${user.department || ''} ${user.designation || ''}`.toLowerCase();
+  if (!user || isAdminUser(user) || isOpsUser(user) || isSmmUser(user)) return false;
+  const text = `${user.role || ''} ${user.department || ''} ${user.designation || ''}`.toLowerCase();
   return /cinema|video|camera|shoot/.test(text);
 };
 
@@ -59,7 +59,7 @@ const getShootAccess = (user) => {
     cinematographer,
     manager,
     management: admin || ops,
-    readAll: manager || cinematographer || canRead,
+    readAll: manager || (!cinematographer && canRead),
     create: manager || permissionFlag(user, 'write'),
     updateAll: manager || permissionFlag(user, 'update'),
     deleteAny: manager || permissionFlag(user, 'delete'),
@@ -90,7 +90,7 @@ const canOnShoot = (access, shoot, action) => {
     case 'production':
       return access.updateAll || roles.creator || roles.smm || roles.lead || roles.crew;
     case 'delete':
-      return access.deleteAny;
+      return access.deleteAny || roles.creator;
     case 'inventory':
       return access.updateAll || roles.creator || roles.smm;
     case 'correct':

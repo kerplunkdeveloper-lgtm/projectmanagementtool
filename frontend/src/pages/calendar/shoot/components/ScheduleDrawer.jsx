@@ -48,21 +48,29 @@ import { shootApi } from "../shootApi";
 import { useDebouncedValue } from "../shootHooks";
 import { Avatar, Banner, ChoiceGroup, Combobox, Drawer, DrawerHeader, Field, Pill, Spinner } from "./ui";
 
-const userOption = (user, group) => ({
+const userOption = (user, group, entry = null) => ({
   value: idOf(user),
   label: user.name || "Unnamed",
   sub: personSubtitle(user),
   user,
   group,
-  keywords: `${user.department || ""} ${user.designation || ""}`,
+  badge: entry ? <AvailabilityBadge entry={entry} /> : undefined,
+  keywords: `${user.department || ""} ${user.designation || ""} ${entry?.status || ""}`,
 });
+
+const AVAILABILITY_RANK = { free: 0, busy: 1, tight: 2, conflict: 3 };
+const byAvailability = (entryFor) => (a, b) => {
+  const sa = entryFor(idOf(a))?.status || "free";
+  const sb = entryFor(idOf(b))?.status || "free";
+  return (AVAILABILITY_RANK[sa] ?? 0) - (AVAILABILITY_RANK[sb] ?? 0);
+};
 
 const buildInitial = (mode, shoot, initial, clients, users) => {
   if (mode === "edit" && shoot) {
     return {
       client: idOf(shoot.client),
       title: shoot.title || "",
-      shootType: shoot.shootType || "Photo",
+      shootType: shoot.shootType || "DSLR",
       date: shootKey(shoot),
       callTime: to24(shoot.schedule?.callTime),
       startTime: to24(shoot.schedule?.startTime),
@@ -88,7 +96,7 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
   return {
     client: clientId,
     title: initial?.title || "",
-    shootType: source?.shootType || "Photo and Video",
+    shootType: source?.shootType || "DSLR",
     date: initial?.date && isKey(initial.date) ? initial.date : todayKey(),
     callTime: "",
     startTime: start,
@@ -191,28 +199,10 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
     [clients, form.client],
   );
 
-  const smmOptions = useMemo(() => {
-    const smms = activeUsers.filter(isSmmCandidate);
-    const others = activeUsers.filter((user) => !isSmmCandidate(user));
-    return [...smms.map((user) => userOption(user, "Social media")), ...others.map((user) => userOption(user, "Other employees"))];
-  }, [activeUsers]);
-
-  const leadOptions = useMemo(() => {
-    const cinema = activeUsers.filter(isCinematographer);
-    return cinema.map((user) => userOption(user, "Cinematographers"));
-  }, [activeUsers]);
-
   const taken = useMemo(
-    () => new Set([form.assignedTo, form.smm, ...form.crew.map((entry) => entry.user)].filter(Boolean)),
-    [form.assignedTo, form.smm, form.crew],
+    () => new Set([form.assignedTo, ...form.crew.map((entry) => entry.user)].filter(Boolean)),
+    [form.assignedTo, form.crew],
   );
-
-  const crewOptions = useMemo(() => {
-    const pool = activeUsers.filter((user) => !taken.has(idOf(user)));
-    const production = pool.filter(isProductionUser);
-    const others = pool.filter((user) => !isProductionUser(user));
-    return [...production.map((user) => userOption(user, "Production")), ...others.map((user) => userOption(user, "Other employees"))];
-  }, [activeUsers, taken]);
 
   // Availability check (debounced). Results are keyed so stale answers are ignored.
   const canCheck = Boolean(access?.readAll || access?.create || access?.updateAll);
@@ -221,14 +211,13 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
     mode === "edit"
       ? { callTime: shoot?.schedule?.callTime, startTime: shoot?.schedule?.startTime, endTime: shoot?.schedule?.endTime }
       : { callTime: form.callTime, startTime: form.startTime, endTime: form.endTime };
-  const memberList = [...taken];
+  const memberList = [...new Set([form.assignedTo, ...form.crew.map((entry) => entry.user)].filter(Boolean))];
   const queryKey =
-    canCheck && isKey(checkDate) && memberList.length
+    canCheck && isKey(checkDate)
       ? JSON.stringify({
           date: checkDate,
           ...checkSchedule,
           location: form.location.trim(),
-          users: [...memberList].sort().join(","),
           exclude: shoot?._id || "",
         })
       : "";
@@ -249,17 +238,41 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
 
   const availabilityData = availability && availability.key === queryKey ? availability.data : null;
   const checking = Boolean(queryKey) && (!availability || availability.key !== queryKey);
-  const entryFor = (userId) => (availabilityData ? availabilityData.users?.[userId] || { status: "free", conflicts: [] } : null);
+  const entryFor = useMemo(
+    () => (userId) => (availabilityData ? availabilityData.users?.[userId] || { status: "free", conflicts: [] } : null),
+    [availabilityData],
+  );
   const clashes = memberList
     .map((userId) => ({ user: usersById.get(userId), entry: availabilityData?.users?.[userId] }))
     .filter((item) => item.entry && ["conflict", "tight"].includes(item.entry.status));
 
+  const smmOptions = useMemo(() => {
+    const smms = activeUsers.filter(isSmmCandidate).sort(byAvailability(entryFor));
+    const others = activeUsers.filter((user) => !isSmmCandidate(user)).sort(byAvailability(entryFor));
+    return [
+      ...smms.map((user) => userOption(user, "Social media", entryFor(idOf(user)))),
+      ...others.map((user) => userOption(user, "Other employees", entryFor(idOf(user)))),
+    ];
+  }, [activeUsers, entryFor]);
+
+  const leadOptions = useMemo(() => {
+    const cinema = activeUsers.filter(isCinematographer).sort(byAvailability(entryFor));
+    return cinema.map((user) => userOption(user, "Cinematographers", entryFor(idOf(user))));
+  }, [activeUsers, entryFor]);
+
+  const crewOptions = useMemo(() => {
+    const pool = activeUsers.filter((user) => !taken.has(idOf(user)));
+    const production = pool.filter(isProductionUser).sort(byAvailability(entryFor));
+    const others = pool.filter((user) => !isProductionUser(user)).sort(byAvailability(entryFor));
+    return [
+      ...production.map((user) => userOption(user, "Production", entryFor(idOf(user)))),
+      ...others.map((user) => userOption(user, "Other employees", entryFor(idOf(user)))),
+    ];
+  }, [activeUsers, taken, entryFor]);
+
   const onClientChange = (clientId) => {
-    set("client", clientId);
-    if (!smmTouched) {
-      const client = clients.find((item) => idOf(item) === clientId);
-      setForm((current) => ({ ...current, client: clientId, smm: smmForClient(client, users) || current.smm }));
-    }
+    const client = clients.find((item) => idOf(item) === clientId);
+    setForm((current) => ({ ...current, client: clientId, smm: smmForClient(client, users) || "" }));
   };
 
   const addCrew = (userId) => {
@@ -458,22 +471,29 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field
-                label="Social Media Manager"
-                help={!smmTouched && form.smm ? "Auto-filled from the client's account team" : undefined}
-                aside={<AvailabilityBadge entry={form.smm ? entryFor(form.smm) : null} />}
+                label="Client Handled By (SME)"
+                help={form.smm ? "Auto-assigned from the client's account team" : "No SME assigned to this client"}
               >
-                <Combobox
-                  value={form.smm}
-                  onChange={(value) => {
-                    setSmmTouched(true);
-                    set("smm", value);
-                  }}
-                  options={smmOptions}
-                  placeholder={mode === "create" ? "Auto from client" : "Not assigned"}
-                  clearable
-                  clearLabel="Not assigned"
-                  ariaLabel="Social Media Manager"
-                />
+                {(() => {
+                  const smmUser = form.smm ? usersById.get(form.smm) : null;
+                  return (
+                    <div
+                      className="sc-input flex items-center gap-2.5 bg-[var(--s-sunken)] cursor-default select-none"
+                      aria-label="Client Handled By (SME)"
+                    >
+                      {smmUser ? (
+                        <>
+                          <Avatar user={smmUser} size={1.375} />
+                          <span className="sc-strong sc-truncate font-semibold">{smmUser.name}</span>
+                        </>
+                      ) : (
+                        <span className="sc-muted sc-truncate">
+                          {form.client ? "Not assigned" : "Select a client"}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
               </Field>
               <Field label="Lead cinematographer" aside={<AvailabilityBadge entry={form.assignedTo ? entryFor(form.assignedTo) : null} />}>
                 <Combobox

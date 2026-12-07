@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import toast from "react-hot-toast";
-import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2 } from "react-icons/lu";
+import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClapperboard } from "react-icons/lu";
 import "./shoot.css";
 import { useSocketContext } from "../../../context/SocketContext";
 import { ALL_STATUSES, EMPTY_FILTERS, LIST_VIEWS, STORAGE_KEYS, VIEWS } from "./shootConfig";
@@ -517,19 +517,55 @@ export default function ShootCalendarPage() {
   return (
     <div className="shoot-ui">
       <div className="sc-page">
-        <header className="flex items-center gap-3">
-          {showMenu && (
-            <div className="lg:hidden shrink-0">
-              <button type="button" className="sc-btn sc-btn-icon" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
-                <LuMenu />
-              </button>
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <h1 className="sc-title sc-truncate">Shoot Calendar</h1>
-            <p className="sc-subtitle hidden sm:block">Production schedule, crews and client media inventory</p>
+        <header className="sc-card px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
+          {/* Left: Title + Period Navigation */}
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            {showMenu && (
+              <div className="lg:hidden shrink-0">
+                <button type="button" className="sc-btn sc-btn-icon" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
+                  <LuMenu />
+                </button>
+              </div>
+            )}
+            <h1 className="sc-title sc-truncate flex items-center gap-2" title="Production schedule, crews and client media inventory">
+              <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
+                <LuClapperboard className="w-4 h-4" />
+              </span>
+              <span className="sc-truncate">Shoot Calendar</span>
+            </h1>
+            <span className="hidden sm:block h-4 w-px bg-[var(--s-border-strong)] shrink-0" aria-hidden="true" />
+            {view !== "inventory" ? (
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="sc-nav-group shrink-0">
+                  <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(-1)} aria-label="Previous period">
+                    <LuChevronLeft />
+                  </button>
+                  <button type="button" className="sc-btn" onClick={goToday} disabled={todayInPeriod && (!compact || !selectedDay || selectedDay === today)}>
+                    Today
+                  </button>
+                  <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(1)} aria-label="Next period">
+                    <LuChevronRight />
+                  </button>
+                </div>
+                <h2 className="sc-period sc-truncate" aria-live="polite">
+                  {period.label}
+                </h2>
+                {loading && data.shoots.length > 0 && <span className="sc-refresh-dot shrink-0" title="Updating" />}
+              </div>
+            ) : (
+              <h2 className="sc-period sc-truncate">Client media inventory</h2>
+            )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+
+          {/* Right: View Switcher + Refresh + Schedule Shoot */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
+            <Segmented
+              options={viewOptions}
+              value={view}
+              onChange={setView}
+              ariaLabel="Calendar view"
+              className={compact ? "sc-seg-fill" : ""}
+            />
             <button
               type="button"
               className="sc-btn sc-btn-ghost sc-btn-icon"
@@ -549,39 +585,6 @@ export default function ShootCalendarPage() {
             )}
           </div>
         </header>
-
-        <div className="flex flex-col-reverse gap-2.5 md:flex-row md:items-center md:justify-between">
-          {view !== "inventory" ? (
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="sc-nav-group shrink-0">
-                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(-1)} aria-label="Previous period">
-                  <LuChevronLeft />
-                </button>
-                <button type="button" className="sc-btn" onClick={goToday} disabled={todayInPeriod && (!compact || !selectedDay || selectedDay === today)}>
-                  Today
-                </button>
-                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(1)} aria-label="Next period">
-                  <LuChevronRight />
-                </button>
-              </div>
-              <h2 className="sc-period sc-truncate" aria-live="polite">
-                {period.label}
-              </h2>
-              {loading && data.shoots.length > 0 && <span className="sc-refresh-dot shrink-0" title="Updating" />}
-            </div>
-          ) : (
-            <div className="min-w-0">
-              <h2 className="sc-period">Client media inventory</h2>
-            </div>
-          )}
-          <Segmented
-            options={viewOptions}
-            value={view}
-            onChange={setView}
-            ariaLabel="Calendar view"
-            className={compact ? "sc-seg-fill" : ""}
-          />
-        </div>
 
         {view === "inventory" ? (
           <Suspense fallback={<div className="sc-card p-6 text-center sc-subtle">Loading inventory…</div>}>
@@ -775,7 +778,7 @@ export default function ShootCalendarPage() {
         confirmLabel="Delete shoot"
         message={
           panel?.type === "delete"
-            ? `${shootCode(panel.shoot)} · ${clientName(panel.shoot)} will be removed with its schedule and team. Shoots with registered media or a completion report cannot be deleted — cancel them instead.`
+            ? `${shootCode(panel.shoot)} · ${clientName(panel.shoot)} will be permanently deleted along with its schedule, team, and any linked media or activity.`
             : ""
         }
       />

@@ -1312,26 +1312,16 @@ exports.respondAvailability = async (req, res) => {
 exports.deleteShoot = async (req, res) => {
   try {
     const access = getShootAccess(req.user);
-    if (!access.deleteAny) {
-      return sendError(res, 403, 'Permission denied: You do not have permission to delete shoots');
-    }
     const shoot = await Shoot.findById(req.params.id);
     if (!shoot) return sendError(res, 404, 'Shoot not found');
 
-    const [mediaCount, hasReport] = await Promise.all([
-      MediaAsset.countDocuments({ shoot: shoot._id }),
-      Promise.resolve(Boolean(shoot.completionReport?.submittedAt)),
-    ]);
-    if (mediaCount > 0 || hasReport) {
-      return sendError(
-        res,
-        409,
-        'This shoot has captured media or a completion report. Cancel it instead so the history is kept.',
-      );
+    if (!canOnShoot(access, shoot, 'delete')) {
+      return sendError(res, 403, 'Permission denied: You do not have permission to delete this shoot');
     }
 
     await shoot.deleteOne();
     await Promise.all([
+      MediaAsset.deleteMany({ shoot: shoot._id }),
       ShootActivity.deleteMany({ shoot: shoot._id }),
       Task.updateMany({ shoot: shoot._id }, { $unset: { shoot: 1 } }),
     ]);
