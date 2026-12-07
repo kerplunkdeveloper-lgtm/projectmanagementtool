@@ -8,18 +8,10 @@ import {
   FiUser,
   FiVideo,
   FiCamera,
-  FiCheckCircle,
-  FiAlertCircle,
   FiChevronRight,
   FiPlus,
-  FiSearch,
-  FiEye,
-  FiUsers,
-  FiBriefcase,
   FiX,
   FiExternalLink,
-  FiCheckSquare,
-  FiAlertTriangle,
   FiRefreshCw,
   FiList,
   FiGrid,
@@ -31,17 +23,39 @@ import axiosInstance from "../../../services/axiosInstance";
 import { useSocketContext } from "../../../context/SocketContext";
 
 // Status styling definitions
-// Status tabs -> shoot status value
+// Status tabs -> shoot status values (the API returns the workflow statuses;
+// legacy "Completed" / "Reshoot" are kept for older cached data)
 const TAB_STATUS = {
-  planning: "Planning",
-  inProgress: "In Progress",
-  completed: "Completed",
-  reshoot: "Reshoot",
-  cancelled: "Cancelled",
+  planning: ["Planning"],
+  inProgress: ["In Progress"],
+  completed: ["Shoot Completed", "Post Production", "Delivered", "Closed", "Completed"],
+  reshoot: ["Reshoot Required", "Reshoot"],
+  cancelled: ["Cancelled"],
 };
+const INACTIVE_STATUSES = [...TAB_STATUS.completed, "Cancelled", "Postponed"];
 
 const getStatusStyles = (status) => {
   const s = (status || "").toLowerCase().trim();
+  if (s.includes("cancel") || s.includes("postpone")) {
+    return {
+      badge: "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30",
+      dot: "bg-rose-500",
+      cardBorder: "hover:border-rose-400 dark:hover:border-rose-500/50",
+      cardBg: "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 border-l-rose-500 hover:border-rose-400 dark:hover:border-rose-500/60",
+      rowBg: "bg-rose-50/70 hover:bg-rose-100/70 dark:bg-rose-950/25 dark:hover:bg-rose-950/40",
+      divider: "border-rose-200/70 dark:border-rose-800/40",
+    };
+  }
+  if (s.includes("confirm") || s.includes("ready")) {
+    return {
+      badge: "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30",
+      dot: "bg-sky-500",
+      cardBorder: "hover:border-sky-400 dark:hover:border-sky-500/50",
+      cardBg: "bg-sky-50 dark:bg-sky-950/30 border-sky-200 dark:border-sky-800/50 border-l-sky-500 hover:border-sky-400 dark:hover:border-sky-500/60",
+      rowBg: "bg-sky-50/70 hover:bg-sky-100/70 dark:bg-sky-950/25 dark:hover:bg-sky-950/40",
+      divider: "border-sky-200/70 dark:border-sky-800/40",
+    };
+  }
   if (s.includes("progress")) {
     return {
       badge: "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30",
@@ -72,7 +86,7 @@ const getStatusStyles = (status) => {
       divider: "border-amber-200/70 dark:border-amber-800/40",
     };
   }
-  if (s.includes("completed")) {
+  if (s.includes("completed") || s.includes("post production") || s.includes("delivered") || s.includes("closed")) {
     return {
       badge: "bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-500/30",
       dot: "bg-teal-500",
@@ -150,9 +164,22 @@ const ShootCalendarOverview = () => {
   };
 
   useEffect(() => {
-    if (hasReadPerm) {
-      fetchShoots();
-    }
+    if (!hasReadPerm) return undefined;
+    let active = true;
+    axiosInstance
+      .get("/shoot-calendar")
+      .then(({ data }) => {
+        if (active) setShoots(data.data || []);
+      })
+      .catch((error) => {
+        console.error("Failed to fetch dashboard shoots:", error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [hasReadPerm]);
 
   // Real-time live update listener via shared socket
@@ -198,24 +225,24 @@ const ShootCalendarOverview = () => {
       if (!s.schedule?.shootDate) return false;
       try {
         const d = parseISO(s.schedule.shootDate);
-        return d >= new Date() && s.status !== "Completed" && s.status !== "Cancelled";
+        return d >= new Date() && !INACTIVE_STATUSES.includes(s.status);
       } catch {
         return false;
       }
     }).length;
 
-    const countOf = (status) =>
-      allowedShoots.filter((s) => s.status === status).length;
+    const countOf = (statuses) =>
+      allowedShoots.filter((s) => statuses.includes(s.status)).length;
 
     return {
       total,
       today,
       upcoming,
-      planning: countOf("Planning"),
-      inProgress: countOf("In Progress"),
-      completed: countOf("Completed"),
-      reshoot: countOf("Reshoot"),
-      cancelled: countOf("Cancelled"),
+      planning: countOf(TAB_STATUS.planning),
+      inProgress: countOf(TAB_STATUS.inProgress),
+      completed: countOf(TAB_STATUS.completed),
+      reshoot: countOf(TAB_STATUS.reshoot),
+      cancelled: countOf(TAB_STATUS.cancelled),
     };
   }, [allowedShoots]);
 
@@ -254,7 +281,7 @@ const ShootCalendarOverview = () => {
         if (!s.schedule?.shootDate) return false;
         try {
           const d = parseISO(s.schedule.shootDate);
-          return d >= new Date() && s.status !== "Completed" && s.status !== "Cancelled";
+          return d >= new Date() && !INACTIVE_STATUSES.includes(s.status);
         } catch {
           return false;
         }
@@ -269,7 +296,7 @@ const ShootCalendarOverview = () => {
         }
       });
     } else if (TAB_STATUS[activeTab]) {
-      list = list.filter((s) => s.status === TAB_STATUS[activeTab]);
+      list = list.filter((s) => TAB_STATUS[activeTab].includes(s.status));
     }
 
     // Client filter
@@ -282,6 +309,7 @@ const ShootCalendarOverview = () => {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter((shoot) => {
+        const titleMatch = shoot.title?.toLowerCase().includes(q);
         const clientMatch = shoot.client?.companyName?.toLowerCase().includes(q);
         const locationMatch = shoot.location?.toLowerCase().includes(q);
         const typeMatch = shoot.shootType?.toLowerCase().includes(q);
@@ -655,8 +683,6 @@ const ShootCalendarOverview = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {filteredShoots.slice(0, 4).map((shoot, index) => {
               const statusStyle = getStatusStyles(shoot.status);
-              const isVideo = (shoot.shootType || "").toLowerCase().includes("video");
-              const relativeDate = getRelativeDateLabel(shoot.schedule?.shootDate);
               const formattedDate = shoot.schedule?.shootDate
                 ? format(new Date(shoot.schedule.shootDate), "EEE, MMM d")
                 : "Date TBD";
@@ -859,8 +885,9 @@ const ShootCalendarOverview = () => {
                 <button
                   type="button"
                   onClick={() => {
+                    const shootId = selectedShootForModal._id;
                     setSelectedShootForModal(null);
-                    navigate(`/${currentUser?.role}/Shootcalendor`);
+                    navigate(`/${currentUser?.role}/Shootcalendor${shootId ? `?shoot=${shootId}` : ""}`);
                   }}
                   className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white shadow-xs shadow-emerald-500/20 transition-all cursor-pointer flex items-center gap-1.5"
                 >

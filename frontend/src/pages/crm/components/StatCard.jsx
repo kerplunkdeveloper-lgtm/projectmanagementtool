@@ -15,6 +15,9 @@ const StatCard = ({ label, value, hint, icon: Icon, theme = "slate", active = fa
       } ${dimmed ? "opacity-55 hover:opacity-100" : ""}`}
     >
       <div className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${t.bar}`} />
+      {t.glow && (
+        <div className={`pointer-events-none absolute -right-5 -top-6 w-20 h-20 rounded-full blur-2xl dark:opacity-40 ${t.glow}`} />
+      )}
       <div className="relative flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className={`text-[9px] font-bold uppercase tracking-wider truncate ${t.label}`}>{label}</p>
@@ -26,7 +29,7 @@ const StatCard = ({ label, value, hint, icon: Icon, theme = "slate", active = fa
           ) : (
             <>
               <p className={`text-lg sm:text-xl leading-tight font-extrabold tabular-nums ${t.num}`}>{value}</p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{hint}</p>
+              <p className="text-[10px] text-slate-600/90 dark:text-slate-400 truncate">{hint}</p>
             </>
           )}
         </div>

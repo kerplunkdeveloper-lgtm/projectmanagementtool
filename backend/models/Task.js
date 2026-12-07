@@ -481,6 +481,12 @@ const TaskSchema = new mongoose.Schema(
       },
     ],
     subtasks: [SubtaskSchema],
+    // Production deliverable created from a Shoot Calendar shoot (optional).
+    shoot: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Shoot",
+      default: undefined,
+    },
   },
   {
     timestamps: true,
@@ -507,6 +513,11 @@ TaskSchema.index({ status: 1, updatedAt: -1 });
 TaskSchema.index({ createdBy: 1, updatedAt: -1 });
 TaskSchema.index({ project: 1, updatedAt: -1 });
 TaskSchema.index({ "subtasks.assignedTo": 1, updatedAt: -1 });
+// Shoot deliverables lookup (only tasks linked to a shoot are indexed)
+TaskSchema.index(
+  { shoot: 1 },
+  { name: "shoot_deliverables", partialFilterExpression: { shoot: { $type: "objectId" } } }
+);
 
 // ── Workload page query optimization ─────────────────────────────────────────
 // The workload getTasks uses active_only=true which builds an $or condition:

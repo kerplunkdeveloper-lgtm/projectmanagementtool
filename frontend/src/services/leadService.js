@@ -73,3 +73,19 @@ export const getLeadClientOptions = async () => {
   const res = await axiosInstance.get("/leads/client-options");
   return res.data;
 };
+
+// Remarks history (newest first): { notes, notesUpdatedAt, remarksCount, remarks: [{ _id, text, byName, by, createdAt }] }
+export const getLeadRemarks = async (id) => {
+  const res = await axiosInstance.get(`/leads/${id}/remarks`);
+  return res.data;
+};
+
+export const addLeadRemark = async (id, text) => {
+  const res = await axiosInstance.post(`/leads/${id}/remarks`, { text });
+  return res.data;
+};
+
+export const deleteLeadRemark = async (id, remarkId) => {
+  const res = await axiosInstance.delete(`/leads/${id}/remarks/${remarkId}`);
+  return res.data;
+};

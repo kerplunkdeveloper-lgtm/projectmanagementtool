@@ -1,0 +1,482 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { LuPlus, LuCalendarPlus, LuCalendarDays } from "react-icons/lu";
+import { statusTone, INACTIVE_STATUSES } from "../shootConfig";
+import {
+  WEEKDAYS_SHORT,
+  dayOfMonth,
+  fmtDate,
+  fmtMinutes,
+  isWeekend,
+  minutesOf,
+  monthGrid,
+  parseKey,
+  relativeDay,
+  sameMonth,
+  shootTitle,
+  clientName,
+  shootWindow,
+  weekDays,
+  weekdayOf,
+  timeRange,
+  fmtTime,
+} from "../shootUtils";
+import { ShootCard, ShootChip } from "./ShootCard";
+import { Dot, EmptyState, Popover, Skeleton } from "./ui";
+
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/* Shared ------------------------------------------------------------------ */
+
+function MoreShoots({ day, shoots, onOpen }) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef(null);
+  return (
+    <>
+      <button
+        ref={anchorRef}
+        type="button"
+        className="sc-more"
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen((value) => !value);
+        }}
+      >
+        +{shoots.length - 3} more
+      </button>
+      <Popover anchorRef={anchorRef} open={open} onClose={() => setOpen(false)} width="17rem">
+        <div className="sc-menu-label">{fmtDate(day, { weekday: true })}</div>
+        {shoots.map((shoot) => (
+          <button
+            key={shoot._id}
+            type="button"
+            className="sc-menu-item"
+            onClick={() => {
+              setOpen(false);
+              onOpen(shoot);
+            }}
+          >
+            <Dot tone={statusTone(shoot.status)} />
+            <span className="min-w-0 flex-1">
+              <span className="block sc-truncate font-semibold sc-strong">{clientName(shoot)}</span>
+              <span className="block sc-truncate text-[0.6875rem] sc-subtle">
+                {fmtTime(shoot.schedule?.startTime)} · {shootTitle(shoot)}
+              </span>
+            </span>
+          </button>
+        ))}
+      </Popover>
+    </>
+  );
+}
+
+export function DayList({ day, shoots, conflicts, today, onOpen, onCreate, canCreate }) {
+  const rel = relativeDay(day, today);
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="sc-strong text-[0.9375rem] font-bold">{fmtDate(day, { weekday: true })}</p>
+          <p className="sc-subtle text-[0.75rem]">
+            {rel ? `${rel} · ` : ""}
+            {shoots.length ? `${shoots.length} shoot${shoots.length === 1 ? "" : "s"}` : "No shoots"}
+          </p>
+        </div>
+        {canCreate && (
+          <button type="button" className="sc-btn sc-btn-soft sc-btn-sm" onClick={() => onCreate(day)}>
+            <LuPlus />
+            Schedule
+          </button>
+        )}
+      </div>
+      {shoots.length === 0 ? (
+        <div className="sc-card">
+          <EmptyState
+            compact
+            icon={LuCalendarDays}
+            title="Nothing scheduled"
+            text={canCreate ? "Tap Schedule to plan a shoot on this day." : "No shoots on this day."}
+          />
+        </div>
+      ) : (
+        shoots.map((shoot) => (
+          <ShootCard key={shoot._id} shoot={shoot} onOpen={onOpen} conflicts={conflicts.get(shoot._id)} today={today} />
+        ))
+      )}
+    </section>
+  );
+}
+
+const ensureDayInRange = (selected, days, today) => {
+  if (selected && days.includes(selected)) return selected;
+  if (days.includes(today)) return today;
+  return days[0];
+};
+
+/* Month ------------------------------------------------------------------- */
+
+export function MonthView({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, canCreate, compact, selectedDay, onSelectDay, loading }) {
+  const days = useMemo(() => monthGrid(cursor), [cursor]);
+  const monthDays = useMemo(() => days.filter((day) => sameMonth(day, cursor)), [days, cursor]);
+
+  if (compact) {
+    const selected = ensureDayInRange(selectedDay, monthDays, today);
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="sc-card sc-month sc-month-compact">
+          <div className="sc-month-head">
+            {WEEKDAYS_SHORT.map((name) => (
+              <div key={name}>{name.slice(0, 1)}</div>
+            ))}
+          </div>
+          <div className="sc-month-grid">
+            {days.map((day) => {
+              const list = shootsByDay.get(day) || [];
+              const outside = !sameMonth(day, cursor);
+              return (
+                <div
+                  key={day}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${fmtDate(day, { weekday: true })}, ${list.length} shoots`}
+                  aria-pressed={day === selected}
+                  className={`sc-day ${outside ? "is-outside" : ""} ${day === today ? "is-today" : ""} ${day === selected ? "is-selected" : ""}`}
+                  onClick={() => onSelectDay(day)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onSelectDay(day);
+                    }
+                  }}
+                >
+                  <div className="sc-day-top">
+                    <span className="sc-day-num">{dayOfMonth(day)}</span>
+                  </div>
+                  <div className="sc-day-dots">
+                    {list.slice(0, 3).map((shoot) => (
+                      <Dot key={shoot._id} tone={statusTone(shoot.status)} />
+                    ))}
+                    {list.length > 3 && <span className="sc-muted text-[0.5625rem] font-bold leading-none">+{list.length - 3}</span>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <DayList
+          day={selected}
+          shoots={shootsByDay.get(selected) || []}
+          conflicts={conflicts}
+          today={today}
+          onOpen={onOpen}
+          onCreate={onCreate}
+          canCreate={canCreate}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="sc-card sc-month">
+      <div className="sc-month-head">
+        {WEEKDAYS_SHORT.map((name) => (
+          <div key={name}>{name}</div>
+        ))}
+      </div>
+      <div className="sc-month-grid">
+        {days.map((day) => {
+          const list = shootsByDay.get(day) || [];
+          const outside = !sameMonth(day, cursor);
+          const number = dayOfMonth(day);
+          return (
+            <div
+              key={day}
+              className={`sc-day ${outside ? "is-outside" : ""} ${isWeekend(day) ? "is-weekend" : ""} ${day === today ? "is-today" : ""}`}
+              onDoubleClick={canCreate ? () => onCreate(day) : undefined}
+            >
+              <div className="sc-day-top">
+                <span className="sc-day-num">
+                  {number === 1 ? `${number} ${MONTH_SHORT[parseKey(day).getMonth()]}` : number}
+                </span>
+                {canCreate && (
+                  <button
+                    type="button"
+                    className="sc-day-add"
+                    onClick={() => onCreate(day)}
+                    aria-label={`Schedule a shoot on ${fmtDate(day)}`}
+                    title="Schedule a shoot"
+                  >
+                    <LuPlus className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              {loading && !outside && number % 3 === 1 ? (
+                <Skeleton className="h-5 w-full" />
+              ) : (
+                list.slice(0, 3).map((shoot) => (
+                  <ShootChip key={shoot._id} shoot={shoot} onOpen={onOpen} conflict={conflicts.has(shoot._id)} />
+                ))
+              )}
+              {list.length > 3 && <MoreShoots day={day} shoots={list} onOpen={onOpen} />}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* Week -------------------------------------------------------------------- */
+
+// Places overlapping shoots side by side.
+const layoutDay = (shoots) => {
+  const items = shoots
+    .map((shoot) => {
+      const window = shootWindow(shoot.schedule);
+      return window ? { shoot, start: window.start, end: Math.max(window.to, window.start + 30) } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  const placed = [];
+  let cluster = [];
+  let laneEnds = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    const lanes = cluster.reduce((max, item) => Math.max(max, item.lane + 1), 1);
+    cluster.forEach((item) => placed.push({ ...item, lanes }));
+    cluster = [];
+    laneEnds = [];
+    clusterEnd = -1;
+  };
+  items.forEach((item) => {
+    if (cluster.length && item.start >= clusterEnd) flush();
+    let lane = laneEnds.findIndex((end) => end <= item.start);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(item.end);
+    } else {
+      laneEnds[lane] = item.end;
+    }
+    cluster.push({ ...item, lane });
+    clusterEnd = Math.max(clusterEnd, item.end);
+  });
+  if (cluster.length) flush();
+  return placed;
+};
+
+export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, canCreate, compact, selectedDay, onSelectDay, nowMinutes }) {
+  const days = useMemo(() => weekDays(cursor), [cursor]);
+  const scrollRef = useRef(null);
+
+  const { startHour, endHour, firstStart } = useMemo(() => {
+    let min = 8 * 60;
+    let max = 20 * 60;
+    let first = null;
+    days.forEach((day) =>
+      (shootsByDay.get(day) || []).forEach((shoot) => {
+        const window = shootWindow(shoot.schedule);
+        if (!window) return;
+        min = Math.min(min, window.start);
+        max = Math.max(max, window.to);
+        first = first === null ? window.start : Math.min(first, window.start);
+      }),
+    );
+    return {
+      startHour: Math.max(0, Math.floor(min / 60) - 1),
+      endHour: Math.min(24, Math.ceil(max / 60) + 1),
+      firstStart: first,
+    };
+  }, [days, shootsByDay]);
+
+  const layouts = useMemo(() => {
+    const map = new Map();
+    days.forEach((day) => map.set(day, layoutDay(shootsByDay.get(day) || [])));
+    return map;
+  }, [days, shootsByDay]);
+
+  const untimed = useMemo(() => {
+    const map = new Map();
+    days.forEach((day) => map.set(day, (shootsByDay.get(day) || []).filter((shoot) => minutesOf(shoot.schedule?.startTime) === null)));
+    return map;
+  }, [days, shootsByDay]);
+  const hasUntimed = [...untimed.values()].some((list) => list.length);
+
+  useEffect(() => {
+    if (compact) return;
+    const container = scrollRef.current;
+    if (!container) return;
+    const targetHour = Math.max(startHour, Math.floor((firstStart ?? 9 * 60) / 60) - 1);
+    const row = container.querySelector(`[data-hour="${targetHour}"]`);
+    if (row) container.scrollTop = row.offsetTop;
+  }, [cursor, compact, startHour, firstStart]);
+
+  if (compact) {
+    const selected = ensureDayInRange(selectedDay, days, today);
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="sc-card p-1.5">
+          <div className="sc-daystrip">
+            {days.map((day) => {
+              const count = (shootsByDay.get(day) || []).length;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  className={`sc-daypill ${day === selected ? "is-selected" : ""} ${day === today ? "is-today" : ""}`}
+                  onClick={() => onSelectDay(day)}
+                  aria-pressed={day === selected}
+                >
+                  <span className="sc-daypill-name">{weekdayOf(day)}</span>
+                  <span className="sc-daypill-num">{dayOfMonth(day)}</span>
+                  <span className="flex h-1.5 items-center gap-0.5">
+                    {count > 0 && <Dot tone="var(--s-accent)" />}
+                    {count > 1 && <Dot tone="var(--s-accent)" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <DayList
+          day={selected}
+          shoots={shootsByDay.get(selected) || []}
+          conflicts={conflicts}
+          today={today}
+          onOpen={onOpen}
+          onCreate={onCreate}
+          canCreate={canCreate}
+        />
+      </div>
+    );
+  }
+
+  const startMinutes = startHour * 60;
+  const totalMinutes = (endHour - startHour) * 60;
+  const hours = Array.from({ length: endHour - startHour }, (_, index) => startHour + index);
+
+  const handleColumnClick = (event, day) => {
+    if (!canCreate || event.target !== event.currentTarget) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = (event.clientY - rect.top) / rect.height;
+    const minutes = startMinutes + Math.floor((ratio * totalMinutes) / 30) * 30;
+    onCreate(day, fmtMinutes(Math.min(minutes, 23 * 60 + 30)));
+  };
+
+  return (
+    <div className="sc-card sc-week">
+      <div className="sc-week-head">
+        <div />
+        {days.map((day) => (
+          <div key={day} className={day === today ? "is-today" : ""}>
+            <div className="sc-week-dayname">{weekdayOf(day)}</div>
+            <div className="sc-week-daynum">{dayOfMonth(day)}</div>
+          </div>
+        ))}
+      </div>
+      {hasUntimed && (
+        <div className="sc-allday">
+          <div>No time</div>
+          {days.map((day) => (
+            <div key={day}>
+              {(untimed.get(day) || []).map((shoot) => (
+                <ShootChip key={shoot._id} shoot={shoot} onOpen={onOpen} conflict={conflicts.has(shoot._id)} />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="sc-week-scroll" ref={scrollRef}>
+        <div className="sc-week-body">
+          <div className="sc-week-gutter">
+            {hours.map((hour) => (
+              <div key={hour} data-hour={hour} className="sc-week-hour-label">
+                {hour === startHour ? "" : fmtMinutes(hour * 60).replace(":00", "")}
+              </div>
+            ))}
+          </div>
+          {days.map((day) => (
+            <div
+              key={day}
+              className={`sc-week-col ${isWeekend(day) ? "is-weekend" : ""} ${day === today ? "is-today" : ""}`}
+              style={{ height: `calc(var(--hour) * ${hours.length})`, cursor: canCreate ? "copy" : undefined }}
+              onClick={(event) => handleColumnClick(event, day)}
+              title={canCreate ? "Click an empty slot to schedule a shoot" : undefined}
+            >
+              {day === today && nowMinutes >= startMinutes && nowMinutes <= endHour * 60 && (
+                <div className="sc-now-line" style={{ top: `calc(var(--hour) * ${(nowMinutes - startMinutes) / 60})` }} />
+              )}
+              {(layouts.get(day) || []).map(({ shoot, start, end, lane, lanes }) => {
+                const muted = INACTIVE_STATUSES.includes(shoot.status);
+                const tall = end - start >= 75;
+                return (
+                  <button
+                    key={shoot._id}
+                    type="button"
+                    className="sc-event"
+                    style={{
+                      "--tone": statusTone(shoot.status),
+                      top: `calc(var(--hour) * ${(start - startMinutes) / 60} + 1px)`,
+                      height: `calc(var(--hour) * ${(end - start) / 60} - 2px)`,
+                      left: `calc(${(lane / lanes) * 100}% + 2px)`,
+                      width: `calc(${100 / lanes}% - 4px)`,
+                      opacity: muted ? 0.6 : 1,
+                    }}
+                    onClick={() => onOpen(shoot)}
+                    title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}`}
+                  >
+                    <span className="sc-event-title sc-truncate block" style={muted ? { textDecoration: "line-through" } : undefined}>
+                      {clientName(shoot)}
+                    </span>
+                    <span className="sc-event-meta sc-truncate block">{timeRange(shoot.schedule)}</span>
+                    {tall && <span className="sc-event-meta sc-truncate block">{shootTitle(shoot)}</span>}
+                    {tall && conflicts.has(shoot._id) && (
+                      <span className="sc-event-meta block font-semibold" style={{ color: "var(--s-warning)" }}>
+                        Team clash
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* Small status legend used under calendar views --------------------------- */
+
+export function StatusLegend({ statuses }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {statuses.map((status) => (
+        <span key={status} className="inline-flex items-center gap-1.5 text-[0.6875rem] font-semibold sc-subtle">
+          <Dot tone={statusTone(status)} />
+          {status}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function CalendarEmptyHint({ canCreate, onCreate, today }) {
+  return (
+    <div className="sc-card">
+      <EmptyState
+        icon={LuCalendarPlus}
+        title="No shoots in this period"
+        text={canCreate ? "Plan the next client shoot — it will show up here with its team and status." : "Shoots you are part of will appear here."}
+        action={
+          canCreate ? (
+            <button type="button" className="sc-btn sc-btn-primary" onClick={() => onCreate(today)}>
+              <LuPlus />
+              Schedule shoot
+            </button>
+          ) : null
+        }
+      />
+    </div>
+  );
+}
+

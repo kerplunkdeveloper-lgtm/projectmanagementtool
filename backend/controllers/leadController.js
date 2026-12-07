@@ -55,6 +55,15 @@ const normalizeStatus = (val) => {
 
 const normalizeDate = (v) => {
   if (!v) return new Date();
+  // Indian sheets use DD/MM/YYYY (also DD-MM-YYYY, DD.MM.YYYY). `new Date()` would read
+  // 01/02/2026 as 2 Jan and reject 15/01/2026, so parse it as day-first (stored as UTC midnight,
+  // the same as the form's YYYY-MM-DD dates).
+  const m = String(v).trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (m) {
+    const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const d = new Date(Date.UTC(year, month - 1, day));
+    return d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? d : new Date();
+  }
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? new Date() : d;
 };
@@ -69,6 +78,50 @@ const normalizeServices = (val) => {
   return arr
     .map(str)
     .filter((v) => v && !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()));
+};
+
+// ---------- Remarks history ----------
+// Every remark is kept in Lead.remarks (oldest first); Lead.notes mirrors the newest one.
+
+const remarkEntry = (text, user, at = new Date()) => ({
+  text,
+  by: user?._id || null,
+  byName: str(user?.name),
+  createdAt: at,
+});
+
+// Leads saved before the history existed only have `notes`: keep that text as the first entry.
+const legacyRemarks = (lead) =>
+  lead?.notes && !(lead.remarksCount > 0) && !(lead.remarks?.length)
+    ? [
+        {
+          text: lead.notes,
+          by: null,
+          byName: "",
+          createdAt: lead.notesUpdatedAt || lead.updatedAt || lead.createdAt || new Date(),
+        },
+      ]
+    : [];
+
+// Fields set on a new lead whose Remarks box was filled in
+const firstRemarkFields = (text, user) => {
+  const entry = remarkEntry(text, user);
+  return { notes: text, notesUpdatedAt: entry.createdAt, remarks: [entry], remarksCount: 1 };
+};
+
+const REMARK_SELECT = "notes notesUpdatedAt remarks remarksCount updatedAt createdAt";
+
+// API shape: newest first, plus the summary fields the table shows
+const remarksPayload = (lead) => ({
+  notes: lead.notes || "",
+  notesUpdatedAt: lead.notesUpdatedAt || null,
+  remarksCount: lead.remarksCount || 0,
+  remarks: [...legacyRemarks(lead).map((r) => ({ ...r, _id: "legacy", legacy: true })), ...(lead.remarks || [])].reverse(),
+});
+
+const canDeleteRemark = (user, remark) => {
+  const role = String(user?.role || "").toLowerCase();
+  return ["admin", "operationmanager", "operation manager"].includes(role) || (remark.by && String(remark.by) === String(user?._id));
 };
 
 // Writable lead fields (sheet columns)
@@ -200,6 +253,7 @@ exports.getLeads = async (req, res) => {
         { interest: regex },
         { service: regex },
         { notes: regex },
+        { "remarks.text": regex }, // earlier remarks too
       ];
     }
 
@@ -233,6 +287,7 @@ exports.getLeads = async (req, res) => {
 
     const [leads, total, statusAgg] = await Promise.all([
       Lead.find(queryFilter)
+        .select("-remarks") // history is loaded on demand (GET /:id/remarks)
         .sort({ date: dir, createdAt: dir })
         .skip(skip)
         .limit(limitNum)
@@ -349,6 +404,7 @@ exports.getPipeline = async (req, res) => {
     }
 
     const rawLeads = await Lead.find(filter)
+      .select("-remarks")
       .sort({ date: -1, createdAt: -1 })
       .lean();
 
@@ -497,7 +553,7 @@ exports.getContacts = async (req, res) => {
 
     // KPIs + tag list are computed in MongoDB instead of loading every lead into Node.
     const [rawLeads, [meta = {}] = []] = await Promise.all([
-      Lead.find(filter).select("-__v").sort({ updatedAt: -1, date: -1 }).lean(),
+      Lead.find(filter).select("-__v -remarks").sort({ updatedAt: -1, date: -1 }).lean(),
       Lead.aggregate([
         {
           $facet: {
@@ -615,6 +671,7 @@ exports.createLead = async (req, res) => {
     });
     doc.service = normalizeServices(body.service);
     if (!doc.source) doc.source = "Google";
+    if (doc.notes) Object.assign(doc, firstRemarkFields(doc.notes, req.user));
 
     const lead = await Lead.create(doc);
     emitLeadSync(req, "create", lead);
@@ -665,16 +722,121 @@ exports.updateLead = async (req, res) => {
       return res.status(400).json({ success: false, message: "Contact number cannot be empty" });
     }
 
-    const lead = await Lead.findByIdAndUpdate(req.params.id, updates, {
+    // Remarks: a new / changed remark is appended to the history instead of overwriting it.
+    // `newRemark` adds one explicitly; a changed `notes` (other CRM pages) is logged the same way.
+    const ops = {};
+    const newRemark = str(req.body.newRemark);
+    if (newRemark || updates.notes !== undefined) {
+      const cur = await Lead.findById(req.params.id)
+        .select("notes notesUpdatedAt remarksCount updatedAt createdAt")
+        .lean();
+      if (!cur) return res.status(404).json({ success: false, message: "Lead not found" });
+      const text = newRemark || updates.notes;
+      if (text && text !== cur.notes) {
+        const entry = remarkEntry(text, req.user);
+        const legacy = legacyRemarks(cur);
+        Object.assign(updates, { notes: text, notesUpdatedAt: entry.createdAt });
+        ops.$push = { remarks: { $each: [...legacy, entry] } };
+        ops.$inc = { remarksCount: legacy.length + 1 };
+      } else if (text) {
+        delete updates.notes; // unchanged
+      }
+      // An empty `notes` just clears the latest remark shown in the table; the history stays.
+    }
+    if (Object.keys(updates).length) ops.$set = updates;
+
+    const lead = await Lead.findByIdAndUpdate(req.params.id, ops, {
       new: true,
       runValidators: true,
-    });
+    }).select("-remarks");
     if (!lead) {
       return res.status(404).json({ success: false, message: "Lead not found" });
     }
 
     emitLeadSync(req, "update", lead);
     res.status(200).json({ success: true, data: await withViewUrls(lead) });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+// @desc    Remark history of a lead (newest first)
+// @route   GET /api/leads/:id/remarks
+exports.getLeadRemarks = async (req, res) => {
+  try {
+    const lead = await Lead.findById(req.params.id).select(REMARK_SELECT).lean();
+    if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
+    res.status(200).json({ success: true, data: remarksPayload(lead) });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+// @desc    Add a follow-up remark (becomes the latest remark)
+// @route   POST /api/leads/:id/remarks
+exports.addLeadRemark = async (req, res) => {
+  try {
+    const text = str(req.body?.text);
+    if (!text) return res.status(400).json({ success: false, message: "Remark cannot be empty" });
+    if (text.length > 2000) return res.status(400).json({ success: false, message: "Remark is too long (max 2000 characters)" });
+
+    const cur = await Lead.findById(req.params.id).select("notes notesUpdatedAt remarksCount updatedAt createdAt").lean();
+    if (!cur) return res.status(404).json({ success: false, message: "Lead not found" });
+
+    const entry = remarkEntry(text, req.user);
+    const legacy = legacyRemarks(cur);
+    const lead = await Lead.findByIdAndUpdate(
+      req.params.id,
+      {
+        $push: { remarks: { $each: [...legacy, entry] } },
+        $set: { notes: text, notesUpdatedAt: entry.createdAt },
+        $inc: { remarksCount: legacy.length + 1 },
+      },
+      { new: true, runValidators: true }
+    )
+      .select(REMARK_SELECT)
+      .lean();
+
+    emitLeadSync(req, "update", lead);
+    res.status(201).json({ success: true, data: remarksPayload(lead) });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+// @desc    Delete a remark (its author, or admin / operation manager)
+// @route   DELETE /api/leads/:id/remarks/:remarkId
+exports.deleteLeadRemark = async (req, res) => {
+  try {
+    const { id, remarkId } = req.params;
+    const cur = await Lead.findById(id).select(REMARK_SELECT).lean();
+    if (!cur) return res.status(404).json({ success: false, message: "Lead not found" });
+
+    let update;
+    if (remarkId === "legacy") {
+      // The pre-history remark only lives in `notes`
+      if (!legacyRemarks(cur).length) return res.status(404).json({ success: false, message: "Remark not found" });
+      if (!canDeleteRemark(req.user, { by: null })) {
+        return res.status(403).json({ success: false, message: "Only an admin can delete this remark" });
+      }
+      update = { $set: { notes: "", notesUpdatedAt: null } };
+    } else {
+      const remark = (cur.remarks || []).find((r) => String(r._id) === String(remarkId));
+      if (!remark) return res.status(404).json({ success: false, message: "Remark not found" });
+      if (!canDeleteRemark(req.user, remark)) {
+        return res.status(403).json({ success: false, message: "You can only delete your own remarks" });
+      }
+      const remaining = cur.remarks.filter((r) => r !== remark);
+      const last = remaining[remaining.length - 1];
+      update = {
+        $pull: { remarks: { _id: remark._id } },
+        $set: { notes: last?.text || "", notesUpdatedAt: last?.createdAt || null, remarksCount: remaining.length },
+      };
+    }
+
+    const lead = await Lead.findByIdAndUpdate(id, update, { new: true }).select(REMARK_SELECT).lean();
+    emitLeadSync(req, "update", lead);
+    res.status(200).json({ success: true, data: remarksPayload(lead) });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }
@@ -879,6 +1041,7 @@ exports.importLeads = async (req, res) => {
       });
       doc.service = normalizeServices(row?.service);
       if (!doc.source) doc.source = "Google";
+      if (doc.notes) Object.assign(doc, firstRemarkFields(doc.notes, req.user));
       const value = Number(String(row?.dealValue ?? "").replace(/[^0-9.]/g, ""));
       if (value > 0) doc.dealValue = value;
       docs.push(doc);

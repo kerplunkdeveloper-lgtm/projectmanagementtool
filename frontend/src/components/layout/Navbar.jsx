@@ -1087,7 +1087,8 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
                                     (n.message &&
                                       n.message.toLowerCase().includes("shoot"))
                                   ) {
-                                    navigate(`/${user?.role}/Shootcalendor`);
+                                    const shootId = typeof n.shoot === "object" ? n.shoot?._id : n.shoot;
+                                    navigate(`/${user?.role}/Shootcalendor${shootId ? `?shoot=${shootId}` : ""}`);
                                   } else if (
                                     n.type === "client_assigned" ||
                                     (n.message &&

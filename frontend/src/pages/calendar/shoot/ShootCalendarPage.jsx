@@ -1,0 +1,765 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSelector } from "react-redux";
+import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
+import toast from "react-hot-toast";
+import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2 } from "react-icons/lu";
+import "./shoot.css";
+import { useSocketContext } from "../../../context/SocketContext";
+import { ALL_STATUSES, EMPTY_FILTERS, LIST_VIEWS, STORAGE_KEYS, VIEWS } from "./shootConfig";
+import {
+  activeFilterCount,
+  addDays,
+  addMonths,
+  apiError,
+  applyFilters,
+  clientName,
+  computeKpis,
+  detectConflicts,
+  endOfMonthKey,
+  groupByDay,
+  hasReport,
+  idOf,
+  isActiveUser,
+  isCinematographer,
+  isSmmCandidate,
+  monthGrid,
+  monthLabel,
+  personSubtitle,
+  presetRange,
+  rangeLabel,
+  sameMonth,
+  shiftRange,
+  shootCode,
+  shootKey,
+  shootTitle,
+  startOfMonthKey,
+  teamOf,
+  toKey,
+  weekDays,
+} from "./shootUtils";
+import { shootApi } from "./shootApi";
+import { useMediaQuery, useNow } from "./shootHooks";
+import { Banner, ConfirmDialog, Segmented } from "./components/ui";
+import { ActiveFilterChips, FilterBar, KpiStrip } from "./components/Filters";
+import { MonthView, StatusLegend, WeekView } from "./components/CalendarViews";
+import { AgendaView, TableView } from "./components/ListViews";
+import { BoardView } from "./components/BoardView";
+import { InventoryView } from "./components/InventoryView";
+import { ScheduleDrawer } from "./components/ScheduleDrawer";
+import { ShootDetailDrawer } from "./components/ShootDetailDrawer";
+import { CompletionReportModal, ReasonDialog, RescheduleModal } from "./components/ShootModals";
+
+const VIEW_KEYS = VIEWS.map((view) => view.key);
+const NAVBAR_HIDDEN_PATH = /\/(shootcalendor|shoot-calendar|shootcalendar)\/?$/i;
+
+const readStored = (key, fallback) => {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const writeStored = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+const inRange = (key, range) => Boolean(key) && key >= range.from && key <= range.to;
+
+const optionForUser = (user) => ({ value: idOf(user), label: user.name || "Unnamed", sub: personSubtitle(user), user });
+const byLabel = (a, b) => a.label.localeCompare(b.label);
+
+export default function ShootCalendarPage() {
+  const { setSidebarOpen } = useOutletContext() || {};
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { socket } = useSocketContext() || {};
+  const authUser = useSelector((state) => state.auth?.user);
+  const compact = !useMediaQuery("(min-width: 768px)");
+
+  const now = useNow(60000);
+  const nowDate = new Date(now);
+  const today = toKey(nowDate);
+  const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+
+  const [view, setViewState] = useState(() => {
+    const stored = readStored(STORAGE_KEYS.view, "");
+    return VIEW_KEYS.includes(stored) ? stored : "month";
+  });
+  const [cursor, setCursor] = useState(today);
+  const [selectedDay, setSelectedDay] = useState(null);
+  const [range, setRange] = useState(() => presetRange("month", today));
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [kpiExpanded, setKpiExpanded] = useState(() => readStored(STORAGE_KEYS.kpiExpanded, "0") === "1");
+
+  const [data, setData] = useState({ key: "", shoots: [], access: null, error: "" });
+  const [reload, setReload] = useState(0);
+  const [refreshToken, setRefreshToken] = useState(0);
+  const [clients, setClients] = useState([]);
+  const [users, setUsers] = useState([]);
+
+  const [detail, setDetail] = useState(null);
+  const [panel, setPanel] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const panelSeq = useRef(0);
+  const refreshTimer = useRef(null);
+
+  const isList = LIST_VIEWS.includes(view);
+
+  /* Periods ---------------------------------------------------------------- */
+
+  const period = useMemo(() => {
+    if (view === "week") {
+      const days = weekDays(cursor);
+      return { from: days[0], to: days[6], label: rangeLabel(days[0], days[6]) };
+    }
+    if (isList) return { from: range.from, to: range.to, label: rangeLabel(range.from, range.to) };
+    return { from: startOfMonthKey(cursor), to: endOfMonthKey(cursor), label: monthLabel(cursor) };
+  }, [view, cursor, isList, range.from, range.to]);
+
+  const fetchRange = useMemo(() => {
+    if (view === "month" || view === "inventory") {
+      const grid = monthGrid(cursor);
+      return { from: grid[0], to: grid[grid.length - 1] };
+    }
+    return { from: period.from, to: period.to };
+  }, [view, cursor, period.from, period.to]);
+
+  /* Data ------------------------------------------------------------------- */
+
+  const fetchKey = `${fetchRange.from}|${fetchRange.to}|${reload}`;
+  useEffect(() => {
+    let active = true;
+    const [startDate, endDate] = fetchKey.split("|");
+    shootApi
+      .list({ startDate, endDate })
+      .then((response) => {
+        if (!active) return;
+        setData({ key: fetchKey, shoots: response?.data || [], access: response?.access || null, error: "" });
+      })
+      .catch((error) => {
+        if (!active) return;
+        setData((current) => ({ ...current, key: fetchKey, error: apiError(error, "Could not load shoots") }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchKey]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([shootApi.clients(), shootApi.users()]).then(([clientsResult, usersResult]) => {
+      if (!active) return;
+      if (clientsResult.status === "fulfilled") setClients(Array.isArray(clientsResult.value) ? clientsResult.value : []);
+      if (usersResult.status === "fulfilled") setUsers(Array.isArray(usersResult.value) ? usersResult.value : []);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const loading = data.key !== fetchKey;
+  const access = data.access;
+  const canCreate = Boolean(access?.create);
+  const currentUserId = access?.userId || idOf(authUser);
+
+  // Coalesces our own saves and socket events into a single refetch.
+  const scheduleRefresh = useCallback((list = true) => {
+    clearTimeout(refreshTimer.current);
+    refreshTimer.current = setTimeout(() => {
+      if (list) setReload((value) => value + 1);
+      setRefreshToken((value) => value + 1);
+    }, 350);
+  }, []);
+  useEffect(() => () => clearTimeout(refreshTimer.current), []);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const onShoot = (payload) => {
+      if (payload?.deleted && payload.shootId) {
+        setDetail((current) => {
+          if (current && current.id === String(payload.shootId)) {
+            toast("This shoot was deleted", { icon: "🗑️" });
+            return null;
+          }
+          return current;
+        });
+      }
+      scheduleRefresh(true);
+    };
+    const onLight = () => scheduleRefresh(false);
+    socket.on("shoot_created", onShoot);
+    socket.on("shoot_updated", onShoot);
+    socket.on("shoot_activity", onLight);
+    socket.on("media_updated", onLight);
+    return () => {
+      socket.off("shoot_created", onShoot);
+      socket.off("shoot_updated", onShoot);
+      socket.off("shoot_activity", onLight);
+      socket.off("media_updated", onLight);
+    };
+  }, [socket, scheduleRefresh]);
+
+  // Deep link: ?shoot=<id> opens the shoot (used by notifications).
+  const deepLinkId = new URLSearchParams(location.search).get("shoot");
+  useEffect(() => {
+    if (!deepLinkId) return undefined;
+    let active = true;
+    shootApi
+      .get(deepLinkId)
+      .then((shoot) => {
+        if (!active || !shoot) return;
+        const day = shootKey(shoot);
+        if (day) {
+          setCursor(day);
+          setSelectedDay(day);
+        }
+        setDetail({ id: String(shoot._id), shoot });
+      })
+      .catch((error) => active && toast.error(apiError(error, "Could not open the shoot")))
+      .finally(() => {
+        if (active) navigate({ pathname: location.pathname, search: "" }, { replace: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [deepLinkId, navigate, location.pathname]);
+
+  /* Derived lists ---------------------------------------------------------- */
+
+  const fetchedShoots = useMemo(
+    () => data.shoots.filter((shoot) => inRange(shootKey(shoot), fetchRange)),
+    [data.shoots, fetchRange],
+  );
+  const filteredShoots = useMemo(() => applyFilters(fetchedShoots, filters), [fetchedShoots, filters]);
+  const periodShoots = useMemo(() => filteredShoots.filter((shoot) => inRange(shootKey(shoot), period)), [filteredShoots, period]);
+  const kpis = useMemo(() => {
+    const base = fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period));
+    return computeKpis(applyFilters(base, { ...filters, statuses: [] }));
+  }, [fetchedShoots, period, filters]);
+  const shootsByDay = useMemo(() => groupByDay(filteredShoots), [filteredShoots]);
+  const conflicts = useMemo(() => detectConflicts(fetchedShoots), [fetchedShoots]);
+  const activeCount = activeFilterCount(filters);
+  const legendStatuses = useMemo(() => {
+    const present = new Set(filteredShoots.map((shoot) => shoot.status));
+    return ALL_STATUSES.filter((status) => present.has(status));
+  }, [filteredShoots]);
+
+  // Everyone we know about: the directory plus people already on loaded shoots.
+  const people = useMemo(() => {
+    const map = new Map();
+    users.forEach((user) => idOf(user) && map.set(idOf(user), user));
+    data.shoots.forEach((shoot) =>
+      teamOf(shoot).forEach((member) => {
+        const id = idOf(member.user);
+        if (id && !map.has(id) && typeof member.user === "object") map.set(id, member.user);
+      }),
+    );
+    return [...map.values()];
+  }, [users, data.shoots]);
+
+  const filterOptions = useMemo(() => {
+    const clientMap = new Map();
+    clients
+      .filter((client) => !client.isTemporary)
+      .forEach((client) => clientMap.set(idOf(client), client));
+    data.shoots.forEach((shoot) => {
+      const id = idOf(shoot.client);
+      if (id && !clientMap.has(id) && typeof shoot.client === "object") clientMap.set(id, shoot.client);
+    });
+    const smmIds = new Set(data.shoots.map((shoot) => idOf(shoot.smm)).filter(Boolean));
+    const leadIds = new Set(data.shoots.map((shoot) => idOf(shoot.assignedTo)).filter(Boolean));
+    const active = people.filter(isActiveUser);
+    return {
+      clients: [...clientMap.values()]
+        .map((client) => ({ value: idOf(client), label: client.companyName || "Unnamed client", sub: client.branch || client.industry || "", client }))
+        .sort(byLabel),
+      smms: active.filter((user) => isSmmCandidate(user) || smmIds.has(idOf(user))).map(optionForUser).sort(byLabel),
+      cinematographers: active.filter((user) => isCinematographer(user) || leadIds.has(idOf(user))).map(optionForUser).sort(byLabel),
+      members: active.map(optionForUser).sort(byLabel),
+    };
+  }, [clients, people, data.shoots]);
+
+  /* Navigation ------------------------------------------------------------- */
+
+  const setView = (next) => {
+    if (next === view) return;
+    if (next === "week") {
+      if (selectedDay && sameMonth(selectedDay, cursor)) setCursor(selectedDay);
+      else if (sameMonth(today, cursor)) setCursor(today);
+    }
+    setViewState(next);
+    writeStored(STORAGE_KEYS.view, next);
+  };
+
+  const step = (direction) => {
+    if (view === "month" || view === "inventory") setCursor((current) => addMonths(current, direction));
+    else if (view === "week") setCursor((current) => addDays(current, direction * 7));
+    else setRange((current) => shiftRange(current, direction));
+  };
+
+  const goToday = () => {
+    setCursor(today);
+    setSelectedDay(today);
+    if (isList) setRange(presetRange("month", today));
+  };
+
+  const selectDay = (day) => {
+    setSelectedDay(day);
+    if (view === "month" && !sameMonth(day, cursor)) setCursor(day);
+  };
+
+  const todayInPeriod = inRange(today, period);
+  const createDate = todayInPeriod ? (compact && selectedDay && inRange(selectedDay, period) ? selectedDay : today) : period.from > today ? period.from : today;
+
+  const toggleKpis = () =>
+    setKpiExpanded((current) => {
+      writeStored(STORAGE_KEYS.kpiExpanded, current ? "0" : "1");
+      return !current;
+    });
+
+  const selectKpi = (def) =>
+    setFilters((current) => {
+      if (!def.statuses) return { ...current, statuses: [] };
+      const same = current.statuses.length === def.statuses.length && def.statuses.every((status) => current.statuses.includes(status));
+      return { ...current, statuses: same ? [] : def.statuses };
+    });
+
+  const refreshNow = () => {
+    setReload((value) => value + 1);
+    setRefreshToken((value) => value + 1);
+  };
+
+  /* Shoot actions ---------------------------------------------------------- */
+
+  const putShoot = (saved, { add = false } = {}) => {
+    if (!saved?._id) return;
+    setData((current) => {
+      const exists = current.shoots.some((shoot) => shoot._id === saved._id);
+      if (!exists && !add) return current;
+      return {
+        ...current,
+        shoots: exists ? current.shoots.map((shoot) => (shoot._id === saved._id ? saved : shoot)) : [...current.shoots, saved],
+      };
+    });
+    setDetail((current) => (current && current.id === String(saved._id) ? { ...current, shoot: saved } : current));
+  };
+
+  const openDetail = (shoot) => {
+    if (!shoot?._id) return;
+    setDetail({ id: String(shoot._id), shoot });
+  };
+
+  const openShootById = async (id) => {
+    if (!id) return;
+    const existing = data.shoots.find((shoot) => String(shoot._id) === String(id));
+    if (existing) {
+      openDetail(existing);
+      return;
+    }
+    try {
+      const shoot = await shootApi.get(id);
+      if (shoot) openDetail(shoot);
+    } catch (error) {
+      toast.error(apiError(error, "Could not open the shoot"));
+    }
+  };
+
+  const openPanel = (next) => {
+    panelSeq.current += 1;
+    setPanel({ ...next, seq: panelSeq.current });
+  };
+
+  const openCreate = (initial = {}) => openPanel({ type: "schedule", mode: "create", initial });
+
+  // Keyboard shortcuts when browsing the calendar (ignored inside inputs or overlays).
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (detail || panel || event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
+      if (view !== "inventory") {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          step(-1);
+          return;
+        }
+        if (event.key === "ArrowRight") {
+          event.preventDefault();
+          step(1);
+          return;
+        }
+        if (event.key.toLowerCase() === "t") {
+          event.preventDefault();
+          goToday();
+          return;
+        }
+      }
+      if (event.key.toLowerCase() === "n" && canCreate) {
+        event.preventDefault();
+        openCreate({ date: createDate });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  const openReshoot = (shoot) =>
+    openCreate({
+      client: idOf(shoot.client),
+      title: `Reshoot — ${shootTitle(shoot)}`.slice(0, 140),
+      reshootOf: shoot._id,
+      copyFrom: shoot,
+      date: today,
+    });
+
+  const handleSaved = (saved, mode) => {
+    setPanel(null);
+    if (!saved) return;
+    putShoot(saved, { add: mode === "create" });
+    if (mode === "create") {
+      const day = shootKey(saved);
+      if (day && !inRange(day, period)) {
+        setCursor(day);
+        if (isList) setRange({ from: startOfMonthKey(day), to: endOfMonthKey(day) });
+      }
+      if (day) setSelectedDay(day);
+      openDetail(saved);
+    }
+    scheduleRefresh(true);
+  };
+
+  const changeStatus = async (shoot, target, reason = "") => {
+    putShoot({ ...shoot, status: target });
+    try {
+      const updated = await shootApi.setStatus(shoot._id, target, reason);
+      putShoot(updated);
+      toast.success(`${shootCode(shoot)} moved to ${target}`);
+      scheduleRefresh(true);
+      return true;
+    } catch (error) {
+      putShoot(shoot);
+      if (error?.response?.data?.requiresReport && shoot._can?.production) {
+        toast("Submit the completion report to complete this shoot", { icon: "📋" });
+        openPanel({ type: "report", shoot });
+        return false;
+      }
+      toast.error(apiError(error, "Could not update the status"));
+      return false;
+    }
+  };
+
+  const requestStatus = (shoot, target) => {
+    if (target === "Shoot Completed" && !hasReport(shoot)) {
+      if (shoot._can?.production) {
+        toast("Submit the completion report to complete this shoot", { icon: "📋" });
+        openPanel({ type: "report", shoot });
+      } else {
+        toast.error("The completion report has to be submitted first");
+      }
+      return;
+    }
+    if (target === "Cancelled" || target === "Postponed") {
+      openPanel({ type: "reason", shoot, status: target });
+      return;
+    }
+    changeStatus(shoot, target);
+  };
+
+  const confirmDelete = async () => {
+    const shoot = panel?.shoot;
+    if (!shoot) return;
+    setDeleting(true);
+    try {
+      await shootApi.remove(shoot._id);
+      toast.success(`${shootCode(shoot)} deleted`);
+      setData((current) => ({ ...current, shoots: current.shoots.filter((item) => item._id !== shoot._id) }));
+      setDetail((current) => (current && current.id === String(shoot._id) ? null : current));
+      setPanel(null);
+      scheduleRefresh(true);
+    } catch (error) {
+      toast.error(apiError(error, "Could not delete the shoot"), { duration: 6000 });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const panelDone = (updated) => {
+    setPanel(null);
+    if (updated) putShoot(updated);
+    scheduleRefresh(true);
+  };
+
+  /* Render ----------------------------------------------------------------- */
+
+  const detailShoot = detail ? data.shoots.find((shoot) => String(shoot._id) === detail.id) || detail.shoot : null;
+  const showMenu = Boolean(setSidebarOpen) && NAVBAR_HIDDEN_PATH.test(location.pathname);
+  const viewOptions = VIEWS.map((item) => ({
+    value: item.key,
+    label: item.label,
+    icon: item.icon,
+    title: item.label,
+    hideLabelOnMobile: item.key !== view,
+  }));
+
+  return (
+    <div className="shoot-ui">
+      <div className="sc-page">
+        <header className="flex items-center gap-3">
+          {showMenu && (
+            <div className="lg:hidden shrink-0">
+              <button type="button" className="sc-btn sc-btn-icon" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
+                <LuMenu />
+              </button>
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="sc-title sc-truncate">Shoot Calendar</h1>
+            <p className="sc-subtitle hidden sm:block">Production schedule, crews and client media inventory</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              className="sc-btn sc-btn-ghost sc-btn-icon"
+              onClick={refreshNow}
+              aria-label="Refresh"
+              title={loading ? "Updating…" : "Refresh"}
+            >
+              <LuRefreshCw className={loading ? "sc-spin" : ""} />
+            </button>
+            {canCreate && (
+              <div className="hidden md:block">
+                <button type="button" className="sc-btn sc-btn-primary" onClick={() => openCreate({ date: createDate })}>
+                  <LuPlus />
+                  Schedule shoot
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
+        <div className="flex flex-col-reverse gap-2.5 md:flex-row md:items-center md:justify-between">
+          {view !== "inventory" ? (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="sc-nav-group shrink-0">
+                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(-1)} aria-label="Previous period">
+                  <LuChevronLeft />
+                </button>
+                <button type="button" className="sc-btn" onClick={goToday} disabled={todayInPeriod && (!compact || !selectedDay || selectedDay === today)}>
+                  Today
+                </button>
+                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(1)} aria-label="Next period">
+                  <LuChevronRight />
+                </button>
+              </div>
+              <h2 className="sc-period sc-truncate" aria-live="polite">
+                {period.label}
+              </h2>
+              {loading && data.shoots.length > 0 && <span className="sc-refresh-dot shrink-0" title="Updating" />}
+            </div>
+          ) : (
+            <div className="min-w-0">
+              <h2 className="sc-period">Client media inventory</h2>
+            </div>
+          )}
+          <Segmented
+            options={viewOptions}
+            value={view}
+            onChange={setView}
+            ariaLabel="Calendar view"
+            className={compact ? "sc-seg-fill" : ""}
+          />
+        </div>
+
+        {view === "inventory" ? (
+          <InventoryView
+            refreshToken={refreshToken}
+            access={access}
+            compact={compact}
+            onOpenShoot={openShootById}
+            onSchedule={(clientId) => openCreate({ client: clientId, date: today })}
+          />
+        ) : (
+          <>
+            <KpiStrip
+              kpis={kpis}
+              statuses={filters.statuses}
+              onSelect={selectKpi}
+              expanded={kpiExpanded}
+              onToggle={toggleKpis}
+              loading={loading && data.shoots.length === 0}
+              periodLabel={period.label}
+            />
+
+            <div className="flex flex-col gap-2">
+              <FilterBar
+                filters={filters}
+                setFilters={setFilters}
+                options={filterOptions}
+                compact={compact}
+                showRange={isList}
+                range={range}
+                setRange={setRange}
+                activeCount={activeCount}
+                onClear={() => setFilters(EMPTY_FILTERS)}
+                resultCount={periodShoots.length}
+                currentUserId={currentUserId}
+              />
+              <ActiveFilterChips filters={filters} setFilters={setFilters} options={filterOptions} />
+            </div>
+
+            {data.error && (
+              <Banner
+                tone="#ef4444"
+                icon={LuTriangleAlert}
+                action={
+                  <button type="button" className="sc-btn sc-btn-sm" onClick={refreshNow}>
+                    Try again
+                  </button>
+                }
+              >
+                {data.error}
+              </Banner>
+            )}
+
+            {view === "month" && (
+              <MonthView
+                cursor={cursor}
+                shootsByDay={shootsByDay}
+                conflicts={conflicts}
+                today={today}
+                onOpen={openDetail}
+                onCreate={(day) => openCreate({ date: day })}
+                canCreate={canCreate}
+                compact={compact}
+                selectedDay={selectedDay}
+                onSelectDay={selectDay}
+                loading={loading && data.shoots.length === 0}
+              />
+            )}
+            {view === "week" && (
+              <WeekView
+                cursor={cursor}
+                shootsByDay={shootsByDay}
+                conflicts={conflicts}
+                today={today}
+                onOpen={openDetail}
+                onCreate={(day, time) => openCreate({ date: day, startTime: time })}
+                canCreate={canCreate}
+                compact={compact}
+                selectedDay={selectedDay}
+                onSelectDay={selectDay}
+                nowMinutes={nowMinutes}
+              />
+            )}
+            {view === "agenda" && (
+              <AgendaView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={openDetail} loading={loading} filtered={activeCount > 0} />
+            )}
+            {view === "table" && (
+              <TableView
+                shoots={periodShoots}
+                conflicts={conflicts}
+                today={today}
+                onOpen={openDetail}
+                loading={loading}
+                compact={compact}
+                filtered={activeCount > 0}
+              />
+            )}
+            {view === "board" && (
+              <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={openDetail} onMove={requestStatus} access={access} loading={loading} />
+            )}
+
+            {!compact && (view === "month" || view === "week") && legendStatuses.length > 0 && <StatusLegend statuses={legendStatuses} />}
+          </>
+        )}
+
+        {canCreate && view !== "inventory" && (
+          <button type="button" className="sc-fab" onClick={() => openCreate({ date: createDate })}>
+            <LuPlus />
+            Schedule
+          </button>
+        )}
+      </div>
+
+      {detail && detailShoot && (
+        <ShootDetailDrawer
+          key={detail.id}
+          shoot={detailShoot}
+          users={people}
+          access={access}
+          currentUserId={currentUserId}
+          refreshToken={refreshToken}
+          onClose={() => setDetail(null)}
+          onEdit={(shoot) => openPanel({ type: "schedule", mode: "edit", shoot })}
+          onReschedule={(shoot) => openPanel({ type: "reschedule", shoot })}
+          onReport={(shoot) => openPanel({ type: "report", shoot })}
+          onStatus={requestStatus}
+          onDelete={(shoot) => openPanel({ type: "delete", shoot })}
+          onReshoot={openReshoot}
+          onUpdated={(updated) => {
+            putShoot(updated);
+            scheduleRefresh(true);
+          }}
+        />
+      )}
+
+      {panel?.type === "schedule" && (
+        <ScheduleDrawer
+          key={panel.seq}
+          mode={panel.mode}
+          shoot={panel.shoot}
+          initial={panel.initial}
+          clients={clients}
+          users={people}
+          access={access}
+          onClose={() => setPanel(null)}
+          onSaved={handleSaved}
+          onReschedule={(shoot) => openPanel({ type: "reschedule", shoot })}
+        />
+      )}
+      {panel?.type === "reschedule" && (
+        <RescheduleModal key={panel.seq} shoot={panel.shoot} users={people} onClose={() => setPanel(null)} onDone={panelDone} />
+      )}
+      {panel?.type === "report" && (
+        <CompletionReportModal key={panel.seq} shoot={panel.shoot} onClose={() => setPanel(null)} onDone={panelDone} />
+      )}
+      {panel?.type === "reason" && (
+        <ReasonDialog
+          key={panel.seq}
+          title={panel.status === "Cancelled" ? "Cancel this shoot?" : "Postpone this shoot?"}
+          subtitle={`${shootCode(panel.shoot)} · ${clientName(panel.shoot)} · ${shootTitle(panel.shoot)}`}
+          label={panel.status === "Cancelled" ? "Why is the shoot cancelled?" : "Why is the shoot postponed?"}
+          required
+          confirmLabel={panel.status === "Cancelled" ? "Cancel shoot" : "Postpone shoot"}
+          danger={panel.status === "Cancelled"}
+          icon={panel.status === "Cancelled" ? LuBan : LuCirclePause}
+          tone={panel.status === "Cancelled" ? "#ef4444" : "#f97316"}
+          onClose={() => setPanel(null)}
+          onConfirm={async (reason) => {
+            const ok = await changeStatus(panel.shoot, panel.status, reason);
+            if (ok) setPanel(null);
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={panel?.type === "delete"}
+        onClose={() => setPanel(null)}
+        onConfirm={confirmDelete}
+        busy={deleting}
+        danger
+        icon={LuTrash2}
+        title="Delete this shoot?"
+        confirmLabel="Delete shoot"
+        message={
+          panel?.type === "delete"
+            ? `${shootCode(panel.shoot)} · ${clientName(panel.shoot)} will be removed with its schedule and team. Shoots with registered media or a completion report cannot be deleted — cancel them instead.`
+            : ""
+        }
+      />
+    </div>
+  );
+}

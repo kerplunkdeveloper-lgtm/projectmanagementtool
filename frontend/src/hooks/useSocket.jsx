@@ -27,6 +27,11 @@ const getSenderAvatar = (sender) => {
   );
 };
 
+// "?shoot=<id>" opens the shoot directly on the shoot calendar.
+const shootQuery = (notification) => {
+  const id = typeof notification?.shoot === "object" ? notification.shoot?._id : notification?.shoot;
+  return id ? `?shoot=${id}` : "";
+};
 
 let titleFlashInterval = null;
 let originalTitle =
@@ -457,7 +462,7 @@ const useSocket = (externalSocket) => {
             icon: getSenderAvatar(notification.sender) || undefined,
             tag: `alert-${notification._id || Date.now()}`,
             onClick: () => {
-              if (notification.type === "shoot_assigned") navigate(`/${userRole}/Shootcalendor`);
+              if (notification.type === "shoot_assigned") navigate(`/${userRole}/Shootcalendor${shootQuery(notification)}`);
               else if (notification.type?.startsWith("mom_")) navigate(`/${userRole}/mom-points`);
               else if (notification.type === "client_assigned") navigate(`/${userRole}/clients`);
               else if (notification.type?.startsWith("task_")) {
@@ -490,7 +495,7 @@ const useSocket = (externalSocket) => {
                       (notification.message &&
                         notification.message.toLowerCase().includes("shoot"))
                     ) {
-                      navigate(`/${userRole}/Shootcalendor`);
+                      navigate(`/${userRole}/Shootcalendor${shootQuery(notification)}`);
                     } else if (
                       notification.type?.startsWith("mom_") ||
                       notification.mom ||

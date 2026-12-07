@@ -4,6 +4,8 @@ const User = require("../models/User");
 const Project = require("../models/Project");
 const Client = require("../models/Client");
 const { calculateBusinessMs, checkWithinBusinessHours } = require("../utils/businessHours");
+// Tasks linked to a Shoot Calendar shoot are that shoot's production deliverables.
+const { logDeliverableActivity } = require("../utils/shootActivity");
 
 
 const hasActiveWork = async (userId, currentTaskId = null, currentSubtaskId = null) => {
@@ -830,6 +832,21 @@ exports.createTask = async (req, res) => {
   try {
     req.body.createdBy = req.user._id;
 
+    // Shoot deliverables: one task per deliverable name on a shoot.
+    if (req.body.shoot) {
+      if (!/^[a-f\d]{24}$/i.test(String(req.body.shoot))) {
+        return res.status(400).json({ success: false, message: "Invalid shoot" });
+      }
+      const title = String(req.body.title || "").trim();
+      if (title) {
+        const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const duplicate = await Task.exists({ shoot: req.body.shoot, title: { $regex: `^${escaped}$`, $options: "i" } });
+        if (duplicate) {
+          return res.status(409).json({ success: false, message: `"${title}" already exists for this shoot` });
+        }
+      }
+    }
+
     // Auto-set start date to creation date
     const now = new Date();
     req.body.startDate = now;
@@ -943,6 +960,11 @@ exports.createTask = async (req, res) => {
     }
 
     const task = await Task.create(req.body);
+    if (task.shoot) {
+      await logDeliverableActivity(task, req.user._id, { created: true });
+      const ioForShoot = req.app.get("io");
+      if (ioForShoot) ioForShoot.emit("shoot_activity", { shootId: task.shoot });
+    }
 
     const populatedTask = await Task.findById(task._id)
       .populate({
@@ -1325,6 +1347,11 @@ exports.updateTask = async (req, res) => {
     // Apply updates and run save() to trigger pre-save validation/hooks
     Object.assign(task, req.body);
     await task.save();
+    if (task.shoot && task.status !== previousStatus) {
+      await logDeliverableActivity(task, req.user._id, { previousStatus });
+      const ioForShoot = req.app.get("io");
+      if (ioForShoot) ioForShoot.emit("shoot_activity", { shootId: task.shoot });
+    }
 
     task = await Task.findById(task._id)
       .populate({

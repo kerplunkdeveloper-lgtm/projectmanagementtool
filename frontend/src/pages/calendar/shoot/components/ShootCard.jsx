@@ -1,0 +1,140 @@
+import { LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck } from "react-icons/lu";
+import { SHOOT_TYPE_ICONS, statusTone, INACTIVE_STATUSES } from "../shootConfig";
+import {
+  clientName,
+  clientOf,
+  fmtDate,
+  fmtTime,
+  hasReport,
+  shootCode,
+  shootKey,
+  shootTitle,
+  teamOf,
+  timeRange,
+  relativeDay,
+} from "../shootUtils";
+import { AvatarStack, ClientMark, StatusPill, Pill } from "./ui";
+
+const REPORT_DUE_STATUSES = ["Confirmed", "Ready to Shoot", "In Progress"];
+
+export function ShootFlags({ shoot, conflicts, today, compact = false }) {
+  const flags = [];
+  if (conflicts?.length) {
+    flags.push(
+      <span key="clash" className="sc-warning" title={conflicts.map((item) => `${item.names.join(", ")} – ${shootTitle(item.shoot)}`).join("\n")}>
+        <LuTriangleAlert />
+        {compact ? "Clash" : `Team clash${conflicts.length > 1 ? ` ×${conflicts.length}` : ""}`}
+      </span>,
+    );
+  }
+  if (shoot.status === "Planning" || shoot.clientConfirmation?.status === "Pending") {
+    if (!INACTIVE_STATUSES.includes(shoot.status)) {
+      flags.push(
+        <Pill key="confirm" tone="#f59e0b" icon={LuHourglass}>
+          {compact ? "Unconfirmed" : "Awaiting client"}
+        </Pill>,
+      );
+    }
+  }
+  if (shoot.rescheduleCount > 0) {
+    flags.push(
+      <Pill key="resched" tone="#f97316" icon={LuCalendarClock} title={`Rescheduled ${shoot.rescheduleCount} time(s)`}>
+        {compact ? `×${shoot.rescheduleCount}` : `Rescheduled${shoot.rescheduleCount > 1 ? ` ×${shoot.rescheduleCount}` : ""}`}
+      </Pill>,
+    );
+  }
+  if (today && shootKey(shoot) < today && REPORT_DUE_STATUSES.includes(shoot.status) && !hasReport(shoot)) {
+    flags.push(
+      <Pill key="report" tone="#e11d48" icon={LuClipboardCheck}>
+        Report due
+      </Pill>,
+    );
+  }
+  if (!flags.length) return null;
+  return <div className="flex flex-wrap items-center gap-1.5">{flags}</div>;
+}
+
+// Month-cell chip
+export function ShootChip({ shoot, onOpen, conflict }) {
+  const muted = INACTIVE_STATUSES.includes(shoot.status);
+  const client = clientOf(shoot);
+  return (
+    <button
+      type="button"
+      className={`sc-chip ${muted ? "is-muted" : ""}`}
+      style={{ "--tone": statusTone(shoot.status) }}
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen(shoot);
+      }}
+      title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}`}
+    >
+      <span className="sc-chip-label">{client?.companyName || shootTitle(shoot)}</span>
+      <span className="sc-chip-meta">
+        <span className="sc-chip-time">{fmtTime(shoot.schedule?.startTime).replace(":00", "")}</span>
+        <span className="sc-chip-status">{shoot.status}</span>
+        {conflict && <LuTriangleAlert className="h-3 w-3 shrink-0 ml-auto" style={{ color: "var(--s-warning)" }} />}
+      </span>
+    </button>
+  );
+}
+
+export function ShootCard({ shoot, onOpen, conflicts, today, showDate = false, showStatus = true, isDragging = false, dragProps }) {
+  const TypeIcon = SHOOT_TYPE_ICONS[shoot.shootType] || SHOOT_TYPE_ICONS.Other;
+  const client = clientOf(shoot);
+  const team = teamOf(shoot).filter((member) => member.key !== "smm").map((member) => member.user);
+  const muted = INACTIVE_STATUSES.includes(shoot.status);
+  const day = shootKey(shoot);
+  const rel = showDate ? relativeDay(day, today) : "";
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={`sc-shoot-card ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+      style={{ "--tone": statusTone(shoot.status) }}
+      onClick={() => onOpen(shoot)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen(shoot);
+        }
+      }}
+      {...dragProps}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <ClientMark client={client} size={1.375} />
+        <span className="sc-truncate flex-1 text-[0.75rem] font-semibold sc-subtle">{clientName(shoot)}</span>
+        {showStatus ? <StatusPill status={shoot.status} /> : <span className="sc-mono sc-muted">{shootCode(shoot)}</span>}
+      </div>
+      <p className="sc-strong sc-clamp-2 text-[0.875rem] font-bold leading-snug">{shootTitle(shoot)}</p>
+      <div className="sc-meta-row">
+        {showDate && (
+          <span className="sc-meta font-semibold" style={{ color: rel === "Today" ? "var(--s-accent-text)" : undefined }}>
+            {rel || fmtDate(day, { weekday: true, year: false })}
+          </span>
+        )}
+        <span className="sc-meta">
+          <LuClock />
+          {timeRange(shoot.schedule) || "Time not set"}
+        </span>
+        <span className="sc-meta">
+          <TypeIcon />
+          {shoot.shootType}
+        </span>
+        {shoot.location && (
+          <span className="sc-meta min-w-0 max-w-full">
+            <LuMapPin />
+            <span className="sc-truncate">{shoot.location}</span>
+          </span>
+        )}
+      </div>
+      {(team.length > 0 || conflicts?.length || shoot.rescheduleCount > 0 || shoot.status === "Planning") && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ShootFlags shoot={shoot} conflicts={conflicts} today={today} compact />
+          {team.length > 0 && <AvatarStack users={team} max={4} size={1.5} />}
+        </div>
+      )}
+    </div>
+  );
+}

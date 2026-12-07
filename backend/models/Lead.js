@@ -13,6 +13,7 @@ const PIPELINE_STAGES = [
 const PIPELINE_PRIORITIES = ["Low", "Medium", "High"];
 const LEAD_SERVICES = [
   "Digital Marketing",
+  "Performance Marketing",
   "Branding",
   "Website Development",
   "Mobile App Development",
@@ -38,6 +39,17 @@ const leadFileSchema = new mongoose.Schema(
 );
 
 const LEAD_FILE_FIELDS = ["estimate", "proposal"];
+
+// One follow-up remark. Lead.notes always mirrors the newest one (table / search / CSV).
+const leadRemarkSchema = new mongoose.Schema(
+  {
+    text: { type: String, trim: true, required: true },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    byName: { type: String, trim: true, default: "" },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: true }
+);
 
 // Fields mirror the Leads sheet:
 // Date | Company Name | Client Name | Industry Type | Contact Number | Location |
@@ -68,7 +80,10 @@ const leadSchema = new mongoose.Schema(
     closedAt: { type: Date, default: null },
     priority: { type: String, enum: PIPELINE_PRIORITIES, default: "Medium" },
     column12: { type: String, trim: true, default: "" }, // Incharge
-    notes: { type: String, trim: true, default: "" }, // Remarks
+    notes: { type: String, trim: true, default: "" }, // Remarks (latest remark text)
+    notesUpdatedAt: { type: Date, default: null }, // when the latest remark was added
+    remarks: { type: [leadRemarkSchema], default: [] }, // full remark history, oldest first
+    remarksCount: { type: Number, default: 0 },
     tags: { type: [String], default: [] },
     isStarred: { type: Boolean, default: false },
     estimate: { type: leadFileSchema, default: null },

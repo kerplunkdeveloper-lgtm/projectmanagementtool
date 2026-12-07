@@ -1,12 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FiChevronDown, FiCheck, FiX } from "react-icons/fi";
+import { FiChevronDown, FiCheck, FiX, FiPlus } from "react-icons/fi";
+
+// `base` plus a typed custom value (or the existing option it matches, any case), in option order
+const addTyped = (allOptions, base, typed) => {
+  const name = String(typed || "").trim().replace(/\s+/g, " ");
+  if (!name) return { next: base, added: null };
+  const existing = allOptions.find((o) => o.toLowerCase() === name.toLowerCase());
+  const val = existing || name;
+  const opts = existing ? allOptions : [...allOptions, name];
+  const merged = base.includes(val) ? base : [...base, val];
+  return { next: opts.filter((o) => merged.includes(o)), added: existing ? null : name };
+};
 
 /**
  * Themed multi-select (checkbox list) rendered in a portal, matching CustomSelect.
  * value: string[] · options: string[] · onChange(string[])
  * commitOnClose: call onChange once when the menu closes (table cells: one save per edit)
  * compact: small trigger for table rows (every selected value as a small chip)
+ * allowCustom: adds a "Custom" row at the end of the menu to type and select a new value
  */
 const MultiSelect = ({
   value = [],
@@ -17,23 +29,31 @@ const MultiSelect = ({
   iconClass = "text-slate-400",
   compact = false,
   commitOnClose = false,
+  allowCustom = false,
+  customPlaceholder = "Type a custom value",
   className = "",
 }) => {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const [draft, setDraft] = useState(value);
+  const [extra, setExtra] = useState([]); // custom values typed while the menu is open
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customText, setCustomText] = useState("");
   const btnRef = useRef(null);
   const menuRef = useRef(null);
 
   const current = commitOnClose && open ? draft : value;
-  // Saved values that are no longer in the option list stay visible and removable
-  const allOptions = [...options, ...value.filter((v) => !options.includes(v))];
+  // Saved values that are no longer in the option list (and custom ones just typed) stay visible and removable
+  const allOptions = useMemo(
+    () => [...new Set([...options, ...value, ...current, ...extra].filter(Boolean))],
+    [options, value, current, extra]
+  );
 
   const place = useCallback(() => {
     const el = btnRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const menuH = Math.min(320, 56 + allOptions.length * 34);
+    const menuH = Math.min(320, 56 + allOptions.length * 34 + (allowCustom ? 44 : 0));
     const below = window.innerHeight - r.bottom;
     const up = below < menuH + 12 && r.top > below;
     setPos({
@@ -43,18 +63,31 @@ const MultiSelect = ({
       bottom: up ? window.innerHeight - r.top + 6 : undefined,
       maxH: Math.max(160, (up ? r.top : below) - 20),
     });
-  }, [allOptions.length]);
+  }, [allOptions.length, allowCustom]);
 
-  const close = useCallback(() => {
-    setOpen(false);
-    if (commitOnClose) {
-      const changed = draft.length !== value.length || draft.some((v) => !value.includes(v));
-      if (changed) onChange(draft);
-    }
-  }, [commitOnClose, draft, value, onChange]);
+  // Closing (Done / click outside) also keeps a custom value that was typed but not yet added; Esc drops it
+  const close = useCallback(
+    (keepTyped = true) => {
+      setOpen(false);
+      const pending = keepTyped && allowCustom ? customText : "";
+      setCustomText("");
+      setCustomOpen(false);
+      if (commitOnClose) {
+        const final = addTyped(allOptions, draft, pending).next;
+        const changed = final.length !== value.length || final.some((v) => !value.includes(v));
+        if (changed) onChange(final);
+      } else if (pending.trim()) {
+        onChange(addTyped(allOptions, value, pending).next);
+      }
+    },
+    [allowCustom, customText, commitOnClose, allOptions, draft, value, onChange]
+  );
 
   const openMenu = () => {
     setDraft(value);
+    setExtra([]);
+    setCustomOpen(false);
+    setCustomText("");
     place();
     setOpen(true);
   };
@@ -68,7 +101,7 @@ const MultiSelect = ({
     const onKey = (e) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        close();
+        close(false);
       }
     };
     const onScroll = (e) => {
@@ -96,6 +129,17 @@ const MultiSelect = ({
   };
 
   const clearAll = () => (commitOnClose ? setDraft([]) : onChange([]));
+
+  // Select a typed value; if it matches an existing option (any case) that option is used instead
+  const addCustom = () => {
+    if (!customText.trim()) return;
+    const { next, added } = addTyped(allOptions, current, customText);
+    if (added) setExtra((e) => [...e, added]);
+    if (commitOnClose) setDraft(next);
+    else onChange(next);
+    setCustomText("");
+    setCustomOpen(false);
+  };
 
   return (
     <>
@@ -198,11 +242,64 @@ const MultiSelect = ({
                 );
               })}
             </div>
+            {allowCustom && (
+              <div className="p-1.5 border-t border-slate-100 dark:border-white/10">
+                {customOpen ? (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      autoFocus
+                      value={customText}
+                      onChange={(e) => setCustomText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault(); // don't submit the surrounding form
+                          addCustom();
+                        }
+                      }}
+                      placeholder={customPlaceholder}
+                      // The global `input { padding }` rule in index.css beats plain utilities, hence the `!`s
+                      className="lead-field flex-1 min-w-0 h-8! px-2.5! py-1! text-xs! rounded-lg! focus:outline-none text-slate-800 dark:text-white placeholder:text-slate-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={addCustom}
+                      disabled={!customText.trim()}
+                      title="Add"
+                      className="h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <FiCheck className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomOpen(false);
+                        setCustomText("");
+                      }}
+                      title="Cancel"
+                      className="h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/10 cursor-pointer"
+                    >
+                      <FiX className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCustomOpen(true)}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs text-left font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                  >
+                    <span className="w-4 h-4 shrink-0 rounded border border-dashed border-emerald-500 flex items-center justify-center">
+                      <FiPlus className="w-3 h-3" />
+                    </span>
+                    Custom
+                  </button>
+                )}
+              </div>
+            )}
             {commitOnClose && (
               <div className="p-1.5 border-t border-slate-100 dark:border-white/10">
                 <button
                   type="button"
-                  onClick={close}
+                  onClick={() => close()}
                   className="w-full h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
                 >
                   Done

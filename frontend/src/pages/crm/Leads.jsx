@@ -45,7 +45,7 @@ import {
 } from "react-icons/fa";
 import CustomSelect from "./components/CustomSelect";
 import MultiSelect from "./components/MultiSelect";
-import { SERVICE_OPTIONS, toServices } from "./components/leadServices";
+import { SERVICE_OPTIONS, mergeOptions, toServices } from "./components/leadServices";
 import DateFilter from "./components/DateFilter";
 import CrmPeriodFilter from "./components/CrmPeriodFilter";
 import StatCard from "./components/StatCard";
@@ -53,6 +53,8 @@ import Pager from "./components/Pager";
 import { TableSkeleton } from "./components/CrmSkeleton";
 import { LeadFileCell, LeadFilePicker, LeadFileViewer } from "./components/LeadFiles";
 import { LEAD_FILE_FIELDS, downloadWithToast } from "./components/leadFileUtils";
+import { LeadRemarksModal, RemarkCell } from "./components/LeadRemarks";
+import { formatDateTime, remarkCount } from "./components/leadRemarkUtils";
 import { useSocketContext } from "../../context/SocketContext";
 import {
   getLeads,
@@ -120,7 +122,7 @@ const STATUS_DOT = {
 const GUIDE_STEPS = [
   { icon: FiPlus, title: "Add a lead", desc: "Click Add Lead, fill the sheet columns. Contact Number is the only required field." },
   { icon: FiUpload, title: "Import from CSV", desc: "Upload a CSV with the same columns. Download the Sample CSV for the right format." },
-  { icon: FiTarget, title: "Update status", desc: "Change the status pill in any row. It saves instantly." },
+  { icon: FiTarget, title: "Update in the table", desc: "Change the status pill, services or incharge in any row. It saves instantly. Pick Custom to type a new service or incharge name." },
   { icon: FiSearch, title: "Search & filter", desc: "Search company, client, industry, service, number, location or requirements. Use the filter dropdowns for status, company, client, industry, service, location, incharge or source." },
   { icon: FiPaperclip, title: "Estimate & Proposal", desc: "Upload an image or PDF from the form or straight from the table. Click a thumbnail to view full screen, zoom, download or print." },
   { icon: FiPhone, title: "Call or WhatsApp", desc: "Use the phone or chat icon at the end of a row." },
@@ -190,7 +192,10 @@ const fileLabel = (field) => LEAD_FILE_FIELDS.find((f) => f.key === field)?.labe
 
 const formatINR = (amount) => `₹${(Number(amount) || 0).toLocaleString("en-IN")}`;
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+// YYYY-MM-DD in the user's own timezone (toISOString is UTC: before 5:30 AM IST it gave yesterday)
+const localISODate = (dt) =>
+  `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+const todayISO = () => localISODate(new Date());
 
 const EMPTY_FORM = () => ({
   date: todayISO(),
@@ -217,7 +222,7 @@ const formatDate = (d) => {
 
 const toInputDate = (d) => {
   const dt = d ? new Date(d) : null;
-  return dt && !Number.isNaN(dt.getTime()) ? dt.toISOString().slice(0, 10) : todayISO();
+  return dt && !Number.isNaN(dt.getTime()) ? localISODate(dt) : todayISO();
 };
 
 const escapeCsvCell = (val) => {
@@ -237,7 +242,7 @@ const parseCsvText = (text) => {
   let currentField = "";
   let inQuotes = false;
 
-  const clean = text.replace(/^﻿/, "");
+  const clean = text.replace(/^\uFEFF/, ""); // strip the BOM Excel adds
   for (let i = 0; i < clean.length; i++) {
     const char = clean[i];
     const next = clean[i + 1];
@@ -380,6 +385,160 @@ const inputCls =
 
 const Dash = () => <span className="text-slate-300 dark:text-slate-600">—</span>;
 
+const CUSTOM_INCHARGE = "__custom__";
+
+// Dropdown options: Not assigned, existing incharge names (plus the current value), Custom
+const inchargeOptions = (names, value) => [
+  { value: "", label: "Not assigned" },
+  ...mergeOptions(names, value).map((n) => ({
+    value: n,
+    label: n,
+    icon: FiUserCheck,
+    iconClass: "text-cyan-600 dark:text-cyan-400",
+  })),
+  { value: CUSTOM_INCHARGE, label: "Custom", sub: "Type a new name", icon: FiPlus, iconClass: "text-emerald-600 dark:text-emerald-400" },
+];
+
+// Table cell: change the incharge in place; "Custom" opens a small box to type a new name
+const InchargeCell = ({ value, names, onSave }) => {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const openRef = useRef(false); // guards against blur firing after Enter / Escape already closed the box
+  const options = useMemo(() => inchargeOptions(names, value), [names, value]);
+
+  const startEditing = () => {
+    openRef.current = true;
+    setText("");
+    setEditing(true);
+  };
+  const cancel = () => {
+    openRef.current = false;
+    setEditing(false);
+  };
+
+  const commit = () => {
+    if (!openRef.current) return;
+    cancel();
+    const name = text.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    // Reuse an existing spelling when the typed name matches one (any case)
+    const existing = mergeOptions(names, value).find((n) => n.toLowerCase() === name.toLowerCase());
+    const next = existing || name;
+    if (next !== value) onSave(next);
+  };
+
+  if (editing) {
+    return (
+      <div className="flex items-center gap-1">
+        <input
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit();
+            } else if (e.key === "Escape") {
+              cancel();
+            }
+          }}
+          onBlur={commit}
+          placeholder="Type name"
+          className="lead-field w-full min-w-0 h-6.5! px-2! py-0! text-[10.5px]! rounded-md! focus:outline-none text-slate-800 dark:text-white placeholder:text-slate-400"
+        />
+        <button
+          type="button"
+          title="Save"
+          onMouseDown={(e) => e.preventDefault()} // keep focus so blur doesn't commit twice
+          onClick={commit}
+          className="h-6.5 w-6.5 shrink-0 inline-flex items-center justify-center rounded-md bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+        >
+          <FiCheck className="w-3 h-3" />
+        </button>
+        <button
+          type="button"
+          title="Cancel"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={cancel}
+          className="h-6.5 w-6.5 shrink-0 inline-flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/10 cursor-pointer"
+        >
+          <FiX className="w-3 h-3" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <CustomSelect
+      dense
+      searchable={options.length > 8}
+      icon={FiUserCheck}
+      value={value}
+      options={options}
+      placeholder="Not assigned"
+      onChange={(v) => {
+        if (v === CUSTOM_INCHARGE) {
+          startEditing();
+        } else if (v !== value) {
+          onSave(v);
+        }
+      }}
+    />
+  );
+};
+
+// Incharge: pick an existing incharge name, or choose "Custom" to type a new one
+const InchargeField = ({ value, names, onChange }) => {
+  const [custom, setCustom] = useState(false);
+  const options = useMemo(() => inchargeOptions(names, value), [names, value]);
+
+  if (custom) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <div className="relative flex-1 min-w-0">
+          <FiUserCheck className="pointer-events-none absolute left-2.5 top-2.75 w-3.5 h-3.5 text-slate-400 dark:text-slate-500 z-10" />
+          <input
+            type="text"
+            autoFocus
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="Type incharge name"
+            className={`${inputCls} pl-8!`}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setCustom(false)}
+          title="Pick from list"
+          className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-white/5 cursor-pointer"
+        >
+          <FiMenu className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <CustomSelect
+      compact
+      searchable={options.length > 8}
+      icon={FiUserCheck}
+      value={value}
+      options={options}
+      placeholder="Assigned to"
+      className="h-9"
+      onChange={(v) => {
+        if (v === CUSTOM_INCHARGE) {
+          setCustom(true);
+          onChange("");
+        } else {
+          onChange(v);
+        }
+      }}
+    />
+  );
+};
+
 
 const LeadRow = React.memo(function LeadRow({
   lead,
@@ -387,6 +546,10 @@ const LeadRow = React.memo(function LeadRow({
   onToggle,
   onStatusChange,
   onServiceChange,
+  serviceOptions,
+  inchargeNames,
+  onInchargeChange,
+  onOpenRemarks,
   onEdit,
   onDelete,
   uploadState,
@@ -458,8 +621,10 @@ const LeadRow = React.memo(function LeadRow({
               commitOnClose
               icon={FiTag}
               iconClass="text-teal-500"
+              allowCustom
+              customPlaceholder="Type a service name"
               value={toServices(lead.service)}
-              options={SERVICE_OPTIONS}
+              options={serviceOptions}
               onChange={(v) => onServiceChange(lead, v)}
               placeholder="Select services"
             />
@@ -498,18 +663,11 @@ const LeadRow = React.memo(function LeadRow({
               />
             </td>
           ))}
-          <td className={`${textCell} whitespace-nowrap`}>{lead.column12 ? (
-            <span className="inline-flex items-center gap-1.5"><FiUserCheck className="w-3 h-3 text-cyan-600 dark:text-cyan-400 shrink-0" />{lead.column12}</span>
-          ) : (
-            <Dash />
-          )}
+          <td className="py-1.5 px-2.5 min-w-40 max-w-55">
+            <InchargeCell value={lead.column12 || ""} names={inchargeNames} onSave={(v) => onInchargeChange(lead, v)} />
           </td>
-          <td className={`${textCell} max-w-[220px] truncate`} title={lead.notes}>
-            {lead.notes ? (
-              <span className="inline-flex items-center gap-1.5 max-w-full"><FaRegStickyNote className="w-3 h-3 text-amber-500 shrink-0" /><span className="truncate">{lead.notes}</span></span>
-            ) : (
-              <Dash />
-            )}
+          <td className="py-1.5 px-2.5 min-w-[180px] max-w-[260px]">
+            <RemarkCell lead={lead} onOpen={() => onOpenRemarks(lead)} />
           </td>
           <td className="py-1.5 pr-3 pl-2.5 text-right whitespace-nowrap">
             <div className="inline-flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
@@ -604,6 +762,14 @@ const Leads = () => {
   const [docRemoved, setDocRemoved] = useState({ estimate: false, proposal: false });
   const [uploads, setUploads] = useState({}); // { [leadId]: { [field]: percent } }
   const [viewer, setViewer] = useState(null); // { lead, field }
+  const [remarksLead, setRemarksLead] = useState(null); // lead whose remark history is open
+
+  // Keep the table row (and an open Edit form) in step with the remark history
+  const handleRemarksChanged = useCallback((leadId, summary) => {
+    setLeads((prev) => prev.map((l) => (l._id === leadId ? { ...l, ...summary } : l)));
+    setEditingLead((cur) => (cur && cur._id === leadId ? { ...cur, ...summary } : cur));
+  }, []);
+  const closeRemarks = useCallback(() => setRemarksLead(null), []);
 
   const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -692,6 +858,13 @@ const Leads = () => {
       }),
     [filterOptions, colFilters]
   );
+
+  // Fixed services plus any custom services already saved on leads, so a custom one can be reused
+  const serviceOptions = useMemo(
+    () => mergeOptions(SERVICE_OPTIONS, filterOptions.service || []),
+    [filterOptions.service]
+  );
+  const inchargeNames = useMemo(() => filterOptions.incharge || [], [filterOptions.incharge]);
 
   const setColFilter = (key, value) => {
     setColFilters((f) => ({ ...f, [key]: value }));
@@ -855,7 +1028,7 @@ const Leads = () => {
       source: lead.source || DEFAULT_SOURCE,
       status: lead.status || DEFAULT_STATUS,
       column12: lead.column12 || "",
-      notes: lead.notes || "",
+      notes: "", // in edit mode this box adds a NEW remark; history is kept server-side
     });
     setModalTab("manual");
     setModalOpen(true);
@@ -885,7 +1058,14 @@ const Leads = () => {
     }
     setSubmitting(true);
     try {
-      const res = editingLead ? await updateLead(editingLead._id, form) : await createLead(form);
+      // Editing: the Remarks box is appended to the history (newRemark) instead of replacing it
+      const { notes, ...rest } = form;
+      // A typed incharge that matches an existing name (any case) reuses that spelling
+      const typed = rest.column12.trim().replace(/\s+/g, " ");
+      rest.column12 = inchargeNames.find((n) => n.toLowerCase() === typed.toLowerCase()) || typed;
+      const res = editingLead
+        ? await updateLead(editingLead._id, { ...rest, newRemark: notes.trim() })
+        : await createLead({ ...rest, notes });
       const failures = res?.data?._id ? await syncLeadDocs(res.data) : [];
       if (failures.length) {
         toast.error(`Lead saved, but ${failures.join(" · ")}`, { duration: 6000 });
@@ -926,6 +1106,20 @@ const Leads = () => {
     } catch (err) {
       setLeads((prev) => prev.map((i) => (i._id === lead._id ? { ...i, service: previous } : i)));
       toast.error(err.response?.data?.message || "Failed to update service");
+    }
+  }, [fetchLeads]);
+
+  const handleInlineInchargeChange = useCallback(async (lead, nextIncharge) => {
+    const previous = lead.column12 || "";
+    if (previous === nextIncharge) return;
+    setLeads((prev) => prev.map((i) => (i._id === lead._id ? { ...i, column12: nextIncharge } : i)));
+    try {
+      await updateLead(lead._id, { column12: nextIncharge });
+      toast.success(nextIncharge ? `Incharge set to ${nextIncharge}` : "Incharge cleared");
+      fetchLeads({ silent: true }); // also refreshes the incharge name list
+    } catch (err) {
+      setLeads((prev) => prev.map((i) => (i._id === lead._id ? { ...i, column12: previous } : i)));
+      toast.error(err.response?.data?.message || "Failed to update incharge");
     }
   }, [fetchLeads]);
 
@@ -1029,7 +1223,7 @@ const Leads = () => {
       ];
       const rows = allLeads.map((lead) => {
         const dt = lead.date ? new Date(lead.date) : null;
-        const dateStr = dt && !Number.isNaN(dt.getTime()) ? dt.toISOString().slice(0, 10) : "";
+        const dateStr = dt && !Number.isNaN(dt.getTime()) ? localISODate(dt) : "";
         return [
           dateStr,
           lead.clientName,
@@ -1100,7 +1294,7 @@ const Leads = () => {
 
   // Counts follow every filter except status; clicking a card filters by that status.
   const statCards = [
-    { status: "All", label: "Total Leads", icon: FiInbox, theme: "slate", hint: "All entries" },
+    { status: "All", label: "Total Leads", icon: FiInbox, theme: "indigo", hint: "All entries" },
     { status: "New lead", label: "New lead", theme: "amber", hint: "Awaiting follow-up" },
     { status: "Under followup", label: "Under followup", theme: "blue", hint: "Follow-up in progress" },
     { status: "Not required", label: "Not required", theme: "rose", hint: "No longer needed" },
@@ -1382,6 +1576,10 @@ const Leads = () => {
                     onToggle={toggleSelectOne}
                     onStatusChange={handleInlineStatusChange}
                     onServiceChange={handleInlineServiceChange}
+                    serviceOptions={serviceOptions}
+                    inchargeNames={inchargeNames}
+                    onInchargeChange={handleInlineInchargeChange}
+                    onOpenRemarks={setRemarksLead}
                     onEdit={openEditModal}
                     onDelete={handleDeleteLead}
                     uploadState={uploads[lead._id]}
@@ -1417,6 +1615,16 @@ const Leads = () => {
           onClose={() => setViewer(null)}
           onUpload={(field, file) => handleUploadFile(viewerLead, field, file)}
           onRemove={(field) => handleRemoveFile(viewerLead, field)}
+        />
+      )}
+
+      {/* Remarks history (opens above the Edit modal too) */}
+      {remarksLead && (
+        <LeadRemarksModal
+          key={remarksLead._id}
+          lead={remarksLead}
+          onClose={closeRemarks}
+          onChanged={(summary) => handleRemarksChanged(remarksLead._id, summary)}
         />
       )}
 
@@ -1512,8 +1720,10 @@ const Leads = () => {
                       <MultiSelect
                         icon={FiTag}
                         iconClass="text-teal-500"
+                        allowCustom
+                        customPlaceholder="Type a service name"
                         value={form.service}
-                        options={SERVICE_OPTIONS}
+                        options={serviceOptions}
                         onChange={(v) => setForm((f) => ({ ...f, service: v }))}
                         placeholder="Select one or more services"
                       />
@@ -1521,8 +1731,12 @@ const Leads = () => {
                     <Field label="Expected Value" icon={FiDollarSign}>
                       <input type="number" min="0" step="1" inputMode="numeric" value={form.dealValue} onChange={setField("dealValue")} placeholder="₹ 0" className={`${inputCls} !pl-8 tabular-nums`} />
                     </Field>
-                    <Field label="Incharge" icon={FiUserCheck}>
-                      <input type="text" value={form.column12} onChange={setField("column12")} placeholder="Assigned to" className={`${inputCls} !pl-8`} />
+                    <Field label="Incharge">
+                      <InchargeField
+                        value={form.column12}
+                        names={inchargeNames}
+                        onChange={(v) => setForm((f) => ({ ...f, column12: v }))}
+                      />
                     </Field>
                     <Field label="Requirements" icon={FiFileText} className="sm:col-span-2 lg:col-span-3">
                       <textarea rows={2} value={form.interest} onChange={setField("interest")} placeholder="What does the client need?" className={`${inputCls} !h-auto !pl-8 resize-none`} />
@@ -1555,8 +1769,40 @@ const Leads = () => {
                   </FormSection>
 
                   <FormSection icon={FiPaperclip} title="Notes & documents" desc="Remarks, estimate and proposal (image or PDF)" cols="sm:grid-cols-2">
-                    <Field label="Remarks" icon={FaRegStickyNote} className="sm:col-span-2">
-                      <textarea rows={2} value={form.notes} onChange={setField("notes")} placeholder="Add remarks (optional)" className={`${inputCls} !h-auto !pl-8 resize-none`} />
+                    {editingLead && remarkCount(editingLead) > 0 && (
+                      <div className="sm:col-span-2 flex items-start gap-2.5 rounded-lg border border-amber-200/80 bg-amber-50/60 dark:border-amber-400/20 dark:bg-amber-500/[0.06] px-3 py-2.5">
+                        <FaRegStickyNote className="w-3.5 h-3.5 mt-0.5 text-amber-500 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                            Latest remark
+                            {editingLead.notesUpdatedAt && (
+                              <span className="inline-flex items-center gap-1 font-normal normal-case tracking-normal text-slate-500 dark:text-slate-400 tabular-nums">
+                                <FiClock className="w-2.5 h-2.5" />
+                                {formatDateTime(editingLead.notesUpdatedAt)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[12px] text-slate-700 dark:text-slate-300 line-clamp-2 whitespace-pre-wrap break-words">
+                            {editingLead.notes || <span className="italic text-slate-400">Cleared</span>}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setRemarksLead(editingLead)}
+                          className="shrink-0 inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-semibold text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-500/10 cursor-pointer"
+                        >
+                          View all ({remarkCount(editingLead)})
+                        </button>
+                      </div>
+                    )}
+                    <Field label={editingLead ? "Add Remark" : "Remarks"} icon={FaRegStickyNote} className="sm:col-span-2">
+                      <textarea
+                        rows={2}
+                        value={form.notes}
+                        onChange={setField("notes")}
+                        placeholder={editingLead ? "New follow-up remark (saved with date & time)" : "Add remarks (optional)"}
+                        className={`${inputCls} !h-auto !pl-8 resize-none`}
+                      />
                     </Field>
                     {LEAD_FILE_FIELDS.map(({ key }) => (
                       <LeadFilePicker

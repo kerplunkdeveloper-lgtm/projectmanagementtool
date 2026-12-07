@@ -16,6 +16,9 @@ const {
   uploadLeadFile,
   deleteLeadFile,
   streamLeadFile,
+  getLeadRemarks,
+  addLeadRemark,
+  deleteLeadRemark,
 } = require("../controllers/leadController");
 
 const router = express.Router();
@@ -56,6 +59,8 @@ router
   .get(streamLeadFile)
   .post(handleLeadFileUpload, uploadLeadFile)
   .delete(deleteLeadFile);
+router.route("/:id/remarks").get(getLeadRemarks).post(addLeadRemark);
+router.delete("/:id/remarks/:remarkId", deleteLeadRemark);
 router.route("/:id").put(updateLead).patch(updateLead).delete(deleteLead);
 
 module.exports = router;
