@@ -323,10 +323,6 @@ export const computeAllClientsCommitments = (
   let totalDeliverablesPublished = 0;
   let awaitingApprovalCount = 0;
   let atRiskCount = 0;
-  // Pending = committed − published (per client, never negative), shown on the Risk card
-  let totalPostsPending = 0;
-  let totalReelsPending = 0;
-  let totalStoriesPending = 0;
 
   const now = Date.now();
 
@@ -365,12 +361,14 @@ export const computeAllClientsCommitments = (
     totalReelsPublished += cs.reels.posted;
     totalStoriesCommitted += cs.story.committed;
     totalStoriesPublished += cs.story.posted;
-    totalPostsPending += cs.posts.pendingDelivery;
-    totalReelsPending += cs.reels.pendingDelivery;
-    totalStoriesPending += cs.story.pendingDelivery;
     totalDeliverablesCommitted += cs.totalCommitted;
     totalDeliverablesPublished += cs.totalPosted;
   });
+
+  // Pending = total committed − total published (matches Posts/Reels/Stories cards)
+  const totalPostsPending = Math.max(0, totalPostsCommitted - totalPostsPublished);
+  const totalReelsPending = Math.max(0, totalReelsCommitted - totalReelsPublished);
+  const totalStoriesPending = Math.max(0, totalStoriesCommitted - totalStoriesPublished);
 
   const postsProgressPct =
     totalPostsCommitted > 0 ? Math.min(100, Math.round((totalPostsPublished / totalPostsCommitted) * 100)) : 0;

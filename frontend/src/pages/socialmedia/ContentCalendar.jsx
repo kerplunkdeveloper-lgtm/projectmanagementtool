@@ -386,9 +386,10 @@ const ContentCalendar = () => {
   // Filter States
   const [selectedClient, setSelectedClient] = useState("All");
 
-  // Reset client filter when the branch tab changes
+  // Reset client & user filters when the branch tab changes
   useEffect(() => {
     setSelectedClient("All");
+    setSelectedAssignee("All");
   }, [branchTab]);
   const [selectedCategory, setSelectedCategory] = useState("Content Calendar");
   const [selectedContentType, setSelectedContentType] = useState("All");
@@ -638,13 +639,14 @@ const ContentCalendar = () => {
         const b = (c.branch || "").trim().toLowerCase();
         if (b && b !== "chennai") return;
       }
+      if (!isClientInBranch(c)) return;
       const deliverables = (Number(c.posts) || 0) + (Number(c.reels) || 0) + (Number(c.story) || 0);
       if (deliverables <= 0) return;
       if (c.companyName) set.add(c.companyName.trim());
     });
     const sorted = Array.from(set).filter(Boolean).sort((a, b) => a.localeCompare(b));
     return ["All", ...sorted];
-  }, [activeClients, isSocialMediaHead]);
+  }, [activeClients, isSocialMediaHead, isClientInBranch]);
 
   // Helper to identify Social Media Executives
   const isSocialMediaManager = useCallback((u) => {
@@ -666,18 +668,34 @@ const ContentCalendar = () => {
     );
   }, []);
 
-  // Dynamic creator / assignee options - ONLY Social Media Executives
+  // Dynamic creator / assignee options - ONLY Social Media Executives (scoped to selected branch when a branch tab is active)
   const assigneeOptions = useMemo(() => {
     const nameMap = new Map();
+    const isBranchScoped = canSwitchBranch && branchTab && branchTab !== "All";
 
-    // 1. All active Social Media Executives in users list
-    (users || []).forEach((u) => {
-      if (u.name && u.name.trim() && isSocialMediaManager(u)) {
-        nameMap.set(u.name.trim().toLowerCase(), u.name.trim());
-      }
-    });
+    if (isBranchScoped) {
+      // Only Social Media Executives assigned to clients in the selected branch
+      (activeClients || []).forEach((c) => {
+        if (!isClientInBranch(c)) return;
+        const assignees = Array.isArray(c.assignedTo) ? c.assignedTo : c.assignedTo ? [c.assignedTo] : [];
+        assignees.forEach((a) => {
+          const id = (a && typeof a === "object" ? a._id : a)?.toString();
+          const matched = (id && usersMap.get(id)) || (a && typeof a === "object" ? a : null);
+          if (matched && matched.name && matched.name.trim() && isSocialMediaManager(matched)) {
+            nameMap.set(matched.name.trim().toLowerCase(), matched.name.trim());
+          }
+        });
+      });
+    } else {
+      // 1. All active Social Media Executives in users list
+      (users || []).forEach((u) => {
+        if (u.name && u.name.trim() && isSocialMediaManager(u)) {
+          nameMap.set(u.name.trim().toLowerCase(), u.name.trim());
+        }
+      });
+    }
 
-    // 2. Also check uniqueTasks: if creator or assignee is matched to an SMM user
+    // 2. Also check uniqueTasks (already branch-filtered): if creator or assignee is matched to an SMM user
     uniqueTasks.forEach((t) => {
       const cId = (t.createdBy?._id || t.createdBy)?.toString();
       const aId = (t.assignee?._id || t.assignee)?.toString();
@@ -694,14 +712,14 @@ const ContentCalendar = () => {
       }
     });
 
-    // 3. Current user if SMM
-    if (user && isSocialMediaManager(user) && user.name && user.name.trim()) {
+    // 3. Current user if SMM (when not scoped to another branch)
+    if (!isBranchScoped && user && isSocialMediaManager(user) && user.name && user.name.trim()) {
       nameMap.set(user.name.trim().toLowerCase(), user.name.trim());
     }
 
     const sorted = Array.from(nameMap.values()).sort((a, b) => a.localeCompare(b));
     return ["All", ...sorted];
-  }, [users, uniqueTasks, usersMap, user, isSocialMediaManager]);
+  }, [users, activeClients, uniqueTasks, usersMap, user, isSocialMediaManager, canSwitchBranch, branchTab, isClientInBranch]);
 
   // Filtered tasks for calendar (ONLY Commitment: Yes tasks with publishDate)
   const calendarTasks = useMemo(() => {

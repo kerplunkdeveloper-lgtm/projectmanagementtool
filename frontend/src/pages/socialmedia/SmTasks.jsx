@@ -785,6 +785,7 @@ const SmTasks = () => {
       return;
     }
     setSelectedClient("All");
+    setSelectedCreatedBy("All");
   }, [branchTab]);
   const [selectedCreatedBy, setSelectedCreatedBy] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState(
@@ -1004,15 +1005,16 @@ const SmTasks = () => {
     }
   }, [dispatch, selectedMonth, selectedYear, canSwitchBranch, branchTab]);
 
-  // Dynamic unique client list from real DB clients & tasks (strictly excluding inactive clients)
+  // Dynamic unique client list from real DB clients & tasks (strictly excluding inactive clients & scoped by branch)
   const clientOptions = useMemo(() => {
     const set = new Set();
     activeClients.forEach((c) => {
+      if (!isClientInBranch(c)) return;
       if (c.companyName) set.add(c.companyName);
     });
     set.add("Others");
     return ["All", ...Array.from(set)];
-  }, [activeClients]);
+  }, [activeClients, isClientInBranch]);
 
   // Deduplicate tasks by document _id (NOT by title — different tasks can share the same title)
   // and filter out inactive client tasks
@@ -1027,19 +1029,34 @@ const SmTasks = () => {
     });
   }, [tasks, hasPageData]);
 
-  // Dynamic unique creators list for Admin & Operation Manager filter - ONLY Social Media Executives
+  // Dynamic unique creators list for Admin & Operation Manager filter - ONLY Social Media Executives (scoped by branch)
   const createdByOptions = useMemo(() => {
     const nameMap = new Map();
+    const isBranchScoped = canSwitchBranch && branchTab && branchTab !== "All";
 
-    // 1. All active Social Media Executives in users list
-    (users || []).forEach((u) => {
-      if (u.name && u.name.trim() && isSocialMediaManager(u)) {
-        nameMap.set(u.name.trim().toLowerCase(), u.name.trim());
-      }
-    });
+    if (isBranchScoped) {
+      activeClients.forEach((c) => {
+        if (!isClientInBranch(c)) return;
+        const assignees = Array.isArray(c.assignedTo) ? c.assignedTo : c.assignedTo ? [c.assignedTo] : [];
+        assignees.forEach((a) => {
+          const id = (a && typeof a === "object" ? a._id : a)?.toString();
+          const matched = (id && usersMap.get(id)) || (a && typeof a === "object" ? a : null);
+          if (matched && matched.name && matched.name.trim() && isSocialMediaManager(matched)) {
+            nameMap.set(matched.name.trim().toLowerCase(), matched.name.trim());
+          }
+        });
+      });
+    } else {
+      // 1. All active Social Media Executives in users list
+      (users || []).forEach((u) => {
+        if (u.name && u.name.trim() && isSocialMediaManager(u)) {
+          nameMap.set(u.name.trim().toLowerCase(), u.name.trim());
+        }
+      });
+    }
 
     return ["All", ...Array.from(nameMap.values()).sort((a, b) => a.localeCompare(b))];
-  }, [users]);
+  }, [users, activeClients, usersMap, canSwitchBranch, branchTab, isClientInBranch]);
 
   // Rows for the visible page come straight from the server (already filtered + sorted)
   const paginatedTasks = uniqueTasks;
