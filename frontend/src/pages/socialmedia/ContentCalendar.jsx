@@ -1237,19 +1237,14 @@ const ContentCalendar = () => {
     setCurrentDate(new Date());
   };
 
-  // At Risk card / pill click: turn the filter on and bring the at-risk tasks into view.
+  // At Risk card / pill click: turn the filter on for the currently viewed month.
   // Accepts a value or an updater fn (SmTaskCards calls it as setAtRiskOnly(prev => !prev)).
   const handleToggleAtRisk = (nextOrUpdater) => {
     const next = typeof nextOrUpdater === "function" ? nextOrUpdater(atRiskOnly) : nextOrUpdater;
     setAtRiskOnly(next);
     if (!next) return;
-    // At-risk = due in the next 24h, so they only exist around today — jump to the current month
-    const today = new Date();
-    if (today.getMonth() !== currentMonth || today.getFullYear() !== currentYear) {
-      setCurrentDate(today);
-    }
-    // Clear filters that would hide at-risk tasks. The current view (Month/Week/List)
-    // is kept — the filter applies to whichever view the user is on.
+    // Clear filters that would hide at-risk tasks. The current month & view (Month/Week/List)
+    // are kept so the user sees unpublished tasks for the selected month.
     setSelectedStatus("All");
   };
 

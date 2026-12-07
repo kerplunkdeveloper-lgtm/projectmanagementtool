@@ -337,7 +337,7 @@ const SmTaskCards = ({
                 <span className="text-base sm:text-lg font-black text-rose-600 dark:text-rose-400 leading-none block truncate">
                   {commitmentOverview?.atRiskCount || 0} At risk
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium mt-1 whitespace-nowrap">due &le; 24h</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium mt-1 whitespace-nowrap">due &le; today</span>
               </div>
             </div>
             <span

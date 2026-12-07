@@ -358,22 +358,24 @@ exports.getSocialmediaTasks = async (req, res) => {
       });
     }
 
+    const endOfToday = new Date(now);
+    endOfToday.setHours(23, 59, 59, 999);
+    const endOfTodayMs = endOfToday.getTime();
+    const AT_RISK_DONE_SET = new Set(['completed', 'live', 'published', 'published live']);
     let tasks = validRawTasks.map((t) => {
-      let isAtRisk = false;
-      if (
+      const s = (t.status || '').trim().toLowerCase();
+      const targetDate = t.publishDate || t.dueDate;
+      const targetTime = targetDate ? new Date(targetDate).getTime() : NaN;
+      const isAtRisk = Boolean(
         t.commitment &&
-        !['Completed', 'Live', 'Published', 'Published Live', 'Completed and wait CLient Approval', 'Completed and wait Client Approval'].includes(t.status)
-      ) {
-        const targetDate = t.publishDate || t.dueDate;
-        if (targetDate) {
-          const diffHours = (new Date(targetDate).getTime() - now.getTime()) / (1000 * 60 * 60);
-          isAtRisk = diffHours >= 0 && diffHours <= 24;
-        }
-      }
+        !AT_RISK_DONE_SET.has(s) &&
+        !isNaN(targetTime) &&
+        targetTime <= endOfTodayMs
+      );
       return { ...t, isAtRisk };
     });
 
-    // Filter "atRisk" if requested (diffHours >= 0 && diffHours <= 24)
+    // Filter "atRisk" if requested (unpublished commitment tasks due on or before today)
     if (atRisk === 'true' || atRisk === true) {
       tasks = tasks.filter((t) => t.isAtRisk);
     }
@@ -503,13 +505,18 @@ exports.getSocialmediaStats = async (req, res) => {
     );
     const pendingCount = pendingTasks.length;
 
-    // Dynamic At risk: commitment + due within 24h + not completed (diffHours >= 0 && diffHours <= 24)
+    // Dynamic At risk: commitment tasks in the selected month due on/before today and not yet published/completed
+    const endOfTodayStats = new Date(now);
+    endOfTodayStats.setHours(23, 59, 59, 999);
+    const endOfTodayStatsMs = endOfTodayStats.getTime();
+    const atRiskDoneSet = new Set(['completed', 'live', 'published', 'published live']);
     const atRiskTasks = monthlyCommitments.filter((t) => {
-      if (['Completed', 'Live', 'Published', 'Published Live', 'Completed and wait CLient Approval', 'Completed and wait Client Approval'].includes(t.status)) return false;
+      const s = (t.status || '').trim().toLowerCase();
+      if (atRiskDoneSet.has(s)) return false;
       const targetDate = t.publishDate || t.dueDate;
       if (!targetDate) return false;
-      const diffHours = (new Date(targetDate).getTime() - now.getTime()) / (1000 * 60 * 60);
-      return diffHours >= 0 && diffHours <= 24;
+      const targetTime = new Date(targetDate).getTime();
+      return !isNaN(targetTime) && targetTime <= endOfTodayStatsMs;
     });
     const atRiskCount = atRiskTasks.length;
 

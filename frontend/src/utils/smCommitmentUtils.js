@@ -23,20 +23,19 @@ export const formatCommitmentDate = (dateVal, includeYear = false) => {
   }
 };
 
-// Statuses that count as "done" for At Risk purposes (lowercase; covers both
-// "CLient"/"Client" spellings). Must stay in sync with the backend stats rule.
+// Statuses that count as "published/done" for At Risk purposes (lowercase).
+// Must stay in sync with the backend stats & paged filter rules.
 const AT_RISK_DONE_STATUSES = new Set([
   "completed",
   "live",
   "published",
   "published live",
-  "completed and wait client approval",
 ]);
 
 /**
  * Single source of truth for "At Risk":
- * a commitment task that is not done and whose publish (or due) time is
- * within the next 24 hours. Already-passed tasks are Overdue, not At Risk.
+ * a commitment (month calendar) task due on or before today whose status
+ * has not reached Published Live / Completed yet (upcoming future tasks excluded).
  */
 export const isTaskAtRisk = (task, now = Date.now()) => {
   if (!task || !task.commitment) return false;
@@ -46,8 +45,9 @@ export const isTaskAtRisk = (task, now = Date.now()) => {
   if (!target) return false;
   const time = new Date(target).getTime();
   if (isNaN(time)) return false;
-  const diffHours = (time - now) / (1000 * 60 * 60);
-  return diffHours >= 0 && diffHours <= 24;
+  const d = new Date(now);
+  const endOfToday = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
+  return time <= endOfToday;
 };
 
 /**

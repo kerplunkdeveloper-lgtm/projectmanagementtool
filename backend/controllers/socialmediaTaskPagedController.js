@@ -22,8 +22,8 @@ const MAX_EXPORT = 5000;
 
 const DATE_FIELD_MAP = { publish: 'publishDate', due: 'dueDate', created: 'createdAt' };
 
-// "Done" statuses for At Risk — same set as AT_RISK_DONE_STATUSES in smCommitmentUtils.js
-const AT_RISK_DONE = ['completed', 'live', 'published', 'published live', 'completed and wait client approval'];
+// "Published/Done" statuses for At Risk — same set as AT_RISK_DONE_STATUSES in smCommitmentUtils.js
+const AT_RISK_DONE = ['completed', 'live', 'published', 'published live'];
 
 const isAll = (v) => v === undefined || v === null || v === '' || v === 'All' || v === 'all';
 
@@ -186,13 +186,14 @@ exports.getSocialmediaTasksPaged = async (req, res) => {
 
     const now = new Date();
     if (q.atRisk === 'true' || q.atRisk === '1') {
-      const in24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      const endOfToday = new Date(now);
+      endOfToday.setHours(23, 59, 59, 999);
       filterClauses.push({
         commitment: true,
         status: { $not: ciOneOf(AT_RISK_DONE) },
         $or: [
-          { publishDate: { $gte: now, $lte: in24h } },
-          { publishDate: null, dueDate: { $gte: now, $lte: in24h } },
+          { publishDate: { $ne: null, $lte: endOfToday } },
+          { publishDate: null, dueDate: { $ne: null, $lte: endOfToday } },
         ],
       });
     }
