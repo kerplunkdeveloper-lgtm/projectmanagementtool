@@ -15,7 +15,7 @@ import {
 import BranchTabs from "../../components/common/BranchTabs";
 import { useBranchTab } from "../../hooks/useBranchFilter";
 import ContentCalendarSubmitModal from "./ContentCalendarSubmitModal";
-import { getYearReport, BUCKET_LABELS } from "../../services/contentCalendarSubmissionService";
+import { getYearReport, BUCKET_LABELS, normalizeTotals } from "../../services/contentCalendarSubmissionService";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -123,7 +123,7 @@ const ContentCalendarReport = () => {
   const yearTotals = useMemo(() => {
     const t = { committed: 0, delivered: 0, pending: 0, compensated: 0, netPending: 0, extra: 0, closed: 0 };
     (report?.submissions || []).forEach((s) => {
-      const o = s.totals?.overall || {};
+      const o = normalizeTotals(s.totals)?.overall || {};
       Object.keys(t).forEach((k) => {
         if (k !== "closed") t[k] += o[k] || 0;
       });
@@ -239,7 +239,7 @@ const ContentCalendarReport = () => {
         {MONTH_NAMES.map((name, i) => {
           const m = i + 1;
           const s = byMonth.get(m);
-          const o = s?.totals?.overall;
+          const o = s ? normalizeTotals(s.totals)?.overall : null;
           const active = selectedMonth === m;
           return (
             <button
@@ -318,7 +318,7 @@ const ContentCalendarReport = () => {
               {/* Per type totals */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                 {[...BUCKETS, "overall"].map((b) => {
-                  const t = selected.totals?.[b] || {};
+                  const t = normalizeTotals(selected.totals)?.[b] || {};
                   return (
                     <div key={b} className="rounded-xl border border-slate-200 dark:border-[#1e2a40] p-3">
                       <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{b === "overall" ? "Total" : BUCKET_LABELS[b]}</div>

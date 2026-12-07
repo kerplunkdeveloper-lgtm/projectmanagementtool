@@ -144,8 +144,12 @@ const computeTotals = (rows) => {
       totals.overall.compensated += comp;
     });
   });
+  // Totals: pending = committed − delivered (one client's extra offsets another's shortfall)
   Object.values(totals).forEach((t) => {
-    t.netPending = Math.max(0, t.pending - t.compensated);
+    t.pending = Math.max(0, t.committed - t.delivered);
+    t.extra = Math.max(0, t.delivered - t.committed);
+    t.compensated = Math.min(t.compensated, t.pending);
+    t.netPending = t.pending - t.compensated;
   });
   return totals;
 };
