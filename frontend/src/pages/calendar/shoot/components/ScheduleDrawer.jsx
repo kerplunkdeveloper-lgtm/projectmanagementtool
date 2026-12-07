@@ -199,8 +199,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
 
   const leadOptions = useMemo(() => {
     const cinema = activeUsers.filter(isCinematographer);
-    const others = activeUsers.filter((user) => !isCinematographer(user));
-    return [...cinema.map((user) => userOption(user, "Cinematographers")), ...others.map((user) => userOption(user, "Other employees"))];
+    return cinema.map((user) => userOption(user, "Cinematographers"));
   }, [activeUsers]);
 
   const taken = useMemo(

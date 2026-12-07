@@ -6,6 +6,7 @@ import {
   LuSquareKanban,
   LuLayers,
   LuCamera,
+  LuSmartphone,
   LuVideo,
   LuClapperboard,
   LuPartyPopper,
@@ -73,11 +74,13 @@ export const statusTone = (status) => STATUS_META[status]?.tone || "#64748b";
 
 /* Shoot fields ------------------------------------------------------------ */
 
-export const SHOOT_TYPES = ["Photo", "Video", "Photo and Video", "Event", "Product", "Other"];
+export const SHOOT_TYPES = ["Photo", "Video", "Photo and Video", "DSLR", "Phone Shoot", "Event", "Product", "Other"];
 export const SHOOT_TYPE_ICONS = {
   Photo: LuCamera,
   Video: LuVideo,
   "Photo and Video": LuClapperboard,
+  DSLR: LuCamera,
+  "Phone Shoot": LuSmartphone,
   Event: LuPartyPopper,
   Product: LuPackage,
   Other: LuSparkles,

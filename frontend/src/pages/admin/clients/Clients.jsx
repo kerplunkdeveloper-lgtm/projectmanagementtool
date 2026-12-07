@@ -44,6 +44,7 @@ import {
   FiPhoneCall,
   FiLock,
   FiMapPin,
+  FiExternalLink,
   FiRefreshCw,
   FiClock,
 } from "react-icons/fi";
@@ -1032,6 +1033,7 @@ const INITIAL_CLIENT_FORM = {
   industry: "",
   onboardingDate: new Date().toISOString().split("T")[0],
   phoneNumber: "",
+  locationLink: "",
   spoc: "",
   designation: "",
   budget: "",
@@ -1765,6 +1767,7 @@ const Clients = () => {
 
   const [showModal, setShowModal] = useState(false);
   const [editId, setEditId] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [serviceFilter, setServiceFilter] = useState("All");
   // "All" | "Recurring" | "One-time" — a client with both kinds matches either
@@ -1914,13 +1917,13 @@ const Clients = () => {
       delete payload.assignedTo;
     }
 
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       if (editId) {
         await dispatch(updateClient({ id: editId, data: payload })).unwrap();
-        toast.success("Client updated successfully");
       } else {
         await dispatch(createClient(payload)).unwrap();
-        toast.success("Client created successfully");
       }
 
       setShowModal(false);
@@ -1928,6 +1931,8 @@ const Clients = () => {
       setEditId(null);
     } catch (err) {
       toast.error(err || "Failed to save client");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -1970,6 +1975,7 @@ const Clients = () => {
       status: client.status || "Active",
       spoc: client.spoc || "",
       designation: client.designation || "",
+      locationLink: client.locationLink || "",
       onboardingDate: client.onboardingDate
         ? new Date(client.onboardingDate).toISOString().split("T")[0]
         : "",
@@ -3279,6 +3285,32 @@ const Clients = () => {
                             </div>
                           </div>
 
+                          {/* Location Link */}
+                          <div className="md:col-span-2">
+                            <div className="flex items-center justify-between mb-1 ml-1">
+                              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                                Location Link
+                              </label>
+                              <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-400">
+                                Optional
+                              </span>
+                            </div>
+                            <div className="client-modal-input-wrap flex items-center w-full h-10 px-3.5 border border-slate-200 dark:border-[#334155] bg-slate-50/80 dark:bg-[#1e293b]/70 rounded-xl focus-within:bg-white dark:focus-within:bg-[#1e293b] focus-within:ring-2 focus-within:ring-emerald-500/20 focus-within:border-emerald-500 dark:focus-within:border-emerald-400 hover:border-slate-300 dark:hover:border-[#475569] transition-all duration-200 shadow-2xs group">
+                              <FiMapPin
+                                size={13}
+                                className="text-slate-400 dark:text-slate-400 mr-2.5 shrink-0 group-focus-within:text-emerald-500 dark:group-focus-within:text-emerald-400 transition-colors"
+                              />
+                              <input
+                                type="url"
+                                name="locationLink"
+                                value={formData.locationLink || ""}
+                                onChange={handleChange}
+                                placeholder="Paste Google Maps / Location link (optional)"
+                                className="w-full bg-transparent border-0 outline-none p-0 text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                              />
+                            </div>
+                          </div>
+
                           {/* Temporary Client toggle (default OFF) */}
                           <div className="md:col-span-2">
                             <div className="flex items-center justify-between w-full px-3.5 py-2.5 border border-slate-200 dark:border-[#334155] bg-slate-50/80 dark:bg-[#1e293b]/70 rounded-xl">
@@ -3897,10 +3929,23 @@ const Clients = () => {
                     ) : (
                       <button
                         type="submit"
-                        className="flex items-center gap-1.5 px-5 py-2 rounded-xl font-bold text-xs cursor-pointer shadow-md hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 text-white bg-emerald-600 hover:bg-emerald-500"
+                        disabled={isSubmitting}
+                        className="flex items-center gap-1.5 px-5 py-2 rounded-xl font-bold text-xs cursor-pointer shadow-md hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
                       >
-                        <FiCheck size={14} />
-                        <span>{editId ? "Update Client" : "Register Client"}</span>
+                        {isSubmitting ? (
+                          <FiRefreshCw size={14} className="animate-spin" />
+                        ) : (
+                          <FiCheck size={14} />
+                        )}
+                        <span>
+                          {isSubmitting
+                            ? editId
+                              ? "Updating..."
+                              : "Registering..."
+                            : editId
+                              ? "Update Client"
+                              : "Register Client"}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -4214,6 +4259,38 @@ const Clients = () => {
                                     viewClient.contactPerson ||
                                     "-"}
                                 </span>
+                              </div>
+
+                              {/* Location Link */}
+                              <div className="col-span-2 min-w-0 overflow-hidden p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+                                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+                                  Location Link
+                                </span>
+                                {viewClient.locationLink ? (
+                                  <a
+                                    href={
+                                      /^https?:\/\//i.test(viewClient.locationLink)
+                                        ? viewClient.locationLink
+                                        : `https://${viewClient.locationLink}`
+                                    }
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={viewClient.locationLink}
+                                    className="flex items-center justify-between gap-2 w-full min-w-0 font-bold text-emerald-600 dark:text-emerald-400 hover:underline text-xs"
+                                  >
+                                    <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                                      <FiMapPin size={12} className="shrink-0" />
+                                      <span className="truncate">{viewClient.locationLink}</span>
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                                      Open <FiExternalLink size={10} />
+                                    </span>
+                                  </a>
+                                ) : (
+                                  <span className="font-bold text-slate-800 dark:text-slate-100 block text-xs">
+                                    -
+                                  </span>
+                                )}
                               </div>
                             </div>
 

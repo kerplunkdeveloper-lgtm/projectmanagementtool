@@ -97,6 +97,31 @@ const normalizeServicePlan = (serviceDetails) => {
   };
 };
 
+const notifyAssignedMembers = async ({ app, client, recipientIds, senderId }) => {
+  const targets = (recipientIds || []).map((id) => id.toString()).filter((id) => id !== senderId.toString());
+  if (targets.length === 0) return;
+  try {
+    const docs = await Notification.insertMany(
+      targets.map((recipient) => ({
+        recipient,
+        sender: senderId,
+        type: "client_assigned",
+        message: `You have been assigned to Client: "${client.companyName}"`,
+      }))
+    );
+    const io = app.get("io");
+    if (io && docs.length > 0) {
+      const sender = await User.findById(senderId).select("name").lean();
+      docs.forEach((doc) => {
+        const payload = { ...doc.toObject(), sender };
+        io.to(doc.recipient.toString()).emit("notification", payload);
+      });
+    }
+  } catch (err) {
+    console.error("Failed to send client assignment notifications:", err.message);
+  }
+};
+
 // @desc    Create Client
 // @route   POST /api/clients
 // @access  Private
@@ -115,6 +140,7 @@ exports.createClient = async (req, res) => {
       industry,
       onboardingDate,
       phoneNumber,
+      locationLink,
       spoc,
       designation,
       budget,
@@ -156,6 +182,7 @@ exports.createClient = async (req, res) => {
       industry,
       onboardingDate,
       phoneNumber,
+      locationLink: locationLink ? String(locationLink).trim() : "",
       spoc,
       designation,
       budget,
@@ -180,33 +207,25 @@ exports.createClient = async (req, res) => {
         : (Array.isArray(assignedTo) ? assignedTo.map(id => id._id || id) : (assignedTo ? [assignedTo._id || assignedTo] : [])),
     });
 
-    const populatedClient = await Client.findById(client._id)
-      .populate("createdBy", "name email role")
-      .populate("assignedTo", "name email role department");
-
-    // Real-time Notification to assigned users
-    if (populatedClient.assignedTo && populatedClient.assignedTo.length > 0) {
-      const io = req.app.get("io");
-      for (const member of populatedClient.assignedTo) {
-        if (member._id.toString() !== req.user._id.toString()) {
-          const notification = await Notification.create({
-            recipient: member._id,
-            sender: req.user._id,
-            type: "client_assigned",
-            message: `You have been assigned to Client: "${populatedClient.companyName}"`,
-          });
-          if (io) {
-            const populatedNotification = await Notification.findById(notification._id).populate("sender", "name");
-            io.to(member._id.toString()).emit("notification", populatedNotification);
-          }
-        }
-      }
-    }
+    await client.populate([
+      { path: "createdBy", select: "name email role" },
+      { path: "assignedTo", select: "name email role department" },
+    ]);
 
     res.status(201).json({
       success: true,
-      data: populatedClient,
+      data: client,
     });
+
+    // Send assignment notifications in background after responding
+    if (client.assignedTo && client.assignedTo.length > 0) {
+      notifyAssignedMembers({
+        app: req.app,
+        client,
+        recipientIds: client.assignedTo.map((m) => m._id || m),
+        senderId: req.user._id,
+      });
+    }
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -373,6 +392,10 @@ exports.updateClient = async (req, res) => {
       });
     }
 
+    if (req.body.locationLink !== undefined) {
+      req.body.locationLink = String(req.body.locationLink || "").trim();
+    }
+
     if (isSocialMediaManagerUser(req.user) || req.body.budget === undefined) {
       delete req.body.budget;
       delete req.body.gst;
@@ -428,28 +451,19 @@ exports.updateClient = async (req, res) => {
     const currentAssignees = client.assignedTo ? client.assignedTo.map(u => (u._id || u).toString()) : [];
     const newAssignees = currentAssignees.filter(id => !previousAssignees.includes(id));
 
-    if (newAssignees.length > 0) {
-      const io = req.app.get("io");
-      for (const memberId of newAssignees) {
-        if (memberId !== req.user._id.toString()) {
-          const notification = await Notification.create({
-            recipient: memberId,
-            sender: req.user._id,
-            type: "client_assigned",
-            message: `You have been assigned to Client: "${client.companyName}"`,
-          });
-          if (io) {
-            const populatedNotification = await Notification.findById(notification._id).populate("sender", "name");
-            io.to(memberId).emit("notification", populatedNotification);
-          }
-        }
-      }
-    }
-
     res.status(200).json({
       success: true,
       data: client,
     });
+
+    if (newAssignees.length > 0) {
+      notifyAssignedMembers({
+        app: req.app,
+        client,
+        recipientIds: newAssignees,
+        senderId: req.user._id,
+      });
+    }
   } catch (error) {
     res.status(500).json({
       success: false,

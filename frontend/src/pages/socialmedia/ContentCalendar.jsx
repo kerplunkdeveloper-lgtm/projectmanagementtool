@@ -80,7 +80,6 @@ import {
   computeAllClientsCommitments,
   computeSingleClientCommitments,
   formatCommitmentDate,
-  isTaskAtRisk,
 } from "../../utils/smCommitmentUtils";
 import { formatLocalDateKey } from "../../utils/dateUtils";
 
@@ -395,7 +394,6 @@ const ContentCalendar = () => {
   const [selectedContentType, setSelectedContentType] = useState("All");
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [selectedAssignee, setSelectedAssignee] = useState("All");
-  const [atRiskOnly, setAtRiskOnly] = useState(false);
   const [isContentTypeOpen, setIsContentTypeOpen] = useState(false);
   const contentTypeRef = useRef(null);
 
@@ -812,9 +810,6 @@ const ContentCalendar = () => {
         if (!matchesCreator && !matchesAssignee && !matchesResolved) return false;
       }
 
-
-      if (atRiskOnly && !isTaskAtRisk(task)) return false;
-
       return true;
     });
   }, [
@@ -827,7 +822,6 @@ const ContentCalendar = () => {
     selectedContentType,
     selectedStatus,
     selectedAssignee,
-    atRiskOnly,
     isSocialMediaHead,
     isTaskFromChennaiClient,
     viewMode,
@@ -928,8 +922,7 @@ const ContentCalendar = () => {
     (selectedCategory !== "All" && selectedCategory !== "Content Calendar") ||
     selectedContentType !== "All" ||
     selectedStatus !== "All" ||
-    (isPrivileged && selectedAssignee !== "All") ||
-    atRiskOnly
+    (isPrivileged && selectedAssignee !== "All")
   );
 
   // 5 KPI Metric Cards - dynamically calculated when Admin/Operation Manager filters by Created By  or Client
@@ -1237,17 +1230,6 @@ const ContentCalendar = () => {
     setCurrentDate(new Date());
   };
 
-  // At Risk card / pill click: turn the filter on for the currently viewed month.
-  // Accepts a value or an updater fn (SmTaskCards calls it as setAtRiskOnly(prev => !prev)).
-  const handleToggleAtRisk = (nextOrUpdater) => {
-    const next = typeof nextOrUpdater === "function" ? nextOrUpdater(atRiskOnly) : nextOrUpdater;
-    setAtRiskOnly(next);
-    if (!next) return;
-    // Clear filters that would hide at-risk tasks. The current month & view (Month/Week/List)
-    // are kept so the user sees unpublished tasks for the selected month.
-    setSelectedStatus("All");
-  };
-
   // Open modal to create a task on that day
   const handleAddPostOnDate = (dateObj) => {
     if (isReadOnly) return;
@@ -1471,7 +1453,7 @@ const ContentCalendar = () => {
         badge: "bg-rose-100 dark:bg-rose-950/90 text-rose-800 dark:text-rose-300 border-rose-300/80 dark:border-rose-800/70",
         dot: "bg-rose-500 animate-pulse",
         divider: "border-rose-200/80 dark:border-rose-900/40",
-        label: "Risk",
+        label: "Overdue",
       };
     }
 
@@ -1790,8 +1772,6 @@ const ContentCalendar = () => {
         hasActiveFilters={hasActiveFilters}
         commitmentOverview={commitmentOverview}
         onOpenPendingCommitment={() => setIsPendingCommitmentOpen(true)}
-        atRiskOnly={atRiskOnly}
-        setAtRiskOnly={handleToggleAtRisk}
         selectedStatus={selectedStatus}
         setSelectedStatus={setSelectedStatus}
       />
@@ -2071,23 +2051,6 @@ const ContentCalendar = () => {
 
 
 
-          {/* At Risk Pill Button */}
-          <button
-            type="button"
-            onClick={() => handleToggleAtRisk(!atRiskOnly)}
-            className={`toolbar-filter-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-              atRiskOnly
-                ? "!bg-rose-500/15 dark:!bg-rose-950/60 !text-rose-600 dark:!text-rose-300 !border-rose-400 dark:!border-rose-700/80 shadow-xs"
-                : ""
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-rose-500" />
-            <span>At risk</span>
-            <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] bg-rose-200/70 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 font-extrabold">
-              {displayStats.atRisk ?? 0}
-            </span>
-          </button>
-
           {/* Export to Excel */}
           <button
             type="button"
@@ -2260,9 +2223,8 @@ const ContentCalendar = () => {
                         <div className="space-y-1.5 flex-1 overflow-hidden">
                           {displayedPosts.map((post) => {
                             const clientColor = getClientDisplayColor(post.clientName, post.clientColor);
-                            const isRisk = isTaskAtRisk(post);
                             const typeStyle = getContentTypeStyle(post.contentType);
-                            const statusStyle = getStatusCardStyles(post.status, isRisk);
+                            const statusStyle = getStatusCardStyles(post.status);
                             const userInfo = getUserInfo(post);
 
                             return (
@@ -2437,7 +2399,7 @@ const ContentCalendar = () => {
 
                                   {/* Right side of User Name: Risk badge + Client indicator dot */}
                                   <div className="flex items-center gap-1 shrink-0">
-                                    {renderStatusBadge(post.status, isRisk)}
+                                    {renderStatusBadge(post.status)}
                                     <span
                                       className="w-1.5 h-1.5 rounded-full shrink-0 shadow-2xs ring-1 ring-white dark:ring-slate-900"
                                       style={{ backgroundColor: clientColor }}
@@ -2522,8 +2484,7 @@ const ContentCalendar = () => {
                     {postsForDay.map((p) => {
                       const creator = getCreatorInfo(p);
                       const typeStyle = getContentTypeStyle(p.contentType);
-                      const isRisk = isTaskAtRisk(p);
-                      const statusStyle = getStatusCardStyles(p.status, isRisk);
+                      const statusStyle = getStatusCardStyles(p.status);
 
                       return (
                         <div
@@ -2563,7 +2524,7 @@ const ContentCalendar = () => {
                               </span>
                             </div>
                             <div className="shrink-0">
-                              {renderStatusBadge(p.status, isRisk)}
+                              {renderStatusBadge(p.status)}
                             </div>
                           </div>
 
@@ -2686,8 +2647,7 @@ const ContentCalendar = () => {
               calendarTasks.map((task) => {
                 const creator = getCreatorInfo(task);
                 const typeStyle = getContentTypeStyle(task.contentType);
-                const isRisk = isTaskAtRisk(task);
-                const statusStyle = getStatusCardStyles(task.status, isRisk);
+                const statusStyle = getStatusCardStyles(task.status);
 
                 return (
                   <div
@@ -2774,7 +2734,7 @@ const ContentCalendar = () => {
                         </span>
                       </div>
 
-                      {renderStatusBadge(task.status, isRisk)}
+                      {renderStatusBadge(task.status)}
 
                       <button
                         type="button"
@@ -2874,8 +2834,7 @@ const ContentCalendar = () => {
                   : [];
                 const creator = getCreatorInfo(post);
                 const typeStyle = getContentTypeStyle(post.contentType);
-                const isRisk = isTaskAtRisk(post);
-                const statusStyle = getStatusCardStyles(post.status, isRisk);
+                const statusStyle = getStatusCardStyles(post.status);
 
                 return (
                   <div
@@ -2915,7 +2874,7 @@ const ContentCalendar = () => {
                           <span>{typeStyle.label}</span>
                         </span>
                       </div>
-                      <div>{renderStatusBadge(post.status, isRisk)}</div>
+                      <div>{renderStatusBadge(post.status)}</div>
                     </div>
 
                     <div className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2">

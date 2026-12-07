@@ -264,10 +264,20 @@ export const computeAllClientsCommitments = (
   year = null,
   restrictToPassedClients = false
 ) => {
+  // Clients onboarded after the viewed month have no commitment for that month
+  const monthEnd =
+    month !== null && year !== null ? new Date(year, month, 0, 23, 59, 59, 999).getTime() : null;
+  const onboardedAfterMonth = (c) => {
+    if (monthEnd === null || !c.onboardingDate) return false;
+    const t = new Date(c.onboardingDate).getTime();
+    return !isNaN(t) && t > monthEnd;
+  };
+
   // Map clients from DB (exclude inactive clients)
   const clientMap = new Map();
   (clients || []).forEach((c) => {
     if ((c.status || "Active").toLowerCase() === "inactive") return;
+    if (onboardedAfterMonth(c)) return;
     if (c.companyName) {
       clientMap.set(c.companyName.trim().toLowerCase(), c);
     }
@@ -277,7 +287,7 @@ export const computeAllClientsCommitments = (
   if (!restrictToPassedClients) {
     const inactiveNamesSet = new Set(
       (clients || [])
-        .filter((c) => (c.status || "Active").toLowerCase() === "inactive")
+        .filter((c) => (c.status || "Active").toLowerCase() === "inactive" || onboardedAfterMonth(c))
         .map((c) => (c.companyName || "").trim().toLowerCase())
     );
     (tasks || []).forEach((t) => {
@@ -313,6 +323,10 @@ export const computeAllClientsCommitments = (
   let totalDeliverablesPublished = 0;
   let awaitingApprovalCount = 0;
   let atRiskCount = 0;
+  // Pending = committed − published (per client, never negative), shown on the Risk card
+  let totalPostsPending = 0;
+  let totalReelsPending = 0;
+  let totalStoriesPending = 0;
 
   const now = Date.now();
 
@@ -351,6 +365,9 @@ export const computeAllClientsCommitments = (
     totalReelsPublished += cs.reels.posted;
     totalStoriesCommitted += cs.story.committed;
     totalStoriesPublished += cs.story.posted;
+    totalPostsPending += cs.posts.pendingDelivery;
+    totalReelsPending += cs.reels.pendingDelivery;
+    totalStoriesPending += cs.story.pendingDelivery;
     totalDeliverablesCommitted += cs.totalCommitted;
     totalDeliverablesPublished += cs.totalPosted;
   });
@@ -382,6 +399,10 @@ export const computeAllClientsCommitments = (
     deliverablesProgressPct,
     awaitingApprovalCount,
     atRiskCount,
+    totalPostsPending,
+    totalReelsPending,
+    totalStoriesPending,
+    totalPendingCount: totalPostsPending + totalReelsPending + totalStoriesPending,
   };
 };
 

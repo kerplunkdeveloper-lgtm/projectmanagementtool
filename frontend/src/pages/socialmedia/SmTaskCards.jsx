@@ -88,8 +88,6 @@ const SmTaskCards = ({
     awaitingApprovalCount: 0,
   },
   onOpenPendingCommitment,
-  atRiskOnly,
-  setAtRiskOnly,
   selectedStatus,
   setSelectedStatus,
   setCurrentPage,
@@ -316,17 +314,10 @@ const SmTaskCards = ({
           </div>
         </div>
 
-        {/* Card 4: At Risk Card (Rose Theme - Interactive Filter Toggle) */}
+        {/* Card 4: Risk of Pending (Rose Theme) — committed − published across Posts/Reels/Stories */}
         <div
-          onClick={() => {
-            if (setAtRiskOnly) setAtRiskOnly((prev) => !prev);
-          }}
-          title={atRiskOnly ? "Click to clear At risk filter" : "Click to view only At risk tasks"}
-          className={`min-w-[270px] sm:min-w-0 flex-1 shrink-0 snap-start group relative border p-3.5 rounded-3xl flex flex-col justify-between transition-all duration-300 cursor-pointer select-none overflow-hidden min-h-[128px] ${
-            atRiskOnly
-              ? "bg-rose-100/90 dark:bg-[#2c101b] border-rose-400 dark:border-rose-500 ring-2 ring-rose-400/40 shadow-md"
-              : "bg-rose-50/70 dark:bg-[#1f0d14] border-rose-200/80 dark:border-rose-800/60 hover:border-rose-400 dark:hover:border-rose-600 shadow-xs hover:shadow-md"
-          }`}
+          title="Committed minus published for this month"
+          className="min-w-[270px] sm:min-w-0 flex-1 shrink-0 snap-start group relative border p-3.5 rounded-3xl flex flex-col justify-between transition-all duration-300 select-none overflow-hidden min-h-[128px] bg-rose-50/70 dark:bg-[#1f0d14] border-rose-200/80 dark:border-rose-800/60 hover:border-rose-400 dark:hover:border-rose-600 shadow-xs hover:shadow-md"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -335,38 +326,35 @@ const SmTaskCards = ({
               </div>
               <div className="min-w-0">
                 <span className="text-base sm:text-lg font-black text-rose-600 dark:text-rose-400 leading-none block truncate">
-                  {commitmentOverview?.atRiskCount || 0} At risk
+                  {commitmentOverview?.totalPendingCount || 0} Pending
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium mt-1 whitespace-nowrap">due &le; today</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block font-medium mt-1 whitespace-nowrap">risk of pending</span>
               </div>
             </div>
-            <span
-              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 transition-colors shadow-2xs ${
-                atRiskOnly
-                  ? "bg-rose-600 text-white shadow-xs"
-                  : "bg-rose-100/90 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200/90 dark:border-rose-800/70"
-              }`}
-            >
-              {atRiskOnly ? "Active" : "Action"}
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 shadow-2xs bg-rose-100/90 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200/90 dark:border-rose-800/70">
+              Risk
             </span>
           </div>
 
           <div className="flex items-end justify-between gap-2 mt-2 pt-1">
             <div className="flex-1 min-w-0 pb-1">
-              <div className="pt-2 border-t border-rose-200/80 dark:border-rose-900/60 flex items-center gap-1.5 text-[13px] font-bold text-rose-600 dark:text-rose-400">
-                <span>{atRiskOnly ? "Clear filter" : "Filter at-risk"}</span>
-                <FiArrowRight
-                  size={13}
-                  className={`transition-transform duration-200 ${
-                    atRiskOnly ? "rotate-180" : "group-hover:translate-x-1"
-                  }`}
-                />
+              <div className="pt-2 border-t border-rose-200/80 dark:border-rose-900/60 grid grid-cols-3 gap-1 text-center">
+                {[
+                  { label: "Posts", value: commitmentOverview?.totalPostsPending || 0 },
+                  { label: "Reels", value: commitmentOverview?.totalReelsPending || 0 },
+                  { label: "Stories", value: commitmentOverview?.totalStoriesPending || 0 },
+                ].map((item) => (
+                  <div key={item.label} className="min-w-0">
+                    <span className="block text-sm font-black text-rose-600 dark:text-rose-400 leading-none">{item.value}</span>
+                    <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">{item.label}</span>
+                  </div>
+                ))}
               </div>
             </div>
             <div className="shrink-0 -mr-1 -mb-2 flex items-end">
               <img
                 src={riskImg}
-                alt="At risk Mascot"
+                alt="Pending Mascot"
                 className="h-[62px] sm:h-[68px] w-auto object-contain select-none pointer-events-none drop-shadow-sm transition-transform duration-300 group-hover:scale-105"
               />
             </div>

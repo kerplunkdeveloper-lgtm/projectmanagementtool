@@ -33,6 +33,12 @@ const clientSchema = new mongoose.Schema(
       default: "",
     },
 
+    locationLink: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     spoc: {
       type: String,
       trim: true,
