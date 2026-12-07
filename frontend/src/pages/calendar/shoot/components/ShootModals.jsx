@@ -34,12 +34,12 @@ import { Avatar, Banner, ChoiceGroup, Field, Modal, Segmented, Spinner, Switch }
 
 /* Reschedule -------------------------------------------------------------- */
 
-export function RescheduleModal({ shoot, users, onClose, onDone }) {
+export function RescheduleModal({ shoot, users, initial, onClose, onDone }) {
   const [form, setForm] = useState(() => ({
-    date: shootKey(shoot),
-    callTime: to24(shoot.schedule?.callTime),
-    startTime: to24(shoot.schedule?.startTime),
-    endTime: to24(shoot.schedule?.endTime),
+    date: initial?.date || shootKey(shoot),
+    callTime: initial?.callTime !== undefined ? initial.callTime : to24(shoot.schedule?.callTime),
+    startTime: initial?.startTime || to24(shoot.schedule?.startTime),
+    endTime: initial?.endTime !== undefined ? initial.endTime : to24(shoot.schedule?.endTime),
     reasonCategory: "Client request",
     requestedBy: "Client",
     clientReconfirmation: "Pending",
@@ -135,7 +135,11 @@ export function RescheduleModal({ shoot, users, onClose, onDone }) {
       open
       onClose={saving ? () => {} : onClose}
       title="Reschedule shoot"
-      subtitle={`${shootCode(shoot)} · ${shootTitle(shoot)} — same shoot ID, history is kept`}
+      subtitle={
+        initial?.date && initial.date !== shootKey(shoot)
+          ? `${shootCode(shoot)} · Moving ${fmtDate(shootKey(shoot), { weekday: true })} → ${fmtDate(initial.date, { weekday: true })}`
+          : `${shootCode(shoot)} · ${shootTitle(shoot)} — same shoot ID, history is kept`
+      }
       icon={LuCalendarClock}
       tone="#f97316"
       width="38rem"

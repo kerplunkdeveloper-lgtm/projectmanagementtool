@@ -3,6 +3,7 @@ import { LuPlus, LuCalendarPlus, LuCalendarDays } from "react-icons/lu";
 import { statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
   WEEKDAYS_SHORT,
+  canRescheduleShoot,
   dayOfMonth,
   fmtDate,
   fmtMinutes,
@@ -12,6 +13,7 @@ import {
   parseKey,
   relativeDay,
   sameMonth,
+  shootKey,
   shootTitle,
   clientName,
   shootWindow,
@@ -114,9 +116,22 @@ const ensureDayInRange = (selected, days, today) => {
 
 /* Month ------------------------------------------------------------------- */
 
-export function MonthView({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, canCreate, compact, selectedDay, onSelectDay, loading }) {
+export function MonthView({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, loading }) {
   const days = useMemo(() => monthGrid(cursor), [cursor]);
   const monthDays = useMemo(() => days.filter((day) => sameMonth(day, cursor)), [days, cursor]);
+  const [dragShoot, setDragShoot] = useState(null);
+  const [dragOverDay, setDragOverDay] = useState("");
+
+  const shootsById = useMemo(() => {
+    const map = new Map();
+    shootsByDay.forEach((list) => list.forEach((shoot) => map.set(String(shoot._id), shoot)));
+    return map;
+  }, [shootsByDay]);
+
+  const clearDrag = () => {
+    setDragShoot(null);
+    setDragOverDay("");
+  };
 
   if (compact) {
     const selected = ensureDayInRange(selectedDay, monthDays, today);
@@ -187,11 +202,33 @@ export function MonthView({ cursor, shootsByDay, conflicts, today, onOpen, onCre
           const list = shootsByDay.get(day) || [];
           const outside = !sameMonth(day, cursor);
           const number = dayOfMonth(day);
+          const sourceDay = dragShoot ? shootKey(dragShoot) : "";
+          const canDropHere = Boolean(onMoveShoot && dragShoot && day !== sourceDay);
+          const isDropTarget = canDropHere && dragOverDay === day;
           return (
             <div
               key={day}
-              className={`sc-day ${outside ? "is-outside" : ""} ${isWeekend(day) ? "is-weekend" : ""} ${day === today ? "is-today" : ""}`}
+              className={`sc-day ${outside ? "is-outside" : ""} ${isWeekend(day) ? "is-weekend" : ""} ${day === today ? "is-today" : ""} ${isDropTarget ? "is-drop-target" : ""}`}
               onDoubleClick={canCreate ? () => onCreate(day) : undefined}
+              onDragOver={(event) => {
+                if (!canDropHere) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                if (dragOverDay !== day) setDragOverDay(day);
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget) && dragOverDay === day) {
+                  setDragOverDay("");
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                const id = event.dataTransfer.getData("text/plain") || dragShoot?._id;
+                const shoot = (id && shootsById.get(String(id))) || dragShoot;
+                clearDrag();
+                if (!shoot || !onMoveShoot || !canRescheduleShoot(shoot) || shootKey(shoot) === day) return;
+                onMoveShoot(shoot, { date: day });
+              }}
             >
               <div className="sc-day-top">
                 <span className="sc-day-num">
@@ -212,9 +249,26 @@ export function MonthView({ cursor, shootsByDay, conflicts, today, onOpen, onCre
               {loading && !outside && number % 3 === 1 ? (
                 <Skeleton className="h-5 w-full" />
               ) : (
-                list.slice(0, 3).map((shoot) => (
-                  <ShootChip key={shoot._id} shoot={shoot} onOpen={onOpen} conflict={conflicts.has(shoot._id)} />
-                ))
+                list.slice(0, 3).map((shoot) => {
+                  const draggable = Boolean(onMoveShoot && canRescheduleShoot(shoot));
+                  return (
+                    <ShootChip
+                      key={shoot._id}
+                      shoot={shoot}
+                      onOpen={onOpen}
+                      conflict={conflicts.has(shoot._id)}
+                      draggable={draggable}
+                      isDragging={dragShoot?._id === shoot._id}
+                      onDragStart={(event) => {
+                        event.stopPropagation();
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("text/plain", String(shoot._id));
+                        setDragShoot(shoot);
+                      }}
+                      onDragEnd={clearDrag}
+                    />
+                  );
+                })
               )}
               {list.length > 3 && <MoreShoots day={day} shoots={list} onOpen={onOpen} />}
             </div>
@@ -264,9 +318,22 @@ const layoutDay = (shoots) => {
   return placed;
 };
 
-export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, canCreate, compact, selectedDay, onSelectDay, nowMinutes }) {
+export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, nowMinutes }) {
   const days = useMemo(() => weekDays(cursor), [cursor]);
   const scrollRef = useRef(null);
+  const [dragShoot, setDragShoot] = useState(null);
+  const [dropSlot, setDropSlot] = useState(null);
+
+  const shootsById = useMemo(() => {
+    const map = new Map();
+    shootsByDay.forEach((list) => list.forEach((shoot) => map.set(String(shoot._id), shoot)));
+    return map;
+  }, [shootsByDay]);
+
+  const clearDrag = () => {
+    setDragShoot(null);
+    setDropSlot(null);
+  };
 
   const { startHour, endHour, firstStart } = useMemo(() => {
     let min = 8 * 60;
@@ -362,6 +429,36 @@ export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCrea
     onCreate(day, fmtMinutes(Math.min(minutes, 23 * 60 + 30)));
   };
 
+  const slotMinutesFromPointer = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    return Math.min(startMinutes + Math.floor((ratio * totalMinutes) / 30) * 30, 23 * 60 + 30);
+  };
+
+  const handleColumnDrop = (event, day) => {
+    event.preventDefault();
+    const id = event.dataTransfer.getData("text/plain") || dragShoot?._id;
+    const shoot = (id && shootsById.get(String(id))) || dragShoot;
+    const snapped = slotMinutesFromPointer(event);
+    clearDrag();
+    if (!shoot || !onMoveShoot || !canRescheduleShoot(shoot)) return;
+
+    const origStart = minutesOf(shoot.schedule?.startTime);
+    const origEnd = minutesOf(shoot.schedule?.endTime);
+    const origCall = minutesOf(shoot.schedule?.callTime);
+    if (shootKey(shoot) === day && origStart === snapped) return;
+
+    const duration = origStart !== null && origEnd !== null && origEnd > origStart ? origEnd - origStart : 0;
+    const callOffset = origStart !== null && origCall !== null && origCall <= origStart ? origStart - origCall : null;
+
+    onMoveShoot(shoot, {
+      date: day,
+      startTime: fmtMinutes(snapped),
+      endTime: duration ? fmtMinutes(Math.min(snapped + duration, 23 * 60 + 59)) : undefined,
+      callTime: callOffset !== null ? fmtMinutes(Math.max(0, snapped - callOffset)) : undefined,
+    });
+  };
+
   return (
     <div className="sc-card sc-week">
       <div className="sc-week-head">
@@ -376,13 +473,56 @@ export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCrea
       {hasUntimed && (
         <div className="sc-allday">
           <div>No time</div>
-          {days.map((day) => (
-            <div key={day}>
-              {(untimed.get(day) || []).map((shoot) => (
-                <ShootChip key={shoot._id} shoot={shoot} onOpen={onOpen} conflict={conflicts.has(shoot._id)} />
-              ))}
-            </div>
-          ))}
+          {days.map((day) => {
+            const canDropDay = Boolean(onMoveShoot && dragShoot && shootKey(dragShoot) !== day);
+            const isDrop = canDropDay && dropSlot?.day === day && dropSlot?.allDay;
+            return (
+              <div
+                key={day}
+                className={isDrop ? "is-drop-target" : undefined}
+                onDragOver={(event) => {
+                  if (!canDropDay) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  if (dropSlot?.day !== day || !dropSlot?.allDay) setDropSlot({ day, allDay: true });
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget) && dropSlot?.day === day && dropSlot?.allDay) {
+                    setDropSlot(null);
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const id = event.dataTransfer.getData("text/plain") || dragShoot?._id;
+                  const shoot = (id && shootsById.get(String(id))) || dragShoot;
+                  clearDrag();
+                  if (!shoot || !onMoveShoot || !canRescheduleShoot(shoot) || shootKey(shoot) === day) return;
+                  onMoveShoot(shoot, { date: day });
+                }}
+              >
+                {(untimed.get(day) || []).map((shoot) => {
+                  const draggable = Boolean(onMoveShoot && canRescheduleShoot(shoot));
+                  return (
+                    <ShootChip
+                      key={shoot._id}
+                      shoot={shoot}
+                      onOpen={onOpen}
+                      conflict={conflicts.has(shoot._id)}
+                      draggable={draggable}
+                      isDragging={dragShoot?._id === shoot._id}
+                      onDragStart={(event) => {
+                        event.stopPropagation();
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("text/plain", String(shoot._id));
+                        setDragShoot(shoot);
+                      }}
+                      onDragEnd={clearDrag}
+                    />
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
       )}
       <div className="sc-week-scroll" ref={scrollRef}>
@@ -394,51 +534,91 @@ export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCrea
               </div>
             ))}
           </div>
-          {days.map((day) => (
-            <div
-              key={day}
-              className={`sc-week-col ${isWeekend(day) ? "is-weekend" : ""} ${day === today ? "is-today" : ""}`}
-              style={{ height: `calc(var(--hour) * ${hours.length})`, cursor: canCreate ? "copy" : undefined }}
-              onClick={(event) => handleColumnClick(event, day)}
-              title={canCreate ? "Click an empty slot to schedule a shoot" : undefined}
-            >
-              {day === today && nowMinutes >= startMinutes && nowMinutes <= endHour * 60 && (
-                <div className="sc-now-line" style={{ top: `calc(var(--hour) * ${(nowMinutes - startMinutes) / 60})` }} />
-              )}
-              {(layouts.get(day) || []).map(({ shoot, start, end, lane, lanes }) => {
-                const muted = INACTIVE_STATUSES.includes(shoot.status);
-                const tall = end - start >= 75;
-                return (
-                  <button
-                    key={shoot._id}
-                    type="button"
-                    className="sc-event"
-                    style={{
-                      "--tone": statusTone(shoot.status),
-                      top: `calc(var(--hour) * ${(start - startMinutes) / 60} + 1px)`,
-                      height: `calc(var(--hour) * ${(end - start) / 60} - 2px)`,
-                      left: `calc(${(lane / lanes) * 100}% + 2px)`,
-                      width: `calc(${100 / lanes}% - 4px)`,
-                      opacity: muted ? 0.6 : 1,
-                    }}
-                    onClick={() => onOpen(shoot)}
-                    title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}`}
+          {days.map((day) => {
+            const isColDrop = Boolean(onMoveShoot && dragShoot && dropSlot && !dropSlot.allDay && dropSlot.day === day);
+            return (
+              <div
+                key={day}
+                className={`sc-week-col ${isWeekend(day) ? "is-weekend" : ""} ${day === today ? "is-today" : ""}`}
+                style={{ height: `calc(var(--hour) * ${hours.length})`, cursor: canCreate ? "copy" : undefined }}
+                onClick={(event) => handleColumnClick(event, day)}
+                onDragOver={(event) => {
+                  if (!onMoveShoot || !dragShoot) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  const snapped = slotMinutesFromPointer(event);
+                  if (dropSlot?.day !== day || dropSlot?.minutes !== snapped || dropSlot?.allDay) {
+                    setDropSlot({ day, minutes: snapped, allDay: false });
+                  }
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget) && dropSlot?.day === day && !dropSlot?.allDay) {
+                    setDropSlot(null);
+                  }
+                }}
+                onDrop={(event) => handleColumnDrop(event, day)}
+                title={canCreate ? "Click an empty slot to schedule a shoot" : undefined}
+              >
+                {day === today && nowMinutes >= startMinutes && nowMinutes <= endHour * 60 && (
+                  <div className="sc-now-line" style={{ top: `calc(var(--hour) * ${(nowMinutes - startMinutes) / 60})` }} />
+                )}
+                {isColDrop && (
+                  <div
+                    className="sc-drop-slot"
+                    style={{ top: `calc(var(--hour) * ${(dropSlot.minutes - startMinutes) / 60})` }}
                   >
-                    <span className="sc-event-title sc-truncate block" style={muted ? { textDecoration: "line-through" } : undefined}>
-                      {clientName(shoot)}
-                    </span>
-                    <span className="sc-event-meta sc-truncate block">{timeRange(shoot.schedule)}</span>
-                    {tall && <span className="sc-event-meta sc-truncate block">{shootTitle(shoot)}</span>}
-                    {tall && conflicts.has(shoot._id) && (
-                      <span className="sc-event-meta block font-semibold" style={{ color: "var(--s-warning)" }}>
-                        Team clash
+                    <span>Move to {fmtTime(fmtMinutes(dropSlot.minutes))}</span>
+                  </div>
+                )}
+                {(layouts.get(day) || []).map(({ shoot, start, end, lane, lanes }) => {
+                  const muted = INACTIVE_STATUSES.includes(shoot.status);
+                  const tall = end - start >= 75;
+                  const draggable = Boolean(onMoveShoot && canRescheduleShoot(shoot));
+                  const isDragging = dragShoot?._id === shoot._id;
+                  return (
+                    <button
+                      key={shoot._id}
+                      type="button"
+                      draggable={draggable}
+                      className={`sc-event ${isDragging ? "is-dragging" : ""}`}
+                      style={{
+                        "--tone": statusTone(shoot.status),
+                        top: `calc(var(--hour) * ${(start - startMinutes) / 60} + 1px)`,
+                        height: `calc(var(--hour) * ${(end - start) / 60} - 2px)`,
+                        left: `calc(${(lane / lanes) * 100}% + 2px)`,
+                        width: `calc(${100 / lanes}% - 4px)`,
+                        opacity: muted ? 0.6 : 1,
+                      }}
+                      onDragStart={
+                        draggable
+                          ? (event) => {
+                              event.stopPropagation();
+                              event.dataTransfer.effectAllowed = "move";
+                              event.dataTransfer.setData("text/plain", String(shoot._id));
+                              setDragShoot(shoot);
+                            }
+                          : undefined
+                      }
+                      onDragEnd={draggable ? clearDrag : undefined}
+                      onClick={() => onOpen(shoot)}
+                      title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${draggable ? " (drag to move)" : ""}`}
+                    >
+                      <span className="sc-event-title sc-truncate block" style={muted ? { textDecoration: "line-through" } : undefined}>
+                        {clientName(shoot)}
                       </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+                      <span className="sc-event-meta sc-truncate block">{timeRange(shoot.schedule)}</span>
+                      {tall && <span className="sc-event-meta sc-truncate block">{shootTitle(shoot)}</span>}
+                      {tall && conflicts.has(shoot._id) && (
+                        <span className="sc-event-meta block font-semibold" style={{ color: "var(--s-warning)" }}>
+                          Team clash
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

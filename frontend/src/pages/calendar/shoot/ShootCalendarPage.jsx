@@ -382,6 +382,7 @@ export default function ShootCalendarPage() {
   }, []);
 
   const openCreate = useCallback((initial = {}) => openPanel({ type: "schedule", mode: "create", initial }), [openPanel]);
+  const moveShoot = useCallback((shoot, initial) => openPanel({ type: "reschedule", shoot, initial }), [openPanel]);
 
   // Keyboard shortcuts when browsing the calendar (ignored inside inputs or overlays).
   useEffect(() => {
@@ -643,6 +644,7 @@ export default function ShootCalendarPage() {
                 today={today}
                 onOpen={openDetail}
                 onCreate={(day) => openCreate({ date: day })}
+                onMoveShoot={moveShoot}
                 canCreate={canCreate}
                 compact={compact}
                 selectedDay={selectedDay}
@@ -658,6 +660,7 @@ export default function ShootCalendarPage() {
                 today={today}
                 onOpen={openDetail}
                 onCreate={(day, time) => openCreate({ date: day, startTime: time })}
+                onMoveShoot={moveShoot}
                 canCreate={canCreate}
                 compact={compact}
                 selectedDay={selectedDay}
@@ -737,7 +740,7 @@ export default function ShootCalendarPage() {
           />
         )}
         {panel?.type === "reschedule" && (
-          <RescheduleModal key={panel.seq} shoot={panel.shoot} users={people} onClose={() => setPanel(null)} onDone={panelDone} />
+          <RescheduleModal key={panel.seq} shoot={panel.shoot} users={people} initial={panel.initial} onClose={() => setPanel(null)} onDone={panelDone} />
         )}
         {panel?.type === "report" && (
           <CompletionReportModal key={panel.seq} shoot={panel.shoot} onClose={() => setPanel(null)} onDone={panelDone} />

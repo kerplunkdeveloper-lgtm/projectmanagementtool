@@ -66,11 +66,13 @@ const SECTIONS = [
         ],
       },
       {
-        q: "Open & manage a shoot",
+        q: "Open, drag & reschedule a shoot",
         a: [
           "Click any shoot pill, row, or card to open the Shoot Detail Drawer on the right.",
-          "From the drawer you can edit details, update status, submit a completion report, manage media, create editing deliverables, or view the activity timeline.",
+          "Drag and drop a shoot onto another date in Month view (or another day/time slot in Week view) to reschedule it — duration is preserved and crew availability is checked automatically.",
+          "From the detail drawer you can also edit details, update status, submit a completion report, manage media, create editing deliverables, or view the activity timeline.",
         ],
+        tone: "tip",
       },
     ],
   },

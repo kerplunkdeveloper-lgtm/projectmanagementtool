@@ -331,6 +331,9 @@ export const hasReport = (shoot) => Boolean(shoot?.completionReport?.submittedAt
 
 export const isCompleted = (shoot) => COMPLETED_STATUSES.includes(shoot?.status);
 
+export const canRescheduleShoot = (shoot) =>
+  Boolean(shoot?._can?.edit) && !["Shoot Completed", "Post Production", "Delivered", "Closed", "Cancelled"].includes(shoot?.status);
+
 // Status options the current user can move a shoot to (the API re-checks every move).
 export const statusTargets = (shoot, access = {}) => {
   const can = shoot?._can || {};

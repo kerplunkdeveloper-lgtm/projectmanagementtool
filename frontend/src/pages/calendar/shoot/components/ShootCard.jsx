@@ -56,19 +56,22 @@ export function ShootFlags({ shoot, conflicts, today, compact = false }) {
 }
 
 // Month-cell chip
-export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict }) {
+export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, draggable = false, isDragging = false, onDragStart, onDragEnd }) {
   const muted = INACTIVE_STATUSES.includes(shoot.status);
   const client = clientOf(shoot);
   return (
     <button
       type="button"
-      className={`sc-chip ${muted ? "is-muted" : ""}`}
+      draggable={draggable}
+      className={`sc-chip ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
       style={{ "--tone": statusTone(shoot.status) }}
+      onDragStart={draggable ? onDragStart : undefined}
+      onDragEnd={draggable ? onDragEnd : undefined}
       onClick={(event) => {
         event.stopPropagation();
         onOpen(shoot);
       }}
-      title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}`}
+      title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${draggable ? " (drag to move)" : ""}`}
     >
       <span className="sc-chip-label">{client?.companyName || shootTitle(shoot)}</span>
       <span className="sc-chip-meta">
