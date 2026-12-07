@@ -43,6 +43,7 @@ import { Banner, ConfirmDialog, Segmented } from "./components/ui";
 import { ActiveFilterChips, FilterBar, KpiStrip } from "./components/Filters";
 import { MonthView, StatusLegend, WeekView } from "./components/CalendarViews";
 import { AgendaView, TableView } from "./components/ListViews";
+import { ShootCalendarGuide } from "./components/ShootCalendarGuide";
 
 const BoardView = lazy(() => import("./components/BoardView").then((m) => ({ default: m.BoardView })));
 const InventoryView = lazy(() => import("./components/InventoryView").then((m) => ({ default: m.InventoryView })));
@@ -687,6 +688,8 @@ export default function ShootCalendarPage() {
             {!compact && (view === "month" || view === "week") && legendStatuses.length > 0 && <StatusLegend statuses={legendStatuses} />}
           </>
         )}
+
+        <ShootCalendarGuide isReadOnly={!canCreate} hasFab={canCreate && view !== "inventory"} />
 
         {canCreate && view !== "inventory" && (
           <button type="button" className="sc-fab" onClick={() => openCreate({ date: createDate })}>
