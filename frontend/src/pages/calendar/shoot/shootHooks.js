@@ -91,6 +91,7 @@ export const useOutsideClick = (open, refs, onClose) => {
 export const useNow = (interval = 60000) => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (!interval || interval <= 0) return undefined;
     const timer = setInterval(() => setNow(Date.now()), interval);
     return () => clearInterval(timer);
   }, [interval]);

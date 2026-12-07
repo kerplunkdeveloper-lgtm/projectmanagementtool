@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -43,11 +43,14 @@ import { Banner, ConfirmDialog, Segmented } from "./components/ui";
 import { ActiveFilterChips, FilterBar, KpiStrip } from "./components/Filters";
 import { MonthView, StatusLegend, WeekView } from "./components/CalendarViews";
 import { AgendaView, TableView } from "./components/ListViews";
-import { BoardView } from "./components/BoardView";
-import { InventoryView } from "./components/InventoryView";
-import { ScheduleDrawer } from "./components/ScheduleDrawer";
-import { ShootDetailDrawer } from "./components/ShootDetailDrawer";
-import { CompletionReportModal, ReasonDialog, RescheduleModal } from "./components/ShootModals";
+
+const BoardView = lazy(() => import("./components/BoardView").then((m) => ({ default: m.BoardView })));
+const InventoryView = lazy(() => import("./components/InventoryView").then((m) => ({ default: m.InventoryView })));
+const ScheduleDrawer = lazy(() => import("./components/ScheduleDrawer").then((m) => ({ default: m.ScheduleDrawer })));
+const ShootDetailDrawer = lazy(() => import("./components/ShootDetailDrawer").then((m) => ({ default: m.ShootDetailDrawer })));
+const CompletionReportModal = lazy(() => import("./components/ShootModals").then((m) => ({ default: m.CompletionReportModal })));
+const ReasonDialog = lazy(() => import("./components/ShootModals").then((m) => ({ default: m.ReasonDialog })));
+const RescheduleModal = lazy(() => import("./components/ShootModals").then((m) => ({ default: m.RescheduleModal })));
 
 const VIEW_KEYS = VIEWS.map((view) => view.key);
 const NAVBAR_HIDDEN_PATH = /\/(shootcalendor|shoot-calendar|shootcalendar)\/?$/i;
@@ -80,15 +83,15 @@ export default function ShootCalendarPage() {
   const authUser = useSelector((state) => state.auth?.user);
   const compact = !useMediaQuery("(min-width: 768px)");
 
-  const now = useNow(60000);
-  const nowDate = new Date(now);
-  const today = toKey(nowDate);
-  const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
-
   const [view, setViewState] = useState(() => {
     const stored = readStored(STORAGE_KEYS.view, "");
     return VIEW_KEYS.includes(stored) ? stored : "month";
   });
+  const now = useNow(view === "week" ? 60000 : 0);
+  const nowDate = new Date(now);
+  const today = toKey(nowDate);
+  const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+
   const [cursor, setCursor] = useState(today);
   const [selectedDay, setSelectedDay] = useState(null);
   const [range, setRange] = useState(() => presetRange("month", today));
@@ -230,11 +233,12 @@ export default function ShootCalendarPage() {
 
   /* Derived lists ---------------------------------------------------------- */
 
+  const deferredFilters = useDeferredValue(filters);
   const fetchedShoots = useMemo(
     () => data.shoots.filter((shoot) => inRange(shootKey(shoot), fetchRange)),
     [data.shoots, fetchRange],
   );
-  const filteredShoots = useMemo(() => applyFilters(fetchedShoots, filters), [fetchedShoots, filters]);
+  const filteredShoots = useMemo(() => applyFilters(fetchedShoots, deferredFilters), [fetchedShoots, deferredFilters]);
   const periodShoots = useMemo(() => filteredShoots.filter((shoot) => inRange(shootKey(shoot), period)), [filteredShoots, period]);
   const kpis = useMemo(() => {
     const base = fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period));
@@ -307,10 +311,13 @@ export default function ShootCalendarPage() {
     if (isList) setRange(presetRange("month", today));
   };
 
-  const selectDay = (day) => {
-    setSelectedDay(day);
-    if (view === "month" && !sameMonth(day, cursor)) setCursor(day);
-  };
+  const selectDay = useCallback(
+    (day) => {
+      setSelectedDay(day);
+      if (view === "month" && !sameMonth(day, cursor)) setCursor(day);
+    },
+    [view, cursor],
+  );
 
   const todayInPeriod = inRange(today, period);
   const createDate = todayInPeriod ? (compact && selectedDay && inRange(selectedDay, period) ? selectedDay : today) : period.from > today ? period.from : today;
@@ -348,10 +355,10 @@ export default function ShootCalendarPage() {
     setDetail((current) => (current && current.id === String(saved._id) ? { ...current, shoot: saved } : current));
   };
 
-  const openDetail = (shoot) => {
+  const openDetail = useCallback((shoot) => {
     if (!shoot?._id) return;
     setDetail({ id: String(shoot._id), shoot });
-  };
+  }, []);
 
   const openShootById = async (id) => {
     if (!id) return;
@@ -368,12 +375,12 @@ export default function ShootCalendarPage() {
     }
   };
 
-  const openPanel = (next) => {
+  const openPanel = useCallback((next) => {
     panelSeq.current += 1;
     setPanel({ ...next, seq: panelSeq.current });
-  };
+  }, []);
 
-  const openCreate = (initial = {}) => openPanel({ type: "schedule", mode: "create", initial });
+  const openCreate = useCallback((initial = {}) => openPanel({ type: "schedule", mode: "create", initial }), [openPanel]);
 
   // Keyboard shortcuts when browsing the calendar (ignored inside inputs or overlays).
   useEffect(() => {
@@ -575,13 +582,15 @@ export default function ShootCalendarPage() {
         </div>
 
         {view === "inventory" ? (
-          <InventoryView
-            refreshToken={refreshToken}
-            access={access}
-            compact={compact}
-            onOpenShoot={openShootById}
-            onSchedule={(clientId) => openCreate({ client: clientId, date: today })}
-          />
+          <Suspense fallback={<div className="sc-card p-6 text-center sc-subtle">Loading inventory…</div>}>
+            <InventoryView
+              refreshToken={refreshToken}
+              access={access}
+              compact={compact}
+              onOpenShoot={openShootById}
+              onSchedule={(clientId) => openCreate({ client: clientId, date: today })}
+            />
+          </Suspense>
         ) : (
           <>
             <KpiStrip
@@ -670,7 +679,9 @@ export default function ShootCalendarPage() {
               />
             )}
             {view === "board" && (
-              <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={openDetail} onMove={requestStatus} access={access} loading={loading} />
+              <Suspense fallback={<div className="sc-card p-6 text-center sc-subtle">Loading board…</div>}>
+                <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={openDetail} onMove={requestStatus} access={access} loading={loading} />
+              </Suspense>
             )}
 
             {!compact && (view === "month" || view === "week") && legendStatuses.length > 0 && <StatusLegend statuses={legendStatuses} />}
@@ -685,66 +696,68 @@ export default function ShootCalendarPage() {
         )}
       </div>
 
-      {detail && detailShoot && (
-        <ShootDetailDrawer
-          key={detail.id}
-          shoot={detailShoot}
-          users={people}
-          access={access}
-          currentUserId={currentUserId}
-          refreshToken={refreshToken}
-          onClose={() => setDetail(null)}
-          onEdit={(shoot) => openPanel({ type: "schedule", mode: "edit", shoot })}
-          onReschedule={(shoot) => openPanel({ type: "reschedule", shoot })}
-          onReport={(shoot) => openPanel({ type: "report", shoot })}
-          onStatus={requestStatus}
-          onDelete={(shoot) => openPanel({ type: "delete", shoot })}
-          onReshoot={openReshoot}
-          onUpdated={(updated) => {
-            putShoot(updated);
-            scheduleRefresh(true);
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {detail && detailShoot && (
+          <ShootDetailDrawer
+            key={detail.id}
+            shoot={detailShoot}
+            users={people}
+            access={access}
+            currentUserId={currentUserId}
+            refreshToken={refreshToken}
+            onClose={() => setDetail(null)}
+            onEdit={(shoot) => openPanel({ type: "schedule", mode: "edit", shoot })}
+            onReschedule={(shoot) => openPanel({ type: "reschedule", shoot })}
+            onReport={(shoot) => openPanel({ type: "report", shoot })}
+            onStatus={requestStatus}
+            onDelete={(shoot) => openPanel({ type: "delete", shoot })}
+            onReshoot={openReshoot}
+            onUpdated={(updated) => {
+              putShoot(updated);
+              scheduleRefresh(true);
+            }}
+          />
+        )}
 
-      {panel?.type === "schedule" && (
-        <ScheduleDrawer
-          key={panel.seq}
-          mode={panel.mode}
-          shoot={panel.shoot}
-          initial={panel.initial}
-          clients={clients}
-          users={people}
-          access={access}
-          onClose={() => setPanel(null)}
-          onSaved={handleSaved}
-          onReschedule={(shoot) => openPanel({ type: "reschedule", shoot })}
-        />
-      )}
-      {panel?.type === "reschedule" && (
-        <RescheduleModal key={panel.seq} shoot={panel.shoot} users={people} onClose={() => setPanel(null)} onDone={panelDone} />
-      )}
-      {panel?.type === "report" && (
-        <CompletionReportModal key={panel.seq} shoot={panel.shoot} onClose={() => setPanel(null)} onDone={panelDone} />
-      )}
-      {panel?.type === "reason" && (
-        <ReasonDialog
-          key={panel.seq}
-          title={panel.status === "Cancelled" ? "Cancel this shoot?" : "Postpone this shoot?"}
-          subtitle={`${shootCode(panel.shoot)} · ${clientName(panel.shoot)} · ${shootTitle(panel.shoot)}`}
-          label={panel.status === "Cancelled" ? "Why is the shoot cancelled?" : "Why is the shoot postponed?"}
-          required
-          confirmLabel={panel.status === "Cancelled" ? "Cancel shoot" : "Postpone shoot"}
-          danger={panel.status === "Cancelled"}
-          icon={panel.status === "Cancelled" ? LuBan : LuCirclePause}
-          tone={panel.status === "Cancelled" ? "#ef4444" : "#f97316"}
-          onClose={() => setPanel(null)}
-          onConfirm={async (reason) => {
-            const ok = await changeStatus(panel.shoot, panel.status, reason);
-            if (ok) setPanel(null);
-          }}
-        />
-      )}
+        {panel?.type === "schedule" && (
+          <ScheduleDrawer
+            key={panel.seq}
+            mode={panel.mode}
+            shoot={panel.shoot}
+            initial={panel.initial}
+            clients={clients}
+            users={people}
+            access={access}
+            onClose={() => setPanel(null)}
+            onSaved={handleSaved}
+            onReschedule={(shoot) => openPanel({ type: "reschedule", shoot })}
+          />
+        )}
+        {panel?.type === "reschedule" && (
+          <RescheduleModal key={panel.seq} shoot={panel.shoot} users={people} onClose={() => setPanel(null)} onDone={panelDone} />
+        )}
+        {panel?.type === "report" && (
+          <CompletionReportModal key={panel.seq} shoot={panel.shoot} onClose={() => setPanel(null)} onDone={panelDone} />
+        )}
+        {panel?.type === "reason" && (
+          <ReasonDialog
+            key={panel.seq}
+            title={panel.status === "Cancelled" ? "Cancel this shoot?" : "Postpone this shoot?"}
+            subtitle={`${shootCode(panel.shoot)} · ${clientName(panel.shoot)} · ${shootTitle(panel.shoot)}`}
+            label={panel.status === "Cancelled" ? "Why is the shoot cancelled?" : "Why is the shoot postponed?"}
+            required
+            confirmLabel={panel.status === "Cancelled" ? "Cancel shoot" : "Postpone shoot"}
+            danger={panel.status === "Cancelled"}
+            icon={panel.status === "Cancelled" ? LuBan : LuCirclePause}
+            tone={panel.status === "Cancelled" ? "#ef4444" : "#f97316"}
+            onClose={() => setPanel(null)}
+            onConfirm={async (reason) => {
+              const ok = await changeStatus(panel.shoot, panel.status, reason);
+              if (ok) setPanel(null);
+            }}
+          />
+        )}
+      </Suspense>
       <ConfirmDialog
         open={panel?.type === "delete"}
         onClose={() => setPanel(null)}

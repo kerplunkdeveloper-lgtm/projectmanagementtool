@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck } from "react-icons/lu";
 import { SHOOT_TYPE_ICONS, statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
@@ -55,7 +56,7 @@ export function ShootFlags({ shoot, conflicts, today, compact = false }) {
 }
 
 // Month-cell chip
-export function ShootChip({ shoot, onOpen, conflict }) {
+export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict }) {
   const muted = INACTIVE_STATUSES.includes(shoot.status);
   const client = clientOf(shoot);
   return (
@@ -77,9 +78,9 @@ export function ShootChip({ shoot, onOpen, conflict }) {
       </span>
     </button>
   );
-}
+});
 
-export function ShootCard({ shoot, onOpen, conflicts, today, showDate = false, showStatus = true, isDragging = false, dragProps }) {
+export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, today, showDate = false, showStatus = true, isDragging = false, dragProps }) {
   const TypeIcon = SHOOT_TYPE_ICONS[shoot.shootType] || SHOOT_TYPE_ICONS.Other;
   const client = clientOf(shoot);
   const team = teamOf(shoot).filter((member) => member.key !== "smm").map((member) => member.user);
@@ -137,4 +138,4 @@ export function ShootCard({ shoot, onOpen, conflicts, today, showDate = false, s
       )}
     </div>
   );
-}
+});
