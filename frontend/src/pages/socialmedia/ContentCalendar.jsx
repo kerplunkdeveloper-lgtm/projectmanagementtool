@@ -74,6 +74,8 @@ import ContentCalendarGuide from "./ContentCalendarGuide";
 import SmImportExcelModal from "./SmImportExcelModal";
 import SearchableDropdown from "../../components/common/SearchableDropdown";
 import PendingCommitmentModal from "../../components/common/PendingCommitmentModal";
+import ContentCalendarSubmitModal from "./ContentCalendarSubmitModal";
+import { getMonthStatus } from "../../services/contentCalendarSubmissionService";
 import BranchTabs from "../../components/common/BranchTabs";
 import { useBranchTab, useBranchFilter } from "../../hooks/useBranchFilter";
 import {
@@ -500,6 +502,25 @@ const ContentCalendar = () => {
 
   // Pending Commitments & Calendar Date State
   const [isPendingCommitmentOpen, setIsPendingCommitmentOpen] = useState(false);
+
+  // Monthly submission (close month) — Admin & Operation Manager only
+  const canSubmitMonth = userRoleClean === "admin" || userRoleClean === "operationmanager";
+  const [isSubmitMonthOpen, setIsSubmitMonthOpen] = useState(false);
+  const [monthSubmission, setMonthSubmission] = useState(null);
+  const monthStatusReqRef = useRef(0);
+  const loadMonthSubmission = useCallback(() => {
+    if (!canSubmitMonth) return;
+    // Only the latest month/branch request may update the badge
+    const reqId = ++monthStatusReqRef.current;
+    getMonthStatus({ year: currentYear, month: currentMonth + 1, branch: branchTab })
+      .then((doc) => reqId === monthStatusReqRef.current && setMonthSubmission(doc))
+      .catch(() => reqId === monthStatusReqRef.current && setMonthSubmission(null));
+  }, [canSubmitMonth, currentYear, currentMonth, branchTab]);
+  useEffect(() => {
+    setMonthSubmission(null);
+    loadMonthSubmission();
+  }, [loadMonthSubmission]);
+  const isMonthClosed = monthSubmission?.status === "Closed";
   const [platformWarningModal, setPlatformWarningModal] = useState({
     isOpen: false,
     task: null,
@@ -1668,6 +1689,44 @@ const ContentCalendar = () => {
 
           {/* Branch Tabs (Admin / Operation Manager only) */}
           {canSwitchBranch && <BranchTabs value={branchTab} onChange={setBranchTab} />}
+
+          {/* Monthly submit / closed status (Admin & Operation Manager only) */}
+          {canSubmitMonth && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsSubmitMonthOpen(true)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border transition-colors shadow-2xs cursor-pointer ${
+                  isMonthClosed
+                    ? "border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+                    : "border-indigo-500/30 bg-indigo-600 text-white hover:bg-indigo-700"
+                }`}
+                title={
+                  isMonthClosed
+                    ? `Closed by ${monthSubmission?.submittedByName || "—"} — click to view / reopen`
+                    : `Submit & close ${MONTH_NAMES[currentMonth]} ${currentYear} (${branchTab})`
+                }
+              >
+                {isMonthClosed ? <FiLock size={13} /> : <FiCheckCircle size={13} />}
+                <span>
+                  {isMonthClosed
+                    ? `${MONTH_NAMES[currentMonth].slice(0, 3)} Closed`
+                    : monthSubmission?.status === "Reopened"
+                    ? "Resubmit Month"
+                    : "Submit Month"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/${userRoleClean}/content-calendar-report`)}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-[#1e2a40] bg-white dark:bg-[#0c1220] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182338] transition-colors shadow-xs cursor-pointer"
+                title="Month-wise Content Calendar Report"
+              >
+                <FiBarChart2 size={13} />
+                <span>Report</span>
+              </button>
+            </div>
+          )}
 
           {/* View Mode Switcher (Matching 2nd Reference Image) */}
           <div className="flex items-center bg-white dark:bg-[#0c1220] border border-slate-200 dark:border-[#1e2a40] rounded-xl p-1 shadow-xs">
@@ -3050,6 +3109,19 @@ const ContentCalendar = () => {
         }}
       />
       )}
+
+      {/* Monthly Submit / Close Modal (Admin & Operation Manager) */}
+      <AnimatePresence>
+        {canSubmitMonth && isSubmitMonthOpen && (
+          <ContentCalendarSubmitModal
+            year={currentYear}
+            month={currentMonth + 1}
+            branch={branchTab}
+            onClose={() => setIsSubmitMonthOpen(false)}
+            onChanged={loadMonthSubmission}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Platform Verification Warning Modal */}
       <SmPlatformWarningModal

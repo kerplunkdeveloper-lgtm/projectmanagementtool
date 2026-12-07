@@ -105,6 +105,9 @@ const SmTasks = lazyWithRetry(
 const ContentCalendar = lazyWithRetry(
   () => import("../pages/socialmedia/ContentCalendar.jsx"),
 );
+const ContentCalendarReport = lazyWithRetry(
+  () => import("../pages/socialmedia/ContentCalendarReport.jsx"),
+);
 const HrTasks = lazyWithRetry(
   () => import("../pages/hrTasks/HrTasksTabs.jsx"),
 );
@@ -322,6 +325,14 @@ const AppRoutes = () => {
           <Route path="sm-task" element={<SmTasks />} />
           <Route path="content-calendar" element={<ContentCalendar />} />
           <Route path="content-calendor" element={<ContentCalendar />} />
+          <Route
+            path="content-calendar-report"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "operationmanager"]}>
+                <ContentCalendarReport />
+              </ProtectedRoute>
+            }
+          />
 
           <Route
             path="clients"
@@ -501,6 +512,14 @@ const AppRoutes = () => {
           <Route path="sm-task" element={<SmTasks />} />
           <Route path="content-calendar" element={<ContentCalendar />} />
           <Route path="content-calendor" element={<ContentCalendar />} />
+          <Route
+            path="content-calendar-report"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "operationmanager"]}>
+                <ContentCalendarReport />
+              </ProtectedRoute>
+            }
+          />
 
           <Route
             path="clients"

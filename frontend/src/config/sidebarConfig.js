@@ -84,6 +84,7 @@ export const sidebarConfig = {
       children: [
         { name: "Shoot Calendar", path: "/admin/Shootcalendor", icon: LuCalendarDays },
         { name: "Content Calendar", path: "/admin/content-calendar", icon: LuCalendarRange },
+        { name: "Content Report", path: "/admin/content-calendar-report", icon: LuChartColumn },
         { name: "Calendar", path: "/admin/event-calendar", icon: LuCalendarCheck },
       ],
     },
@@ -138,6 +139,7 @@ export const sidebarConfig = {
       children: [
         { name: "Shoot Calendar", path: "/operationmanager/Shootcalendor", icon: LuCalendarDays },
         { name: "Content Calendar", path: "/operationmanager/content-calendar", icon: LuCalendarRange },
+        { name: "Content Report", path: "/operationmanager/content-calendar-report", icon: LuChartColumn },
         { name: "Calendar", path: "/operationmanager/event-calendar", icon: LuCalendarCheck },
       ],
     },

@@ -312,6 +312,7 @@ app.use('/api/calendar-events', calendarEventRoutes);
 app.use('/api/socialmedia-task-calendar', socialmediaTaskCalendorRoutes);
 app.use('/api/socialmedia-task-calendor', socialmediaTaskCalendorRoutes);
 app.use('/api/social-media-tasks', socialmediaTaskCalendorRoutes);
+app.use('/api/content-calendar-submissions', require('./routes/contentCalendarSubmissionRoutes'));
 app.use('/api/leads', require('./routes/leadRoutes'));
 app.use('/api/followups', require('./routes/followUpRoutes'));
 app.use('/api/quality', require('./routes/qualityRoutes'));
