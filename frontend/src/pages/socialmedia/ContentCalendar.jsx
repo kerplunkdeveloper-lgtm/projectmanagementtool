@@ -540,18 +540,29 @@ const ContentCalendar = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch]);
 
+  const buildMonthQueryParams = useCallback(
+    (y, m) => ({
+      year: y,
+      month: m,
+      commitment: true,
+      lite: true,
+      ...(canSwitchBranch ? { branch: branchTab } : {}),
+    }),
+    [canSwitchBranch, branchTab]
+  );
+
   // Fetch tasks and stats for the visible month. Cached months render instantly and are
   // refreshed in the background (see socialmediaTaskSlice); stale responses are ignored.
   useEffect(() => {
-    dispatch(getSocialmediaTasks({ year: currentYear, month: currentMonth + 1 }));
+    dispatch(getSocialmediaTasks(buildMonthQueryParams(currentYear, currentMonth + 1)));
     dispatch(getSocialmediaStats({ year: currentYear, month: currentMonth + 1, ...(canSwitchBranch ? { branch: branchTab } : {}) }));
-  }, [dispatch, currentYear, currentMonth, canSwitchBranch, branchTab]);
+  }, [dispatch, buildMonthQueryParams, currentYear, currentMonth, canSwitchBranch, branchTab]);
 
   // Loading states:
   //  - showSkeleton: the list in the store isn't for this month yet (first load, or a month
   //    that isn't cached) → render skeletons instead of the previous month's posts.
   //  - isRefreshing: this month's data is on screen and a background refresh is running.
-  const currentTasksKey = makeTasksKey({ year: currentYear, month: currentMonth + 1 });
+  const currentTasksKey = makeTasksKey(buildMonthQueryParams(currentYear, currentMonth + 1));
   const hasDataForMonth = tasksKey === currentTasksKey;
   const tasksLoadFailed = !hasDataForMonth && !loading && Boolean(tasksError);
   const showSkeleton = !hasDataForMonth && !tasksLoadFailed;
@@ -569,9 +580,9 @@ const ContentCalendar = () => {
   const visibleTasks = hasDataForMonth ? tasks : EMPTY_ARRAY;
 
   const reloadCurrentMonth = useCallback(() => {
-    dispatch(getSocialmediaTasks({ year: currentYear, month: currentMonth + 1 }));
+    dispatch(getSocialmediaTasks(buildMonthQueryParams(currentYear, currentMonth + 1)));
     dispatch(getSocialmediaStats({ year: currentYear, month: currentMonth + 1, ...(canSwitchBranch ? { branch: branchTab } : {}) }));
-  }, [dispatch, currentYear, currentMonth, canSwitchBranch, branchTab]);
+  }, [dispatch, buildMonthQueryParams, currentYear, currentMonth, canSwitchBranch, branchTab]);
 
   // Warm the cache for the month the user is about to open (hover / focus on prev / next)
   const prefetchMonthOffset = useCallback(
@@ -580,14 +591,32 @@ const ContentCalendar = () => {
         const d = new Date(currentDate);
         d.setDate(d.getDate() + offset * 7);
         if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) return;
-        dispatch(prefetchSocialmediaTasks({ year: d.getFullYear(), month: d.getMonth() + 1 }));
+        dispatch(prefetchSocialmediaTasks(buildMonthQueryParams(d.getFullYear(), d.getMonth() + 1)));
         return;
       }
       const d = new Date(currentYear, currentMonth + offset, 1);
-      dispatch(prefetchSocialmediaTasks({ year: d.getFullYear(), month: d.getMonth() + 1 }));
+      dispatch(prefetchSocialmediaTasks(buildMonthQueryParams(d.getFullYear(), d.getMonth() + 1)));
     },
-    [dispatch, viewMode, currentDate, currentMonth, currentYear]
+    [dispatch, buildMonthQueryParams, viewMode, currentDate, currentMonth, currentYear]
   );
+
+  // Idle-prefetch adjacent months once the visible month has settled so prev/next switches are instant
+  useEffect(() => {
+    if (!hasDataForMonth || loading) return;
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      const prevD = new Date(currentYear, currentMonth - 1, 1);
+      const nextD = new Date(currentYear, currentMonth + 1, 1);
+      dispatch(prefetchSocialmediaTasks(buildMonthQueryParams(prevD.getFullYear(), prevD.getMonth() + 1)));
+      dispatch(prefetchSocialmediaTasks(buildMonthQueryParams(nextD.getFullYear(), nextD.getMonth() + 1)));
+    };
+    const timer = setTimeout(run, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [hasDataForMonth, loading, currentYear, currentMonth, dispatch, buildMonthQueryParams]);
 
   // Ensure tasks are unique by document _id and filter out inactive client tasks
   const uniqueTasks = useMemo(() => {
@@ -1131,7 +1160,7 @@ const ContentCalendar = () => {
       setSelectedTaskIds([]);
       setBulkDeleteModalOpen(false);
       setIsSelectMode(false);
-      dispatch(getSocialmediaTasks({ year: currentYear, month: currentMonth + 1 }));
+      dispatch(getSocialmediaTasks(buildMonthQueryParams(currentYear, currentMonth + 1)));
       dispatch(getSocialmediaStats({ year: currentYear, month: currentMonth + 1, ...(canSwitchBranch ? { branch: branchTab } : {}) }));
     } catch (err) {
       console.error("Bulk delete failed:", err);
@@ -3148,10 +3177,10 @@ const ContentCalendar = () => {
             const nextYear = meta.targetYear || currentYear;
             const nextMonth = meta.targetMonth;
             setCurrentDate(new Date(nextYear, nextMonth, 1));
-            dispatch(getSocialmediaTasks({ year: nextYear, month: nextMonth + 1 }));
+            dispatch(getSocialmediaTasks(buildMonthQueryParams(nextYear, nextMonth + 1)));
             dispatch(getSocialmediaStats({ year: nextYear, month: nextMonth + 1, ...(canSwitchBranch ? { branch: branchTab } : {}) }));
           } else {
-            dispatch(getSocialmediaTasks({ year: currentYear, month: currentMonth + 1 }));
+            dispatch(getSocialmediaTasks(buildMonthQueryParams(currentYear, currentMonth + 1)));
             dispatch(getSocialmediaStats({ year: currentYear, month: currentMonth + 1, ...(canSwitchBranch ? { branch: branchTab } : {}) }));
           }
           // Reset filters so newly imported posts immediately show up

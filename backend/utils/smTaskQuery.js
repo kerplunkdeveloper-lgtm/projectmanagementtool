@@ -27,16 +27,54 @@ const getRoleFlags = (user) => {
   };
 };
 
-// Load the client scopes a task query needs, in parallel.
+// Short-lived in-memory cache for lightweight client scope metadata (_id, companyName, branch, status).
+// Eliminates redundant Client.find() roundtrips across getSocialmediaTasks, getSocialmediaStats, and paged queries.
+const CLIENT_SCOPE_TTL_MS = 30 * 1000;
+let clientScopeCache = null;
+let clientScopeCacheAt = 0;
+let clientScopeInFlight = null;
+
+const getCachedClientScopesList = async () => {
+  const now = Date.now();
+  if (clientScopeCache && now - clientScopeCacheAt < CLIENT_SCOPE_TTL_MS) {
+    return clientScopeCache;
+  }
+  if (clientScopeInFlight) return clientScopeInFlight;
+  clientScopeInFlight = Client.find({})
+    .select('_id companyName branch status')
+    .lean()
+    .then((docs) => {
+      clientScopeCache = docs || [];
+      clientScopeCacheAt = Date.now();
+      return clientScopeCache;
+    })
+    .finally(() => {
+      clientScopeInFlight = null;
+    });
+  return clientScopeInFlight;
+};
+
+const invalidateClientScopeCache = () => {
+  clientScopeCache = null;
+  clientScopeCacheAt = 0;
+};
+
+// Load the client scopes a task query needs from the shared cached client list.
 const loadClientScopes = async ({ needChennai, needInactive }) => {
-  const [chennaiClients, inactiveClients] = await Promise.all([
-    needChennai
-      ? Client.find({ branch: /^chennai$/i, status: { $nin: ['Inactive', 'inactive'] } }).select('_id companyName').lean()
-      : null,
-    needInactive
-      ? Client.find({ status: { $regex: /^inactive$/i } }).select('_id companyName').lean()
-      : [],
-  ]);
+  if (!needChennai && !needInactive) {
+    return { chennaiClients: null, inactiveClients: [] };
+  }
+  const allClients = await getCachedClientScopesList();
+  const chennaiClients = needChennai
+    ? allClients.filter(
+        (c) =>
+          /^chennai$/i.test((c.branch || '').trim()) &&
+          !/^inactive$/i.test((c.status || '').trim())
+      )
+    : null;
+  const inactiveClients = needInactive
+    ? allClients.filter((c) => /^inactive$/i.test((c.status || '').trim()))
+    : [];
   return { chennaiClients, inactiveClients };
 };
 
@@ -72,7 +110,7 @@ const buildInactiveExclusion = (inactiveClients) => {
 const buildBranchCondition = async (branch) => {
   const target = (branch || '').trim().toLowerCase();
   if (!target || target === 'all') return null;
-  const clients = await Client.find({}).select('_id companyName branch').lean();
+  const clients = await getCachedClientScopesList();
   const allIds = [];
   const allNames = [];
   const targetIds = [];
@@ -105,6 +143,7 @@ module.exports = {
   ciOneOf,
   getRoleFlags,
   loadClientScopes,
+  invalidateClientScopeCache,
   buildChennaiCondition,
   buildInactiveExclusion,
   buildBranchCondition,

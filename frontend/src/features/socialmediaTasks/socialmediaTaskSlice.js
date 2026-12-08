@@ -20,6 +20,57 @@ import {
 // refreshes it, and responses from superseded requests never overwrite newer data.
 const MAX_CACHED_QUERIES = 12;
 const PREFETCH_TTL_MS = 60 * 1000;
+const SESSION_CACHE_PREFIX = "sm-tasks-v1:";
+
+const getCurrentUserId = () => {
+  try {
+    const raw = localStorage.getItem("user");
+    if (!raw) return "anon";
+    const u = JSON.parse(raw);
+    return u?._id || u?.id || "anon";
+  } catch {
+    return "anon";
+  }
+};
+
+const sessionKeyFor = (key) => `${SESSION_CACHE_PREFIX}${getCurrentUserId()}:${key}`;
+
+const readSessionCache = (key) => {
+  if (!key || key.includes('"__view":"paged"')) return null;
+  try {
+    const raw = sessionStorage.getItem(sessionKeyFor(key));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.data)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+const writeSessionCache = (key, entry) => {
+  if (!key || key.includes('"__view":"paged"')) return;
+  try {
+    sessionStorage.setItem(sessionKeyFor(key), JSON.stringify(entry));
+  } catch {
+    // quota exceeded or storage blocked — memory cache still works
+  }
+};
+
+const clearOtherSessionCaches = (keepKey) => {
+  try {
+    const prefix = `${SESSION_CACHE_PREFIX}${getCurrentUserId()}:`;
+    const keepFull = keepKey ? `${prefix}${keepKey}` : null;
+    const toRemove = [];
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(prefix) && k !== keepFull) toRemove.push(k);
+    }
+    toRemove.forEach((k) => sessionStorage.removeItem(k));
+  } catch {
+    // ignore storage errors
+  }
+};
 
 // Stable key for a query: same params in any order → same key.
 export const makeTasksKey = (params) => {
@@ -37,6 +88,7 @@ export const makeTasksKey = (params) => {
 const writeCache = (state, key, entry) => {
   if (!state.tasksCache) state.tasksCache = {};
   state.tasksCache[key] = entry;
+  writeSessionCache(key, entry);
   const keys = Object.keys(state.tasksCache);
   if (keys.length > MAX_CACHED_QUERIES) {
     keys
@@ -55,17 +107,21 @@ const syncCacheAfterMutation = (state) => {
   state.mutationVersion = (state.mutationVersion || 0) + 1;
   if (!state.tasksKey) {
     state.tasksCache = {};
+    clearOtherSessionCaches(null);
     return;
   }
-  state.tasksCache = {
-    [state.tasksKey]: {
-      data: state.tasks,
-      totalCount: state.totalCount,
-      commitmentsCount: state.commitmentsCount,
-      meta: state.pageMeta,
-      fetchedAt: Date.now(),
-    },
+  const entry = {
+    data: state.tasks,
+    totalCount: state.totalCount,
+    commitmentsCount: state.commitmentsCount,
+    meta: state.pageMeta,
+    fetchedAt: Date.now(),
   };
+  state.tasksCache = {
+    [state.tasksKey]: entry,
+  };
+  writeSessionCache(state.tasksKey, entry);
+  clearOtherSessionCaches(state.tasksKey);
 };
 
 const applyEntry = (state, key, entry) => {
@@ -120,9 +176,11 @@ export const makePagedTasksKey = (params) => makeTasksKey({ ...(params || {}), _
 // Read a cache entry as a plain (non-draft) object so it can be placed into `tasks`.
 const readCache = (state, key) => {
   const cache = state.tasksCache;
-  if (!cache) return null;
-  const base = isDraft(cache) ? original(cache) : cache;
-  return (base && base[key]) || null;
+  if (cache) {
+    const base = isDraft(cache) ? original(cache) : cache;
+    if (base && base[key]) return base[key];
+  }
+  return readSessionCache(key);
 };
 
 // GET ALL TASKS

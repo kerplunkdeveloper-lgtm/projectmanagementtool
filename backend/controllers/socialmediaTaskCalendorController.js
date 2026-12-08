@@ -272,10 +272,14 @@ exports.getSocialmediaTasks = async (req, res) => {
       };
     }
 
-    // Client scopes (Chennai branch for Social Media Head, inactive clients to exclude) — fetched in parallel
+    // Client scopes (Chennai branch for Social Media Head, inactive clients to exclude, optional branch filter) — cached & parallel
     const needChennai = isSocialMediaHeadUser(req.user);
+    const isAdminOrOpManager = userRole === 'admin' || userRole === 'operationmanager';
     const needInactive = !client && (!clientName || clientName === 'All' || clientName === 'All clients');
-    const { chennaiClients, inactiveClients } = await loadClientScopes({ needChennai, needInactive });
+    const [{ chennaiClients, inactiveClients }, branchCondition] = await Promise.all([
+      loadClientScopes({ needChennai, needInactive }),
+      isAdminOrOpManager && !needChennai && req.query.branch ? buildBranchCondition(req.query.branch) : null,
+    ]);
 
     // Restrict strictly to Chennai branch clients for Social Media Head
     const chennaiBranchCondition = needChennai ? buildChennaiCondition(chennaiClients) : null;
@@ -308,6 +312,7 @@ exports.getSocialmediaTasks = async (req, res) => {
     if (searchCondition) andClauses.push(searchCondition);
     if (dateCondition) andClauses.push(dateCondition);
     if (chennaiBranchCondition) andClauses.push(chennaiBranchCondition);
+    if (branchCondition) andClauses.push(branchCondition);
     if (excludeInactiveCondition) andClauses.push(excludeInactiveCondition);
 
     if (andClauses.length === 1) {
@@ -321,21 +326,31 @@ exports.getSocialmediaTasks = async (req, res) => {
     const countClauses = [userCreatorCondition, chennaiBranchCondition, excludeInactiveCondition].filter(Boolean);
     const baseCountFilter = countClauses.length ? { $and: countClauses } : {};
 
-    const [rawTasks, totalCount, commitmentsCount] = await Promise.all([
-      SocialmediaTaskCalendor.find(query)
-      .populate('client', 'companyName color icon industry posts reels story status')
-      .populate({
-        path: 'assignee',
-        select: 'name email role profile',
-        populate: { path: 'profile', select: 'profileImage' },
-      })
-      .populate({
-        path: 'createdBy',
-        select: 'name email role profile',
-        populate: { path: 'profile', select: 'profileImage' },
-      })
+    const tasksQuery = SocialmediaTaskCalendor.find(query)
+      .populate('client', isLite ? 'companyName color status' : 'companyName color icon industry posts reels story status')
+      .populate(
+        isLite
+          ? { path: 'assignee', select: 'name email role' }
+          : {
+              path: 'assignee',
+              select: 'name email role profile',
+              populate: { path: 'profile', select: 'profileImage' },
+            }
+      )
+      .populate(
+        isLite
+          ? { path: 'createdBy', select: 'name email role' }
+          : {
+              path: 'createdBy',
+              select: 'name email role profile',
+              populate: { path: 'profile', select: 'profileImage' },
+            }
+      )
       .sort({ publishDate: 1, dueDate: 1, createdAt: -1 })
-      .lean(),
+      .lean();
+
+    const [rawTasks, totalCount, commitmentsCount] = await Promise.all([
+      tasksQuery,
       isLite ? Promise.resolve(null) : SocialmediaTaskCalendor.countDocuments(baseCountFilter),
       isLite
         ? Promise.resolve(null)

@@ -652,7 +652,8 @@ const HorizontalSidebar = ({ role }) => {
                 if (target.includes("cinematographer-tasks") && current.includes("cinematographer-tasks")) return true;
                 if (target.endsWith("/tasks") && current.endsWith("/tasks")) return true;
                 if (target.includes("shootcalendor") && current.includes("shootcalendor")) return true;
-                if (target.includes("content-calendar") && current.includes("content-calendar")) return true;
+                if (target.endsWith("/content-calendar-report") && (current.endsWith("/content-calendar-report") || current.includes("/content-calendar-report/"))) return true;
+                if (target.endsWith("/content-calendar") && (current.endsWith("/content-calendar") || current.includes("/content-calendar/"))) return true;
                 if (target.includes("event-calendar") && current.includes("event-calendar")) return true;
                 return false;
               };

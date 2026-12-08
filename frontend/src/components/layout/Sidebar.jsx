@@ -960,7 +960,8 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       if (target.includes("hr-tasks") && currentPath.includes("hr-tasks")) return true;
       if (target.endsWith("/tasks") && currentPath.endsWith("/tasks")) return true;
       if (target.includes("shootcalendor") && currentPath.includes("shootcalendor")) return true;
-      if (target.includes("content-calendar") && currentPath.includes("content-calendar")) return true;
+      if (target.endsWith("/content-calendar-report") && (currentPath.endsWith("/content-calendar-report") || currentPath.includes("/content-calendar-report/"))) return true;
+      if (target.endsWith("/content-calendar") && (currentPath.endsWith("/content-calendar") || currentPath.includes("/content-calendar/"))) return true;
       if (target.includes("event-calendar") && currentPath.includes("event-calendar")) return true;
       return false;
     },
@@ -1802,7 +1803,8 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                   if (target.includes("hr-tasks") && current.includes("hr-tasks")) return true;
                   if (target.endsWith("/tasks") && current.endsWith("/tasks")) return true;
                   if (target.includes("shootcalendor") && current.includes("shootcalendor")) return true;
-                  if (target.includes("content-calendar") && current.includes("content-calendar")) return true;
+                  if (target.endsWith("/content-calendar-report") && (current.endsWith("/content-calendar-report") || current.includes("/content-calendar-report/"))) return true;
+                  if (target.endsWith("/content-calendar") && (current.endsWith("/content-calendar") || current.includes("/content-calendar/"))) return true;
                   if (target.includes("event-calendar") && current.includes("event-calendar")) return true;
                   return false;
                 };
