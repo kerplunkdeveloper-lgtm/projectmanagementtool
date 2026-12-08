@@ -58,16 +58,16 @@ export const CREW_STATUS_TARGETS = ["Ready to Shoot", "In Progress", "Post Produ
 // Tones are used for a small dot / tint only, always next to the status text.
 export const STATUS_META = {
   Planning: { tone: "#64748b", hint: "Awaiting client confirmation" },
-  Confirmed: { tone: "#6366f1", hint: "Client has confirmed the shoot" },
-  "Ready to Shoot": { tone: "#0ea5e9", hint: "Team and kit are ready" },
-  "In Progress": { tone: "#f59e0b", hint: "Shoot is happening now" },
-  "Shoot Completed": { tone: "#10b981", hint: "Completion report submitted" },
-  "Post Production": { tone: "#a855f7", hint: "Editing and QC in progress" },
-  Delivered: { tone: "#06b6d4", hint: "Deliverables shared with the client" },
+  Confirmed: { tone: "#4f46e5", hint: "Client has confirmed the shoot" },
+  "Ready to Shoot": { tone: "#0284c7", hint: "Team and kit are ready" },
+  "In Progress": { tone: "#d97706", hint: "Shoot is happening now" },
+  "Shoot Completed": { tone: "#059669", hint: "Completion report submitted" },
+  "Post Production": { tone: "#7c3aed", hint: "Editing and QC in progress" },
+  Delivered: { tone: "#0891b2", hint: "Deliverables shared with the client" },
   Closed: { tone: "#475569", hint: "Shoot closed" },
-  Postponed: { tone: "#f97316", hint: "On hold until a new date is agreed" },
-  "Reshoot Required": { tone: "#e11d48", hint: "Missing shots need a reshoot" },
-  Cancelled: { tone: "#ef4444", hint: "Shoot will not happen" },
+  Postponed: { tone: "#ea580c", hint: "On hold until a new date is agreed" },
+  "Reshoot Required": { tone: "#db2777", hint: "Missing shots need a reshoot" },
+  Cancelled: { tone: "#dc2626", hint: "Shoot will not happen" },
 };
 
 export const statusTone = (status) => STATUS_META[status]?.tone || "#64748b";

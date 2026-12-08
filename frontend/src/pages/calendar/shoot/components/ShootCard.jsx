@@ -107,7 +107,7 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
       {...dragProps}
     >
       <div className="flex items-center gap-2 min-w-0">
-        <ClientMark client={client} size={1.375} />
+        <ClientMark client={client} size={1.75} />
         <span className="sc-truncate flex-1 text-[0.75rem] font-semibold sc-subtle">{clientName(shoot)}</span>
         {showStatus ? <StatusPill status={shoot.status} /> : <span className="sc-mono sc-muted">{shootCode(shoot)}</span>}
       </div>
@@ -134,7 +134,7 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
         )}
       </div>
       {(team.length > 0 || conflicts?.length || shoot.rescheduleCount > 0 || shoot.status === "Planning") && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="sc-card-foot flex flex-wrap items-center justify-between gap-2">
           <ShootFlags shoot={shoot} conflicts={conflicts} today={today} compact />
           {team.length > 0 && <AvatarStack users={team} max={4} size={1.5} />}
         </div>
