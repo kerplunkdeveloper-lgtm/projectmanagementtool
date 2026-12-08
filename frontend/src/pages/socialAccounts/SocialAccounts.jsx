@@ -599,6 +599,7 @@ const SocialAccounts = () => {
   const [statusFilter, setStatusFilter] = useState("All");
   const [platformFilter, setPlatformFilter] = useState("All");
   const [viewMode, setViewMode] = useState("table");
+  const [listTab, setListTab] = useState("accounts"); // "accounts" | "pending"
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -927,6 +928,106 @@ const SocialAccounts = () => {
     );
   }, [socialAccounts]);
 
+  // Clients whose credentials haven't been entered yet:
+  // 1) Active (non-temporary) clients with no SocialAccount record at all
+  // 2) Active clients whose SocialAccount record has zero platform/contact credentials entered
+  const pendingClients = useMemo(() => {
+    const accountByClientId = new Map();
+    const accountByClientName = new Map();
+
+    const accountHasCredentials = (acc) => {
+      if (!acc) return false;
+      if (hasPlatformData(acc.instagram)) return true;
+      if (hasPlatformData(acc.facebook)) return true;
+      if (hasPlatformData(acc.googleMyBusiness) || hasPlatformData(acc.tiktok)) return true;
+      if (hasAdsAccountData(acc.adsAccount)) return true;
+      if ((acc.otherPlatforms || []).some(hasPlatformData)) return true;
+      if (acc.registeredEmail?.trim() || acc.registeredPhone?.trim()) return true;
+      return false;
+    };
+
+    (socialAccounts || []).forEach((acc) => {
+      const cId = acc.client?._id || acc.client;
+      if (cId) accountByClientId.set(String(cId), acc);
+      const cName = (acc.clientName || acc.client?.companyName || "").trim().toLowerCase();
+      if (cName && !accountByClientName.has(cName)) accountByClientName.set(cName, acc);
+    });
+
+    const isSocialMediaExec = (u) => {
+      if (!u || isUserRelieved(u)) return false;
+      const dept = (u.department || "").toLowerCase().trim();
+      const role = (u.role || "").toLowerCase().trim();
+      const desig = (u.designation || "").toLowerCase().trim();
+      return (
+        dept.includes("social media") ||
+        dept.includes("smm") ||
+        role.includes("social media") ||
+        role === "socialmediamanager" ||
+        role === "socialmediaexecutive" ||
+        desig.includes("social media") ||
+        desig.includes("smm")
+      );
+    };
+
+    const list = [];
+    (clients || []).forEach((c) => {
+      if (!c) return;
+      if ((c.status || "Active").toLowerCase() === "inactive") return;
+      if (c.isTemporary) return;
+
+      const assignedArr = Array.isArray(c.assignedTo)
+        ? c.assignedTo
+        : c.assignedTo
+          ? [c.assignedTo]
+          : [];
+      const executives = assignedArr
+        .map((u) => {
+          const id = u?._id || u?.id || (typeof u === "string" ? u : null);
+          const full = id ? usersById.get(String(id)) : null;
+          return typeof u === "object" && u?.name ? { ...u, ...(full || {}) } : full;
+        })
+        .filter((u) => u && u.name && isSocialMediaExec(u));
+
+      // Only include clients that have at least one active Social Media Executive assigned
+      if (executives.length === 0) return;
+
+      const cId = c._id ? String(c._id) : "";
+      const cName = (c.companyName || "").trim().toLowerCase();
+      const matchedAcc =
+        (cId && accountByClientId.get(cId)) ||
+        (cName && accountByClientName.get(cName)) ||
+        null;
+
+      if (!matchedAcc) {
+        list.push({ client: c, account: null, executives, reason: "Not Added" });
+      } else if (!accountHasCredentials(matchedAcc)) {
+        list.push({ client: c, account: matchedAcc, executives, reason: "No Credentials" });
+      }
+    });
+
+    return list.sort((a, b) =>
+      (a.client.companyName || "").localeCompare(b.client.companyName || ""),
+    );
+  }, [clients, socialAccounts, usersById]);
+
+  const filteredPendingClients = useMemo(() => {
+    const q = (deferredSearch || "").trim().toLowerCase();
+    return pendingClients.filter(({ client: c, executives }) => {
+      if (clientFilter !== "All" && (c.companyName || "") !== clientFilter) return false;
+      if (managerFilter !== "All") {
+        const hasMgr = executives.some(
+          (u) => String(u._id || u.id) === String(managerFilter),
+        );
+        if (!hasMgr) return false;
+      }
+      if (!q) return true;
+      return (
+        (c.companyName || "").toLowerCase().includes(q) ||
+        executives.some((u) => (u.name || "").toLowerCase().includes(q))
+      );
+    });
+  }, [pendingClients, deferredSearch, clientFilter, managerFilter]);
+
   // Statistics
   const stats = useMemo(() => {
     const acc = { total: 0, active: 0, igCount: 0, fbCount: 0, gmbCount: 0, adsCount: 0 };
@@ -949,6 +1050,43 @@ const SocialAccounts = () => {
     setShowModalAdminPass({ admin1: false, admin2: false, admin3: false });
     setIsModalOpen(true);
   }, []);
+
+  const handleOpenAddForClient = useCallback(
+    (clientObj) => {
+      setEditingId(null);
+      let managerId = "";
+      if (clientObj?.assignedTo && clientObj.assignedTo.length > 0) {
+        const activeAssigned = clientObj.assignedTo
+          .map((u) => (typeof u === "object" ? u : usersById.get(String(u))))
+          .filter((u) => u && !isUserRelieved(u));
+        const smm = activeAssigned.find((userObj) => {
+          const dept = (userObj?.department || "").toLowerCase();
+          const role = (userObj?.role || "").toLowerCase();
+          return (
+            dept.includes("social media") ||
+            dept.includes("smm") ||
+            role.includes("social media")
+          );
+        });
+        const chosen = smm || activeAssigned[0];
+        managerId = chosen?._id || chosen || "";
+      }
+      setFormData({
+        ...initialFormData,
+        client: clientObj?._id || "",
+        clientName: clientObj?.companyName || "",
+        spoc: clientObj?.spoc || "",
+        designation: clientObj?.designation || "",
+        accountManager: managerId,
+        registeredEmail: clientObj?.email || "",
+        registeredPhone: clientObj?.phoneNumber || "",
+      });
+      setActiveTab("instagram");
+      setShowModalAdminPass({ admin1: false, admin2: false, admin3: false });
+      setIsModalOpen(true);
+    },
+    [usersById],
+  );
 
   const handleOpenEdit = useCallback((acc) => {
     setEditingId(acc._id);
@@ -2278,6 +2416,57 @@ const SocialAccounts = () => {
       </div>
 
       {/* ======================================================== */}
+      {/* TAB SWITCHER: ACCOUNTS VS PENDING CLIENTS                */}
+      {/* ======================================================== */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#141e33] border border-slate-200/70 dark:border-white/10">
+          <button
+            type="button"
+            onClick={() => setListTab("accounts")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              listTab === "accounts"
+                ? "bg-white dark:bg-[#1e2d4d] text-indigo-600 dark:text-indigo-300 shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <FiCheckCircle className="w-3.5 h-3.5" />
+            <span>Entered Accounts</span>
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">
+              {socialAccounts?.length || 0}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setListTab("pending")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              listTab === "pending"
+                ? "bg-white dark:bg-[#1e2d4d] text-amber-600 dark:text-amber-300 shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <FiAlertCircle className="w-3.5 h-3.5" />
+            <span>Pending Clients</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                pendingClients.length > 0
+                  ? "bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                  : "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+              }`}
+            >
+              {pendingClients.length}
+            </span>
+          </button>
+        </div>
+
+        {listTab === "pending" && pendingClients.length > 0 && (
+          <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+            Active clients without social account credentials entered yet
+          </p>
+        )}
+      </div>
+
+      {/* ======================================================== */}
       {/* SEARCH, FILTER & VIEW CONTROLS                          */}
       {/* ======================================================== */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
@@ -2332,63 +2521,141 @@ const SocialAccounts = () => {
             ))}
           </select>
 
-          {/* Platform Filter */}
-          <select
-            value={platformFilter}
-            onChange={(e) => setPlatformFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 dark:bg-[#141e33] border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none"
-          >
-            <option value="All">All Platforms</option>
-            <option value="instagram">Instagram</option>
-            <option value="facebook">Facebook</option>
-            <option value="gmb">Google My Business</option>
-            <option value="adsAccounts">Google Ads Accounts</option>
-            <option value="other">Other Platforms</option>
-          </select>
+          {listTab === "accounts" && (
+            <>
+              {/* Platform Filter */}
+              <select
+                value={platformFilter}
+                onChange={(e) => setPlatformFilter(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 dark:bg-[#141e33] border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none"
+              >
+                <option value="All">All Platforms</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="gmb">Google My Business</option>
+                <option value="adsAccounts">Google Ads Accounts</option>
+                <option value="other">Other Platforms</option>
+              </select>
 
-          {/* Status Filter */}
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 dark:bg-[#141e33] border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none"
-          >
-            <option value="All">All Status</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-          </select>
+              {/* Status Filter */}
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 dark:bg-[#141e33] border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none"
+              >
+                <option value="All">All Status</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
 
-          {/* View Mode Toggle */}
-          <div className="flex items-center bg-slate-100 dark:bg-[#141e33] p-0.5 rounded-lg border border-slate-200/60 dark:border-white/10">
-            <button
-              onClick={() => setViewMode("cards")}
-              className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === "cards"
-                  ? "bg-white dark:bg-[#1e2d4d] text-indigo-600 dark:text-indigo-300 shadow-xs"
-                  : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-              }`}
-              title="Cards View"
-            >
-              <FiGrid className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => setViewMode("table")}
-              className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === "table"
-                  ? "bg-white dark:bg-[#1e2d4d] text-indigo-600 dark:text-indigo-300 shadow-xs"
-                  : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-              }`}
-              title="Table View"
-            >
-              <FiList className="w-3.5 h-3.5" />
-            </button>
-          </div>
+              {/* View Mode Toggle */}
+              <div className="flex items-center bg-slate-100 dark:bg-[#141e33] p-0.5 rounded-lg border border-slate-200/60 dark:border-white/10">
+                <button
+                  onClick={() => setViewMode("cards")}
+                  className={`p-1.5 rounded-md transition-all cursor-pointer ${
+                    viewMode === "cards"
+                      ? "bg-white dark:bg-[#1e2d4d] text-indigo-600 dark:text-indigo-300 shadow-xs"
+                      : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                  }`}
+                  title="Cards View"
+                >
+                  <FiGrid className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => setViewMode("table")}
+                  className={`p-1.5 rounded-md transition-all cursor-pointer ${
+                    viewMode === "table"
+                      ? "bg-white dark:bg-[#1e2d4d] text-indigo-600 dark:text-indigo-300 shadow-xs"
+                      : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                  }`}
+                  title="Table View"
+                >
+                  <FiList className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
       {/* ======================================================== */}
-      {/* ACCOUNTS LISTING (CARDS OR TABLE)                        */}
+      {/* ACCOUNTS LISTING OR PENDING CLIENTS                      */}
       {/* ======================================================== */}
-      {listingSection}
+      {listTab === "pending" ? (
+        filteredPendingClients.length === 0 ? (
+          <div className="bg-white dark:bg-[#0c1322] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-10 text-center">
+            <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+              <FiCheckCircle className="w-6 h-6" />
+            </div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              {pendingClients.length === 0
+                ? "All Active Clients Have Credentials"
+                : "No Matching Pending Clients"}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {pendingClients.length === 0
+                ? "Every active client already has social media account credentials entered."
+                : "Try clearing your search or filters to see all pending clients."}
+            </p>
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-[#0c1322] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl overflow-hidden shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-[#111a2e] text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-2.5 px-3.5">Client Name</th>
+                    <th className="py-2.5 px-3.5">Social Executive</th>
+                    <th className="py-2.5 px-3.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] text-xs">
+                  {filteredPendingClients.map(({ client: c, account, executives }) => (
+                      <tr
+                        key={c._id || c.companyName}
+                        className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors"
+                      >
+                        <td className="py-2.5 px-3.5">
+                          <ClientBadge client={c} size="md" />
+                        </td>
+                        <td className="py-2.5 px-3.5">
+                          <div className="flex flex-wrap gap-1">
+                            {executives.map((u, idx) => (
+                              <span
+                                key={u._id || idx}
+                                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 text-[11px] font-semibold"
+                              >
+                                {u.name}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              account
+                                ? handleOpenEdit(account)
+                                : handleOpenAddForClient(c)
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg theme-bg-accent text-white dark:text-black text-[11px] font-bold shadow-xs hover:opacity-90 transition-all cursor-pointer"
+                          >
+                            <FiPlus className="w-3 h-3" />
+                            <span>
+                              {account ? "Enter Credentials" : "Add Credentials"}
+                            </span>
+                          </button>
+                        </td>
+                      </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      ) : (
+        listingSection
+      )}
 
       {/* ======================================================== */}
       {/* ADD / EDIT MODAL                                         */}
