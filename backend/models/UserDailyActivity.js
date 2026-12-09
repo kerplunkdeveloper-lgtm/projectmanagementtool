@@ -63,5 +63,7 @@ const userDailyActivitySchema = new mongoose.Schema(
 );
 
 userDailyActivitySchema.index({ user: 1, date: 1 }, { unique: true });
+// Team activity loads every user's record for one date
+userDailyActivitySchema.index({ date: 1 });
 
 module.exports = mongoose.model('UserDailyActivity', userDailyActivitySchema);

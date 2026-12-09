@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
-import { FiCheckSquare, FiColumns, FiGrid, FiList, FiPlus, FiSearch } from "react-icons/fi";
+import { FiCheckSquare, FiColumns, FiEdit2, FiGrid, FiList, FiPlus, FiSearch, FiTrash2 } from "react-icons/fi";
 import { seoApi, apiError } from "./seoApi";
 import SeoCommitments from "./SeoCommitments";
 import SeoSchedule from "./SeoSchedule";
@@ -93,7 +93,7 @@ const lastRepeatDate = (ymd, rule, count) => {
   return new Date(Date.UTC(y, m - 1, d + rule.days * (count - 1))).toISOString().slice(0, 10);
 };
 
-const CreateTaskDrawer = ({ open, onClose, meta, projects, me, defaultProject, onCreated }) => {
+const CreateTaskDrawer = ({ open, onClose, meta, projects, me, defaultProject, editing, onCreated }) => {
   const [f, setF] = useState(emptyTask);
   const [saving, setSaving] = useState(false);
   const [commitments, setCommitments] = useState([]);
@@ -117,11 +117,39 @@ const CreateTaskDrawer = ({ open, onClose, meta, projects, me, defaultProject, o
 
   useEffect(() => {
     if (!open) return;
-    setF({ ...emptyTask, dependencies: [], project: defaultProject || (projects.length === 1 ? projects[0]._id : ""), assignedTo: isLead ? "" : me?._id || "" });
+    if (editing) {
+      const est = Number(editing.seo?.estimatedMinutes) || 0;
+      const dueStr = editing.dueDate
+        ? new Date(editing.dueDate).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
+        : "";
+      setF({
+        project: editing.seo?.project?._id || editing.seo?.project || "",
+        title: editing.title || "",
+        category: editing.seo?.category || "",
+        subcategory: editing.seo?.subcategory || "",
+        assignedTo: editing.assignedTo?._id || "",
+        qcReviewer: editing.seo?.qcReviewer?._id || editing.seo?.qcReviewer || "",
+        dueDate: dueStr,
+        priority: editing.priority || "Medium",
+        plannedQty: editing.seo?.plannedQty ?? 1,
+        estHours: est >= 60 ? String(Math.floor(est / 60)) : "",
+        estMins: est % 60 ? String(est % 60) : "",
+        targetKeyword: editing.seo?.targetKeyword || "",
+        targetUrl: editing.seo?.targetUrl || "",
+        referenceLink: editing.seo?.referenceLink || "",
+        completionCriteria: editing.seo?.completionCriteria || "",
+        description: editing.contentCopy || "",
+        evidenceRequired: !!editing.seo?.evidenceRequired,
+        commitment: editing.seo?.commitment?._id || editing.seo?.commitment || "",
+        dependencies: [],
+      });
+    } else {
+      setF({ ...emptyTask, dependencies: [], project: defaultProject || (projects.length === 1 ? projects[0]._id : ""), assignedTo: isLead ? "" : me?._id || "" });
+    }
     setMode("single"); setUrlText(""); setMultiProjects([]); setDepsOpen(false); setFiles([]); setRepeat(""); setRepeatCount(4);
     // One id per opened drawer: if a request is sent twice (double click, retry) the server creates the tasks only once
     setRequestId(globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Open tasks of the chosen project — candidates for "depends on"
   useEffect(() => {
@@ -198,6 +226,30 @@ const CreateTaskDrawer = ({ open, onClose, meta, projects, me, defaultProject, o
     setSaving(true);
     try {
       const estimatedMinutes = (Number(f.estHours) || 0) * 60 + (Number(f.estMins) || 0);
+      if (editing) {
+        const payload = {
+          title: f.title,
+          category: f.category,
+          subcategory: f.subcategory,
+          dueDate: f.dueDate,
+          priority: f.priority,
+          plannedQty: f.plannedQty,
+          estimatedMinutes,
+          targetKeyword: f.targetKeyword,
+          targetUrl: f.targetUrl,
+          referenceLink: f.referenceLink,
+          completionCriteria: f.completionCriteria,
+          description: f.description,
+          evidenceRequired: f.evidenceRequired,
+          commitment: f.commitment || null,
+        };
+        if (isLead) payload.assignedTo = f.assignedTo || null;
+        const r = await seoApi.updateTask(editing._id, payload);
+        toast.success("SEO task updated");
+        onCreated(r.data);
+        onClose();
+        return;
+      }
       if (mode === "single" && repeat) {
         // The whole series is created now, one task per date; the same request id can be re-sent safely
         const r = await seoApi.createRecurringTasks({ requestId, every: repeat, count: Number(repeatCount), base: { ...f, estimatedMinutes, dependencies: undefined } });
@@ -243,28 +295,30 @@ const CreateTaskDrawer = ({ open, onClose, meta, projects, me, defaultProject, o
     <Drawer
       open={open}
       onClose={onClose}
-      title="New SEO Task"
-      subtitle={isLead ? "Assign to a specialist, or leave unassigned so the team can pick it up." : "This task will be assigned to you."}
-      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={submit} disabled={saving}>{saving ? "Saving…" : taskCount > 1 ? `Create ${taskCount} tasks` : "Create task"}</PrimaryBtn></>}
+      title={editing ? "Edit SEO Task" : "New SEO Task"}
+      subtitle={editing ? `${editing.client?.companyName || ""} · ${editing.seo?.projectName || ""}` : isLead ? "Assign to a specialist, or leave unassigned so the team can pick it up." : "This task will be assigned to you."}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={submit} disabled={saving}>{saving ? "Saving…" : editing ? "Save changes" : taskCount > 1 ? `Create ${taskCount} tasks` : "Create task"}</PrimaryBtn></>}
     >
       <div className="grid grid-cols-2 gap-3">
-        <div className="col-span-2 flex flex-wrap items-center gap-2">
-          {[["single", "One task"], ["urls", "Several URLs"], ...(isLead ? [["projects", "Several projects"]] : [])].map(([k, label]) => (
-            <button key={k} type="button" onClick={() => { setMode(k); if (k === "projects") set("commitment", ""); }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${mode === k ? "bg-emerald-600 text-white border-emerald-600" : "border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300"}`}>{label}</button>
-          ))}
-          {templateGroups.length > 0 && (
-            <select className={`${inputCls} !w-auto ml-auto`} value="" onChange={(e) => applyTemplateTask(e.target.value)} aria-label="Start from a template task">
-              <option value="">Start from a template task…</option>
-              {templateGroups.map((tpl) => (
-                <optgroup key={tpl.key} label={tpl.name}>
-                  {tpl.defaultTasks.map((t, i) => <option key={i} value={`${tpl.key}::${i}`}>{t.title}</option>)}
-                </optgroup>
-              ))}
-            </select>
-          )}
-        </div>
-        {mode === "projects" ? (
+        {!editing && (
+          <div className="col-span-2 flex flex-wrap items-center gap-2">
+            {[["single", "One task"], ["urls", "Several URLs"], ...(isLead ? [["projects", "Several projects"]] : [])].map(([k, label]) => (
+              <button key={k} type="button" onClick={() => { setMode(k); if (k === "projects") set("commitment", ""); }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${mode === k ? "bg-emerald-600 text-white border-emerald-600" : "border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300"}`}>{label}</button>
+            ))}
+            {templateGroups.length > 0 && (
+              <select className={`${inputCls} !w-auto ml-auto`} value="" onChange={(e) => applyTemplateTask(e.target.value)} aria-label="Start from a template task">
+                <option value="">Start from a template task…</option>
+                {templateGroups.map((tpl) => (
+                  <optgroup key={tpl.key} label={tpl.name}>
+                    {tpl.defaultTasks.map((t, i) => <option key={i} value={`${tpl.key}::${i}`}>{t.title}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+        {editing ? null : mode === "projects" ? (
           <Field label="SEO projects" required full hint="The same task is created in each project and goes to its primary specialist, unless you pick an assignee below.">
             <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5">
               {projects.filter((p) => !["Completed", "Cancelled"].includes(p.status)).map((p) => (
@@ -367,7 +421,7 @@ const CreateTaskDrawer = ({ open, onClose, meta, projects, me, defaultProject, o
         <label className="col-span-2 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
           <input type="checkbox" checked={f.evidenceRequired} onChange={(e) => set("evidenceRequired", e.target.checked)} /> Evidence required on completion
         </label>
-        {mode === "single" && (
+        {!editing && mode === "single" && (
           <>
             <Field label="Repeat">
               <select
@@ -390,7 +444,7 @@ const CreateTaskDrawer = ({ open, onClose, meta, projects, me, defaultProject, o
             {repeat && <p className="col-span-2 -mt-1 text-xs text-slate-400">Every occurrence is created now as its own task, so each one is submitted, reviewed and counted separately. Dependencies and files are added per task afterwards.</p>}
           </>
         )}
-        {mode === "single" && !repeat && (
+        {!editing && mode === "single" && !repeat && (
           <div className="col-span-2 space-y-1.5">
             <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Attachments</span>
             <input type="file" multiple accept={rules.extensions.map((x) => `.${x}`).join(",")} onChange={pickFiles} className="block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-slate-100 dark:file:bg-white/10 file:text-xs file:font-semibold" />
@@ -407,7 +461,7 @@ const CreateTaskDrawer = ({ open, onClose, meta, projects, me, defaultProject, o
             <span className="block text-xs text-slate-400">Images, PDF, Word, Excel, CSV, text or PowerPoint · up to {rules.maxMb} MB each · uploaded when you create the task.</span>
           </div>
         )}
-        {mode === "single" && !repeat && f.project && (
+        {!editing && mode === "single" && !repeat && f.project && (
           <div className="col-span-2">
             <button type="button" className="text-xs font-semibold text-emerald-600" onClick={() => setDepsOpen((v) => !v)}>
               {depsOpen ? "Hide dependencies" : `Depends on other tasks${f.dependencies?.length ? ` (${f.dependencies.length})` : " (optional)"}`}
@@ -480,6 +534,7 @@ const SeoTasks = ({ meta }) => {
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ search: "", project: fixedProject || projectParam, category: "", assignedTo: "", unassigned: "" });
   const [createOpen, setCreateOpen] = useState(false);
+  const [editTask, setEditTask] = useState(null);
   const [cols, setCols] = useState(loadCols);
   const [colsOpen, setColsOpen] = useState(false);
   const [busyId, setBusyId] = useState(null);
@@ -566,6 +621,32 @@ const SeoTasks = ({ meta }) => {
       const next2 = keep.includes("title") ? keep : ["title", ...keep];
       setCols(next2);
       localStorage.setItem(COL_KEY, JSON.stringify(next2));
+    }
+  };
+
+  const canEditTask = (t) => {
+    const isMine = String(t.assignedTo?._id) === String(me?._id);
+    const isCreator = String(t.createdBy?._id || t.createdBy) === String(me?._id);
+    return isLead || ((isMine || isCreator) && !["Completed", "In Review"].includes(t.status));
+  };
+
+  const canDeleteTask = (t) => {
+    const isCreator = String(t.createdBy?._id || t.createdBy) === String(me?._id);
+    return isLead || (isCreator && !["Completed", "In Review"].includes(t.status));
+  };
+
+  const handleDeleteTask = async (t) => {
+    if (!window.confirm(`Delete task "${t.title}"? This action cannot be undone.`)) return;
+    setBusyId(t._id);
+    try {
+      await seoApi.deleteTask(t._id);
+      toast.success("SEO task deleted");
+      if (detailTask?._id === t._id) setDetailTask(null);
+      load();
+    } catch (e) {
+      toast.error(apiError(e));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -691,11 +772,21 @@ const SeoTasks = ({ meta }) => {
                       <Avatar user={t.assignedTo} size={18} />
                       <span className={`text-[11px] whitespace-nowrap ${t.isOverdue ? "text-rose-600 font-semibold" : "text-slate-500"}`}>{fmtDate(t.dueDate)}</span>
                     </div>
-                    {actionsFor(t).length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-0.5">
+                    {(actionsFor(t).length > 0 || canEditTask(t) || canDeleteTask(t)) && (
+                      <div className="flex flex-wrap items-center gap-1 pt-0.5">
                         {actionsFor(t).map(([label, fn]) => (
                           <button key={label} disabled={busyId === t._id} onClick={fn} className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 disabled:opacity-50">{label}</button>
                         ))}
+                        {canEditTask(t) && (
+                          <button type="button" disabled={busyId === t._id} onClick={() => setEditTask(t)} className="p-1 rounded text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10" title="Edit task">
+                            <FiEdit2 size={11} />
+                          </button>
+                        )}
+                        {canDeleteTask(t) && (
+                          <button type="button" disabled={busyId === t._id} onClick={() => handleDeleteTask(t)} className="p-1 rounded text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10" title="Delete task">
+                            <FiTrash2 size={11} />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -736,12 +827,22 @@ const SeoTasks = ({ meta }) => {
                     </td>
                   ))}
                   <td className={cTd}>
-                    <div className="flex gap-1.5">
+                    <div className="flex items-center gap-1.5">
                       {actionsFor(t).map(([label, fn]) => (
                         <button key={label} disabled={busyId === t._id} onClick={fn} className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 whitespace-nowrap disabled:opacity-50">
                           {label}
                         </button>
                       ))}
+                      {canEditTask(t) && (
+                        <button type="button" disabled={busyId === t._id} onClick={() => setEditTask(t)} className="p-1 rounded-md text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer" title="Edit task">
+                          <FiEdit2 size={13} />
+                        </button>
+                      )}
+                      {canDeleteTask(t) && (
+                        <button type="button" disabled={busyId === t._id} onClick={() => handleDeleteTask(t)} className="p-1 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer" title="Delete task">
+                          <FiTrash2 size={13} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -757,8 +858,25 @@ const SeoTasks = ({ meta }) => {
       <CarryForwardDrawer task={carryTask} onClose={() => setCarryTask(null)} onDone={load} />
       <CompletionDrawer task={submitTask} meta={meta} onClose={() => setSubmitTask(null)} onDone={load} />
       <BlockDrawer task={blockTask} meta={meta} onClose={() => setBlockTask(null)} onDone={load} />
-      <TaskDetailDrawer task={detailTask ? tasks.find((t) => t._id === detailTask._id) || detailTask : null} meta={meta} me={me} onClose={() => setDetailTask(null)} onDone={load} />
-      <CreateTaskDrawer open={createOpen} onClose={() => setCreateOpen(false)} meta={meta} projects={projects} me={me} defaultProject={filters.project} onCreated={load} />
+      <TaskDetailDrawer
+        task={detailTask ? tasks.find((t) => t._id === detailTask._id) || detailTask : null}
+        meta={meta}
+        me={me}
+        onClose={() => setDetailTask(null)}
+        onDone={load}
+        onEdit={(t) => { setDetailTask(null); setEditTask(t); }}
+        onDelete={handleDeleteTask}
+      />
+      <CreateTaskDrawer
+        open={createOpen || !!editTask}
+        onClose={() => { setCreateOpen(false); setEditTask(null); }}
+        meta={meta}
+        projects={projects}
+        me={me}
+        defaultProject={filters.project}
+        editing={editTask}
+        onCreated={load}
+      />
     </PageShell>
   );
 };

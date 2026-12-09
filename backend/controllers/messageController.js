@@ -77,7 +77,8 @@ exports.getGroupMessages = async (req, res) => {
   try {
     const roomId = req.params.roomId || "group";
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
-    const before = req.query.before;
+    const beforeDate = req.query.before ? new Date(req.query.before) : null;
+    const before = beforeDate && !Number.isNaN(beforeDate.getTime()) ? beforeDate : null;
 
     // If it's a custom group room, verify user is a member
     if (roomId !== "group") {
@@ -95,7 +96,7 @@ exports.getGroupMessages = async (req, res) => {
 
     const query = { chatRoom: roomId };
     if (before) {
-      query.createdAt = { $lt: new Date(before) };
+      query.createdAt = { $lt: before };
     }
 
     const rawMessages = await Message.find(query)
@@ -466,6 +467,9 @@ exports.updateRoom = async (req, res) => {
     }
 
     const previousMemberIds = room.members.map((m) => m.toString());
+    if (!previousMemberIds.includes(String(req.user.id)) && req.user.role !== "admin") {
+      return res.status(403).json({ success: false, message: "Not authorized to update this group" });
+    }
 
     // Update fields
     if (name) room.name = name;
@@ -510,6 +514,8 @@ exports.deleteRoom = async (req, res) => {
     }
 
     await room.deleteOne();
+    // Don't leave orphaned messages behind
+    await Message.deleteMany({ chatRoom: req.params.id });
 
     res.status(200).json({
       success: true,
@@ -583,8 +589,7 @@ exports.deleteMessage = async (req, res) => {
       if (chatRoom === "group") {
         io.to("group_chat").emit("message_deleted", { messageId });
       } else if (chatRoom !== "direct") {
-        const ChatRoom = require("../models/ChatRoom");
-        const room = await ChatRoom.findById(chatRoom);
+        const room = await ChatRoom.findById(chatRoom).select("members").lean();
         if (room) {
           room.members.forEach((memberId) => {
             io.to(memberId.toString()).emit("message_deleted", { messageId });
@@ -716,6 +721,15 @@ exports.toggleReaction = async (req, res) => {
       return res.status(404).json({ success: false, message: "Message not found" });
     }
 
+    // Direct messages can only be reacted to by the two people in them
+    if (
+      message.chatRoom === "direct" &&
+      String(message.sender) !== String(userId) &&
+      String(message.recipient) !== String(userId)
+    ) {
+      return res.status(403).json({ success: false, message: "Not authorized" });
+    }
+
     if (!message.reactions) {
       message.reactions = [];
     }
@@ -765,7 +779,7 @@ exports.toggleReaction = async (req, res) => {
       if (message.chatRoom === "group") {
         io.to("group_chat").emit("message:reaction", payload);
       } else if (message.chatRoom !== "direct") {
-        const room = await ChatRoom.findById(message.chatRoom);
+        const room = await ChatRoom.findById(message.chatRoom).select("members").lean();
         if (room) {
           room.members.forEach((mId) => {
             io.to(mId.toString()).emit("message:reaction", payload);

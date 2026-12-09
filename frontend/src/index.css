@@ -858,6 +858,77 @@ textarea:focus {
   background-color: var(--sidebar-bg) !important;
 }
 
+/* Opt-out of the global borderless input style (above) for redesigned forms.
+   Use: class="app-field" (+ app-field-icon-l / app-field-icon-r when an icon sits inside). */
+input.app-field,
+select.app-field,
+textarea.app-field {
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 0.75rem !important;
+  padding: 0 0.875rem !important;
+  box-shadow: none !important;
+}
+textarea.app-field { padding: 0.75rem 0.875rem !important; }
+input.app-field.app-field-icon-l,
+select.app-field.app-field-icon-l,
+textarea.app-field.app-field-icon-l { padding-left: 2.5rem !important; }
+input.app-field.app-field-icon-r,
+select.app-field.app-field-icon-r,
+textarea.app-field.app-field-icon-r { padding-right: 2.5rem !important; }
+input.app-field:hover,
+select.app-field:hover,
+textarea.app-field:hover { border-color: #cbd5e1 !important; }
+input.app-field:focus,
+select.app-field:focus,
+textarea.app-field:focus {
+  background-color: #ffffff !important;
+  border: 1px solid #10b981 !important;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.12) !important;
+  outline: none !important;
+}
+input.app-field:disabled,
+select.app-field:disabled,
+textarea.app-field:disabled { background-color: #f8fafc !important; opacity: 0.7; cursor: not-allowed; }
+input.app-field::placeholder,
+textarea.app-field::placeholder { color: #94a3b8 !important; font-weight: 500; }
+select.app-field.is-active {
+  background-color: #ecfdf5 !important;
+  border-color: #6ee7b7 !important;
+  color: #047857 !important;
+  font-weight: 600;
+}
+.dark input.app-field,
+.dark select.app-field,
+.dark textarea.app-field,
+.dark input.app-field:focus,
+.dark select.app-field:focus,
+.dark textarea.app-field:focus {
+  background-color: #131d33 !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+}
+.dark input.app-field:hover,
+.dark select.app-field:hover,
+.dark textarea.app-field:hover { border-color: rgba(255, 255, 255, 0.25) !important; }
+.dark input.app-field:focus,
+.dark select.app-field:focus,
+.dark textarea.app-field:focus {
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.15) !important;
+}
+.dark select.app-field.is-active {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+  border-color: rgba(16, 185, 129, 0.45) !important;
+  color: #6ee7b7 !important;
+}
+.dark input.app-field:disabled,
+.dark select.app-field:disabled,
+.dark textarea.app-field:disabled { background-color: rgba(255, 255, 255, 0.04) !important; }
+select.app-field option { background-color: #ffffff; color: #1e293b; }
+.dark select.app-field option { background-color: #131d33; color: #f1f5f9; }
+
 select.client-status-pill-active,
 select.client-status-pill-active:focus,
 .dark select.client-status-pill-active,
@@ -4134,3 +4205,114 @@ html body .lead-modal-card * {
 @keyframes crm-skel-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .crm-skel-row { animation: crm-skel-in 0.35s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .crm-skel-row { animation: none; } }
+
+/* ===== My Tasks toolbar + status tabs (borderless, colour-coded) ===== */
+.tt-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.45rem 0.95rem; border-radius: 9999px;
+  font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap;
+  background: #ffffff; color: #334155;
+  border: none !important; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  cursor: pointer; transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.tt-btn:hover { background: #f1f5f9; transform: translateY(-1px); }
+.tt-btn.is-active { background: color-mix(in srgb, #0ea5e9 14%, #ffffff); color: #0369a1; }
+.tt-btn-export { background: color-mix(in srgb, #10b981 14%, #ffffff); color: #047857; }
+.tt-btn-export:hover { background: color-mix(in srgb, #10b981 24%, #ffffff); }
+.dark .tt-btn { background: #111a2e; color: #e2e8f0; box-shadow: none; }
+.dark .tt-btn:hover { background: #18253f; }
+.dark .tt-btn.is-active { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+.dark .tt-btn-export { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+.dark .tt-btn-export:hover { background: rgba(16, 185, 129, 0.26); }
+
+input.tt-search {
+  width: 100%; height: 2.25rem; border-radius: 9999px !important;
+  padding: 0 1rem 0 2.5rem !important; font-size: 12px; font-weight: 600;
+  background-color: #ffffff !important; color: #0f172a !important;
+  border: none !important; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+}
+input.tt-search::placeholder { color: #94a3b8 !important; font-weight: 500; }
+input.tt-search:focus { box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important; background-color: #ffffff !important; }
+.dark input.tt-search, .dark input.tt-search:focus { background-color: #111a2e !important; color: #f1f5f9 !important; box-shadow: none !important; }
+.dark input.tt-search:focus { box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.28) !important; }
+
+.tt-tabs {
+  display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.3rem;
+  border-radius: 9999px; background: #eef2f7; overflow-x: auto; max-width: 100%;
+}
+.dark .tt-tabs { background: #0d1526; }
+.tt-tab {
+  position: relative; isolation: isolate; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.42rem 0.9rem; border-radius: 9999px; border: none;
+  font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  background: transparent; color: #475569; transition: background-color 0.15s, color 0.15s;
+}
+.dark .tt-tab { color: #a3b3cc; }
+.tt-tab:hover { background: color-mix(in srgb, var(--tab-color) 12%, transparent); color: var(--tab-color); }
+.tt-dot { width: 7px; height: 7px; border-radius: 9999px; background: var(--tab-color); flex-shrink: 0; }
+.tt-count {
+  font-size: 10px; font-weight: 800; min-width: 20px; text-align: center;
+  padding: 0.1rem 0.45rem; border-radius: 9999px;
+  background: color-mix(in srgb, var(--tab-color) 18%, transparent); color: var(--tab-color);
+}
+.dark .tt-count { background: color-mix(in srgb, var(--tab-color) 22%, transparent); }
+.tt-tab.is-active, .tt-tab.is-active:hover { color: var(--tab-text, #ffffff) !important; background: transparent; }
+.tt-tab.is-active .tt-count { background: rgba(255, 255, 255, 0.25); color: var(--tab-text, #ffffff); }
+.tt-tab.is-active .tt-dot { background: var(--tab-text, #ffffff); }
+.tt-tab-pill {
+  position: absolute; inset: 0; z-index: -1; border-radius: 9999px;
+  background: var(--tab-grad, linear-gradient(135deg, var(--tab-color), color-mix(in srgb, var(--tab-color) 72%, #000)));
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--tab-color) 70%, transparent);
+}
+
+/* ===== My Tasks table status badges — same colours as the status tabs ===== */
+select.badge-select.tt-status,
+span.badge-span.tt-status {
+  background: var(--tab-grad, linear-gradient(135deg, var(--tab-color), color-mix(in srgb, var(--tab-color) 72%, #000))) !important;
+  color: var(--tab-text, #ffffff) !important;
+  border-color: transparent !important;
+  text-shadow: none !important;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--tab-color) 70%, transparent) !important;
+}
+select.badge-select.tt-status:hover,
+span.badge-span.tt-status:hover {
+  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--tab-color) 80%, transparent) !important;
+}
+.tt-status-not-started { --tab-color: #94a3b8; }
+.tt-status-in-progress { --tab-color: #3b82f6; }
+.tt-status-on-hold { --tab-color: #f43f5e; }
+.tt-status-in-review { --tab-color: #f5b50a; --tab-text: #3d2600; --tab-grad: linear-gradient(135deg, #fde68a 0%, #fbbf24 55%, #f59e0b 100%); }
+.tt-status-correction { --tab-color: #f97316; }
+.tt-status-completed { --tab-color: #22c55e; }
+.tt-status-rejected { --tab-color: #ef4444; }
+
+/* My Tasks table: compact fully-rounded pills (content type + status) */
+select.badge-select.tt-pill,
+span.badge-span.tt-pill {
+  font-size: 0.6875rem !important;
+  height: 1.625rem !important;
+  padding: 0 0.75rem !important;
+  letter-spacing: 0.04em !important;
+  border-radius: 9999px !important;
+}
+select.badge-select.tt-pill.badge-status-fixed-width,
+span.badge-span.tt-pill.badge-status-fixed-width {
+  width: 9rem !important;
+  min-width: 9rem !important;
+  max-width: 9rem !important;
+}
+
+/* My Tasks table body: one step smaller text (badges/pills keep their own size) */
+.tt-compact td { font-size: 11px !important; }
+.tt-compact .text-sm:not(.tt-pill) { font-size: 12.5px !important; }
+.tt-compact .text-xs:not(.tt-pill),
+.tt-compact .text-\[12px\]:not(.tt-pill) { font-size: 11px !important; }
+.tt-compact .text-\[11\.5px\]:not(.tt-pill),
+.tt-compact .sm\:text-\[11\.5px\]:not(.tt-pill),
+.tt-compact .sm\:text-\[12px\]:not(.tt-pill),
+.tt-compact .text-\[11px\]:not(.tt-pill),
+.tt-compact .sm\:text-\[11px\]:not(.tt-pill) { font-size: 10.5px !important; }
+.tt-compact .text-\[10\.5px\]:not(.tt-pill) { font-size: 10px !important; }
+.tt-compact .text-\[10px\]:not(.tt-pill),
+.tt-compact .sm\:text-\[10px\]:not(.tt-pill) { font-size: 9.5px !important; }

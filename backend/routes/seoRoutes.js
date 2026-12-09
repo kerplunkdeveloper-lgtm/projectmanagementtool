@@ -28,7 +28,7 @@ router.get("/overview", c.getOverview);
 router.get("/eligible-clients", c.getEligibleClients);
 
 router.route("/projects").get(c.listProjects).post(c.createProject);
-router.route("/projects/:id").get(c.getProject).put(c.updateProject);
+router.route("/projects/:id").get(c.getProject).put(c.updateProject).delete(c.deleteProject);
 router.patch("/projects/:id/checklist/:itemId", c.updateChecklistItem);
 
 // Commitments & monthly plan
@@ -40,6 +40,7 @@ router.put("/commitments/:id", cm.updateCommitment);
 router.post("/commitments/:id/status", cm.setCommitmentStatus);
 
 router.route("/tasks").get(c.listTasks).post(c.createTask);
+router.route("/tasks/:id").put(c.updateTask).delete(c.deleteTask);
 router.post("/tasks/bulk", ex.bulkCreate);
 router.post("/tasks/recurring", ex.createRecurring);
 router.post("/tasks/:id/attachments", seoUpload.single("file"), ex.addAttachment);

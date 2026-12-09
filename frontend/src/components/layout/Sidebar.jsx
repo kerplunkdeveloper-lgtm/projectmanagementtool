@@ -349,8 +349,8 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
             const isGDOrCinema = isGraphicDesigner || isCinematographer;
 
 
-            // CRM dropdown: Admin and Sales department only
-            if (item.name === "CRM") {
+            // Sales CRM dropdown: Admin and Sales department only
+            if (item.name === "Sales CRM") {
               return isAdmin || deptLower.includes("sales") || roleLower.includes("sales");
             }
 
@@ -2114,8 +2114,8 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                           <Icon
                             size={14}
                             className={`transition-colors duration-200 relative z-10 ${isActive
-                                ? "text-white dark:text-slate-900"
-                                : "text-slate-700 dark:text-white group-hover:text-slate-900 dark:group-hover:text-white"
+                              ? "text-white dark:text-slate-900"
+                              : "text-slate-700 dark:text-white group-hover:text-slate-900 dark:group-hover:text-white"
                               }`}
                           />
                         </motion.div>

@@ -32,6 +32,10 @@ import {
   FiFilter,
   FiCheck,
   FiLayers,
+  FiChevronDown,
+  FiSave,
+  FiSend,
+  FiClipboard,
 } from "react-icons/fi";
 
 // Helper: get priority badge colors based on priority value
@@ -524,6 +528,89 @@ const calculateProductivityPercentage = (
   
   return Math.min(100, Math.round((totalMs / totalOfficeMs) * 100));
 };
+
+// ─── Shared UI pieces for the EOD page ───
+const EOD_INPUT_CLS =
+  "app-field w-full text-[13px] leading-normal font-semibold transition-all";
+
+const EOD_STAT_TONES = {
+  amber: {
+    card: "bg-gradient-to-br from-amber-100 via-amber-50 to-white dark:bg-none dark:bg-[#1c1608] border-amber-200 dark:border-amber-500/30",
+    value: "text-[#b45309] dark:text-amber-300",
+    icon: "bg-amber-500 text-white shadow-md shadow-amber-500/30",
+    glow: "from-amber-400/40",
+  },
+  blue: {
+    card: "bg-gradient-to-br from-sky-100 via-sky-50 to-white dark:bg-none dark:bg-[#07182a] border-sky-200 dark:border-sky-500/30",
+    value: "text-[#0369a1] dark:text-sky-300",
+    icon: "bg-sky-500 text-white shadow-md shadow-sky-500/30",
+    glow: "from-sky-400/40",
+  },
+  indigo: {
+    card: "bg-gradient-to-br from-violet-100 via-violet-50 to-white dark:bg-none dark:bg-[#150f29] border-violet-200 dark:border-violet-500/30",
+    value: "text-[#6d28d9] dark:text-violet-300",
+    icon: "bg-violet-500 text-white shadow-md shadow-violet-500/30",
+    glow: "from-violet-400/40",
+  },
+  purple: {
+    card: "bg-gradient-to-br from-emerald-100 via-emerald-50 to-white dark:bg-none dark:bg-[#06201a] border-emerald-200 dark:border-emerald-500/30",
+    value: "text-[#047857] dark:text-emerald-300",
+    icon: "bg-emerald-500 text-white shadow-md shadow-emerald-500/30",
+    glow: "from-emerald-400/40",
+  },
+};
+
+const EodStatCard = ({ label, value, icon: Icon, tone, hint }) => {
+  const t = EOD_STAT_TONES[tone];
+  return (
+    <div className={`group relative overflow-hidden rounded-2xl border p-4 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${t.card}`}>
+      <div
+        className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-gradient-to-br ${t.glow} to-transparent blur-2xl transition-transform duration-500 group-hover:scale-150`}
+      />
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-slate-600 dark:text-slate-300">
+            {label}
+          </p>
+          <p className={`mt-1.5 text-[28px] leading-none font-extrabold tracking-tight ${t.value}`}>
+            {value}
+          </p>
+          {hint && (
+            <p className="mt-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">{hint}</p>
+          )}
+        </div>
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${t.icon}`}>
+          <Icon size={18} />
+        </span>
+      </div>
+    </div>
+  );
+};
+
+const EodField = ({ label, required, hint, children }) => (
+  <div className="min-w-0">
+    <div className="mb-2 flex items-center justify-between gap-2">
+      <label className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-slate-600 dark:text-slate-300">
+        {label}
+        {required && <span className="ml-1 text-rose-500">*</span>}
+      </label>
+      {hint && <span className="text-[10px] font-semibold text-slate-400">{hint}</span>}
+    </div>
+    {children}
+  </div>
+);
+
+const EodSelect = ({ children, className = "", ...props }) => (
+  <div className="relative">
+    <select {...props} className={`${EOD_INPUT_CLS} h-11 appearance-none app-field-icon-r cursor-pointer ${className}`}>
+      {children}
+    </select>
+    <FiChevronDown
+      size={15}
+      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+    />
+  </div>
+);
 
 const EodReports = () => {
   const dispatch = useDispatch();
@@ -1285,32 +1372,40 @@ const EodReports = () => {
   return (
     <div className="min-h-screen max-w-7xl mx-auto">
       {/* Header Card */}
-      <div className=" relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none" />
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="text-left">
-            <h1 className="text-md font-bold theme-text-primary text-left">
-              {selectedDate === getLocalDateString()
-                ? "Today's Tasks"
-                : `Tasks for ${safeFormatDate(selectedDate)}`}{" "}
-              — {user?.name || "Member"}
-            </h1>
-            <p className="theme-text-secondary text-xs font-semibold mt-1 text-left">
-              {selectedDate === getLocalDateString()
-                ? "Review and submit EOD reports for tasks due today."
-                : `Review and submit EOD reports for tasks due on ${safeFormatDate(selectedDate)}.`}
-            </p>
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-emerald-50 via-white to-sky-50 dark:bg-none dark:bg-[#0d1526] p-5 sm:p-6 shadow-xs">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-emerald-400/20 dark:bg-emerald-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-sky-400/10 dark:hidden blur-3xl" />
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3.5 text-left min-w-0">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/25">
+              <FiClipboard size={22} />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-lg font-extrabold tracking-tight theme-text-primary truncate">
+                {selectedDate === getLocalDateString()
+                  ? "Today's Tasks"
+                  : `Tasks for ${safeFormatDate(selectedDate)}`}
+                <span className="mx-2 text-slate-300 dark:text-slate-600">/</span>
+                <span className="text-emerald-700 dark:text-emerald-400">{user?.name || "Member"}</span>
+              </h1>
+              <p className="mt-1 text-xs font-medium theme-text-secondary">
+                {selectedDate === getLocalDateString()
+                  ? "Review and submit EOD reports for tasks due today."
+                  : `Review and submit EOD reports for tasks due on ${safeFormatDate(selectedDate)}.`}
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 bg-white dark:bg-slate-800 border theme-border px-4 py-2 rounded-xl text-slate-700 dark:text-slate-300 self-start lg:self-auto shadow-xs">
-            <FiCalendar className="shrink-0 text-indigo-500" size={15} />
+          <label className="flex items-center gap-2.5 self-start lg:self-auto rounded-xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#131c31] px-3.5 h-11 shadow-xs cursor-pointer hover:border-emerald-400/60 transition-colors focus-within:ring-4 focus-within:ring-emerald-500/10">
+            <FiCalendar className="shrink-0 text-emerald-600" size={16} />
+            <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Date</span>
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-transparent text-xs font-bold outline-none cursor-pointer [&::-webkit-calendar-picker-indicator]:dark:invert"
+              className="bg-transparent text-[13px] font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer [&::-webkit-calendar-picker-indicator]:dark:invert"
             />
-          </div>
+          </label>
         </div>
       </div>
 
@@ -1334,40 +1429,46 @@ const EodReports = () => {
       ) : (
         <div className="mt-5 space-y-4">
           {/* Controls Bar: Task Count & Search */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
-            <div className="flex items-center gap-2 px-1">
-              <h2 className="text-xs font-bold theme-text-primary uppercase tracking-wider">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 relative z-10">
+            <div className="flex items-center gap-2.5 px-1">
+              <span className="h-5 w-1 rounded-full bg-emerald-500" />
+              <h2 className="text-[13px] font-extrabold theme-text-primary uppercase tracking-[0.12em]">
                 All Tasks
               </h2>
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                 {filteredTasks.length}
               </span>
             </div>
-            
+
             {/* Search Box */}
-            <div className="relative min-w-[240px]">
-             
+            <div className="relative w-full sm:w-[320px]">
+              <FiSearch
+                size={15}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 text-slate-400 pointer-events-none"
+              />
               <input
                 type="text"
                 placeholder="Search tasks, codes, clients..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl pl-8 pr-8 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition-all font-medium"
+                aria-label="Search tasks"
+                className={`${EOD_INPUT_CLS} h-10 app-field-icon-l app-field-icon-r text-xs`}
               />
               {searchTerm && (
                 <button
                   type="button"
                   onClick={() => setSearchTerm("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  title="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
                 >
-                  <FiX size={13} />
+                  <FiX size={14} />
                 </button>
               )}
             </div>
           </div>
 
           {/* Table Container */}
-          <div className="bg-white/80 dark:bg-[#0f172a]/80 backdrop-blur-xl shadow-lg shadow-slate-200/30 dark:shadow-none rounded-3xl  overflow-hidden relative z-10 mt-2">
+          <div className="bg-white dark:bg-[#0d1526] border border-slate-200/80 dark:border-white/10 shadow-sm rounded-3xl overflow-hidden relative z-10 mt-2">
             <div className="overflow-x-auto custom-scrollbar">
               <table className="w-full text-left border-collapse min-w-[1100px]">
                 <thead>
@@ -1561,7 +1662,7 @@ const EodReports = () => {
                               <input
                                 type="text"
                                 placeholder={`Why ${task.statusAtEod?.toLowerCase() || "pending"}?`}
-                                className="w-full bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition-all font-semibold"
+                                className={`${EOD_INPUT_CLS} h-9 text-[12px]`}
                                 value={task.reason || ""}
                                   onChange={(e) =>
                                     updateTask(task.id, "reason", e.target.value)
@@ -1586,7 +1687,7 @@ const EodReports = () => {
                     <button
                       onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                       disabled={currentPage === 1}
-                      className="px-3 py-1.5 text-xs font-bold rounded-lg border theme-border theme-text-primary hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      className="px-3.5 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-white/10 theme-text-primary hover:bg-emerald-50 hover:border-emerald-300 dark:hover:bg-emerald-500/10 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:border-slate-200 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     >
                       Previous
                     </button>
@@ -1596,7 +1697,7 @@ const EodReports = () => {
                     <button
                       onClick={() => setCurrentPage(p => Math.min(Math.ceil(filteredTasks.length / itemsPerPage), p + 1))}
                       disabled={currentPage === Math.ceil(filteredTasks.length / itemsPerPage)}
-                      className="px-3 py-1.5 text-xs font-bold rounded-lg border theme-border theme-text-primary hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      className="px-3.5 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-white/10 theme-text-primary hover:bg-emerald-50 hover:border-emerald-300 dark:hover:bg-emerald-500/10 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:border-slate-200 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     >
                       Next
                     </button>
@@ -1612,97 +1713,36 @@ const EodReports = () => {
                       DAY SUMMARY
       ========================================= */}
       {(tasksState.length > 0 || todayReport) && (
-        <div className="mt-8 text-left relative z-10 overflow-hidden">
-          <div className="absolute bottom-0 right-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl -mr-32 -mb-32 pointer-events-none" />
-          <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3 relative z-10">
-            <div>
-              <h2 className="text-md md:text-xl font-bold">
-                EOD REPORT
-              </h2>
+        <div className="mt-8 text-left relative z-10">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1.5">
+            <div className="flex items-center gap-2.5">
+              <span className="h-6 w-1 rounded-full bg-emerald-500" />
+              <h2 className="text-lg font-extrabold tracking-tight theme-text-primary">EOD Report</h2>
             </div>
-            <span className="text-[10px] font-bold text-slate-400 ">
-              Submitted once, covers all tasks
+            <span className="text-[11px] font-semibold text-slate-400">
+              Submitted once · covers all tasks
             </span>
-          </div>{" "}
-          {/* eod summary cards  */}
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4 mb-5">
-            {/* 1. In Review Card */}
-            <div className="bg-white dark:bg-[#0f172a]/90 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:shadow-xl hover:shadow-amber-500/10 hover:border-amber-500/30 dark:hover:border-amber-500/30 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-amber-100 to-amber-50 dark:from-amber-900/40 dark:to-amber-900/10 rounded-full -mr-6 -mt-6 blur-2xl group-hover:scale-150 transition-all duration-500" />
-              <div className="flex items-center justify-between relative z-10">
-                <span className="text-3xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
-                  {inReviewCount}
-                </span>
-                <div className="p-2.5 bg-amber-50 dark:bg-amber-500/10 rounded-xl group-hover:bg-amber-100 dark:group-hover:bg-amber-500/20 transition-colors duration-300">
-                  <FiClock className="text-amber-600 dark:text-amber-400 text-xl" />
-                </div>
-              </div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-3 block relative z-10">
-                In Review
-              </span>
-            </div>
-
-            {/* 2. In Progress Card */}
-            <div className="bg-white dark:bg-[#0f172a]/90 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:shadow-xl hover:shadow-blue-500/10 hover:border-blue-500/30 dark:hover:border-blue-500/30 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-blue-100 to-blue-50 dark:from-blue-900/40 dark:to-blue-900/10 rounded-full -mr-6 -mt-6 blur-2xl group-hover:scale-150 transition-all duration-500" />
-              <div className="flex items-center justify-between relative z-10">
-                <span className="text-3xl font-bold tracking-tight text-blue-600 dark:text-blue-400">
-                  {inProgressCount}
-                </span>
-                <div className="p-2.5 bg-blue-50 dark:bg-blue-500/10 rounded-xl group-hover:bg-blue-100 dark:group-hover:bg-blue-500/20 transition-colors duration-300">
-                  <FiTool className="text-blue-600 dark:text-blue-400 text-xl" />
-                </div>
-              </div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-3 block relative z-10">
-                In Progress
-              </span>
-            </div>
-
-            {/* 3. Pending Card */}
-            <div className="bg-white dark:bg-[#0f172a]/90 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:shadow-xl hover:shadow-indigo-500/10 hover:border-indigo-500/30 dark:hover:border-indigo-500/30 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-indigo-100 to-indigo-50 dark:from-indigo-900/40 dark:to-indigo-900/10 rounded-full -mr-6 -mt-6 blur-2xl group-hover:scale-150 transition-all duration-500" />
-              <div className="flex items-center justify-between relative z-10">
-                <span className="text-3xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400">
-                  {pendingCount}
-                </span>
-                <div className="p-2.5 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl group-hover:bg-indigo-100 dark:group-hover:bg-indigo-500/20 transition-colors duration-300">
-                  <FiCalendar className="text-indigo-600 dark:text-indigo-400 text-xl" />
-                </div>
-              </div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-3 block relative z-10">
-                Pending
-              </span>
-            </div>
-
-            {/* 4. Total Logged Card */}
-            <div className="bg-white dark:bg-[#0f172a]/90 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:shadow-xl hover:shadow-purple-500/10 hover:border-purple-500/30 dark:hover:border-purple-500/30 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-purple-100 to-purple-50 dark:from-purple-900/40 dark:to-purple-900/10 rounded-full -mr-6 -mt-6 blur-2xl group-hover:scale-150 transition-all duration-500" />
-              <div className="flex items-center justify-between relative z-10">
-                <span className="text-2xl font-bold tracking-tight text-purple-600 dark:text-purple-400">
-                  {calculateTotalLoggedTime(
-                    tasksState,
-                    allTasks,
-                    selectedDate,
-                    officeHours,
-                  )}
-                </span>
-                <div className="p-2.5 bg-purple-50 dark:bg-purple-500/10 rounded-xl group-hover:bg-purple-100 dark:group-hover:bg-purple-500/20 transition-colors duration-300 shrink-0 ml-1">
-                  <FiClock className="text-purple-600 dark:text-purple-400 text-xl" />
-                </div>
-              </div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-3 block relative z-10">
-                Total Productivity
-              </span>
-            </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
-            <div>
-              <label className="text-[10px] font-bold theme-text-secondary uppercase tracking-wider block">
-                Issues faced
-              </label>
-              <div className="relative mt-2">
-                <select
-                  className="w-full bg-white/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl py-2.5 px-4 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 transition-all font-semibold backdrop-blur-sm"
+
+          {/* Summary cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4 mb-5">
+            <EodStatCard label="In Review" value={inReviewCount} icon={FiClock} tone="amber" />
+            <EodStatCard label="In Progress" value={inProgressCount} icon={FiTool} tone="blue" />
+            <EodStatCard label="Pending" value={pendingCount} icon={FiCalendar} tone="indigo" />
+            <EodStatCard
+              label="Total Productivity"
+              value={calculateTotalLoggedTime(tasksState, allTasks, selectedDate, officeHours)}
+              icon={FiClock}
+              tone="purple"
+            />
+          </div>
+
+          {/* Report form */}
+          <div className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0d1526] p-5 sm:p-6 shadow-xs">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
+              {/* Issues faced */}
+              <EodField label="Issues faced">
+                <EodSelect
                   value={
                     daySummary.toolsIssues === "None"
                       ? "None"
@@ -1725,210 +1765,200 @@ const EodReports = () => {
                   disabled={isSubmitted}
                 >
                   <option value="None">None</option>
-                  <option value="Client content received late">
-                    Client content received late
-                  </option>
-                  <option value="Software / tool issue">
-                    Software / tool issue
-                  </option>
-                  <option value="Power / internet issue">
-                    Power / internet issue
-                  </option>
+                  <option value="Client content received late">Client content received late</option>
+                  <option value="Software / tool issue">Software / tool issue</option>
+                  <option value="Power / internet issue">Power / internet issue</option>
                   <option value="Other">Other</option>
-                </select>
-              </div>
+                </EodSelect>
 
-              {daySummary.toolsIssues !== "None" &&
-                ![
-                  "Client content received late",
-                  "Software / tool issue",
-                  "Power / internet issue",
-                ].includes(daySummary.toolsIssues) && (
-                  <div className="relative mt-2">
-                    <input
-                      type="text"
-                      placeholder="Specify other issue..."
-                      className="w-full bg-white/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl py-2.5 pl-4 pr-10 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 transition-all font-semibold backdrop-blur-sm"
-                      value={daySummary.toolsIssues}
-                      onChange={(e) =>
-                        setDaySummary({
-                          ...daySummary,
-                          toolsIssues: e.target.value,
-                        })
-                      }
-                      disabled={isSubmitted}
-                    />
-                    {!isSubmitted && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDaySummary({ ...daySummary, toolsIssues: "None" })
+                {daySummary.toolsIssues !== "None" &&
+                  ![
+                    "Client content received late",
+                    "Software / tool issue",
+                    "Power / internet issue",
+                  ].includes(daySummary.toolsIssues) && (
+                    <div className="relative mt-2.5">
+                      <input
+                        type="text"
+                        placeholder="Specify other issue..."
+                        className={`${EOD_INPUT_CLS} h-11 app-field-icon-r`}
+                        value={daySummary.toolsIssues}
+                        onChange={(e) =>
+                          setDaySummary({ ...daySummary, toolsIssues: e.target.value })
                         }
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 transition-colors"
-                      >
-                        <FiX size={14} />
-                      </button>
-                    )}
-                  </div>
-                )}
-            </div>
+                        disabled={isSubmitted}
+                      />
+                      {!isSubmitted && (
+                        <button
+                          type="button"
+                          onClick={() => setDaySummary({ ...daySummary, toolsIssues: "None" })}
+                          title="Clear"
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                        >
+                          <FiX size={15} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+              </EodField>
 
-            {/* Overall Status */}
-            <div>
-              <label className="text-[10px] font-bold theme-text-secondary uppercase tracking-wider block">
-                Overall Status
-              </label>
-              <div className="relative mt-2">
+              {/* Overall status (auto) */}
+              <EodField label="Overall Status" hint="Calculated automatically">
                 <div
-                  className={`w-full border rounded-xl px-4 py-2.5 text-xs font-bold select-none flex items-center justify-between transition-all duration-300 ${
+                  className={`h-11 w-full rounded-xl border px-3.5 text-[13px] font-bold select-none flex items-center justify-between transition-all duration-300 ${
                     overallStatus === "Completed"
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200/50 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/30"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-[#06201a] dark:text-emerald-300 dark:border-emerald-500/30"
                       : overallStatus === "On Track"
-                        ? "bg-blue-50 text-blue-700 border-blue-200/50 dark:bg-blue-950/25 dark:text-blue-400 dark:border-blue-900/30"
+                        ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-[#07182a] dark:text-sky-300 dark:border-sky-500/30"
                         : overallStatus === "Delayed"
-                          ? "bg-rose-50 text-rose-700 border-rose-200/50 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-900/30"
-                          : "bg-slate-50 text-slate-655 border border-slate-200/60 dark:bg-slate-900/10 dark:text-slate-400 dark:border-slate-800/60"
+                          ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-[#2a1018] dark:text-rose-300 dark:border-rose-500/30"
+                          : "bg-slate-50 text-slate-600 border-slate-200 dark:bg-white/5 dark:text-slate-300 dark:border-white/10"
                   }`}
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <span
-                      className={`w-2 h-2 rounded-full ${
+                      className={`h-2.5 w-2.5 rounded-full ${
                         overallStatus === "Completed"
                           ? "bg-emerald-500"
                           : overallStatus === "On Track"
                             ? "bg-blue-500"
                             : overallStatus === "Delayed"
-                              ? "bg-rose-500"
+                              ? "bg-rose-500 animate-pulse"
                               : "bg-slate-400"
                       }`}
                     />
                     <span>{overallStatus}</span>
                   </div>
-                  <span className="text-[9px] uppercase tracking-widest text-slate-400 dark:text-slate-500 font-extrabold">
+                  <span className="rounded-md bg-black/5 dark:bg-white/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-widest opacity-70">
                     Auto
                   </span>
                 </div>
-              </div>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
-            <div>
-              <label className="text-[10px] font-bold theme-text-secondary uppercase tracking-wider block relative z-10">
-                Anything Else Ops Should Know
-              </label>
-              <textarea
-                rows={4}
-                placeholder="Operational difficulties, approvals pending etc..."
-                className="w-full mt-2 bg-white/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 transition-all resize-none font-semibold backdrop-blur-sm relative z-10"
-                value={daySummary.anythingElseOps}
-                onChange={(e) =>
-                  setDaySummary({
-                    ...daySummary,
-                    anythingElseOps: e.target.value,
-                  })
-                }
-                disabled={isSubmitted}
-              />
-            </div>
+              </EodField>
 
-            <div>
-              <label className="text-[10px] font-bold theme-text-secondary uppercase tracking-wider block relative z-10">
-                Tomorrow Plan <span className="text-rose-500">*</span>
-              </label>
-              <select
-                className="w-full mt-2 bg-white/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl py-2.5 px-4 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 transition-all font-semibold backdrop-blur-sm relative z-10"
-                value={
-                  tomorrowPlan === "None"
-                    ? "None"
-                    : dynamicPlans.includes(tomorrowPlan)
-                      ? tomorrowPlan
-                      : "Other"
-                }
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === "Other") {
-                    setTomorrowPlan("");
-                  } else if (val === "None") {
-                    setTomorrowPlan("None");
-                  } else {
-                    setTomorrowPlan(val);
+              {/* Anything else */}
+              <EodField label="Anything else Ops should know">
+                <textarea
+                  rows={4}
+                  placeholder="Operational difficulties, approvals pending etc..."
+                  className={`${EOD_INPUT_CLS} resize-none`}
+                  value={daySummary.anythingElseOps}
+                  onChange={(e) =>
+                    setDaySummary({ ...daySummary, anythingElseOps: e.target.value })
                   }
-                }}
-                disabled={isSubmitted}
-              >
-                <option value="None">None</option>
-                {dynamicPlans.map((plan, idx) => (
-                  <option key={idx} value={plan}>
-                    {plan}
-                  </option>
-                ))}
-                <option value="Other">Other</option>
-              </select>
+                  disabled={isSubmitted}
+                />
+              </EodField>
 
-              {tomorrowPlan !== "None" &&
-                (!tomorrowPlan || !dynamicPlans.includes(tomorrowPlan)) && (
-                  <div className="relative mt-2 z-10">
-                    <textarea
-                      rows={3}
-                      placeholder="What tasks do you plan to work on tomorrow?"
-                      className="w-full bg-white/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 pr-10 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 transition-all resize-none font-semibold backdrop-blur-sm"
-                      value={tomorrowPlan}
-                      onChange={(e) => setTomorrowPlan(e.target.value)}
-                      disabled={isSubmitted}
-                    />
-                    {!isSubmitted && (
-                      <button
-                        type="button"
-                        onClick={() => setTomorrowPlan("None")}
-                        className="absolute right-3 top-3 text-slate-400 hover:text-rose-500 transition-colors"
-                      >
-                        <FiX size={14} />
-                      </button>
-                    )}
-                  </div>
-                )}
+              {/* Tomorrow plan */}
+              <EodField label="Tomorrow Plan" required>
+                <EodSelect
+                  value={
+                    tomorrowPlan === "None"
+                      ? "None"
+                      : dynamicPlans.includes(tomorrowPlan)
+                        ? tomorrowPlan
+                        : "Other"
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "Other") {
+                      setTomorrowPlan("");
+                    } else if (val === "None") {
+                      setTomorrowPlan("None");
+                    } else {
+                      setTomorrowPlan(val);
+                    }
+                  }}
+                  disabled={isSubmitted}
+                >
+                  <option value="None">None</option>
+                  {dynamicPlans.map((plan, idx) => (
+                    <option key={idx} value={plan}>
+                      {plan}
+                    </option>
+                  ))}
+                  <option value="Other">Other</option>
+                </EodSelect>
+
+                {tomorrowPlan !== "None" &&
+                  (!tomorrowPlan || !dynamicPlans.includes(tomorrowPlan)) && (
+                    <div className="relative mt-2.5">
+                      <textarea
+                        rows={3}
+                        placeholder="What tasks do you plan to work on tomorrow?"
+                        className={`${EOD_INPUT_CLS} app-field-icon-r resize-none`}
+                        value={tomorrowPlan}
+                        onChange={(e) => setTomorrowPlan(e.target.value)}
+                        disabled={isSubmitted}
+                      />
+                      {!isSubmitted && (
+                        <button
+                          type="button"
+                          onClick={() => setTomorrowPlan("None")}
+                          title="Clear"
+                          className="absolute right-3 top-3 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                        >
+                          <FiX size={15} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+              </EodField>
             </div>
-          </div>
-          {/* Footer actions */}
-          <div className="flex flex-col md:flex-row justify-between items-center gap-5 mt-8 border-t border-slate-200/60 dark:border-slate-800/60 pt-6 relative z-10">
-            <p className="text-xs font-semibold theme-text-secondary">
-              {completedCount + pendingCount + rejectedCount} of {totalTasks}{" "}
-              tasks logged
-            </p>
 
-            {!isSubmitted ? (
-              <div className="flex gap-4 w-full md:w-auto">
-                <button
-                  onClick={() => handleSave(true)}
-                  className="flex-1 md:flex-none px-6 py-2.5 rounded-xl border theme-border theme-text-primary font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  Save Draft
-                </button>
-                <button
-                  onClick={() => handleSave(false)}
-                  className="flex-1 md:flex-none px-8 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 transition shadow-lg shadow-emerald-600/10 cursor-pointer"
-                >
-                  Submit EOD Report
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
-                <div className="flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/30 text-emerald-600 dark:text-emerald-400 px-4 py-2.5 rounded-xl text-xs font-bold w-full sm:w-auto justify-center">
-                  <FiCheckCircle />
-                  Report Submitted for{" "}
-                  {selectedDate === getLocalDateString()
-                    ? "Today"
-                    : safeFormatDate(selectedDate)}
+            {/* Footer actions */}
+            <div className="mt-6 flex flex-col gap-4 border-t border-slate-200/70 dark:border-white/10 pt-5 md:flex-row md:items-center md:justify-between">
+              <div className="min-w-0 md:w-72">
+                <div className="flex items-center justify-between text-xs font-semibold theme-text-secondary">
+                  <span>Tasks logged</span>
+                  <span className="font-extrabold theme-text-primary">
+                    {completedCount + pendingCount + rejectedCount} / {totalTasks}
+                  </span>
                 </div>
-                <button
-                  onClick={() => setIsSubmitted(false)}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold text-xs hover:bg-blue-500/20 transition cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <FiEdit2 size={12} />
-                  Re-edit Report
-                </button>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                    style={{
+                      width: `${totalTasks ? Math.min(100, Math.round(((completedCount + pendingCount + rejectedCount) / totalTasks) * 100)) : 0}%`,
+                    }}
+                  />
+                </div>
               </div>
-            )}
+
+              {!isSubmitted ? (
+                <div className="flex w-full gap-3 md:w-auto">
+                  <button
+                    onClick={() => handleSave(true)}
+                    className="flex flex-1 md:flex-none items-center justify-center gap-2 h-11 px-5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-transparent theme-text-primary font-bold text-xs hover:bg-slate-50 dark:hover:bg-white/5 transition cursor-pointer"
+                  >
+                    <FiSave size={14} />
+                    Save Draft
+                  </button>
+                  <button
+                    onClick={() => handleSave(false)}
+                    className="flex flex-1 md:flex-none items-center justify-center gap-2 h-11 px-7 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/25 hover:shadow-emerald-600/40 hover:-translate-y-px active:translate-y-0 transition-all cursor-pointer"
+                  >
+                    <FiSend size={14} />
+                    Submit EOD Report
+                  </button>
+                </div>
+              ) : (
+                <div className="flex w-full flex-col items-center gap-3 sm:flex-row md:w-auto">
+                  <div className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 h-11 text-xs font-bold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300 sm:w-auto">
+                    <FiCheckCircle />
+                    Report Submitted for{" "}
+                    {selectedDate === getLocalDateString() ? "Today" : safeFormatDate(selectedDate)}
+                  </div>
+                  <button
+                    onClick={() => setIsSubmitted(false)}
+                    className="flex w-full items-center justify-center gap-1.5 h-11 px-5 rounded-xl border border-blue-500/30 bg-blue-500/10 text-xs font-bold text-blue-600 transition hover:bg-blue-500/20 dark:text-blue-400 sm:w-auto cursor-pointer"
+                  >
+                    <FiEdit2 size={13} />
+                    Re-edit Report
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

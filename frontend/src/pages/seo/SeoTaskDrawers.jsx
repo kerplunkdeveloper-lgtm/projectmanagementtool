@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { FiPaperclip, FiPlus, FiTrash2 } from "react-icons/fi";
+import { FiEdit2, FiPaperclip, FiPlus, FiTrash2 } from "react-icons/fi";
 import { seoApi, apiError } from "./seoApi";
 import { Badge, Drawer, Field, GhostBtn, PrimaryBtn, fmtDate, inputCls } from "./seoUi";
 
@@ -511,7 +511,7 @@ const QcReviewerPanel = ({ task, meta, onDone }) => {
   );
 };
 
-export const TaskDetailDrawer = ({ task, meta, me, onClose, onDone }) => {
+export const TaskDetailDrawer = ({ task, meta, me, onClose, onDone, onEdit, onDelete }) => {
   const [comment, setComment] = useState("");
   const [qty, setQty] = useState("");
   const [busy, setBusy] = useState(false);
@@ -557,8 +557,43 @@ export const TaskDetailDrawer = ({ task, meta, me, onClose, onDone }) => {
     }
   };
 
+  const isCreator = String(task.createdBy?._id || task.createdBy) === String(me?._id);
+  const canEditTask = meta.permissions.isLead || ((isMine || isCreator) && !["Completed", "In Review"].includes(task.status));
+  const canDeleteTask = meta.permissions.isLead || (isCreator && !["Completed", "In Review"].includes(task.status));
+
   return (
-    <Drawer open onClose={onClose} width="max-w-2xl" title={task.title} subtitle={`${task.client?.companyName || ""} · ${task.seo?.category || ""}${task.seo?.subcategory ? ` / ${task.seo.subcategory}` : ""}`}>
+    <Drawer
+      open
+      onClose={onClose}
+      width="max-w-2xl"
+      title={task.title}
+      subtitle={`${task.client?.companyName || ""} · ${task.seo?.category || ""}${task.seo?.subcategory ? ` / ${task.seo.subcategory}` : ""}`}
+      footer={
+        (canEditTask || canDeleteTask) ? (
+          <div className="flex items-center justify-between w-full gap-2">
+            <div>
+              {canDeleteTask && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onDelete?.(task)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <FiTrash2 size={13} /> Delete task
+                </button>
+              )}
+            </div>
+            <div>
+              {canEditTask && (
+                <PrimaryBtn className="!px-3.5 !py-2 !text-xs" onClick={() => onEdit?.(task)}>
+                  <FiEdit2 className="inline -mt-0.5 mr-1" size={13} /> Edit task
+                </PrimaryBtn>
+              )}
+            </div>
+          </div>
+        ) : null
+      }
+    >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge value={task.status} />

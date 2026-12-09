@@ -153,6 +153,29 @@ const isSameDateHelper = (d1, d2) => {
   }
 };
 
+// Dropdown used by the task board toolbar: native <select> (accessible, mobile friendly)
+// with a real chevron icon, equal height and a highlighted state when a filter is applied.
+const FilterSelect = ({ value, onChange, active, children, className = "", ariaLabel }) => (
+  <div className={`relative shrink-0 ${className}`}>
+    <select
+      value={value}
+      onChange={onChange}
+      aria-label={ariaLabel}
+      className={`app-field app-field-icon-r w-full h-9 text-xs leading-normal font-medium appearance-none truncate cursor-pointer transition-all ${
+        active ? "is-active" : ""
+      }`}
+    >
+      {children}
+    </select>
+    <FiChevronDown
+      size={13}
+      className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+        active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"
+      }`}
+    />
+  </div>
+);
+
 const GraphicDesignerDeadlines = React.memo(({ user }) => {
   const navigate = useNavigate();
   const usersState = useSelector((state) => state.users);
@@ -664,47 +687,39 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
         </div>
 
         {/* ─── Search + Detailed Filters Toolbar ─── */}
-        <div className="flex items-center gap-1.5 flex-wrap pb-2.5 text-xs">
+        <div className="flex items-center gap-2 flex-wrap pb-3 text-xs">
           {/* Quick Search */}
-          <div className="relative flex-1 min-w-[150px]">
+          <div className="relative flex-1 min-w-[220px]">
             <FiSearch
-              size={13}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 z-10 text-slate-400 pointer-events-none"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search task, client, type..."
-              className="w-full h-8 pl-8 pr-7 rounded-lg text-xs font-medium bg-slate-50/80 dark:bg-white/[0.04] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200/80 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500/50 transition-all"
+              aria-label="Search tasks"
+              className="app-field app-field-icon-l app-field-icon-r w-full h-9 text-xs leading-normal font-medium transition-all"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 title="Clear search"
               >
-                <FiX size={12} />
+                <FiX size={13} />
               </button>
             )}
           </div>
 
-          {/* Status Dropdown */}
-          <select
+          <FilterSelect
+            ariaLabel="Filter by status"
+            className="w-[140px]"
             value={selectedStatus}
+            active={selectedStatus !== "all"}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className={`h-8 pl-2.5 pr-6 rounded-lg text-xs font-medium border cursor-pointer transition-all appearance-none shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500/25 ${
-              selectedStatus !== "all"
-                ? "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40 font-semibold"
-                : "bg-slate-50/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:bg-slate-100/80 dark:hover:bg-white/[0.08]"
-            }`}
-            style={{
-              backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: "right 0.45rem center",
-              backgroundSize: "0.65rem 0.65rem",
-            }}
           >
             <option value="all">All Status</option>
             {uniqueStatuses.map((st) => (
@@ -712,47 +727,29 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
                 {st}
               </option>
             ))}
-          </select>
+          </FilterSelect>
 
-          {/* Priority Dropdown */}
-          <select
+          <FilterSelect
+            ariaLabel="Filter by priority"
+            className="w-[140px]"
             value={selectedPriority}
+            active={selectedPriority !== "all"}
             onChange={(e) => setSelectedPriority(e.target.value)}
-            className={`h-8 pl-2.5 pr-6 rounded-lg text-xs font-medium border cursor-pointer transition-all appearance-none shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500/25 ${
-              selectedPriority !== "all"
-                ? "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40 font-semibold"
-                : "bg-slate-50/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:bg-slate-100/80 dark:hover:bg-white/[0.08]"
-            }`}
-            style={{
-              backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: "right 0.45rem center",
-              backgroundSize: "0.65rem 0.65rem",
-            }}
           >
             <option value="all">All Priority</option>
             <option value="Top High">Top High</option>
             <option value="High">High</option>
             <option value="Medium">Medium</option>
             <option value="Low">Low</option>
-          </select>
+          </FilterSelect>
 
-          {/* Client Filter Dropdown */}
           {uniqueClients.length > 0 && (
-            <select
+            <FilterSelect
+              ariaLabel="Filter by client"
+              className="w-[150px]"
               value={selectedClient}
+              active={selectedClient !== "all"}
               onChange={(e) => setSelectedClient(e.target.value)}
-              className={`h-8 pl-2.5 pr-6 rounded-lg text-xs font-medium border cursor-pointer transition-all appearance-none max-w-[130px] truncate shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500/25 ${
-                selectedClient !== "all"
-                  ? "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40 font-semibold"
-                  : "bg-slate-50/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:bg-slate-100/80 dark:hover:bg-white/[0.08]"
-              }`}
-              style={{
-                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
-                backgroundRepeat: "no-repeat",
-                backgroundPosition: "right 0.45rem center",
-                backgroundSize: "0.65rem 0.65rem",
-              }}
             >
               <option value="all">All Clients</option>
               {uniqueClients.map((c) => (
@@ -760,39 +757,27 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
                   {c.name}
                 </option>
               ))}
-            </select>
+            </FilterSelect>
           )}
 
-          {/* Compact Date Filter Pill */}
-          <div className="relative inline-flex items-center shrink-0">
+          {/* Date filter (native picker laid invisibly over the pill) */}
+          <div className="relative shrink-0 w-[120px]">
             <div
-              className={`h-8 px-2.5 rounded-lg text-xs font-medium border flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`h-9 pl-3 pr-2.5 rounded-lg text-xs font-medium border flex items-center gap-2 transition-all ${
                 selectedDate
-                  ? "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500/40 font-semibold"
-                  : "bg-slate-50/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:bg-slate-100/80 dark:hover:bg-white/[0.08]"
+                  ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40 font-semibold"
+                  : "bg-white dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20"
               }`}
             >
               <FiCalendar
-                size={12}
-                className={selectedDate ? "text-blue-600 dark:text-blue-400" : "text-slate-400"}
+                size={13}
+                className={selectedDate ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"}
               />
-              <span className="whitespace-nowrap">
+              <span className="whitespace-nowrap flex-1 truncate">
                 {selectedDate ? formatShortDate(selectedDate) : "Date"}
               </span>
-              {selectedDate ? (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedDate("");
-                  }}
-                  className="text-slate-400 hover:text-rose-500 transition-colors ml-0.5 cursor-pointer z-10"
-                  title="Clear date"
-                >
-                  <FiX size={12} />
-                </button>
-              ) : (
-                <FiChevronDown size={11} className="text-slate-400 pointer-events-none" />
+              {!selectedDate && (
+                <FiChevronDown size={13} className="text-slate-400 pointer-events-none" />
               )}
             </div>
             <input
@@ -801,7 +786,18 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
               onChange={(e) => setSelectedDate(e.target.value)}
               className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
               title="Filter by date"
+              aria-label="Filter by date"
             />
+            {selectedDate && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-10 text-emerald-600/70 hover:text-rose-500 transition-colors cursor-pointer"
+                title="Clear date"
+              >
+                <FiX size={13} />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -1901,7 +1897,7 @@ const Dashboardmain = () => {
 
       {/* Goal tasks (Left) & My Projects / View Task Board (Right) */}
       <div
-        className={`grid grid-cols-1 ${canSeeProjectsShortcut || isGraphicDesigner || isCinematographer ? "xl:grid-cols-2" : "grid-cols-1"} gap-4 mt-2 relative z-10 items-stretch`}
+        className={`grid grid-cols-1 ${canSeeProjectsShortcut ? "xl:grid-cols-2" : "grid-cols-1"} gap-4 mt-2 relative z-10 items-stretch`}
       >
         {/* My Goals tasks card */}
         <div className="sidebar-bg rounded-xl border border-slate-200 dark:border-white/5 shadow-xs p-4 sm:p-5 flex flex-col min-h-[340px] relative w-full">

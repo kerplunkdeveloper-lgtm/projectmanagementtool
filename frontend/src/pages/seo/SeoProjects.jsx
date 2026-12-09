@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
-import { FiAlertTriangle, FiArrowRight, FiCheckSquare, FiClock, FiColumns, FiFolder, FiGrid, FiLayers, FiList, FiPlus, FiSearch } from "react-icons/fi";
+import { FiAlertTriangle, FiArrowRight, FiCheckSquare, FiClock, FiColumns, FiEdit2, FiFolder, FiGrid, FiLayers, FiList, FiPlus, FiSearch, FiTrash2 } from "react-icons/fi";
 import { seoApi, apiError } from "./seoApi";
 import SavedViews from "./SavedViews";
 import { Avatar, Badge, Drawer, Empty, Field, GhostBtn, PageShell, PrimaryBtn, Segmented, StatCard, Toolbar, cardCls, fmtDate, inputCls, tableWrap, td, th } from "./seoUi";
@@ -22,7 +22,7 @@ const TEMPLATE_FOR_SERVICE = {
   "Technical SEO": "technical-seo-audit", "Full SEO Management": "full-seo-management", "Custom SEO Service": "custom",
 };
 
-const CreateProjectDrawer = ({ open, onClose, meta, onCreated }) => {
+const ProjectFormDrawer = ({ open, onClose, meta, editing, onSaved }) => {
   const [form, setForm] = useState(emptyForm);
   const [clients, setClients] = useState([]);
   const [showAll, setShowAll] = useState(false);
@@ -30,14 +30,39 @@ const CreateProjectDrawer = ({ open, onClose, meta, onCreated }) => {
 
   useEffect(() => {
     if (!open) return;
-    setForm(emptyForm);
     setShowAll(false);
-  }, [open]);
+    if (editing) {
+      setForm({
+        client: editing.client?._id || "",
+        name: editing.name || "",
+        website: editing.website || "",
+        projectType: editing.projectType || "Recurring",
+        services: editing.services || [],
+        primarySpecialist: editing.primarySpecialist?._id || "",
+        supportingSpecialists: (editing.supportingSpecialists || []).map((u) => u._id || u),
+        projectManager: editing.projectManager?._id || "",
+        startDate: editing.startDate ? String(editing.startDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
+        endDate: editing.endDate ? String(editing.endDate).slice(0, 10) : "",
+        executionCycle: editing.executionCycle || "Monthly",
+        template: editing.template || "full-seo-management",
+        businessObjective: editing.businessObjective || "",
+        targetLocation: editing.targetLocation || "",
+        targetAudience: editing.targetAudience || "",
+        priority: editing.priority || "Medium",
+        referenceLink: editing.referenceLink || "",
+        notes: editing.notes || "",
+        status: editing.status || "Onboarding",
+        completionCriteria: editing.completionCriteria || "",
+      });
+    } else {
+      setForm(emptyForm);
+    }
+  }, [open, editing]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || editing) return;
     seoApi.eligibleClients(showAll).then((r) => setClients(r.data)).catch((e) => toast.error(apiError(e)));
-  }, [open, showAll]);
+  }, [open, showAll, editing]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const isFixed = FIXED_TYPES.includes(form.projectType);
@@ -68,14 +93,26 @@ const CreateProjectDrawer = ({ open, onClose, meta, onCreated }) => {
   const selectedClient = clients.find((c) => c._id === form.client);
 
   const submit = async () => {
-    if (!form.client) return toast.error("Select a client");
+    if (!editing && !form.client) return toast.error("Select a client");
     if (!form.name.trim()) return toast.error("Project name is required");
     setSaving(true);
     try {
-      const payload = { ...form, executionCycle: form.projectType === "Recurring" ? form.executionCycle : "None", endDate: form.endDate || null };
-      const r = await seoApi.createProject(payload);
-      toast.success("SEO project created");
-      onCreated(r.data);
+      const payload = {
+        ...form,
+        executionCycle: form.projectType === "Recurring" ? form.executionCycle : "None",
+        endDate: form.endDate || null,
+      };
+      if (editing) {
+        delete payload.client;
+        delete payload.template;
+        const r = await seoApi.updateProject(editing._id, payload);
+        toast.success("SEO project updated");
+        onSaved(r.data);
+      } else {
+        const r = await seoApi.createProject(payload);
+        toast.success("SEO project created");
+        onSaved(r.data);
+      }
       onClose();
     } catch (e) {
       toast.error(apiError(e));
@@ -88,29 +125,33 @@ const CreateProjectDrawer = ({ open, onClose, meta, onCreated }) => {
     <Drawer
       open={open}
       onClose={onClose}
-      title="New SEO Project"
-      subtitle="Uses an existing client — no duplicate registration."
+      title={editing ? "Edit SEO Project" : "New SEO Project"}
+      subtitle={editing ? editing.client?.companyName : "Uses an existing client — no duplicate registration."}
       footer={
         <>
           <GhostBtn onClick={onClose}>Cancel</GhostBtn>
-          <PrimaryBtn onClick={submit} disabled={saving}>{saving ? "Creating…" : "Create project"}</PrimaryBtn>
+          <PrimaryBtn onClick={submit} disabled={saving}>
+            {saving ? (editing ? "Saving…" : "Creating…") : (editing ? "Save changes" : "Create project")}
+          </PrimaryBtn>
         </>
       }
     >
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Client" required full hint={selectedClient && !selectedClient.hasSeoService ? "This client has no SEO service in the Client Master yet." : undefined}>
-          <select className={inputCls} value={form.client} onChange={(e) => pickClient(e.target.value)}>
-            <option value="">Select client…</option>
-            {clients.map((c) => (
-              <option key={c._id} value={c._id}>
-                {c.companyName}{c.seoProjectCount ? ` (${c.seoProjectCount} SEO project${c.seoProjectCount > 1 ? "s" : ""})` : ""}
-              </option>
-            ))}
-          </select>
-          <span className="flex items-center gap-1.5 mt-1.5 text-xs text-slate-500">
-            <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show clients without an SEO service
-          </span>
-        </Field>
+        {!editing && (
+          <Field label="Client" required full hint={selectedClient && !selectedClient.hasSeoService ? "This client has no SEO service in the Client Master yet." : undefined}>
+            <select className={inputCls} value={form.client} onChange={(e) => pickClient(e.target.value)}>
+              <option value="">Select client…</option>
+              {clients.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.companyName}{c.seoProjectCount ? ` (${c.seoProjectCount} SEO project${c.seoProjectCount > 1 ? "s" : ""})` : ""}
+                </option>
+              ))}
+            </select>
+            <span className="flex items-center gap-1.5 mt-1.5 text-xs text-slate-500">
+              <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show clients without an SEO service
+            </span>
+          </Field>
+        )}
 
         <Field label="Project name" required full>
           <input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} />
@@ -223,19 +264,21 @@ const CreateProjectDrawer = ({ open, onClose, meta, onCreated }) => {
             <textarea rows={2} className={inputCls} value={form.completionCriteria} onChange={(e) => set("completionCriteria", e.target.value)} />
           </Field>
         )}
-        <Field label="Start as" full hint="Draft projects don't generate an onboarding checklist until activated.">
-          <select className={inputCls} value={form.status} onChange={(e) => set("status", e.target.value)}>
-            <option>Onboarding</option>
-            <option>Active</option>
-            <option>Draft</option>
-          </select>
-        </Field>
+        {!editing && (
+          <Field label="Start as" full hint="Draft projects don't generate an onboarding checklist until activated.">
+            <select className={inputCls} value={form.status} onChange={(e) => set("status", e.target.value)}>
+              <option>Onboarding</option>
+              <option>Active</option>
+              <option>Draft</option>
+            </select>
+          </Field>
+        )}
       </div>
     </Drawer>
   );
 };
 
-const ProjectDetailDrawer = ({ id, onClose, meta, onChanged, basePath }) => {
+const ProjectDetailDrawer = ({ id, onClose, meta, onChanged, onEdit, onDelete, basePath }) => {
   const [p, setP] = useState(null);
   const [busy, setBusy] = useState(false);
   const isLead = meta.permissions.isLead;
@@ -270,7 +313,30 @@ const ProjectDetailDrawer = ({ id, onClose, meta, onChanged, basePath }) => {
   };
 
   return (
-    <Drawer open={!!id} onClose={onClose} title={p?.name || "SEO project"} subtitle={p?.client?.companyName} width="max-w-2xl">
+    <Drawer
+      open={!!id}
+      onClose={onClose}
+      title={p?.name || "SEO project"}
+      subtitle={p?.client?.companyName}
+      width="max-w-2xl"
+      footer={
+        isLead && p ? (
+          <div className="flex items-center justify-between w-full gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onDelete?.(p)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <FiTrash2 size={13} /> Delete project
+            </button>
+            <PrimaryBtn className="!px-3.5 !py-2 !text-xs" onClick={() => onEdit?.(p)}>
+              <FiEdit2 className="inline -mt-0.5 mr-1" size={13} /> Edit project
+            </PrimaryBtn>
+          </div>
+        ) : null
+      }
+    >
       {!p ? (
         <div className="py-10 text-center text-sm text-slate-400">Loading…</div>
       ) : (
@@ -514,6 +580,7 @@ const SeoProjects = ({ meta, basePath }) => {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [layout, setLayoutState] = useState(readLayout);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editProject, setEditProject] = useState(null);
   const [openId, setOpenId] = useState(null);
   const isLead = meta.permissions.isLead;
 
@@ -667,7 +734,7 @@ const SeoProjects = ({ meta, basePath }) => {
           <table className="w-full">
             <thead>
               <tr>
-                {["Project", "Client", "Type", "Specialist", "Status", "Health", "Onboarding", "Tasks", "Overdue"].map((h) => <th key={h} className={cTh}>{h}</th>)}
+                {["Project", "Client", "Type", "Specialist", "Status", "Health", "Onboarding", "Tasks", "Overdue", ...(isLead ? ["Actions"] : [])].map((h) => <th key={h} className={cTh}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -684,6 +751,38 @@ const SeoProjects = ({ meta, basePath }) => {
                   <td className={cTd}>{p.onboardingChecklist?.length ? <ProgressBar value={p.checklistProgress} /> : "—"}</td>
                   <td className={`${cTd} tabular-nums`}>{p.taskStats.completed}/{p.taskStats.total}</td>
                   <td className={`${cTd} tabular-nums ${p.taskStats.overdue ? "text-rose-600 font-bold" : ""}`}>{p.taskStats.overdue}</td>
+                  {isLead && (
+                    <td className={cTd} onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditProject(p)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                          title="Edit project"
+                        >
+                          <FiEdit2 size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete "${p.name}"? This will permanently remove the project and its SEO tasks, goals, keywords, issues, commitments, and reports.`)) return;
+                            try {
+                              await seoApi.deleteProject(p._id);
+                              toast.success("SEO project deleted");
+                              if (openId === p._id) setOpenId(null);
+                              load();
+                            } catch (err) {
+                              toast.error(apiError(err));
+                            }
+                          }}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          title="Delete project"
+                        >
+                          <FiTrash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -691,8 +790,38 @@ const SeoProjects = ({ meta, basePath }) => {
         </div>
       )}
 
-      <CreateProjectDrawer open={createOpen} onClose={() => setCreateOpen(false)} meta={meta} onCreated={(proj) => { load(); setOpenId(proj._id); }} />
-      <ProjectDetailDrawer id={openId} onClose={() => setOpenId(null)} meta={meta} onChanged={load} basePath={basePath} />
+      <ProjectFormDrawer
+        open={createOpen || !!editProject}
+        onClose={() => { setCreateOpen(false); setEditProject(null); }}
+        meta={meta}
+        editing={editProject}
+        onSaved={(proj) => {
+          load();
+          if (!editProject) setOpenId(proj._id);
+        }}
+      />
+      <ProjectDetailDrawer
+        id={openId}
+        onClose={() => setOpenId(null)}
+        meta={meta}
+        onChanged={load}
+        onEdit={(proj) => {
+          setOpenId(null);
+          setEditProject(proj);
+        }}
+        onDelete={async (proj) => {
+          if (!window.confirm(`Delete "${proj.name}"? This will permanently remove the project and its SEO tasks, goals, keywords, issues, commitments, and reports.`)) return;
+          try {
+            await seoApi.deleteProject(proj._id);
+            toast.success("SEO project deleted");
+            setOpenId(null);
+            load();
+          } catch (err) {
+            toast.error(apiError(err));
+          }
+        }}
+        basePath={basePath}
+      />
     </PageShell>
   );
 };

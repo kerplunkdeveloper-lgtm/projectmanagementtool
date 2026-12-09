@@ -11,6 +11,7 @@ export const seoApi = {
   project: (id) => unwrap(axiosInstance.get(`/seo/projects/${id}`)),
   createProject: (data) => unwrap(axiosInstance.post("/seo/projects", data)),
   updateProject: (id, data) => unwrap(axiosInstance.put(`/seo/projects/${id}`, data)),
+  deleteProject: (id) => unwrap(axiosInstance.delete(`/seo/projects/${id}`)),
   setChecklist: (id, itemId, status) => unwrap(axiosInstance.patch(`/seo/projects/${id}/checklist/${itemId}`, { status })),
 
   commitments: (projectId, cycle) => unwrap(axiosInstance.get(`/seo/projects/${projectId}/commitments`, { params: cycle ? { cycle } : {} })),
@@ -24,6 +25,8 @@ export const seoApi = {
 
   tasks: (params) => unwrap(axiosInstance.get("/seo/tasks", { params })),
   createTask: (data) => unwrap(axiosInstance.post("/seo/tasks", data)),
+  updateTask: (id, data) => unwrap(axiosInstance.put(`/seo/tasks/${id}`, data)),
+  deleteTask: (id) => unwrap(axiosInstance.delete(`/seo/tasks/${id}`)),
   claimTask: (id) => unwrap(axiosInstance.post(`/seo/tasks/${id}/claim`)),
   assignTask: (id, assignedTo) => unwrap(axiosInstance.put(`/seo/tasks/${id}/assign`, { assignedTo })),
   // Status changes reuse the existing task engine (time tracking, review history, notifications)

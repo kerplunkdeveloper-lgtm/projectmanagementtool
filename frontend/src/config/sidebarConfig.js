@@ -53,7 +53,7 @@ const qualityMenu = (base) => ({
 
 // CRM dropdown (Leads)
 const crmMenu = (base) => ({
-  name: "CRM",
+  name: "Sales CRM",
   path: `/${base}/crm/leads`,
   icon: LuTarget,
   children: [
@@ -113,7 +113,7 @@ export const sidebarConfig = {
       ],
     },
     {
-      name: "CRM",
+      name: "Sales CRM",
       path: "/admin/crm/leads",
       icon: LuTarget,
       children: [

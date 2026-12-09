@@ -41,6 +41,9 @@ const MessageSchema = new mongoose.Schema(
     callStatus: {
       type: String, // 'started', 'missed', 'ended'
     },
+    callDuration: {
+      type: Number,
+    },
     mentions: [
       {
         userId: {
@@ -93,6 +96,8 @@ const MessageSchema = new mongoose.Schema(
 MessageSchema.index({ sender: 1, recipient: 1 });
 MessageSchema.index({ chatRoom: 1, sender: 1, recipient: 1, createdAt: -1 });
 MessageSchema.index({ chatRoom: 1, createdAt: -1 });
+// Direct-chat sidebar ("last message") scans use $or on sender / recipient
+MessageSchema.index({ chatRoom: 1, recipient: 1, createdAt: -1 });
 MessageSchema.index({ createdAt: 1 });
 MessageSchema.index({ "seenBy.userId": 1 });
 

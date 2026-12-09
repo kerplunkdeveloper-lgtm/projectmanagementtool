@@ -592,7 +592,7 @@ const ApprovalDurationBadge = ({
 
   return (
     <div
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-black text-[10px] tracking-wide ${isInReview
+      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-black text-[11px] tracking-wide whitespace-nowrap ${isInReview
           ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/25"
           : "bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-500/25"
         }`}
@@ -2582,12 +2582,17 @@ const MyTasksTab = ({
         <div className="flex flex-col sm:flex-row justify-between items-center gap-3">
           {/* SEARCH INPUT */}
           <div className="relative w-full sm:w-auto flex-1 max-w-sm">
+            <FiSearch
+              size={14}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 text-slate-400 pointer-events-none"
+            />
             <input
               type="text"
               placeholder="Search tasks..."
+              aria-label="Search tasks"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-[12px] font-semibold bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-100 dark:border-emerald-800/30 rounded-xl text-emerald-900 dark:text-emerald-100 placeholder-emerald-600/50 dark:placeholder-emerald-500/50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-300 transition-all"
+              className="tt-search"
             />
           </div>
 
@@ -2597,19 +2602,16 @@ const MyTasksTab = ({
               <button
                 type="button"
                 onClick={() => setShowDateDropdown((prev) => !prev)}
-                className={`flex items-center justify-between gap-1.5 px-3.5 py-1.5 rounded-full border text-[12px] font-bold transition-all shadow-sm cursor-pointer ${dateFilter !== "All"
-                    ? "bg-white border-blue-200 text-blue-600 dark:bg-blue-900/20 dark:border-blue-700/50 dark:text-blue-400"
-                    : "bg-white border-slate-200 text-slate-700 dark:bg-[#151923] dark:border-slate-700/60 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-900"
-                  }`}
+                className={`tt-btn ${dateFilter !== "All" ? "is-active" : ""}`}
               >
                 <div className="flex items-center gap-1.5">
-                  <FiFilter className="text-blue-500" size={13} />
+                  <FiFilter style={{ color: "#38bdf8" }} size={13} />
                   <span>
                     {dateFilter === "All" ? "Filter Date" : dateFilter}
                   </span>
                 </div>
                 <FiChevronDown
-                  className={`text-slate-400 transition-transform duration-200 ${showDateDropdown ? "rotate-180" : ""
+                  className={`opacity-60 transition-transform duration-200 ${showDateDropdown ? "rotate-180" : ""
                     }`}
                   size={13}
                 />
@@ -2658,9 +2660,9 @@ const MyTasksTab = ({
             <button
               type="button"
               onClick={() => setFilterPanelOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-slate-800 text-[12px] font-bold cursor-pointer transition-all shadow-sm hover:bg-slate-50 dark:bg-[#151923] dark:border-slate-700/60 dark:text-slate-200"
+              className="tt-btn"
             >
-              <FiFilter className="text-teal-500" size={13} />
+              <FiFilter style={{ color: "#2dd4bf" }} size={13} />
               <span>Filter</span>
             </button>
 
@@ -2668,9 +2670,9 @@ const MyTasksTab = ({
             <button
               type="button"
               onClick={handleExportExcel}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-emerald-400/60 bg-emerald-50 text-emerald-700 text-[12px] font-bold cursor-pointer transition-all hover:bg-emerald-100 shadow-sm shrink-0"
+              className="tt-btn tt-btn-export shrink-0"
             >
-              <FiDownload size={13} className="text-emerald-600" />
+              <FiDownload size={13} />
               <span>Export Excel</span>
             </button>
 
@@ -2679,12 +2681,12 @@ const MyTasksTab = ({
               <button
                 type="button"
                 onClick={() => setIsColsOpen(!isColsOpen)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-slate-800 text-[12px] font-bold cursor-pointer transition-all shadow-sm hover:bg-slate-50 dark:bg-[#151923] dark:border-slate-700/60 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="tt-btn"
               >
-                <FiColumns className="text-indigo-500" size={13} />
+                <FiColumns style={{ color: "#a78bfa" }} size={13} />
                 <span>Hide Column</span>
                 {Object.values(hiddenColumns).filter(Boolean).length > 0 && (
-                  <span className="text-[10px] font-black bg-indigo-500 text-white rounded-full w-4 h-4 flex items-center justify-center ml-0.5">
+                  <span className="text-[10px] font-black bg-violet-500 text-white rounded-full w-4 h-4 flex items-center justify-center ml-0.5">
                     {Object.values(hiddenColumns).filter(Boolean).length}
                   </span>
                 )}
@@ -3080,16 +3082,16 @@ const MyTasksTab = ({
 
       {/* STATUS TABS */}
       <div className="px-4 xl:px-6 pb-2 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#121620] border border-slate-200/90 dark:border-slate-800 rounded-full overflow-x-auto custom-scrollbar shadow-xs">
+        <div className="tt-tabs custom-scrollbar">
           {[
-            { name: "All", label: "All status" },
-            { name: "Previous Pending Task", label: "Previous Pending Task" },
-            { name: "Not Started", label: "Not started" },
-            { name: "In Progress", label: "In-progress" },
-            { name: "On Hold", label: "On-hold" },
-            { name: "In Review", label: "In-review" },
-            { name: "Correction", label: "Correction" },
-            { name: "Completed", label: "Completed" },
+            { name: "All", label: "All status", color: "#10b981" },
+            { name: "Previous Pending Task", label: "Previous Pending Task", color: "#f59e0b" },
+            { name: "Not Started", label: "Not started", color: "#94a3b8" },
+            { name: "In Progress", label: "In-progress", color: "#3b82f6" },
+            { name: "On Hold", label: "On-hold", color: "#f43f5e" },
+            { name: "In Review", label: "In-review", color: "#f5b50a", text: "#3d2600", grad: "linear-gradient(135deg, #fde68a 0%, #fbbf24 55%, #f59e0b 100%)" },
+            { name: "Correction", label: "Correction", color: "#f97316" },
+            { name: "Completed", label: "Completed", color: "#22c55e" },
           ].map((st) => {
             const isActive = statusFilter === st.name;
             const count = statusCounts[st.name] ?? 0;
@@ -3097,31 +3099,19 @@ const MyTasksTab = ({
               <button
                 key={st.name}
                 onClick={() => setStatusFilter(st.name)}
-                className={`
-                  relative px-4 py-1.5 rounded-full text-[12px] font-bold tracking-wide transition-colors whitespace-nowrap shrink-0 z-10 flex items-center gap-1.5 cursor-pointer
-                  ${isActive
-                    ? "status-tab-button-active text-white"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
-                  }
-                `}
+                style={{ "--tab-color": st.color, ...(st.text ? { "--tab-text": st.text } : {}), ...(st.grad ? { "--tab-grad": st.grad } : {}) }}
+                className={`tt-tab ${isActive ? "is-active" : ""}`}
               >
                 {isActive && (
                   <motion.div
                     layoutId="statusTabIndicator"
-                    className="absolute inset-0 status-tab-indicator-pill rounded-full -z-10"
+                    className="tt-tab-pill"
                     transition={{ type: "spring", stiffness: 500, damping: 35 }}
                   />
                 )}
-                <span className="relative z-10">{st.label}</span>
-                <span
-                  className={`status-tab-count-badge relative z-10 text-[10px] font-black px-1.5 py-0.5 rounded-full transition-colors min-w-[18px] text-center ${
-                    isActive
-                      ? "shadow-xs border border-white/25"
-                      : "bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-slate-300"
-                  }`}
-                >
-                  {count}
-                </span>
+                <span className="tt-dot" />
+                <span>{st.label}</span>
+                <span className="tt-count">{count}</span>
               </button>
             );
           })}
@@ -3468,7 +3458,7 @@ const MyTasksTab = ({
                             label="Approval Info"
                             colWidths={colWidths}
                             handleMouseDown={handleMouseDown}
-                            defaultClassName="px-3 py-2 border border-slate-200/70 dark:border-transparent w-52 whitespace-nowrap"
+                            defaultClassName="px-3 py-2 border border-slate-200/70 dark:border-transparent min-w-[280px] w-72 whitespace-nowrap"
                           />
                         )}
                         {!hiddenColumns.createdTime && (
@@ -3482,7 +3472,7 @@ const MyTasksTab = ({
                         )}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                    <tbody className="tt-compact divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                       {sortedTasks.length === 0 ? (
                         <tr>
                           <td
@@ -3634,7 +3624,7 @@ const MyTasksTab = ({
                                 {!hiddenColumns.contentType && (
                                   <td className="px-3 py-2 border border-slate-200/70 dark:border-transparent whitespace-nowrap text-center">
                                     <span
-                                      className={`badge-span ${task.contentType === "VIDEO"
+                                      className={`badge-span tt-pill ${task.contentType === "VIDEO"
                                           ? "badge-type-video"
                                           : task.contentType === "IMAGE"
                                             ? "badge-type-image"
@@ -3666,16 +3656,16 @@ const MyTasksTab = ({
                                     onClick={(e) => e.stopPropagation()}
                                   >
                                     {task.status === "Completed" ? (
-                                      <span className="badge-span badge-status-completed badge-status-fixed-width">
+                                      <span className="badge-span tt-pill tt-status tt-status-completed badge-status-fixed-width">
                                         Completed
                                       </span>
                                     ) : task.status === "In Review" ? (
-                                      <span className="badge-span badge-status-in-review badge-status-fixed-width">
+                                      <span className="badge-span tt-pill tt-status tt-status-in-review badge-status-fixed-width">
                                         In Review
                                       </span>
                                     ) : task.status === "Correction" ? (
                                       <div className="flex flex-col gap-1 items-center justify-center">
-                                        <span className="badge-span badge-status-correction badge-status-fixed-width animate-pulse">
+                                        <span className="badge-span tt-pill tt-status tt-status-correction badge-status-fixed-width animate-pulse">
                                           Correction
                                         </span>
                                         <button
@@ -3687,22 +3677,22 @@ const MyTasksTab = ({
                                         </button>
                                       </div>
                                     ) : task.status === "Rejected" ? (
-                                      <span className="badge-span badge-status-rejected badge-status-fixed-width">
+                                      <span className="badge-span tt-pill tt-status tt-status-rejected badge-status-fixed-width">
                                         Rejected
                                       </span>
                                     ) : (
                                       <select
                                         value={task.status || "Not Started"}
                                         onChange={(e) => handleStatusChange(task._id, e.target.value)}
-                                        className={`badge-select badge-status-fixed-width ${task.status === "In Progress"
-                                            ? "badge-status-in-progress"
+                                        className={`badge-select tt-pill tt-status badge-status-fixed-width ${task.status === "In Progress"
+                                            ? "tt-status-in-progress"
                                             : task.status === "In Review"
-                                              ? "badge-status-in-review"
+                                              ? "tt-status-in-review"
                                               : task.status === "On Hold"
-                                                ? "badge-status-on-hold"
+                                                ? "tt-status-on-hold"
                                                 : task.status === "Correction"
-                                                  ? "badge-status-correction"
-                                                  : "badge-status-not-started"
+                                                  ? "tt-status-correction"
+                                                  : "tt-status-not-started"
                                           }`}
                                       >
                                         <option value="Not Started" className="bg-white dark:bg-gray-800 text-slate-700 dark:text-white">
@@ -3993,7 +3983,7 @@ const MyTasksTab = ({
 
                                 {!hiddenColumns.approvalTime && (
                                   <td
-                                    className="px-3 py-2 border border-slate-200/70 dark:border-transparent text-center"
+                                    className="px-3 py-2 border border-slate-200/70 dark:border-transparent text-center min-w-[280px] whitespace-nowrap"
                                     onClick={(e) => e.stopPropagation()}
                                   >
                                     <ApprovalDurationBadge

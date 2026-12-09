@@ -46,6 +46,29 @@ const sanitizeUsersForViewer = (users, viewer) => {
   });
 };
 
+// Filter dropdown options (distinct department/location) barely change — cache them briefly
+// instead of running two collection-wide distinct() scans on every page flip.
+const FILTER_OPTIONS_TTL_MS = 60 * 1000;
+let filterOptionsCache = { at: 0, value: null, pending: null };
+const getFilterOptions = async () => {
+  const now = Date.now();
+  if (filterOptionsCache.value && now - filterOptionsCache.at < FILTER_OPTIONS_TTL_MS) {
+    return filterOptionsCache.value;
+  }
+  if (!filterOptionsCache.pending) {
+    filterOptionsCache.pending = Promise.all([User.distinct('department'), User.distinct('location')])
+      .then(([departments, locations]) => {
+        filterOptionsCache = { at: Date.now(), value: { departments, locations }, pending: null };
+        return filterOptionsCache.value;
+      })
+      .catch((err) => {
+        filterOptionsCache.pending = null;
+        throw err;
+      });
+  }
+  return filterOptionsCache.pending;
+};
+
 const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Display order used by the Users page: HR, Admin, Operation Manager, Social
@@ -112,7 +135,10 @@ exports.getUsers = async (req, res) => {
   try {
     let query = {};
     // Other people's water-reminder logs (up to 200 each) are never shown from this list
-    const users = await User.find(query).select('-waterReminder.logs').populate('profile').lean();
+    const users = await User.find(query)
+      .select('-waterReminder.logs')
+      .populate({ path: 'profile', select: 'profileImage phone' })
+      .lean();
 
     const sanitizedUsers = sanitizeUsersForViewer(users, req.user);
 
@@ -182,12 +208,11 @@ exports.getUsersPaginated = async (req, res) => {
     const skip = wantAll ? 0 : (page - 1) * limit;
     const take = wantAll ? 5000 : limit;
 
-    const [pageIds, total, departments, locations, deptBreakdown] = await Promise.all([
+    const [pageIds, total, filterOptions, deptBreakdown] = await Promise.all([
       User.aggregate([...pipeline, { $skip: skip }, { $limit: take }, { $project: { _id: 1 } }])
         .collation({ locale: 'en' }),
       User.countDocuments(match),
-      User.distinct('department'),
-      User.distinct('location'),
+      getFilterOptions(),
       // Summary cards (not needed for the Excel export)
       wantAll
         ? Promise.resolve(null)
@@ -215,6 +240,7 @@ exports.getUsersPaginated = async (req, res) => {
 
     const data = sanitizeUsersForViewer(ordered, req.user);
 
+    const { departments, locations } = filterOptions;
     const normDepts = [
       ...new Set(
         departments
@@ -766,12 +792,26 @@ exports.getTeamActivity = async (req, res) => {
     const isToday = (targetDate === todayStr);
 
     // Fetch all active users (exclude relieved and inactive employees)
-    const rawUsers = await User.find({
-      employmentStatus: { $ne: 'relieved' },
-      accountStatus: { $ne: 'inactive' },
-    })
-      .populate('profile')
-      .lean();
+    const [rawUsers, dailyActivities, activeTasks] = await Promise.all([
+      User.find({
+        employmentStatus: { $ne: 'relieved' },
+        accountStatus: { $ne: 'inactive' },
+      })
+        .select('name email role department profile employmentStatus accountStatus presenceStatus lastSeen lastActivityAt')
+        .populate({ path: 'profile', select: 'profileImage' })
+        .lean(),
+      UserDailyActivity.find({ date: targetDate }).lean(),
+      Task.find({
+        $or: [
+          { status: { $in: ['In Progress', 'On Hold'] } },
+          { 'subtasks.status': { $in: ['In Progress', 'On Hold'] } },
+        ],
+      })
+        .select('title status autoPaused assignedTo client project subtasks._id subtasks.title subtasks.status subtasks.autoPaused subtasks.assignedTo')
+        .populate('client', 'companyName')
+        .populate('project', 'name')
+        .lean(),
+    ]);
 
     // Additional safeguard filter to ensure no relieved user is included
     const users = rawUsers.filter(
@@ -780,24 +820,10 @@ exports.getTeamActivity = async (req, res) => {
         (u.accountStatus || '').toLowerCase() !== 'inactive'
     );
 
-    // Fetch daily activity records for target date
-    const dailyActivities = await UserDailyActivity.find({ date: targetDate }).lean();
     const activityMap = new Map();
     dailyActivities.forEach((act) => {
       activityMap.set(act.user.toString(), act);
     });
-
-    // Fetch active and in-progress tasks to know who is actively working
-    const activeTasks = await Task.find({
-      $or: [
-        { status: { $in: ['In Progress', 'On Hold'] } },
-        { 'subtasks.status': { $in: ['In Progress', 'On Hold'] } },
-      ],
-    })
-      .select('title status autoPaused assignedTo client project subtasks')
-      .populate('client', 'companyName color')
-      .populate('project', 'name')
-      .lean();
 
     const userActiveTaskMap = new Map();
     activeTasks.forEach((t) => {
@@ -881,6 +907,7 @@ exports.getTeamActivity = async (req, res) => {
 
     let onlineCount = 0;
     let offlineCount = 0;
+    const presenceFixes = [];
 
     const enrichedUsers = users.map((u) => {
       const userIdStr = u._id.toString();
@@ -892,9 +919,9 @@ exports.getTeamActivity = async (req, res) => {
 
       // Self-heal stale DB presence status asynchronously if desynced
       if (!isOnline && u.presenceStatus === 'online') {
-        User.findByIdAndUpdate(u._id, { $set: { presenceStatus: 'offline', lastSeen: u.lastSeen || now } }).catch(() => {});
+        presenceFixes.push({ updateOne: { filter: { _id: u._id }, update: { $set: { presenceStatus: 'offline', lastSeen: u.lastSeen || now } } } });
       } else if (isOnline && u.presenceStatus !== 'online') {
-        User.findByIdAndUpdate(u._id, { $set: { presenceStatus: 'online', lastActivityAt: now } }).catch(() => {});
+        presenceFixes.push({ updateOne: { filter: { _id: u._id }, update: { $set: { presenceStatus: 'online', lastActivityAt: now } } } });
       }
 
       const activeTaskInfo = userActiveTaskMap.get(userIdStr) || null;
@@ -969,6 +996,11 @@ exports.getTeamActivity = async (req, res) => {
         workStatus,
       };
     });
+
+    // One batched write (fire and forget) instead of one query per out-of-sync user
+    if (presenceFixes.length) {
+      User.bulkWrite(presenceFixes, { ordered: false }).catch(() => {});
+    }
 
     // Sort users: First by category order (1: Admin, 2: Ops, 3: Social, 4: Graphic, 5: Cinema, 6: Others)
     // Within same category: Online users first, then alphabetically by name

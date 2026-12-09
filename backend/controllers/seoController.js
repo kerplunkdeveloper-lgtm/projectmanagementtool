@@ -8,6 +8,14 @@ const SeoTemplate = require("../models/SeoTemplate");
 const cfg = require("../config/seo");
 const planner = require("../utils/seoPlanner");
 const SeoCommitment = require("../models/SeoCommitment");
+const SeoCycle = require("../models/SeoCycle");
+const SeoGoal = require("../models/SeoGoal");
+const SeoIssue = require("../models/SeoIssue");
+const SeoReport = require("../models/SeoReport");
+const SeoIntegration = require("../models/SeoIntegration");
+const { SeoMetricSnapshot } = SeoIntegration;
+const SeoKeyword = require("../models/SeoKeyword");
+const { SeoKeywordHistory } = SeoKeyword;
 const seoNotify = require("../utils/seoNotify");
 const categories = require("../utils/seoCategories");
 
@@ -446,6 +454,37 @@ exports.updateProject = async (req, res) => {
   }
 };
 
+// DELETE /api/seo/projects/:id
+exports.deleteProject = async (req, res) => {
+  try {
+    if (!isSeoLead(req.user)) return fail(res, 403, "Only SEO leads and managers can delete SEO projects");
+    if (!isId(req.params.id)) return fail(res, 400, "Invalid project id");
+
+    const project = await SeoProject.findById(req.params.id);
+    if (!project) return fail(res, 404, "SEO project not found");
+
+    const pid = project._id;
+    await Promise.all([
+      SeoCommitment.deleteMany({ project: pid }),
+      SeoCycle.deleteMany({ project: pid }),
+      SeoGoal.deleteMany({ project: pid }),
+      SeoIssue.deleteMany({ project: pid }),
+      SeoReport.deleteMany({ project: pid }),
+      SeoIntegration.deleteMany({ project: pid }),
+      SeoMetricSnapshot.deleteMany({ project: pid }),
+      SeoKeyword.deleteMany({ project: pid }),
+      SeoKeywordHistory.deleteMany({ project: pid }),
+      Task.deleteMany({ "seo.project": pid }),
+      project.backingProject ? Project.deleteOne({ _id: project.backingProject }) : Promise.resolve(),
+    ]);
+
+    await SeoProject.deleteOne({ _id: pid });
+    res.json({ success: true, data: { deleted: true, id: String(pid) } });
+  } catch (err) {
+    fail(res, 400, err.message);
+  }
+};
+
 // PATCH /api/seo/projects/:id/checklist/:itemId   { status }
 exports.updateChecklistItem = async (req, res) => {
   try {
@@ -778,6 +817,149 @@ exports.createTask = async (req, res) => {
 };
 
 
+
+// PUT /api/seo/tasks/:id
+exports.updateTask = async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return fail(res, 400, "Invalid task id");
+    const task = await Task.findById(req.params.id);
+    if (!task || !task.seo?.project) return fail(res, 404, "SEO task not found");
+
+    const seoProject = await SeoProject.findById(task.seo.project);
+    if (!seoProject) return fail(res, 404, "SEO project not found");
+
+    const lead = isSeoLead(req.user);
+    const uid = String(req.user._id);
+    const isOwner = String(task.createdBy) === uid || String(task.assignedTo) === uid;
+    if (!lead && (!isOwner || !isMember(seoProject, uid))) {
+      return fail(res, 403, "You do not have permission to edit this SEO task");
+    }
+    if (!lead && ["Completed", "In Review"].includes(task.status)) {
+      return fail(res, 403, "Tasks in review or completed can only be edited by an SEO lead");
+    }
+
+    const b = req.body || {};
+    if (b.title !== undefined) {
+      const title = str(b.title);
+      if (!title) return fail(res, 400, "Task title is required");
+      task.title = title;
+    }
+
+    if (b.category !== undefined) {
+      const catMap = await categories.get();
+      if (!catMap[b.category]) return fail(res, 400, "Unknown SEO category");
+      task.seo.category = b.category;
+      task.workType = b.category;
+    }
+    if (b.subcategory !== undefined) task.seo.subcategory = str(b.subcategory);
+    if (b.priority !== undefined) {
+      if (!["Low", "Medium", "High", "Top High"].includes(b.priority)) return fail(res, 400, "Invalid priority");
+      task.priority = b.priority;
+    }
+    if (b.dueDate !== undefined) {
+      const dueYmd = /^\d{4}-\d{2}-\d{2}/.test(String(b.dueDate)) ? String(b.dueDate).slice(0, 10) : planner.istYmd(b.dueDate);
+      task.dueDate = planner.endOfIstDay(dueYmd);
+      if (task.seo.commitment) task.seo.cycle = planner.cycleKeyFor(seoProject, dueYmd);
+    }
+    if (b.plannedQty !== undefined) task.seo.plannedQty = Math.max(Number(b.plannedQty) || 0, 0);
+    if (b.estimatedMinutes !== undefined) task.seo.estimatedMinutes = Math.max(Number(b.estimatedMinutes) || 0, 0);
+    if (b.targetKeyword !== undefined) task.seo.targetKeyword = str(b.targetKeyword);
+    if (b.targetUrl !== undefined) task.seo.targetUrl = str(b.targetUrl);
+    if (b.referenceLink !== undefined) task.seo.referenceLink = str(b.referenceLink);
+    if (b.completionCriteria !== undefined) task.seo.completionCriteria = str(b.completionCriteria);
+    if (b.description !== undefined) task.contentCopy = str(b.description);
+    if (b.evidenceRequired !== undefined) task.seo.evidenceRequired = !!b.evidenceRequired;
+
+    if (b.commitment !== undefined) {
+      if (!b.commitment) {
+        task.seo.commitment = null;
+        task.seo.cycle = "";
+      } else {
+        if (!isId(b.commitment)) return fail(res, 400, "Invalid commitment");
+        const cm = await SeoCommitment.findOne({ _id: b.commitment, project: seoProject._id, status: "Approved" }).select("_id").lean();
+        if (!cm) return fail(res, 400, "Linked commitment must be an approved commitment of this project");
+        task.seo.commitment = cm._id;
+        const dueYmd = planner.istYmd(task.dueDate);
+        task.seo.cycle = planner.cycleKeyFor(seoProject, dueYmd);
+      }
+    }
+
+    let reassignedTo = null;
+    if (b.assignedTo !== undefined && lead) {
+      const prevAssignee = String(task.assignedTo || "");
+      const nextAssignee = b.assignedTo ? String(b.assignedTo) : null;
+      if (nextAssignee !== prevAssignee) {
+        if (nextAssignee) {
+          if (!isId(nextAssignee)) return fail(res, 400, "Invalid assignee");
+          const target = await User.findOne({ _id: nextAssignee, isActive: true, department: SEO_DEPT_REGEX }).select("_id name");
+          if (!target) return fail(res, 400, "Assignee must be an active SEO department user");
+          task.assignedTo = target._id;
+          task.seo.assignMode = String(target._id) === uid ? "self" : "manager";
+          if (!isMember(seoProject, target._id)) {
+            seoProject.supportingSpecialists.push(target._id);
+            seoProject.activity.push({ action: "team", detail: `${target.name} added as supporting specialist via task edit`, user: req.user._id });
+            await seoProject.save();
+          }
+          if (String(target._id) !== uid) reassignedTo = target._id;
+        } else {
+          task.assignedTo = null;
+          task.seo.assignMode = "";
+        }
+      }
+    }
+
+    task.markModified("seo");
+    await task.save();
+
+    if (reassignedTo) {
+      await seoNotify.send({
+        io: req.app.get("io"),
+        sender: req.user._id,
+        recipient: reassignedTo,
+        message: `You have been assigned the SEO task "${task.title}".`,
+        event: "task_assigned",
+        link: `seo/tasks?view=mine&project=${seoProject._id}`,
+        extra: { task: task._id, project: seoProject.backingProject, client: seoProject.client },
+      });
+    }
+
+    const populated = await Task.findById(task._id).populate(TASK_POPULATE).lean();
+    const io = req.app.get("io");
+    if (io) io.emit("task_updated", { taskId: task._id, task: populated });
+    res.json({ success: true, data: decorateTask(populated, { [String(seoProject._id)]: seoProject.name }) });
+  } catch (err) {
+    fail(res, 400, err.message);
+  }
+};
+
+// DELETE /api/seo/tasks/:id
+exports.deleteTask = async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return fail(res, 400, "Invalid task id");
+    const task = await Task.findById(req.params.id);
+    if (!task || !task.seo?.project) return fail(res, 404, "SEO task not found");
+
+    const lead = isSeoLead(req.user);
+    const uid = String(req.user._id);
+    const isCreator = String(task.createdBy) === uid;
+    if (!lead && (!isCreator || ["Completed", "In Review"].includes(task.status))) {
+      return fail(res, 403, "Only SEO leads can delete this task");
+    }
+
+    const tid = task._id;
+    await Promise.all([
+      Task.updateMany({ "seo.dependencies": tid }, { $pull: { "seo.dependencies": tid } }),
+      SeoIssue.updateMany({ linkedTask: tid }, { $set: { linkedTask: null } }),
+    ]);
+    await Task.deleteOne({ _id: tid });
+
+    const io = req.app.get("io");
+    if (io) io.emit("task_deleted", { taskId: tid });
+    res.json({ success: true, data: { deleted: true, id: String(tid) } });
+  } catch (err) {
+    fail(res, 400, err.message);
+  }
+};
 
 // POST /api/seo/tasks/:id/claim — specialist takes an unassigned task from the open pool.
 // Atomic: two people clicking at once → only one wins.

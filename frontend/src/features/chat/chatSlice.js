@@ -241,6 +241,27 @@ const writeCache = (state, key, data, hasMore, fetchedAt = 0) => {
   state.messageCache[key] = { data: data.slice(-50), hasMore, fetchedAt };
 };
 
+// Apply a change to a message in the open list AND in every cached page, so switching
+// back to a chat never shows stale reactions / read receipts.
+const patchMessage = (state, messageId, patch) => {
+  const id = String(messageId);
+  const live = state.messages.find((m) => String(m._id) === id);
+  if (live) patch(live);
+  Object.values(state.messageCache).forEach((entry) => {
+    const cached = entry.data.find((m) => String(m._id) === id);
+    if (cached) patch(cached);
+  });
+};
+
+// Keep messages that arrived over the socket while a (slower, older) page request was in flight
+const mergeLiveMessages = (fetched, current) => {
+  if (!current.length || !fetched.length) return fetched;
+  const lastTime = new Date(fetched[fetched.length - 1].createdAt).getTime();
+  const ids = new Set(fetched.map((m) => m._id));
+  const extra = current.filter((m) => !ids.has(m._id) && new Date(m.createdAt).getTime() > lastTime);
+  return extra.length ? [...fetched, ...extra] : fetched;
+};
+
 // A deleted message disappears from every cached chat too
 const dropFromCaches = (state, messageId) => {
   Object.values(state.messageCache).forEach((entry) => {
@@ -300,16 +321,15 @@ const chatSlice = createSlice({
       const messageIdSet = new Set(messageIds.map((id) => id.toString()));
       const userIdStr = userId.toString();
 
-      // Mutate only the affected messages: Immer then keeps every other message (and the
-      // array itself when nothing changed) identical, so the message list doesn't re-render.
-      state.messages.forEach((msg) => {
-        if (!messageIdSet.has(String(msg._id))) return;
-        if (!msg.seenBy) msg.seenBy = [];
-        const alreadySeen = msg.seenBy.some((s) => getIdString(s.userId || s) === userIdStr);
-        if (alreadySeen) return;
-        msg.seenBy.push({
-          userId: user || { _id: userId, name: "User" },
-          seenAt: seenAt || new Date().toISOString(),
+      messageIdSet.forEach((id) => {
+        patchMessage(state, id, (msg) => {
+          if (!msg.seenBy) msg.seenBy = [];
+          const alreadySeen = msg.seenBy.some((s) => getIdString(s.userId || s) === userIdStr);
+          if (alreadySeen) return;
+          msg.seenBy.push({
+            userId: user || { _id: userId, name: "User" },
+            seenAt: seenAt || new Date().toISOString(),
+          });
         });
       });
     },
@@ -401,10 +421,9 @@ const chatSlice = createSlice({
     },
     updateMessageReaction: (state, action) => {
       const { messageId, reactions } = action.payload;
-      const msg = state.messages.find((m) => m._id === messageId);
-      if (msg) {
+      patchMessage(state, messageId, (msg) => {
         msg.reactions = reactions;
-      }
+      });
     },
   },
   extraReducers: (builder) => {
@@ -432,7 +451,7 @@ const chatSlice = createSlice({
         state.loading = !cached;
       })
       .addCase(fetchDirectMessages.fulfilled, (state, action) => {
-        const { data, hasMore, userId, isLoadMore, fetchedAt } = action.payload;
+        let { data, hasMore, userId, isLoadMore, fetchedAt } = action.payload;
         // Race condition guard: only apply if this response matches the active chat
         if (state.activeChatId !== userId) {
           state.loading = false;
@@ -446,7 +465,8 @@ const chatSlice = createSlice({
           const existingIds = new Set(state.messages.map((m) => m._id));
           state.messages = [...data.filter((m) => !existingIds.has(m._id)), ...state.messages];
         } else {
-          state.messages = data;
+          state.messages = mergeLiveMessages(data, state.messages);
+          data = state.messages;
           writeCache(state, userId, data, hasMore, fetchedAt);
         }
       })
@@ -470,7 +490,7 @@ const chatSlice = createSlice({
         }
       })
       .addCase(fetchGroupMessages.fulfilled, (state, action) => {
-        const { data, hasMore, roomId, isLoadMore, fetchedAt } = action.payload;
+        let { data, hasMore, roomId, isLoadMore, fetchedAt } = action.payload;
         const currentActive = state.activeChatId || "group";
         
         if (currentActive === roomId) {
@@ -484,7 +504,8 @@ const chatSlice = createSlice({
             const newOldMessages = data.filter((m) => !existingIds.has(m._id));
             state.messages = [...newOldMessages, ...state.messages];
           } else {
-            state.messages = data;
+            state.messages = mergeLiveMessages(data, state.messages);
+            data = state.messages;
             writeCache(state, roomId, data, !!hasMore, fetchedAt);
           }
         } else {
@@ -516,6 +537,12 @@ const chatSlice = createSlice({
           state.messages.push(message);
         }
         
+        const cachedChat = state.messageCache[chatId];
+        if (cachedChat && !cachedChat.data.some((m) => m._id === message._id)) {
+          cachedChat.data.push(message);
+          if (cachedChat.data.length > 50) cachedChat.data.shift();
+        }
+
         // Always update lastMessages for sidebar preview
         state.lastMessages[chatId] = message;
       })
@@ -559,10 +586,9 @@ const chatSlice = createSlice({
       })
       .addCase(toggleReactionAction.fulfilled, (state, action) => {
         const { messageId, reactions } = action.payload;
-        const msg = state.messages.find((m) => m._id === messageId);
-        if (msg) {
+        patchMessage(state, messageId, (msg) => {
           msg.reactions = reactions;
-        }
+        });
       })
       .addCase(fetchUnreadChatCounts.fulfilled, (state, action) => {
         state.unreadCounts = action.payload?.unreadByChat || {};
