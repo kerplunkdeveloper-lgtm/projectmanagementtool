@@ -101,12 +101,12 @@ export const GhostBtn = ({ className = "", ...p }) => (
 
 // Page frame: a branded header band (icon, title, actions), then the content. Inside a project workspace tab
 // the workspace already has its own header, so only the actions and content are drawn.
-export const PageShell = ({ title, subtitle, actions, icon: Icon, guide, children }) => {
+export const PageShell = ({ title, subtitle, actions, icon: Icon, guide, compact = false, children }) => {
   const embed = useSeoEmbed();
   const guideBtn = guide ? <GuideButton guide={guide} /> : null;
   if (embed) {
     return (
-      <div className="space-y-5">
+      <div className={compact ? "space-y-3.5" : "space-y-5"}>
         {(actions || guideBtn) && (
           <div className="flex flex-wrap items-center justify-end gap-2">
             {actions}
@@ -118,21 +118,21 @@ export const PageShell = ({ title, subtitle, actions, icon: Icon, guide, childre
     );
   }
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-6 max-w-[1680px] mx-auto">
-      <header className="relative overflow-hidden rounded-3xl border border-emerald-100/80 dark:border-white/10 bg-gradient-to-br from-emerald-50 via-white to-sky-50 dark:from-emerald-500/10 dark:via-[#161616] dark:to-sky-500/5 px-5 py-5 md:px-7 md:py-6 shadow-sm">
+    <div className={`${compact ? "p-3 md:p-4 lg:p-5 space-y-4" : "p-4 md:p-6 lg:p-8 space-y-6"} max-w-[1680px] mx-auto`}>
+      <header className={`relative overflow-hidden border border-emerald-100/80 dark:border-white/10 bg-gradient-to-br from-emerald-50 via-white to-sky-50 dark:from-emerald-500/10 dark:via-[#161616] dark:to-sky-500/5 shadow-sm ${compact ? "rounded-2xl px-4 py-3.5" : "rounded-3xl px-5 py-5 md:px-7 md:py-6"}`}>
         <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-emerald-300/25 blur-3xl dark:bg-emerald-500/10" aria-hidden="true" />
         <div className="pointer-events-none absolute -left-10 -bottom-24 h-48 w-48 rounded-full bg-sky-300/20 blur-3xl dark:bg-sky-500/5" aria-hidden="true" />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div className={`flex items-center min-w-0 ${compact ? "gap-3" : "gap-4"}`}>
             {Icon && (
-              <span className="shrink-0 h-12 w-12 md:h-14 md:w-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center">
-                <Icon size={24} />
+              <span className={`shrink-0 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center ${compact ? "h-9 w-9 rounded-xl" : "h-12 w-12 md:h-14 md:w-14 rounded-2xl"}`}>
+                <Icon size={compact ? 18 : 24} />
               </span>
             )}
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">SEO workspace</p>
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight text-slate-900 dark:text-white">{title}</h1>
-              {subtitle && <p className="text-sm md:text-[15px] text-slate-500 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">{subtitle}</p>}
+              <p className={`font-bold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400 ${compact ? "text-[10px]" : "text-xs"}`}>SEO workspace</p>
+              <h1 className={`font-extrabold tracking-tight leading-tight text-slate-900 dark:text-white ${compact ? "text-lg md:text-xl" : "text-2xl md:text-3xl"}`}>{title}</h1>
+              {subtitle && <p className={`text-slate-500 dark:text-slate-400 max-w-3xl leading-relaxed ${compact ? "text-xs mt-0.5" : "text-sm md:text-[15px] mt-1"}`}>{subtitle}</p>}
             </div>
           </div>
           {(actions || guideBtn) && (
@@ -148,12 +148,12 @@ export const PageShell = ({ title, subtitle, actions, icon: Icon, guide, childre
   );
 };
 
-export const Empty = ({ children, icon: Icon = FiInbox }) => (
-  <div className="py-16 px-6 text-center rounded-2xl border-2 border-dashed border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02]">
-    <span className="mx-auto mb-3 h-12 w-12 rounded-2xl bg-white dark:bg-white/10 shadow-sm ring-1 ring-slate-200 dark:ring-white/10 flex items-center justify-center text-slate-400">
-      <Icon size={22} />
+export const Empty = ({ children, icon: Icon = FiInbox, compact = false }) => (
+  <div className={`${compact ? "py-7 px-4" : "py-16 px-6"} text-center rounded-2xl border-2 border-dashed border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02]`}>
+    <span className={`mx-auto ${compact ? "mb-2 h-9 w-9 rounded-xl" : "mb-3 h-12 w-12 rounded-2xl"} bg-white dark:bg-white/10 shadow-sm ring-1 ring-slate-200 dark:ring-white/10 flex items-center justify-center text-slate-400`}>
+      <Icon size={compact ? 17 : 22} />
     </span>
-    <div className="text-sm md:text-[15px] text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">{children}</div>
+    <div className={`${compact ? "text-xs md:text-[13px]" : "text-sm md:text-[15px]"} text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed`}>{children}</div>
   </div>
 );
 
@@ -175,39 +175,39 @@ const STAT_TONES = {
 };
 
 // A KPI tile: tinted surface, coloured icon chip, big number. `danger` turns it red while the value is above 0.
-export const StatCard = ({ label, value, icon: Icon, tone = "slate", to, hint, danger, children }) => {
+export const StatCard = ({ label, value, icon: Icon, tone = "slate", to, hint, danger, compact = false, children }) => {
   const t = STAT_TONES[danger && Number(value) > 0 ? "rose" : tone] || STAT_TONES.slate;
   const body = (
-    <div className={`relative h-full overflow-hidden rounded-2xl border bg-gradient-to-br ${t.wrap} p-4 md:p-5 shadow-sm transition-all duration-200 ${to ? "hover:-translate-y-0.5 hover:shadow-lg" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
+    <div className={`relative h-full overflow-hidden border bg-gradient-to-br ${t.wrap} ${compact ? "rounded-xl p-3" : "rounded-2xl p-4 md:p-5"} shadow-sm transition-all duration-200 ${to ? "hover:-translate-y-0.5 hover:shadow-lg" : ""}`}>
+      <div className={`flex items-start justify-between ${compact ? "gap-2" : "gap-3"}`}>
         <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300 leading-snug">{label}</div>
-          <div className="mt-2 text-3xl font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white">{value}</div>
-          {hint && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</div>}
+          <div className={`${compact ? "text-[11px]" : "text-[13px]"} font-semibold text-slate-600 dark:text-slate-300 leading-snug`}>{label}</div>
+          <div className={`${compact ? "mt-1 text-xl" : "mt-2 text-3xl"} font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white`}>{value}</div>
+          {hint && <div className={`${compact ? "mt-0.5 text-[11px]" : "mt-1 text-xs"} text-slate-500 dark:text-slate-400`}>{hint}</div>}
         </div>
         {Icon && (
-          <span className={`shrink-0 h-11 w-11 rounded-xl bg-gradient-to-br text-white shadow-lg flex items-center justify-center ${t.chip}`}>
-            <Icon size={19} />
+          <span className={`shrink-0 ${compact ? "h-8 w-8 rounded-lg" : "h-11 w-11 rounded-xl"} bg-gradient-to-br text-white shadow-md flex items-center justify-center ${t.chip}`}>
+            <Icon size={compact ? 15 : 19} />
           </span>
         )}
       </div>
       {children}
     </div>
   );
-  return to ? <Link to={to} className="block h-full rounded-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/30">{body}</Link> : body;
+  return to ? <Link to={to} className={`block h-full ${compact ? "rounded-xl" : "rounded-2xl"} focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/30`}>{body}</Link> : body;
 };
 
 // Section heading with an optional icon chip, count pill and right-hand action
-export const SectionTitle = ({ icon: Icon, title, count, hint, action }) => (
+export const SectionTitle = ({ icon: Icon, title, count, hint, action, compact = false }) => (
   <div className="flex flex-wrap items-end justify-between gap-2">
-    <div className="flex items-center gap-3 min-w-0">
-      {Icon && <span className="shrink-0 h-9 w-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center"><Icon size={17} /></span>}
+    <div className={`flex items-center min-w-0 ${compact ? "gap-2" : "gap-3"}`}>
+      {Icon && <span className={`shrink-0 ${compact ? "h-7 w-7 rounded-lg" : "h-9 w-9 rounded-xl"} bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center`}><Icon size={compact ? 14 : 17} /></span>}
       <div className="min-w-0">
-        <h2 className="text-base md:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+        <h2 className={`${compact ? "text-sm md:text-[15px]" : "text-base md:text-lg"} font-bold tracking-tight text-slate-900 dark:text-white leading-tight`}>
           {title}
-          {count != null && <span className="ml-2 align-middle px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-xs font-bold text-slate-600 dark:text-slate-300">{count}</span>}
+          {count != null && <span className="ml-2 align-middle px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-[11px] font-bold text-slate-600 dark:text-slate-300">{count}</span>}
         </h2>
-        {hint && <p className="text-xs md:text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">{hint}</p>}
+        {hint && <p className={`${compact ? "text-[11px]" : "text-xs md:text-[13px]"} text-slate-500 dark:text-slate-400 mt-0.5`}>{hint}</p>}
       </div>
     </div>
     {action}

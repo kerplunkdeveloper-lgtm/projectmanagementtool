@@ -47,6 +47,24 @@ const OfficeSettingsSchema = new mongoose.Schema({
     default: "14:00",
     match: [/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/, 'Please fill a valid time format (HH:mm)'],
   },
+
+  notificationSounds: {
+    systemSoundUrl: { type: String, default: "" },
+    systemSoundName: { type: String, default: "Default Chime" },
+    messageSoundUrl: { type: String, default: "" },
+    messageSoundName: { type: String, default: "Default Notification" },
+    waterSoundUrl: { type: String, default: "" },
+    waterSoundName: { type: String, default: "Default Water Reminder" },
+    customLibrary: [
+      {
+        name: { type: String, required: true, trim: true },
+        url: { type: String, required: true },
+        key: { type: String, default: "" },
+        uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+  },
 }, {
   timestamps: true,
 });

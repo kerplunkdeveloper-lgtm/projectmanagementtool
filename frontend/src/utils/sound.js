@@ -85,14 +85,75 @@ const canPlaySoundNow = () => {
   return true;
 };
 
+const CUSTOM_SOUNDS_KEY = "custom_notification_sounds";
+
+const readCachedCustomSounds = () => {
+  if (typeof window === "undefined") {
+    return { systemSoundUrl: "", messageSoundUrl: "", waterSoundUrl: "" };
+  }
+  try {
+    const raw = localStorage.getItem(CUSTOM_SOUNDS_KEY);
+    if (!raw) return { systemSoundUrl: "", messageSoundUrl: "", waterSoundUrl: "" };
+    const parsed = JSON.parse(raw);
+    return {
+      systemSoundUrl: parsed?.systemSoundUrl || "",
+      messageSoundUrl: parsed?.messageSoundUrl || "",
+      waterSoundUrl: parsed?.waterSoundUrl || "",
+    };
+  } catch {
+    return { systemSoundUrl: "", messageSoundUrl: "", waterSoundUrl: "" };
+  }
+};
+
+let customSoundConfig = readCachedCustomSounds();
+
+export const getCustomSounds = () => ({ ...customSoundConfig });
+
 let notificationAudio = null;
+let notificationAudioSrc = "";
+let systemAudio = null;
+let systemAudioSrc = "";
+let waterAudio = null;
+let waterAudioSrc = "";
+let previewAudio = null;
+
+export const setCustomSounds = (config = {}) => {
+  const next = {
+    systemSoundUrl: config?.systemSoundUrl || "",
+    messageSoundUrl: config?.messageSoundUrl || "",
+    waterSoundUrl: config?.waterSoundUrl || "",
+  };
+  customSoundConfig = next;
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(CUSTOM_SOUNDS_KEY, JSON.stringify(next));
+    } catch {}
+  }
+  if (notificationAudio && notificationAudioSrc !== (next.messageSoundUrl || notificationSoundFile)) {
+    notificationAudio = null;
+    notificationAudioSrc = "";
+  }
+  if (systemAudio && systemAudioSrc !== next.systemSoundUrl) {
+    systemAudio = null;
+    systemAudioSrc = "";
+  }
+  if (waterAudio && waterAudioSrc !== (next.waterSoundUrl || drinkWaterSoundFile)) {
+    try {
+      waterAudio.pause();
+    } catch {}
+    waterAudio = null;
+    waterAudioSrc = "";
+  }
+};
 
 const playNotificationAudioFile = () => {
   if (typeof window === "undefined") return false;
   try {
-    if (!notificationAudio) {
-      notificationAudio = new Audio(notificationSoundFile);
+    const src = customSoundConfig.messageSoundUrl || notificationSoundFile;
+    if (!notificationAudio || notificationAudioSrc !== src) {
+      notificationAudio = new Audio(src);
       notificationAudio.preload = "auto";
+      notificationAudioSrc = src;
     }
     notificationAudio.currentTime = 0;
     const playPromise = notificationAudio.play();
@@ -226,13 +287,7 @@ const playGroupMessageSoundSynth = () => {
   }
 };
 
-/**
- * Task & System Notification sound chime (Exclusive for Tasks, Shoots, Client Calls, etc.)
- * Does NOT play notification.mp3 (notification.mp3 is reserved exclusively for chat messages)
- */
-export const playNotificationSound = (type = "default") => {
-  if (!isSoundEnabled() || !canPlaySoundNow()) return;
-
+const playSystemNotificationSynth = () => {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
@@ -265,20 +320,49 @@ export const playNotificationSound = (type = "default") => {
   }
 };
 
-let waterAudio = null;
+/**
+ * Task & System Notification sound (uses custom sound if configured, otherwise 3-note chime)
+ */
+export const playNotificationSound = (type = "default") => {
+  if (!isSoundEnabled() || !canPlaySoundNow()) return;
+
+  if (customSoundConfig.systemSoundUrl && typeof window !== "undefined") {
+    try {
+      const src = customSoundConfig.systemSoundUrl;
+      if (!systemAudio || systemAudioSrc !== src) {
+        systemAudio = new Audio(src);
+        systemAudio.preload = "auto";
+        systemAudioSrc = src;
+      }
+      systemAudio.currentTime = 0;
+      const p = systemAudio.play();
+      if (p !== undefined) {
+        p.catch(() => playSystemNotificationSynth());
+      }
+      return;
+    } catch {
+      playSystemNotificationSynth();
+      return;
+    }
+  }
+
+  playSystemNotificationSynth();
+};
 
 /**
- * Play drinkwater.mp3 for Water Break Reminder Popup
+ * Play drinkwater.mp3 (or custom water reminder sound) for Water Break Reminder Popup
  */
 export const playWaterReminderSound = () => {
   if (typeof window === "undefined") return null;
   if (!isSoundEnabled()) return null;
 
   try {
-    if (!waterAudio) {
-      waterAudio = new Audio(drinkWaterSoundFile);
+    const src = customSoundConfig.waterSoundUrl || drinkWaterSoundFile;
+    if (!waterAudio || waterAudioSrc !== src) {
+      waterAudio = new Audio(src);
       waterAudio.preload = "auto";
       waterAudio.loop = true;
+      waterAudioSrc = src;
     }
     waterAudio.currentTime = 0;
     waterAudio.volume = 0.85;
@@ -298,6 +382,51 @@ export const playWaterReminderSound = () => {
   } catch (err) {
     console.error("Water reminder audio error:", err);
     return null;
+  }
+};
+
+export const stopPreviewSound = () => {
+  try {
+    if (previewAudio) {
+      previewAudio.pause();
+      previewAudio.currentTime = 0;
+      previewAudio = null;
+    }
+  } catch {}
+};
+
+export const previewSound = (url, fallbackType = "system", onEnded) => {
+  stopPreviewSound();
+  if (typeof window === "undefined") return;
+
+  const src =
+    url ||
+    (fallbackType === "message"
+      ? notificationSoundFile
+      : fallbackType === "water"
+        ? drinkWaterSoundFile
+        : "");
+
+  if (!src) {
+    playSystemNotificationSynth();
+    if (onEnded) setTimeout(onEnded, 650);
+    return;
+  }
+
+  try {
+    previewAudio = new Audio(src);
+    previewAudio.volume = 0.85;
+    previewAudio.onended = () => {
+      previewAudio = null;
+      if (onEnded) onEnded();
+    };
+    previewAudio.play().catch(() => {
+      previewAudio = null;
+      if (fallbackType === "system") playSystemNotificationSynth();
+      if (onEnded) onEnded();
+    });
+  } catch {
+    if (onEnded) onEnded();
   }
 };
 

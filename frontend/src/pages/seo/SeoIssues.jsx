@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useSearchParams } from "react-router-dom";
-import { FiPlus, FiSearch } from "react-icons/fi";
+import { FiPlus, FiSearch, FiShield } from "react-icons/fi";
 import { seoApi, apiError } from "./seoApi";
 import { useSeoEmbed } from "./seoEmbed";
-import { Avatar, Badge, Drawer, Empty, Field, GhostBtn, PageShell, PrimaryBtn, fmtDate, inputCls, tableWrap, td, th } from "./seoUi";
+import { Avatar, Badge, Drawer, Empty, Field, GhostBtn, PageShell, PrimaryBtn, Toolbar, fmtDate, inputCls, tableWrap, td, th } from "./seoUi";
 import SavedViews from "./SavedViews";
 
 // Mirrors the server's lifecycle: Detected → Assigned → In Progress → Fixed → Verified
@@ -223,57 +223,82 @@ const SeoIssues = ({ meta }) => {
     if (fixedProject) next.project = fixedProject; // inside a workspace the project is pinned
     setFilters(next);
   };
-  const sel = "px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/15 focus:border-emerald-500 text-slate-700 dark:text-slate-200";
+  const cTh = `${th} !px-3 !py-2 !text-[11px]`;
+  const cTd = `${td} !px-3 !py-2 !text-xs`;
+  const cSel = "px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-700 dark:text-slate-200";
+  const summary = {
+    total: issues.length,
+    open: issues.filter((i) => i.status !== "Verified").length,
+    critical: issues.filter((i) => i.severity === "Critical" && i.status !== "Verified").length,
+    verified: issues.filter((i) => i.status === "Verified").length,
+  };
 
   return (
-    <PageShell title="Audits & Issues" guide="issues" subtitle="Technical issue registry with developer coordination and verification."
+    <PageShell title="Audits & Issues" icon={FiShield} guide="issues" compact subtitle="Technical issue registry with developer coordination and verification."
       actions={<>
         <SavedViews scope="issues" isLead={meta.permissions.isLead} getState={savedState} applyState={applySaved} />
-        <PrimaryBtn onClick={() => setNewOpen(true)}><FiPlus className="inline -mt-0.5 mr-1" />Register issue</PrimaryBtn>
+        <PrimaryBtn className="!px-3 !py-2 !text-xs" onClick={() => setNewOpen(true)}><FiPlus className="inline -mt-0.5 mr-1" />Register issue</PrimaryBtn>
       </>}>
-      <div className="flex flex-wrap gap-2 items-center">
+      {!loading && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {[
+            ["Issues", summary.total, "text-slate-900 dark:text-white"],
+            ["Open", summary.open, "text-amber-600 dark:text-amber-300"],
+            ["Critical (open)", summary.critical, summary.critical > 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-white"],
+            ["Verified", summary.verified, "text-emerald-600 dark:text-emerald-400"],
+          ].map(([l, v, cls]) => (
+            <div key={l} className="px-3 py-2.5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161616] shadow-sm">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{l}</div>
+              <div className={`text-lg font-extrabold tabular-nums mt-0.5 ${cls}`}>{v}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Toolbar className="!p-2.5 !gap-2">
         <div className="relative">
-          <FiSearch className="absolute left-2.5 top-2.5 text-slate-400" size={14} />
-          <input className={`${sel} pl-8 w-52`} placeholder="Search issue…" value={filters.search} onChange={(e) => setF("search", e.target.value)} />
+          <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+          <input className={`${cSel} pl-8 w-48`} placeholder="Search issue…" value={filters.search} onChange={(e) => setF("search", e.target.value)} />
         </div>
         {!fixedProject && (
-          <select className={sel} value={filters.project} onChange={(e) => setF("project", e.target.value)}>
+          <select className={cSel} value={filters.project} onChange={(e) => setF("project", e.target.value)}>
             <option value="">All projects</option>
             {projects.map((p) => <option key={p._id} value={p._id}>{p.client?.companyName} — {p.name}</option>)}
           </select>
         )}
-        <select className={sel} value={filters.severity} onChange={(e) => setF("severity", e.target.value)}>
+        <select className={cSel} value={filters.severity} onChange={(e) => setF("severity", e.target.value)}>
           <option value="">All severities</option>
           {meta.issue.severities.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <select className={sel} value={filters.status} onChange={(e) => setF("status", e.target.value)}>
+        <select className={cSel} value={filters.status} onChange={(e) => setF("status", e.target.value)}>
           <option value="">All statuses</option>
           {meta.issue.statuses.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <label className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
-          <input type="checkbox" checked={filters.open === "true"} onChange={(e) => setF("open", e.target.checked ? "true" : "")} /> Open only
+        <label className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer select-none">
+          <input type="checkbox" className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" checked={filters.open === "true"} onChange={(e) => setF("open", e.target.checked ? "true" : "")} />
+          Open only
         </label>
-      </div>
+      </Toolbar>
 
       {loading ? (
-        <div className="py-14 text-center text-sm text-slate-400">Loading…</div>
+        <div className="py-10 text-center text-xs text-slate-400">Loading…</div>
       ) : issues.length === 0 ? (
-        <Empty>No issues match. Register one when an audit, crawl or Search Console report finds a problem.</Empty>
+        <Empty compact>No issues match. Register one when an audit, crawl or Search Console report finds a problem.</Empty>
       ) : (
         <div className={tableWrap}>
           <table className="w-full">
-            <thead><tr>{["Issue", "Client / project", "Category", "Severity", "Status", "Owner", "Correction task", "Detected"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <thead><tr>{["Issue", "Client / project", "Category", "Severity", "Status", "Owner", "Correction task", "Detected"].map((h) => <th key={h} className={cTh}>{h}</th>)}</tr></thead>
             <tbody>
               {issues.map((i) => (
                 <tr key={i._id} className="hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer" onClick={() => setOpenId(i._id)}>
-                  <td className={`${td} font-semibold`}>{i.title}</td>
-                  <td className={td}><div>{i.client?.companyName}</div><div className="text-xs text-slate-400">{i.project?.name}</div></td>
-                  <td className={td}>{i.category}</td>
-                  <td className={td}><Badge value={i.severity} /></td>
-                  <td className={td}><Badge value={i.status} /></td>
-                  <td className={td}><Avatar user={i.assignedTo} /></td>
-                  <td className={td}>{i.linkedTask ? <span className="text-xs">{i.linkedTask.assignedTo?.name} · {i.linkedTask.status}</span> : "—"}</td>
-                  <td className={td}>{fmtDate(i.detectedAt)}</td>
+                  <td className={`${cTd} font-semibold text-slate-900 dark:text-white`}>{i.title}</td>
+                  <td className={cTd}><div>{i.client?.companyName}</div><div className="text-[11px] text-slate-400">{i.project?.name}</div></td>
+                  <td className={cTd}>{i.category}</td>
+                  <td className={cTd}><Badge value={i.severity} /></td>
+                  <td className={cTd}><Badge value={i.status} /></td>
+                  <td className={cTd}><Avatar user={i.assignedTo} size={20} /></td>
+                  <td className={cTd}>{i.linkedTask ? <span className="text-[11px]">{i.linkedTask.assignedTo?.name} · {i.linkedTask.status}</span> : "—"}</td>
+                  <td className={cTd}>{fmtDate(i.detectedAt)}</td>
                 </tr>
               ))}
             </tbody>

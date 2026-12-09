@@ -395,11 +395,11 @@ const initialsOf = (name = "") => name.split(/\s+/).filter(Boolean).map((w) => w
 const ServiceChips = ({ services }) => {
   if (!services?.length) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1">
       {services.slice(0, 3).map((s) => (
-        <span key={s} className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-600/10">{s}</span>
+        <span key={s} className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-600/10">{s}</span>
       ))}
-      {services.length > 3 && <span className="px-1.5 py-0.5 text-xs font-medium text-slate-400" title={services.slice(3).join(", ")}>+{services.length - 3}</span>}
+      {services.length > 3 && <span className="px-1 py-0.5 text-[11px] font-medium text-slate-400" title={services.slice(3).join(", ")}>+{services.length - 3}</span>}
     </div>
   );
 };
@@ -417,39 +417,39 @@ const ProjectCard = ({ p, basePath, onOpen, draggable, onDragStart, onDragEnd, s
       onDragEnd={onDragEnd}
       onClick={onOpen}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && (e.preventDefault(), onOpen())}
-      className={`group relative overflow-hidden ${cardCls} p-4 space-y-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/25 ${draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`}
+      className={`group relative overflow-hidden ${cardCls} p-3 space-y-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/25 ${draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}`}
     >
       <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${HEALTH_BAR[p.health] || "from-slate-300 to-slate-400"}`} aria-hidden="true" />
-      <div className="flex items-start gap-3">
-        <span className="shrink-0 h-11 w-11 rounded-xl bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-500/20 dark:to-teal-500/20 text-emerald-700 dark:text-emerald-300 text-sm font-extrabold flex items-center justify-center ring-1 ring-emerald-600/10">
+      <div className="flex items-start gap-2.5">
+        <span className="shrink-0 h-9 w-9 rounded-lg bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-500/20 dark:to-teal-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold flex items-center justify-center ring-1 ring-emerald-600/10">
           {initialsOf(p.client?.companyName || p.name)}
         </span>
         <div className="min-w-0 flex-1">
-          <Link to={`${basePath}/projects/${p._id}`} onClick={(e) => e.stopPropagation()} className="block text-[15px] font-bold leading-snug text-slate-900 dark:text-white hover:text-emerald-600 truncate" title="Open workspace">{p.name}</Link>
-          <div className="text-[13px] text-slate-500 dark:text-slate-400 truncate">{p.client?.companyName || "—"}</div>
+          <Link to={`${basePath}/projects/${p._id}`} onClick={(e) => e.stopPropagation()} className="block text-sm font-bold leading-snug text-slate-900 dark:text-white hover:text-emerald-600 truncate" title="Open workspace">{p.name}</Link>
+          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{p.client?.companyName || "—"}</div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         {showStatus && <Badge value={p.status} />}
         <Badge value={p.health} />
         {p.projectType && p.projectType !== "Recurring" && <Badge tone="slate">{p.projectType}</Badge>}
       </div>
       <ServiceChips services={p.services} />
       {donePct != null ? (
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold text-slate-600 dark:text-slate-300">{p.taskStats.completed}/{total} tasks done</span>
             {p.taskStats.overdue > 0 && <span className="font-bold text-rose-600">{p.taskStats.overdue} overdue</span>}
           </div>
           <ProgressBar value={donePct} />
         </div>
       ) : (
-        <div className="text-xs text-slate-400">No tasks yet</div>
+        <div className="text-[11px] text-slate-400">No tasks yet</div>
       )}
-      <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-white/5">
-        <Avatar user={p.primarySpecialist} size={24} />
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-white/5">
+        <Avatar user={p.primarySpecialist} size={20} />
         {p.onboardingChecklist?.length > 0 && p.checklistProgress < 100 && (
-          <span className="text-xs font-semibold text-sky-600 dark:text-sky-300 whitespace-nowrap" title="Onboarding checklist">Onboarding {p.checklistProgress}%</span>
+          <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-300 whitespace-nowrap" title="Onboarding checklist">Onboarding {p.checklistProgress}%</span>
         )}
       </div>
     </div>
@@ -469,7 +469,7 @@ const ProjectBoard = ({ rows, statuses, basePath, canMove, onOpen, onMove }) => 
   };
 
   return (
-    <div className="flex gap-4 overflow-x-auto pb-3">
+    <div className="flex gap-3 overflow-x-auto pb-2">
       {statuses.map((status) => {
         const list = rows.filter((p) => p.status === status);
         return (
@@ -479,7 +479,7 @@ const ProjectBoard = ({ rows, statuses, basePath, canMove, onOpen, onMove }) => 
             onDragOver={canMove ? (e) => { e.preventDefault(); setOverCol(status); } : undefined}
             onDragLeave={canMove ? () => setOverCol((c) => (c === status ? null : c)) : undefined}
             onDrop={canMove ? (e) => { e.preventDefault(); drop(status); } : undefined}
-            className={`w-80 shrink-0 rounded-2xl border p-3 space-y-3 transition-colors ${overCol === status ? "border-emerald-400 bg-emerald-100/60 dark:bg-emerald-500/15 ring-4 ring-emerald-500/10" : COLUMN_TONE[status] || COLUMN_TONE.Draft}`}
+            className={`w-72 shrink-0 rounded-2xl border p-2.5 space-y-2.5 transition-colors ${overCol === status ? "border-emerald-400 bg-emerald-100/60 dark:bg-emerald-500/15 ring-4 ring-emerald-500/10" : COLUMN_TONE[status] || COLUMN_TONE.Draft}`}
           >
             <header className="flex items-center justify-between px-1">
               <Badge value={status} />
@@ -578,62 +578,67 @@ const SeoProjects = ({ meta, basePath }) => {
     overdue: projects.reduce((n, p) => n + (p.taskStats?.overdue || 0), 0),
   };
 
+  const cTh = `${th} !px-3 !py-2 !text-[11px]`;
+  const cTd = `${td} !px-3 !py-2 !text-xs`;
+  const cSel = "px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] text-slate-700 dark:text-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500";
+
   return (
     <PageShell
       title="SEO Projects"
       subtitle="One continuous workspace per client SEO engagement — goals, commitments, tasks, keywords and reports in one place."
       icon={FiFolder}
       guide="projects"
+      compact
       actions={<>
-        <Link to={`${basePath}/templates`} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10 hover:text-emerald-700 transition-colors"><FiLayers className="inline -mt-0.5 mr-1.5" />Templates</Link>
+        <Link to={`${basePath}/templates`} className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10 hover:text-emerald-700 transition-colors"><FiLayers className="inline -mt-0.5 mr-1" />Templates</Link>
         <SavedViews scope="projects" isLead={isLead} getState={savedState} applyState={applySaved} />
-        {isLead && <PrimaryBtn onClick={() => setCreateOpen(true)}><FiPlus className="inline -mt-0.5 mr-1.5" />New SEO project</PrimaryBtn>}
+        {isLead && <PrimaryBtn className="!px-3 !py-2 !text-xs" onClick={() => setCreateOpen(true)}><FiPlus className="inline -mt-0.5 mr-1" />New SEO project</PrimaryBtn>}
       </>}
     >
       {!loading && (
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-          <StatCard label={activeCount > 0 ? "Projects (filtered)" : "Total projects"} value={totals.all} icon={FiFolder} tone="slate" />
-          <StatCard label="Active" value={totals.active} icon={FiCheckSquare} tone="emerald" />
-          <StatCard label="At risk" value={totals.atRisk} icon={FiAlertTriangle} tone="amber" danger />
-          <StatCard label="Overdue tasks" value={totals.overdue} icon={FiClock} tone="amber" danger />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <StatCard compact label={activeCount > 0 ? "Projects (filtered)" : "Total projects"} value={totals.all} icon={FiFolder} tone="slate" />
+          <StatCard compact label="Active" value={totals.active} icon={FiCheckSquare} tone="emerald" />
+          <StatCard compact label="At risk" value={totals.atRisk} icon={FiAlertTriangle} tone="amber" danger />
+          <StatCard compact label="Overdue tasks" value={totals.overdue} icon={FiClock} tone="amber" danger />
         </div>
       )}
 
-      <Toolbar>
+      <Toolbar className="!p-2.5 !gap-2">
         <div className="relative">
-          <FiSearch className="absolute left-3 top-3.5 text-slate-400" size={15} />
-          <input className={`${sel} pl-9 w-60`} placeholder="Search project…" aria-label="Search project" value={filters.search} onChange={(e) => setF("search", e.target.value)} />
+          <FiSearch className="absolute left-2.5 top-2.5 text-slate-400" size={13} />
+          <input className={`${cSel} pl-8 w-44`} placeholder="Search project…" aria-label="Search project" value={filters.search} onChange={(e) => setF("search", e.target.value)} />
         </div>
-        <select className={sel} aria-label="Client" value={filters.client} onChange={(e) => setF("client", e.target.value)}>
+        <select className={cSel} aria-label="Client" value={filters.client} onChange={(e) => setF("client", e.target.value)}>
           <option value="">All clients</option>
           {clientOptions.map((c) => <option key={c._id} value={c._id}>{c.companyName}</option>)}
         </select>
-        <select className={sel} aria-label="Service" value={filters.service} onChange={(e) => setF("service", e.target.value)}>
+        <select className={cSel} aria-label="Service" value={filters.service} onChange={(e) => setF("service", e.target.value)}>
           <option value="">All services</option>
           {meta.services.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <select className={sel} aria-label="Status" value={filters.status} onChange={(e) => setF("status", e.target.value)}>
+        <select className={cSel} aria-label="Status" value={filters.status} onChange={(e) => setF("status", e.target.value)}>
           <option value="">All statuses</option>
           {meta.projectStatuses.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <select className={sel} aria-label="Health" value={filters.health} onChange={(e) => setF("health", e.target.value)}>
+        <select className={cSel} aria-label="Health" value={filters.health} onChange={(e) => setF("health", e.target.value)}>
           <option value="">All health</option>
           {meta.health.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <select className={sel} aria-label="Project type" value={filters.projectType} onChange={(e) => setF("projectType", e.target.value)}>
+        <select className={cSel} aria-label="Project type" value={filters.projectType} onChange={(e) => setF("projectType", e.target.value)}>
           <option value="">All types</option>
           {meta.projectTypes.map((s) => <option key={s}>{s}</option>)}
         </select>
         {isLead && (
-          <select className={sel} aria-label="Specialist" value={filters.specialist} onChange={(e) => setF("specialist", e.target.value)}>
+          <select className={cSel} aria-label="Specialist" value={filters.specialist} onChange={(e) => setF("specialist", e.target.value)}>
             <option value="">All specialists</option>
             {meta.specialists.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
           </select>
         )}
-        <input type="month" className={sel} aria-label="Active in month" title="Projects running in this month" value={filters.month} onChange={(e) => setF("month", e.target.value)} />
-        <input className={`${sel} w-44`} placeholder="Target location" aria-label="Target location" value={filters.location} onChange={(e) => setF("location", e.target.value)} />
+        <input type="month" className={cSel} aria-label="Active in month" title="Projects running in this month" value={filters.month} onChange={(e) => setF("month", e.target.value)} />
+        <input className={`${cSel} w-32`} placeholder="Target location" aria-label="Target location" value={filters.location} onChange={(e) => setF("location", e.target.value)} />
         {activeCount > 0 && (
-          <button type="button" className="px-2 text-sm font-semibold text-rose-600 hover:underline" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters ({activeCount})</button>
+          <button type="button" className="px-2 text-xs font-semibold text-rose-600 hover:underline" onClick={() => setFilters(EMPTY_FILTERS)}>Clear ({activeCount})</button>
         )}
         <div className="ml-auto">
           <Segmented label="Layout" options={LAYOUTS} value={layout} onChange={setLayout} />
@@ -643,7 +648,7 @@ const SeoProjects = ({ meta, basePath }) => {
       {loading ? (
         <Loading />
       ) : projects.length === 0 && layout !== "board" ? (
-        <Empty icon={FiFolder}>
+        <Empty compact icon={FiFolder}>
           {activeCount > 0
             ? "No SEO projects match these filters."
             : isLead ? "No SEO projects yet. Click “New SEO project” and pick a client with an SEO service." : "You are not assigned to any SEO project yet."}
@@ -651,10 +656,10 @@ const SeoProjects = ({ meta, basePath }) => {
       ) : layout === "board" ? (
         <>
           <ProjectBoard rows={projects} statuses={meta.projectStatuses} basePath={basePath} canMove={isLead} onOpen={setOpenId} onMove={moveProject} />
-          {isLead && <p className="text-[13px] text-slate-400">Drag a card to another column to change its status. You can also change it from the project drawer.</p>}
+          {isLead && <p className="text-xs text-slate-400">Drag a card to another column to change its status. You can also change it from the project drawer.</p>}
         </>
       ) : layout === "cards" ? (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {projects.map((p) => <ProjectCard key={p._id} p={p} basePath={basePath} showStatus onOpen={() => setOpenId(p._id)} />)}
         </div>
       ) : (
@@ -662,23 +667,23 @@ const SeoProjects = ({ meta, basePath }) => {
           <table className="w-full">
             <thead>
               <tr>
-                {["Project", "Client", "Type", "Specialist", "Status", "Health", "Onboarding", "Tasks", "Overdue"].map((h) => <th key={h} className={th}>{h}</th>)}
+                {["Project", "Client", "Type", "Specialist", "Status", "Health", "Onboarding", "Tasks", "Overdue"].map((h) => <th key={h} className={cTh}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {projects.map((p) => (
                 <tr key={p._id} className="cursor-pointer" onClick={() => setOpenId(p._id)}>
-                  <td className={td}>
+                  <td className={cTd}>
                     <Link to={`${basePath}/projects/${p._id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-slate-900 dark:text-white hover:text-emerald-600 hover:underline" title="Open workspace">{p.name}</Link>
                   </td>
-                  <td className={td}>{p.client?.companyName}</td>
-                  <td className={td}>{p.projectType}</td>
-                  <td className={td}><Avatar user={p.primarySpecialist} /></td>
-                  <td className={td}><Badge value={p.status} /></td>
-                  <td className={td}><Badge value={p.health} /></td>
-                  <td className={td}>{p.onboardingChecklist?.length ? <ProgressBar value={p.checklistProgress} /> : "—"}</td>
-                  <td className={`${td} tabular-nums`}>{p.taskStats.completed}/{p.taskStats.total}</td>
-                  <td className={`${td} tabular-nums ${p.taskStats.overdue ? "text-rose-600 font-bold" : ""}`}>{p.taskStats.overdue}</td>
+                  <td className={cTd}>{p.client?.companyName}</td>
+                  <td className={cTd}>{p.projectType}</td>
+                  <td className={cTd}><Avatar user={p.primarySpecialist} size={20} /></td>
+                  <td className={cTd}><Badge value={p.status} /></td>
+                  <td className={cTd}><Badge value={p.health} /></td>
+                  <td className={cTd}>{p.onboardingChecklist?.length ? <ProgressBar value={p.checklistProgress} /> : "—"}</td>
+                  <td className={`${cTd} tabular-nums`}>{p.taskStats.completed}/{p.taskStats.total}</td>
+                  <td className={`${cTd} tabular-nums ${p.taskStats.overdue ? "text-rose-600 font-bold" : ""}`}>{p.taskStats.overdue}</td>
                 </tr>
               ))}
             </tbody>

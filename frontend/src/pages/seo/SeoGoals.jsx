@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiPlus } from "react-icons/fi";
+import { FiPlus, FiTarget } from "react-icons/fi";
 import { seoApi, apiError } from "./seoApi";
-import { Avatar, Badge, Drawer, Empty, Field, GhostBtn, PageShell, PrimaryBtn, fmtDate, inputCls, tableWrap, td, th } from "./seoUi";
+import { Avatar, Badge, Drawer, Empty, Field, GhostBtn, PageShell, PrimaryBtn, Toolbar, fmtDate, inputCls, tableWrap, td, th } from "./seoUi";
 import { Loading, NoProjects, ProgressBar, ProjectSelect, fmtNum, istToday, selCls, useSeoProjects } from "./seoShared";
 
 const STATUS_TONE = { Draft: "slate", Active: "blue", Achieved: "green", Missed: "red", Cancelled: "slate" };
@@ -161,44 +161,50 @@ const SeoGoals = ({ meta }) => {
   if (!projects) return <PageShell title="Goals & Targets"><Loading /></PageShell>;
   if (!projects.length) return <PageShell title="Goals & Targets"><NoProjects /></PageShell>;
   const s = data?.summary;
+  const cTh = `${th} !px-3 !py-2 !text-[11px]`;
+  const cTd = `${td} !px-3 !py-2 !text-xs`;
+  const cSel = "px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] text-slate-700 dark:text-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500";
 
   return (
-    <PageShell title="Goals & Targets" guide="goals" subtitle="Client-specific objectives with a baseline, a target and a measured value. Progress comes only from recorded measurements."
-      actions={lead && <PrimaryBtn onClick={() => setDrawer({ editing: null })}><FiPlus className="inline -mt-0.5 mr-1" />New goal</PrimaryBtn>}>
-      <div className="flex flex-wrap items-center gap-2">
+    <PageShell title="Goals & Targets" icon={FiTarget} guide="goals" compact subtitle="Client-specific objectives with a baseline, a target and a measured value. Progress comes only from recorded measurements."
+      actions={lead && <PrimaryBtn className="!px-3 !py-2 !text-xs" onClick={() => setDrawer({ editing: null })}><FiPlus className="inline -mt-0.5 mr-1" />New goal</PrimaryBtn>}>
+      <Toolbar className="!p-2.5 !gap-2">
         <ProjectSelect projects={projects} value={projectId} onChange={select} />
-        <select className={selCls} value={filters.period} onChange={(e) => setFilters((f) => ({ ...f, period: e.target.value }))}><option value="">All periods</option>{meta.goal.periods.map((p) => <option key={p}>{p}</option>)}</select>
-        <select className={selCls} value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}><option value="">All statuses</option>{meta.goal.statuses.map((p) => <option key={p}>{p}</option>)}</select>
-      </div>
+        <select className={cSel} value={filters.period} onChange={(e) => setFilters((f) => ({ ...f, period: e.target.value }))}><option value="">All periods</option>{meta.goal.periods.map((p) => <option key={p}>{p}</option>)}</select>
+        <select className={cSel} value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}><option value="">All statuses</option>{meta.goal.statuses.map((p) => <option key={p}>{p}</option>)}</select>
+      </Toolbar>
       {s && (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           {[["Goals", s.total], ["Active", s.active], ["Achieved", s.achieved], ["Missed", s.missed], ["Active, no measurement", s.noData]].map(([l, v]) => (
-            <div key={l} className="p-3 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161616] shadow-sm"><div className="text-xs text-slate-500">{l}</div><div className="text-xl font-bold">{v}</div></div>
+            <div key={l} className="px-3 py-2.5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161616] shadow-sm">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{l}</div>
+              <div className="text-lg font-extrabold tabular-nums text-slate-900 dark:text-white mt-0.5">{v}</div>
+            </div>
           ))}
         </div>
       )}
-      {loading && !data ? <Loading /> : !data?.goals.length ? <Empty>No goals for this project yet.{lead ? " Create the first one from the client’s agreed objectives." : ""}</Empty> : (
+      {loading && !data ? <Loading /> : !data?.goals.length ? <Empty compact>No goals for this project yet.{lead ? " Create the first one from the client’s agreed objectives." : ""}</Empty> : (
         <div className={tableWrap}>
           <table className="w-full">
-            <thead><tr>{["Goal", "Metric", "Baseline", "Target", "Actual", "Progress", "Period", "Owner", "Deadline", "Source", "Status", ""].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <thead><tr>{["Goal", "Metric", "Baseline", "Target", "Actual", "Progress", "Period", "Owner", "Deadline", "Source", "Status", ""].map((h) => <th key={h} className={cTh}>{h}</th>)}</tr></thead>
             <tbody>
               {data.goals.map((g) => (
                 <tr key={g._id}>
-                  <td className={td}>
-                    <button type="button" className="font-semibold text-left hover:text-emerald-600 disabled:hover:text-inherit" disabled={!lead} onClick={() => setDrawer({ editing: g })}>{g.title}</button>
-                    <div className="text-xs text-slate-500">{g.category}{!g.countsForKpi && " · excluded from KPI"}</div>
+                  <td className={cTd}>
+                    <button type="button" className="font-semibold text-left text-slate-900 dark:text-white hover:text-emerald-600 disabled:hover:text-inherit" disabled={!lead} onClick={() => setDrawer({ editing: g })}>{g.title}</button>
+                    <div className="text-[11px] text-slate-500">{g.category}{!g.countsForKpi && " · excluded from KPI"}</div>
                   </td>
-                  <td className={td}>{g.metric}{g.unit ? ` (${g.unit})` : ""}</td>
-                  <td className={td}>{fmtNum(g.baselineValue, true)}</td>
-                  <td className={td}>{fmtNum(g.targetValue, true)}{g.lowerIsBetter && <span className="text-[11px] text-slate-400"> ↓</span>}</td>
-                  <td className={`${td} font-semibold`}>{g.actualValue == null ? <span className="text-slate-400 font-normal">No data</span> : fmtNum(g.actualValue, true)}</td>
-                  <td className={td}>{g.progress == null ? <span className="text-slate-400 text-xs">Not measured</span> : <ProgressBar value={g.progress} />}</td>
-                  <td className={td}>{g.period} · {g.periodKey}</td>
-                  <td className={td}><Avatar user={g.owner} size={20} /></td>
-                  <td className={`${td} ${g.overdue ? "text-rose-600 font-semibold" : ""}`}>{fmtDate(g.deadline)}</td>
-                  <td className={`${td} text-xs`}>{g.dataSource}</td>
-                  <td className={td}><Badge tone={STATUS_TONE[g.status]}>{g.status}</Badge></td>
-                  <td className={td}>{g.status === "Active" && <button type="button" className="text-xs text-emerald-600 font-semibold whitespace-nowrap" onClick={() => setMeasure(g)}>Update value</button>}</td>
+                  <td className={cTd}>{g.metric}{g.unit ? ` (${g.unit})` : ""}</td>
+                  <td className={cTd}>{fmtNum(g.baselineValue, true)}</td>
+                  <td className={cTd}>{fmtNum(g.targetValue, true)}{g.lowerIsBetter && <span className="text-[10px] text-slate-400"> ↓</span>}</td>
+                  <td className={`${cTd} font-semibold`}>{g.actualValue == null ? <span className="text-slate-400 font-normal">No data</span> : fmtNum(g.actualValue, true)}</td>
+                  <td className={cTd}>{g.progress == null ? <span className="text-slate-400 text-[11px]">Not measured</span> : <ProgressBar value={g.progress} />}</td>
+                  <td className={cTd}>{g.period} · {g.periodKey}</td>
+                  <td className={cTd}><Avatar user={g.owner} size={20} /></td>
+                  <td className={`${cTd} ${g.overdue ? "text-rose-600 font-semibold" : ""}`}>{fmtDate(g.deadline)}</td>
+                  <td className={cTd}>{g.dataSource}</td>
+                  <td className={cTd}><Badge tone={STATUS_TONE[g.status]}>{g.status}</Badge></td>
+                  <td className={cTd}>{g.status === "Active" && <button type="button" className="text-[11px] text-emerald-600 font-semibold whitespace-nowrap" onClick={() => setMeasure(g)}>Update value</button>}</td>
                 </tr>
               ))}
             </tbody>

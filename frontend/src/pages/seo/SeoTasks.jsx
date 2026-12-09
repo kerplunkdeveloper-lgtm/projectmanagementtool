@@ -2,13 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
-import { FiColumns, FiPlus, FiSearch } from "react-icons/fi";
+import { FiCheckSquare, FiColumns, FiGrid, FiList, FiPlus, FiSearch } from "react-icons/fi";
 import { seoApi, apiError } from "./seoApi";
 import SeoCommitments from "./SeoCommitments";
 import SeoSchedule from "./SeoSchedule";
 import { useSeoEmbed } from "./seoEmbed";
 import { BlockDrawer, CompletionDrawer, QcBadge, TaskDetailDrawer } from "./SeoTaskDrawers";
-import { Avatar, Badge, Drawer, Empty, Field, GhostBtn, PageShell, PrimaryBtn, fmtDate, inputCls, tableWrap, td, th } from "./seoUi";
+import { Avatar, Badge, Drawer, Empty, Field, GhostBtn, PageShell, PrimaryBtn, Segmented, Toolbar, fmtDate, inputCls, tableWrap, td, th } from "./seoUi";
 import SavedViews from "./SavedViews";
 
 const VIEWS = [
@@ -571,21 +571,26 @@ const SeoTasks = ({ meta }) => {
 
   const visibleCols = COLUMNS.filter((c) => cols.includes(c[0]));
   const sel = "px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/15 focus:border-emerald-500 text-slate-700 dark:text-slate-200";
+  const cSel = "px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-700 dark:text-slate-200";
+  const cTh = `${th} !px-3 !py-2 !text-[11px]`;
+  const cTd = `${td} !px-3 !py-2 !text-xs`;
   const canCreate = isLead || meta.permissions.isSeoDept;
 
   return (
     <PageShell
       title="SEO Tasks"
       subtitle="All SEO work across your client projects, in one place."
+      icon={FiCheckSquare}
       guide={mainTab}
-      actions={canCreate && mainTab === "tasks" ? <PrimaryBtn onClick={() => setCreateOpen(true)}><FiPlus className="inline -mt-0.5 mr-1" />New task</PrimaryBtn> : null}
+      compact
+      actions={canCreate && mainTab === "tasks" ? <PrimaryBtn className="!px-3 !py-2 !text-xs" onClick={() => setCreateOpen(true)}><FiPlus className="inline -mt-0.5 mr-1" />New task</PrimaryBtn> : null}
     >
       {!fixedProject && <div className="flex gap-1 border-b border-slate-200 dark:border-white/10">
         {[["commitments", "Commitments"], ["tasks", "SEO Tasks"], ["schedule", "Daily Work Schedule"]].map(([k, label]) => (
           <button
             key={k}
             onClick={() => setParams(k === "tasks" ? {} : { tab: k })}
-            className={`px-4 py-2 text-sm font-bold border-b-2 -mb-px transition-colors ${mainTab === k ? "border-emerald-600 text-emerald-700 dark:text-emerald-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"}`}
+            className={`px-3.5 py-2 text-xs font-bold border-b-2 -mb-px transition-colors ${mainTab === k ? "border-emerald-600 text-emerald-700 dark:text-emerald-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"}`}
           >
             {label}
           </button>
@@ -599,9 +604,9 @@ const SeoTasks = ({ meta }) => {
       ) : (
       <>
       {(commitmentFilter || cycleFilter) && (
-        <div className="flex items-center gap-2 text-sm">
-          <span className="px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Filtered to one commitment{cycleFilter ? ` · ${cycleFilter}` : ""}</span>
-          <button className="text-slate-500 hover:underline" onClick={() => setParams({})}>Clear</button>
+        <div className="flex items-center gap-2 text-xs">
+          <span className="px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">Filtered to one commitment{cycleFilter ? ` · ${cycleFilter}` : ""}</span>
+          <button className="text-slate-500 hover:underline font-medium" onClick={() => setParams({})}>Clear</button>
         </div>
       )}
       <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
@@ -609,85 +614,90 @@ const SeoTasks = ({ meta }) => {
           <button
             key={k}
             onClick={() => setView(k)}
-            className={`px-3 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${view === k ? "border-emerald-600 text-emerald-700 dark:text-emerald-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"}`}
+            className={`px-2.5 py-1.5 text-xs font-semibold border-b-2 -mb-px transition-colors ${view === k ? "border-emerald-600 text-emerald-700 dark:text-emerald-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"}`}
           >
             {label}
           </button>
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2 items-center">
+      <Toolbar className="!p-2.5 !gap-2">
         <div className="relative">
-          <FiSearch className="absolute left-2.5 top-2.5 text-slate-400" size={14} />
-          <input className={`${sel} pl-8 w-52`} placeholder="Search task…" value={filters.search} onChange={(e) => setFilters((x) => ({ ...x, search: e.target.value }))} />
+          <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+          <input className={`${cSel} pl-8 w-44`} placeholder="Search task…" value={filters.search} onChange={(e) => setFilters((x) => ({ ...x, search: e.target.value }))} />
         </div>
         {!fixedProject && (
-          <select className={sel} value={filters.project} onChange={(e) => setFilters((x) => ({ ...x, project: e.target.value }))}>
+          <select className={cSel} value={filters.project} onChange={(e) => setFilters((x) => ({ ...x, project: e.target.value }))}>
             <option value="">All projects</option>
             {projects.map((p) => <option key={p._id} value={p._id}>{p.client?.companyName} — {p.name}</option>)}
           </select>
         )}
-        <select className={sel} value={filters.category} onChange={(e) => setFilters((x) => ({ ...x, category: e.target.value }))}>
+        <select className={cSel} value={filters.category} onChange={(e) => setFilters((x) => ({ ...x, category: e.target.value }))}>
           <option value="">All categories</option>
           {Object.keys(meta.categories).map((c) => <option key={c}>{c}</option>)}
         </select>
         {isLead && (
-          <select className={sel} value={filters.assignedTo} onChange={(e) => setFilters((x) => ({ ...x, assignedTo: e.target.value }))}>
+          <select className={cSel} value={filters.assignedTo} onChange={(e) => setFilters((x) => ({ ...x, assignedTo: e.target.value }))}>
             <option value="">All specialists</option>
             {meta.specialists.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
           </select>
         )}
-        <label className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
-          <input type="checkbox" checked={!!filters.unassigned} onChange={(e) => setFilters((x) => ({ ...x, unassigned: e.target.checked ? "true" : "" }))} /> Open pool only
+        <label className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer select-none">
+          <input type="checkbox" className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" checked={!!filters.unassigned} onChange={(e) => setFilters((x) => ({ ...x, unassigned: e.target.checked ? "true" : "" }))} />
+          Open pool only
         </label>
-        <div className="ml-auto flex items-center gap-2">
-        <SavedViews scope="tasks" isLead={isLead} getState={savedState} applyState={applySaved} />
-        <div className="inline-flex rounded-lg border border-slate-200 dark:border-white/10 overflow-hidden">
-          {[["table", "Table"], ["board", "Board"]].map(([k, label]) => (
-            <button key={k} onClick={() => setLayout(k)} className={`px-3 py-1.5 text-sm font-semibold ${layout === k ? "bg-emerald-600 text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"}`}>{label}</button>
-          ))}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <SavedViews scope="tasks" isLead={isLead} getState={savedState} applyState={applySaved} />
+          <Segmented
+            label="Layout"
+            options={[["table", "Table", FiList], ["board", "Board", FiGrid]]}
+            value={layout}
+            onChange={setLayout}
+          />
+          <div className="relative">
+            <GhostBtn className="!px-2.5 !py-1.5 !text-xs" onClick={() => setColsOpen((o) => !o)}><FiColumns className="inline -mt-0.5 mr-1" />Columns</GhostBtn>
+            {colsOpen && (
+              <div className="absolute right-0 mt-1 z-20 w-48 p-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] shadow-lg max-h-72 overflow-y-auto">
+                {COLUMNS.map((c) => (
+                  <label key={c[0]} className="flex items-center gap-2 px-2 py-1 text-xs hover:bg-slate-50 dark:hover:bg-white/5 rounded cursor-pointer">
+                    <input type="checkbox" checked={cols.includes(c[0])} disabled={c[0] === "title"} onChange={() => toggleCol(c[0])} /> {c[1]}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        <div className="relative">
-          <GhostBtn onClick={() => setColsOpen((o) => !o)}><FiColumns className="inline -mt-0.5 mr-1" />Columns</GhostBtn>
-          {colsOpen && (
-            <div className="absolute right-0 mt-1 z-20 w-52 p-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] shadow-lg max-h-72 overflow-y-auto">
-              {COLUMNS.map((c) => (
-                <label key={c[0]} className="flex items-center gap-2 px-2 py-1 text-sm hover:bg-slate-50 dark:hover:bg-white/5 rounded">
-                  <input type="checkbox" checked={cols.includes(c[0])} disabled={c[0] === "title"} onChange={() => toggleCol(c[0])} /> {c[1]}
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-        </div>
-      </div>
+      </Toolbar>
 
       {loading ? (
-        <div className="py-14 text-center text-sm text-slate-400">Loading…</div>
+        <div className="py-10 text-center text-xs text-slate-400">Loading…</div>
       ) : tasks.length === 0 ? (
-        <Empty>{projects.length === 0 ? "No SEO projects yet — create a project first." : "No tasks in this view."}</Empty>
+        <Empty compact>{projects.length === 0 ? "No SEO projects yet — create a project first." : "No tasks in this view."}</Empty>
       ) : layout === "board" ? (
-        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6 items-start">
+        <div className="grid gap-2.5 md:grid-cols-3 xl:grid-cols-6 items-start">
           {BOARD_COLUMNS.map(([title, statuses]) => {
             const items = tasks.filter((t) => statuses.includes(t.status));
             return (
-              <div key={title} className="rounded-xl bg-slate-50 dark:bg-white/5 p-2 space-y-2 min-h-[8rem]">
-                <div className="flex items-center justify-between px-1 text-xs font-bold text-slate-600 dark:text-slate-300">
-                  <span>{title}</span><span className="text-slate-400">{items.length}</span>
+              <div key={title} className="rounded-xl bg-slate-50 dark:bg-white/5 p-2 space-y-2 min-h-[8rem] border border-slate-200/60 dark:border-white/5">
+                <div className="flex items-center justify-between px-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  <span>{title}</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-white dark:bg-white/10 text-[10px] font-bold text-slate-500 dark:text-slate-300">{items.length}</span>
                 </div>
                 {items.map((t) => (
-                  <div key={t._id} className="rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] p-2.5 space-y-1.5">
-                    <button className="text-left text-sm font-semibold leading-snug hover:text-emerald-600" onClick={() => setDetailTask(t)}>{t.title}</button>
-                    <div className="text-xs text-slate-500">{t.client?.companyName} · {t.seo?.category}</div>
-                    <div className="flex items-center justify-between gap-2">
-                      <Avatar user={t.assignedTo} size={20} />
-                      <span className={`text-xs ${t.isOverdue ? "text-rose-600 font-semibold" : "text-slate-500"}`}>{fmtDate(t.dueDate)}</span>
+                  <div key={t._id} className="rounded-lg border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1a1a1a] p-2.5 space-y-1.5 shadow-sm">
+                    <button className="text-left text-xs font-semibold leading-snug text-slate-900 dark:text-white hover:text-emerald-600 block w-full" onClick={() => setDetailTask(t)}>{t.title}</button>
+                    <div className="text-[11px] text-slate-500 truncate">{t.client?.companyName} · {t.seo?.category}</div>
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <Avatar user={t.assignedTo} size={18} />
+                      <span className={`text-[11px] whitespace-nowrap ${t.isOverdue ? "text-rose-600 font-semibold" : "text-slate-500"}`}>{fmtDate(t.dueDate)}</span>
                     </div>
-                    <div className="flex flex-wrap gap-1">
-                      {actionsFor(t).map(([label, fn]) => (
-                        <button key={label} disabled={busyId === t._id} onClick={fn} className="px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 disabled:opacity-50">{label}</button>
-                      ))}
-                    </div>
+                    {actionsFor(t).length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {actionsFor(t).map(([label, fn]) => (
+                          <button key={label} disabled={busyId === t._id} onClick={fn} className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 disabled:opacity-50">{label}</button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -699,21 +709,21 @@ const SeoTasks = ({ meta }) => {
           <table className="w-full">
             <thead>
               <tr>
-                {visibleCols.map((c) => <th key={c[0]} className={th}>{c[1]}</th>)}
-                <th className={th}>Action</th>
+                {visibleCols.map((c) => <th key={c[0]} className={cTh}>{c[1]}</th>)}
+                <th className={cTh}>Action</th>
               </tr>
             </thead>
             <tbody>
               {tasks.map((t) => (
                 <tr key={t._id} className="hover:bg-slate-50 dark:hover:bg-white/5">
                   {visibleCols.map(([key, , , render]) => (
-                    <td key={key} className={td}>
+                    <td key={key} className={cTd}>
                       {key === "title" ? (
-                        <button className="text-left font-semibold hover:text-emerald-600" onClick={() => setDetailTask(t)}>{t.title}</button>
+                        <button className="text-left font-semibold text-slate-900 dark:text-white hover:text-emerald-600" onClick={() => setDetailTask(t)}>{t.title}</button>
                       ) : key === "assignedTo" ? (
                         isLead && !["Completed", "Rejected"].includes(t.status) ? (
                           <select
-                            className="text-sm bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-white/10 rounded px-1 py-0.5 max-w-[150px]"
+                            className="text-xs bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-white/10 rounded px-1 py-0.5 max-w-[140px]"
                             value={t.assignedTo?._id || ""}
                             disabled={busyId === t._id}
                             onChange={(e) => run(t._id, () => seoApi.assignTask(t._id, e.target.value || null), "Assignment updated")}
@@ -721,14 +731,14 @@ const SeoTasks = ({ meta }) => {
                             <option value="">Unassigned</option>
                             {meta.specialists.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
                           </select>
-                        ) : <Avatar user={t.assignedTo} />
+                        ) : <Avatar user={t.assignedTo} size={20} />
                       ) : render(t)}
                     </td>
                   ))}
-                  <td className={td}>
+                  <td className={cTd}>
                     <div className="flex gap-1.5">
                       {actionsFor(t).map(([label, fn]) => (
-                        <button key={label} disabled={busyId === t._id} onClick={fn} className="px-2 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 whitespace-nowrap disabled:opacity-50">
+                        <button key={label} disabled={busyId === t._id} onClick={fn} className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 whitespace-nowrap disabled:opacity-50">
                           {label}
                         </button>
                       ))}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { FiArchive, FiPlus, FiRotateCcw, FiUpload } from "react-icons/fi";
+import { FiArchive, FiKey, FiPlus, FiRotateCcw, FiSearch, FiUpload } from "react-icons/fi";
 import { seoApi, apiError } from "./seoApi";
-import { Badge, Drawer, Empty, Field, GhostBtn, PageShell, PrimaryBtn, fmtDate, inputCls, tableWrap, td, th } from "./seoUi";
+import { Badge, Drawer, Empty, Field, GhostBtn, PageShell, PrimaryBtn, Segmented, Toolbar, fmtDate, inputCls, tableWrap, td, th } from "./seoUi";
 import { Change, Loading, NoProjects, ProjectSelect, RankSpark, downloadBlob, fmtNum, istToday, selCls, useSeoProjects } from "./seoShared";
 
 const MOVE_TONE = { Up: "green", Down: "red", Lost: "red", New: "blue", Same: "slate", "Not checked": "slate", "Not ranking": "slate" };
@@ -260,48 +260,57 @@ const SeoKeywords = ({ meta }) => {
 
   const s = data?.summary;
   const restore = async (k) => { try { await seoApi.restoreKeyword(k._id); toast.success("Keyword restored"); load(); } catch (e) { toast.error(apiError(e)); } };
+  const cTh = `${th} !px-3 !py-2 !text-[11px]`;
+  const cTd = `${td} !px-3 !py-2 !text-xs`;
+  const cSel = "px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1a1a1a] text-slate-700 dark:text-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500";
 
   return (
     <PageShell
       title="Keyword Tracking"
+      icon={FiKey}
       guide="keywords"
+      compact
       subtitle="Exact, location-specific rank checks. Search Console average position is a different measure and is recorded under Integrations → Performance figures."
       actions={view !== "archived" && (
         <div className="flex gap-2">
-          <GhostBtn onClick={() => setImporting(true)}><FiUpload className="inline -mt-0.5 mr-1" />Import CSV</GhostBtn>
-          <PrimaryBtn onClick={() => setDrawer({ editing: null })}><FiPlus className="inline -mt-0.5 mr-1" />Add keyword</PrimaryBtn>
+          <GhostBtn className="!px-3 !py-2 !text-xs" onClick={() => setImporting(true)}><FiUpload className="inline -mt-0.5 mr-1" />Import CSV</GhostBtn>
+          <PrimaryBtn className="!px-3 !py-2 !text-xs" onClick={() => setDrawer({ editing: null })}><FiPlus className="inline -mt-0.5 mr-1" />Add keyword</PrimaryBtn>
         </div>
       )}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <ProjectSelect projects={projects} value={projectId} onChange={select} />
-        <div className="inline-flex rounded-lg border border-slate-200 dark:border-white/10 overflow-hidden text-sm">
-          {[["register", "Register"], ["opportunities", `Opportunities${data?.opportunities?.length ? ` (${data.opportunities.length})` : ""}`], ["archived", "Archived"]].map(([k, l]) => (
-            <button key={k} type="button" onClick={() => setView(k)} className={`px-3 py-1.5 ${view === k ? "bg-emerald-600 text-white" : "bg-white dark:bg-[#1a1a1a] text-slate-600 dark:text-slate-300"}`}>{l}</button>
-          ))}
-        </div>
+        <Segmented
+          label="Keyword view"
+          options={[["register", "Register"], ["opportunities", `Opportunities${data?.opportunities?.length ? ` (${data.opportunities.length})` : ""}`], ["archived", "Archived"]]}
+          value={view}
+          onChange={setView}
+        />
       </div>
 
       {s && view !== "archived" && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
           {[["Tracked", s.total], ["Ranking", s.ranking], ["Top 3", s.top3], ["Top 10", s.top10], ["Avg position", s.avgPosition ?? "—"], ["Improved", s.improved], ["Declined", s.declined]].map(([l, v]) => (
-            <div key={l} className="p-3 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161616] shadow-sm"><div className="text-xs text-slate-500">{l}</div><div className="text-xl font-bold">{v}</div></div>
+            <div key={l} className="px-3 py-2.5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161616] shadow-sm">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{l}</div>
+              <div className="text-lg font-extrabold tabular-nums text-slate-900 dark:text-white mt-0.5">{v}</div>
+            </div>
           ))}
         </div>
       )}
 
       {view === "opportunities" ? (
-        !data?.opportunities?.length ? <Empty>No opportunities right now — they are worked out from recorded rank checks (positions 4–20, declines, lost rankings, missing target URLs, stale checks).</Empty> : (
+        !data?.opportunities?.length ? <Empty compact>No opportunities right now — they are worked out from recorded rank checks (positions 4–20, declines, lost rankings, missing target URLs, stale checks).</Empty> : (
           <div className={tableWrap}>
             <table className="w-full">
-              <thead><tr>{["Opportunity", "Keyword", "Priority", "Detail"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <thead><tr>{["Opportunity", "Keyword", "Priority", "Detail"].map((h) => <th key={h} className={cTh}>{h}</th>)}</tr></thead>
               <tbody>
                 {data.opportunities.map((o, i) => (
                   <tr key={i} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => setDetailId(o.keywordId)}>
-                    <td className={td}><Badge tone={{ "Striking distance": "blue", Declined: "red", "Lost ranking": "red", "No target URL": "amber", "Not checked recently": "slate" }[o.type]}>{o.type}</Badge></td>
-                    <td className={`${td} font-medium`}>{o.keyword}</td>
-                    <td className={td}><Badge tone={PRIORITY_TONE[o.priority]}>{o.priority}</Badge></td>
-                    <td className={td}>{o.detail}</td>
+                    <td className={cTd}><Badge tone={{ "Striking distance": "blue", Declined: "red", "Lost ranking": "red", "No target URL": "amber", "Not checked recently": "slate" }[o.type]}>{o.type}</Badge></td>
+                    <td className={`${cTd} font-medium`}>{o.keyword}</td>
+                    <td className={cTd}><Badge tone={PRIORITY_TONE[o.priority]}>{o.priority}</Badge></td>
+                    <td className={cTd}>{o.detail}</td>
                   </tr>
                 ))}
               </tbody>
@@ -310,35 +319,38 @@ const SeoKeywords = ({ meta }) => {
         )
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            <input className={`${selCls} w-56`} placeholder="Search keyword or URL" value={filters.q} onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))} />
-            <select className={selCls} value={filters.group} onChange={(e) => setFilters((f) => ({ ...f, group: e.target.value }))}><option value="">All groups</option>{(data?.groups || []).map((g) => <option key={g}>{g}</option>)}</select>
-            <select className={selCls} value={filters.priority} onChange={(e) => setFilters((f) => ({ ...f, priority: e.target.value }))}><option value="">All priorities</option>{meta.keyword.priorities.map((p) => <option key={p}>{p}</option>)}</select>
-            <select className={selCls} value={filters.movement} onChange={(e) => setFilters((f) => ({ ...f, movement: e.target.value }))}><option value="">Any movement</option>{["Up", "Down", "Same", "New", "Lost", "Not checked"].map((m) => <option key={m}>{m}</option>)}</select>
-          </div>
+          <Toolbar className="!p-2.5 !gap-2">
+            <div className="relative">
+              <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+              <input className={`${cSel} pl-8 w-48`} placeholder="Search keyword or URL" value={filters.q} onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))} />
+            </div>
+            <select className={cSel} value={filters.group} onChange={(e) => setFilters((f) => ({ ...f, group: e.target.value }))}><option value="">All groups</option>{(data?.groups || []).map((g) => <option key={g}>{g}</option>)}</select>
+            <select className={cSel} value={filters.priority} onChange={(e) => setFilters((f) => ({ ...f, priority: e.target.value }))}><option value="">All priorities</option>{meta.keyword.priorities.map((p) => <option key={p}>{p}</option>)}</select>
+            <select className={cSel} value={filters.movement} onChange={(e) => setFilters((f) => ({ ...f, movement: e.target.value }))}><option value="">Any movement</option>{["Up", "Down", "Same", "New", "Lost", "Not checked"].map((m) => <option key={m}>{m}</option>)}</select>
+          </Toolbar>
           {loading && !data ? <Loading /> : rows.length === 0 ? (
-            <Empty>{data?.keywords.length ? "No keywords match these filters." : view === "archived" ? "No archived keywords." : "No keywords tracked yet — add one or import a CSV."}</Empty>
+            <Empty compact>{data?.keywords.length ? "No keywords match these filters." : view === "archived" ? "No archived keywords." : "No keywords tracked yet — add one or import a CSV."}</Empty>
           ) : (
             <div className={tableWrap}>
               <table className="w-full">
-                <thead><tr>{["Keyword", "Group", "Intent", "Target URL", "Location · device · engine", "Baseline", "Current", "Previous", "Change", "Volume", "Priority", "Source", "Last checked", ""].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                <thead><tr>{["Keyword", "Group", "Intent", "Target URL", "Location · device · engine", "Baseline", "Current", "Previous", "Change", "Volume", "Priority", "Source", "Last checked", ""].map((h) => <th key={h} className={cTh}>{h}</th>)}</tr></thead>
                 <tbody>
                   {rows.map((k) => (
                     <tr key={k._id}>
-                      <td className={td}><button type="button" className="font-semibold text-left hover:text-emerald-600" onClick={() => setDetailId(k._id)}>{k.keyword}</button></td>
-                      <td className={td}>{k.group || "—"}</td>
-                      <td className={td}>{k.intent || "—"}</td>
-                      <td className={`${td} max-w-[180px] truncate font-mono text-xs`} title={k.targetUrl}>{k.targetUrl || "—"}</td>
-                      <td className={`${td} text-xs`}>{[k.location || "Any location", k.device, k.searchEngine].join(" · ")}</td>
-                      <td className={td}>{k.baselinePosition ?? "—"}</td>
-                      <td className={`${td} font-semibold`}>{k.currentPosition ?? (k.lastChecked ? "NR" : "—")}</td>
-                      <td className={td}>{k.previousPosition ?? "—"}</td>
-                      <td className={td}><Change value={k.change} /></td>
-                      <td className={td}>{fmtNum(k.searchVolume)}</td>
-                      <td className={td}><Badge tone={PRIORITY_TONE[k.priority]}>{k.priority}</Badge></td>
-                      <td className={`${td} text-xs`}>{k.lastChecked ? k.dataSource : "—"}</td>
-                      <td className={td}>{fmtDate(k.lastChecked)}</td>
-                      <td className={td}>{view === "archived" && <button type="button" className="text-emerald-600 text-xs" onClick={() => restore(k)}><FiRotateCcw className="inline -mt-0.5" /> Restore</button>}</td>
+                      <td className={cTd}><button type="button" className="font-semibold text-left text-slate-900 dark:text-white hover:text-emerald-600" onClick={() => setDetailId(k._id)}>{k.keyword}</button></td>
+                      <td className={cTd}>{k.group || "—"}</td>
+                      <td className={cTd}>{k.intent || "—"}</td>
+                      <td className={`${cTd} max-w-[160px] truncate font-mono`} title={k.targetUrl}>{k.targetUrl || "—"}</td>
+                      <td className={cTd}>{[k.location || "Any location", k.device, k.searchEngine].join(" · ")}</td>
+                      <td className={cTd}>{k.baselinePosition ?? "—"}</td>
+                      <td className={`${cTd} font-semibold`}>{k.currentPosition ?? (k.lastChecked ? "NR" : "—")}</td>
+                      <td className={cTd}>{k.previousPosition ?? "—"}</td>
+                      <td className={cTd}><Change value={k.change} /></td>
+                      <td className={cTd}>{fmtNum(k.searchVolume)}</td>
+                      <td className={cTd}><Badge tone={PRIORITY_TONE[k.priority]}>{k.priority}</Badge></td>
+                      <td className={cTd}>{k.lastChecked ? k.dataSource : "—"}</td>
+                      <td className={cTd}>{fmtDate(k.lastChecked)}</td>
+                      <td className={cTd}>{view === "archived" && <button type="button" className="text-emerald-600 text-xs font-semibold" onClick={() => restore(k)}><FiRotateCcw className="inline -mt-0.5" /> Restore</button>}</td>
                     </tr>
                   ))}
                 </tbody>

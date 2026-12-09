@@ -1,13 +1,15 @@
 import React, { useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
-import { FiSettings, FiX, FiMoon, FiSun, FiMonitor, FiLayout, FiSidebar } from "react-icons/fi";
+import { FiArrowRight, FiSettings, FiX, FiMoon, FiSun, FiMonitor, FiLayout, FiSidebar } from "react-icons/fi";
 import { useTheme } from "../../context/ThemeContext";
 
 const ThemeSettingsPanel = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useSelector((s) => s.auth);
+  const canGoToSettings = user?.role === "admin" || user?.role === "operationmanager";
   const [isOpen, setIsOpen] = useState(false);
   const {
     theme,
@@ -86,16 +88,31 @@ const ThemeSettingsPanel = () => {
             className="fixed right-0 top-0 bottom-0 w-80 bg-white/80 dark:bg-[#0b1120]/80 backdrop-blur-3xl border-l border-white/50 dark:border-white/10 z-50 shadow-2xl flex flex-col"
           >
             {/* Header */}
-            <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-white/5">
+            <div className="flex items-center justify-between gap-2 p-4 border-b border-slate-100 dark:border-white/5">
               <h3 className="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white flex items-center gap-2">
                 <FiSettings className="w-4 h-4 theme-text-accent" /> Theme Builder
               </h3>
-              <button
-                onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 transition-colors"
-              >
-                <FiX className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {canGoToSettings && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      navigate(`/${user.role}/settings`);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Go to settings
+                    <FiArrowRight className="w-3 h-3" />
+                  </button>
+                )}
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 transition-colors"
+                >
+                  <FiX className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Content */}

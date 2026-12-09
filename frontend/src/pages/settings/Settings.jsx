@@ -23,6 +23,7 @@ import { LuPaintbrush } from "react-icons/lu";
 import { updateUser, logWaterBreak } from "../../features/users/userSlice";
 import { triggerWaterReminderPreview } from "../../components/common/WaterReminderManager.jsx";
 import WaterReminderToast from "../../components/common/WaterReminderToast.jsx";
+import NotificationSoundsCard from "./NotificationSoundsCard.jsx";
 import {
   WATER_ALLOWED_INTERVALS,
   WATER_MAX_LOGS_PER_DAY,
@@ -933,11 +934,14 @@ const Settings = () => {
           </div>
         </div>
 
-        {/* Admin / Operation Manager: water reminder (left) + office hours (right) */}
+        {/* Admin / Operation Manager: water reminder (left) + office hours (right) + notification sounds */}
         {canChangeOfficeHours && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-5 items-start">
-            {waterReminderCard}
-            {officeHoursCard}
+          <div className="space-y-5 mt-5">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+              {waterReminderCard}
+              {officeHoursCard}
+            </div>
+            <NotificationSoundsCard />
           </div>
         )}
       </div>

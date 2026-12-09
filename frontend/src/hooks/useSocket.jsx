@@ -10,7 +10,8 @@ import toast from "react-hot-toast";
 import { FiBell, FiX, FiMessageSquare, FiArrowRight, FiFileText, FiBriefcase } from "react-icons/fi";
 import { useSocketContext } from "../context/SocketContext";
 
-import { playNotificationSound, playDirectMessageSound } from "../utils/sound";
+import { playNotificationSound, playDirectMessageSound, setCustomSounds } from "../utils/sound";
+import axiosInstance from "../services/axiosInstance";
 import { showDesktopNotification, isTabInBackground } from "../utils/desktopNotify";
 
 const getSenderAvatar = (sender) => {
@@ -600,6 +601,19 @@ const useSocket = (externalSocket) => {
         }
       };
 
+      const handleSoundsUpdated = (payload) => {
+        if (payload) setCustomSounds(payload);
+      };
+
+      axiosInstance
+        .get("/settings/notification-sounds")
+        .then((res) => {
+          if (res.data?.success && res.data?.data) {
+            setCustomSounds(res.data.data);
+          }
+        })
+        .catch(() => {});
+
       socketInstance.on("task_updated", handleTaskUpdated);
       socketInstance.on("task_created", handleTaskUpdated);
       socketInstance.on("task_deleted", handleTaskUpdated);
@@ -610,6 +624,7 @@ const useSocket = (externalSocket) => {
       socketInstance.on("notification", handleNotification);
       socketInstance.on("direct_message", handleDirectMessage);
       socketInstance.on("group_message", handleGroupMessage);
+      socketInstance.on("notification_sounds_updated", handleSoundsUpdated);
 
       return () => {
         if (socketInstance) {
@@ -624,6 +639,7 @@ const useSocket = (externalSocket) => {
           socketInstance.off("notification", handleNotification);
           socketInstance.off("direct_message", handleDirectMessage);
           socketInstance.off("group_message", handleGroupMessage);
+          socketInstance.off("notification_sounds_updated", handleSoundsUpdated);
           if (!isExternal) {
             socketInstance.disconnect();
           }
