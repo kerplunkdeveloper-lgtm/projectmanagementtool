@@ -12,6 +12,11 @@ export const getMonthPreview = async ({ year, month, branch }) => {
   return res.data?.data;
 };
 
+export const saveDraft = async (payload) => {
+  const res = await axiosInstance.post(`${BASE}/draft`, payload);
+  return res.data?.data;
+};
+
 export const submitMonth = async (payload) => {
   const res = await axiosInstance.post(`${BASE}/submit`, payload);
   return res.data?.data;

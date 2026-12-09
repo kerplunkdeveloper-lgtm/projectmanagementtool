@@ -1674,22 +1674,22 @@ const ContentCalendar = () => {
         </div>
 
         {/* Navigation & View switcher */}
-        <div className="flex items-center justify-between w-full sm:w-auto gap-2 sm:gap-2.5 self-start sm:self-auto flex-wrap">
+        <div className="flex items-center justify-between w-full sm:w-auto gap-1.5 self-start sm:self-auto flex-wrap">
           {/* Month/Week selector navigation */}
-          <div className="flex items-center bg-white dark:bg-[#0c1220] border border-slate-200 dark:border-[#1e2a40] rounded-xl p-0.5 shadow-xs">
+          <div className="flex items-center bg-white dark:bg-[#0c1220] border border-slate-200 dark:border-[#1e2a40] rounded-lg p-0.5 shadow-xs">
             {/* Navigation stays enabled while loading: stale responses are ignored by the store */}
             <button
               onClick={handlePrev}
               onMouseEnter={() => prefetchMonthOffset(-1)}
               onFocus={() => prefetchMonthOffset(-1)}
-              className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182338] transition-colors cursor-pointer disabled:opacity-40"
+              className="p-1 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182338] transition-colors cursor-pointer disabled:opacity-40"
               title={viewMode === "Week" ? "Previous Week" : "Previous Month"}
             >
-              <FiChevronLeft size={16} />
+              <FiChevronLeft size={14} />
             </button>
             <button
               onClick={handleToday}
-              className="px-3 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#182338] rounded-lg transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap text-center"
+              className="px-2 py-0.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#182338] rounded-md transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap text-center"
               title="Click to return to Current Month"
             >
               {MONTH_NAMES[currentMonth]}
@@ -1698,10 +1698,10 @@ const ContentCalendar = () => {
               onClick={handleNext}
               onMouseEnter={() => prefetchMonthOffset(1)}
               onFocus={() => prefetchMonthOffset(1)}
-              className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182338] transition-colors cursor-pointer disabled:opacity-40"
+              className="p-1 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182338] transition-colors cursor-pointer disabled:opacity-40"
               title={viewMode === "Week" ? "Next Week" : "Next Month"}
             >
-              <FiChevronRight size={16} />
+              <FiChevronRight size={14} />
             </button>
           </div>
 
@@ -1710,22 +1710,22 @@ const ContentCalendar = () => {
             type="button"
             onClick={reloadCurrentMonth}
             disabled={isCalendarLoading}
-            className="p-2 rounded-xl border border-slate-200 dark:border-[#1e2a40] bg-white dark:bg-[#0c1220] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#182338] transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+            className="p-1.5 rounded-lg border border-slate-200 dark:border-[#1e2a40] bg-white dark:bg-[#0c1220] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#182338] transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             title="Refresh Calendar"
           >
-            <FiRefreshCw size={14} className={isCalendarLoading ? "animate-spin text-indigo-500" : ""} />
+            <FiRefreshCw size={13} className={isCalendarLoading ? "animate-spin text-indigo-500" : ""} />
           </button>
 
           {/* Branch Tabs (Admin / Operation Manager only) */}
-          {canSwitchBranch && <BranchTabs value={branchTab} onChange={setBranchTab} />}
+          {canSwitchBranch && <BranchTabs value={branchTab} onChange={setBranchTab} compact />}
 
           {/* Monthly submit / closed status (Admin & Operation Manager only) */}
           {canSubmitMonth && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setIsSubmitMonthOpen(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border transition-colors shadow-2xs cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors shadow-2xs cursor-pointer ${
                   isMonthClosed
                     ? "border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
                     : "border-indigo-500/30 bg-indigo-600 text-white hover:bg-indigo-700"
@@ -1736,7 +1736,7 @@ const ContentCalendar = () => {
                     : `Submit & close ${MONTH_NAMES[currentMonth]} ${currentYear} (${branchTab})`
                 }
               >
-                {isMonthClosed ? <FiLock size={13} /> : <FiCheckCircle size={13} />}
+                {isMonthClosed ? <FiLock size={12} /> : <FiCheckCircle size={12} />}
                 <span>
                   {isMonthClosed
                     ? `${MONTH_NAMES[currentMonth].slice(0, 3)} Closed`
@@ -1748,22 +1748,22 @@ const ContentCalendar = () => {
               <button
                 type="button"
                 onClick={() => navigate(`/${userRoleClean}/content-calendar-report`)}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-[#1e2a40] bg-white dark:bg-[#0c1220] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182338] transition-colors shadow-xs cursor-pointer"
+                className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-[#1e2a40] bg-white dark:bg-[#0c1220] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182338] transition-colors shadow-xs cursor-pointer"
                 title="Month-wise Content Calendar Report"
               >
-                <FiBarChart2 size={13} />
+                <FiBarChart2 size={12} />
                 <span>Report</span>
               </button>
             </div>
           )}
 
           {/* View Mode Switcher (Matching 2nd Reference Image) */}
-          <div className="flex items-center bg-white dark:bg-[#0c1220] border border-slate-200 dark:border-[#1e2a40] rounded-xl p-1 shadow-xs">
+          <div className="flex items-center bg-white dark:bg-[#0c1220] border border-slate-200 dark:border-[#1e2a40] rounded-lg p-0.5 shadow-xs">
             {["Month", "Week", "List"].map((mode) => (
               <button
                 key={mode}
                 onClick={() => setViewMode(mode)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
                   viewMode === mode
                     ? "bg-slate-100 dark:bg-[#182338] text-slate-900 dark:text-white shadow-xs"
                     : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
@@ -1775,8 +1775,8 @@ const ContentCalendar = () => {
           </div>
 
           {isReadOnly ? (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shadow-2xs">
-              <FiLock size={13} />
+            <div className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shadow-2xs">
+              <FiLock size={12} />
               <span>Read Only</span>
             </div>
           ) : (

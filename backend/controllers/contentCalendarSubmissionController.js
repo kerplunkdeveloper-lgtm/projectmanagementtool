@@ -161,7 +161,7 @@ exports.getStatus = async (req, res) => {
     if (!ym) return res.status(400).json({ success: false, message: 'Valid year and month are required' });
     const branch = normBranch(req.query.branch);
     const doc = await ContentCalendarSubmission.findOne({ ...ym, branch })
-      .select('status submittedByName submittedAt reopenedByName reopenedAt')
+      .select('status submittedByName submittedAt reopenedByName reopenedAt draftSavedByName draftSavedAt')
       .lean();
     res.json({ success: true, data: doc || null });
   } catch (err) {
@@ -188,6 +188,78 @@ exports.getPreview = async (req, res) => {
   }
 };
 
+const applyInputsToRows = (rows, clientsInput) => {
+  const inputByKey = new Map();
+  (Array.isArray(clientsInput) ? clientsInput : []).forEach((c) => {
+    if (c?.client) inputByKey.set(String(c.client), c);
+    if (c?.clientName) inputByKey.set(`name:${String(c.clientName).trim().toLowerCase()}`, c);
+  });
+
+  const missing = [];
+  rows.forEach((row) => {
+    const input =
+      inputByKey.get(String(row.client)) || inputByKey.get(`name:${row.clientName.trim().toLowerCase()}`) || {};
+    row.remarks = String(input.remarks || '').slice(0, 1000);
+    BUCKETS.forEach((b) => {
+      const x = row[b];
+      const given = input[b] || {};
+      x.reason = '';
+      x.compensated = 0;
+      x.note = '';
+      if (x.pending > 0) {
+        // A type can't be compensated by extra of the same type
+        const reason =
+          PENDING_REASONS.includes(given.reason) && COMPENSATION_SOURCE[given.reason] !== b ? given.reason : '';
+        if (!reason) missing.push(`${row.clientName} – ${b}`);
+        x.reason = reason;
+        x.note = String(given.note || '').slice(0, 1000);
+        if (COMPENSATION_SOURCE[reason]) {
+          const n = parseInt(given.compensated, 10);
+          x.compensated = Math.max(0, Math.min(x.pending, Number.isNaN(n) ? x.pending : n));
+        }
+      }
+    });
+  });
+  return missing;
+};
+
+// POST /draft — save partial pending reasons, notes & remarks without closing the month
+exports.saveDraft = async (req, res) => {
+  try {
+    const ym = parseYearMonth(req.body);
+    if (!ym) return res.status(400).json({ success: false, message: 'Valid year and month are required' });
+    const branch = normBranch(req.body.branch);
+
+    const existing = await ContentCalendarSubmission.findOne({ ...ym, branch });
+    if (existing && existing.status === 'Closed') {
+      return res.status(409).json({ success: false, message: 'This month is already submitted and closed. Reopen it to edit.' });
+    }
+
+    const rows = await computeMonthRows(ym.year, ym.month, branch);
+    applyInputsToRows(rows, req.body.clients);
+
+    const payload = {
+      ...ym,
+      branch,
+      status: existing?.status === 'Reopened' ? 'Reopened' : 'Draft',
+      clients: rows,
+      totals: computeTotals(rows),
+      overallRemarks: String(req.body.overallRemarks || '').slice(0, 2000),
+      draftSavedBy: req.user._id,
+      draftSavedByName: req.user.name || '',
+      draftSavedAt: new Date(),
+    };
+
+    const doc = existing
+      ? await Object.assign(existing, payload).save()
+      : await ContentCalendarSubmission.create(payload);
+
+    res.status(existing ? 200 : 201).json({ success: true, data: doc });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 // POST /submit — { year, month, branch, clients: [{ client, clientName, posts:{reason,compensated,note}, ..., remarks }], overallRemarks }
 exports.submitMonth = async (req, res) => {
   try {
@@ -202,37 +274,7 @@ exports.submitMonth = async (req, res) => {
 
     // Numbers always come from the server; only reasons / notes come from the request
     const rows = await computeMonthRows(ym.year, ym.month, branch);
-    const inputByKey = new Map();
-    (Array.isArray(req.body.clients) ? req.body.clients : []).forEach((c) => {
-      if (c?.client) inputByKey.set(String(c.client), c);
-      if (c?.clientName) inputByKey.set(`name:${String(c.clientName).trim().toLowerCase()}`, c);
-    });
-
-    const missing = [];
-    rows.forEach((row) => {
-      const input =
-        inputByKey.get(String(row.client)) || inputByKey.get(`name:${row.clientName.trim().toLowerCase()}`) || {};
-      row.remarks = String(input.remarks || '').slice(0, 1000);
-      BUCKETS.forEach((b) => {
-        const x = row[b];
-        const given = input[b] || {};
-        x.reason = '';
-        x.compensated = 0;
-        x.note = '';
-        if (x.pending > 0) {
-          // A type can't be compensated by extra of the same type
-          const reason =
-            PENDING_REASONS.includes(given.reason) && COMPENSATION_SOURCE[given.reason] !== b ? given.reason : '';
-          if (!reason) missing.push(`${row.clientName} – ${b}`);
-          x.reason = reason;
-          x.note = String(given.note || '').slice(0, 1000);
-          if (COMPENSATION_SOURCE[reason]) {
-            const n = parseInt(given.compensated, 10);
-            x.compensated = Math.max(0, Math.min(x.pending, Number.isNaN(n) ? x.pending : n));
-          }
-        }
-      });
-    });
+    const missing = applyInputsToRows(rows, req.body.clients);
 
     if (missing.length) {
       return res.status(400).json({

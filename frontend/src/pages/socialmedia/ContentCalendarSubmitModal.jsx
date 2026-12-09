@@ -20,9 +20,11 @@ import {
   FiPlus,
   FiCheck,
   FiMessageSquare,
+  FiSave,
 } from "react-icons/fi";
 import {
   getMonthPreview,
+  saveDraft,
   submitMonth,
   reopenMonth,
   BUCKET_LABELS,
@@ -135,6 +137,7 @@ const ContentCalendarSubmitModal = ({ year, month, branch, onClose, onChanged })
   const [filter, setFilter] = useState("pending"); // pending | done | all
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
+  const [drafting, setDrafting] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopenReason, setReopenReason] = useState("");
   const [showErrors, setShowErrors] = useState(false);
@@ -211,6 +214,26 @@ const ContentCalendarSubmitModal = ({ year, month, branch, onClose, onChanged })
     }));
 
   const setRemarks = (key, value) => setInputs((prev) => ({ ...prev, [key]: { ...prev[key], remarks: value } }));
+
+  const handleSaveDraft = async () => {
+    setDrafting(true);
+    try {
+      const saved = await saveDraft({
+        year,
+        month,
+        branch,
+        overallRemarks,
+        clients: rows.map((r) => ({ client: r.client, clientName: r.clientName, ...inputs[rowKey(r)] })),
+      });
+      setData((prev) => (prev ? { ...prev, submission: saved } : prev));
+      toast.success("Draft saved");
+      onChanged?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.message || "Failed to save draft");
+    } finally {
+      setDrafting(false);
+    }
+  };
 
   const handleSubmit = async () => {
     if (missingCount > 0) {
@@ -295,6 +318,10 @@ const ContentCalendarSubmitModal = ({ year, month, branch, onClose, onChanged })
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400">
                       <FiUnlock size={10} /> Reopened
                     </span>
+                  ) : submission?.status === "Draft" ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                      <FiSave size={10} /> Draft saved
+                    </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
                       <FiSend size={10} /> Not submitted
@@ -318,13 +345,23 @@ const ContentCalendarSubmitModal = ({ year, month, branch, onClose, onChanged })
               className={`mt-3 flex items-start gap-2 px-3 py-2 rounded-xl text-[11px] font-semibold ${
                 isClosed
                   ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
+                  : submission.status === "Draft"
+                  ? "bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300"
                   : "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300"
               }`}
             >
-              {isClosed ? <FiCheckCircle size={13} className="mt-px shrink-0" /> : <FiUnlock size={13} className="mt-px shrink-0" />}
+              {isClosed ? (
+                <FiCheckCircle size={13} className="mt-px shrink-0" />
+              ) : submission.status === "Draft" ? (
+                <FiSave size={13} className="mt-px shrink-0" />
+              ) : (
+                <FiUnlock size={13} className="mt-px shrink-0" />
+              )}
               <span>
                 {isClosed
                   ? `Submitted by ${submission.submittedByName || "—"} on ${formatDateTime(submission.submittedAt)}`
+                  : submission.status === "Draft"
+                  ? `Draft saved by ${submission.draftSavedByName || "—"} on ${formatDateTime(submission.draftSavedAt)}`
                   : `Reopened by ${submission.reopenedByName || "—"} on ${formatDateTime(submission.reopenedAt)}${
                       submission.reopenReason ? ` — "${submission.reopenReason}"` : ""
                     }`}
@@ -732,14 +769,24 @@ const ContentCalendarSubmitModal = ({ year, month, branch, onClose, onChanged })
                   </button>
                 )
               ) : (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleSubmit}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-sm shadow-emerald-500/30 cursor-pointer disabled:opacity-50"
-                >
-                  <FiSend size={13} /> {saving ? "Submitting…" : "Submit & Close Month"}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={saving || drafting}
+                    onClick={handleSaveDraft}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 cursor-pointer disabled:opacity-50"
+                  >
+                    <FiSave size={13} /> {drafting ? "Saving…" : "Save Draft"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving || drafting}
+                    onClick={handleSubmit}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-sm shadow-emerald-500/30 cursor-pointer disabled:opacity-50"
+                  >
+                    <FiSend size={13} /> {saving ? "Submitting…" : "Submit & Close Month"}
+                  </button>
+                </>
               )}
             </div>
           </div>

@@ -60,7 +60,7 @@ const contentCalendarSubmissionSchema = new mongoose.Schema(
     year: { type: Number, required: true },
     month: { type: Number, required: true, min: 1, max: 12 },
     branch: { type: String, required: true, trim: true, default: 'Pondicherry' },
-    status: { type: String, enum: ['Closed', 'Reopened'], default: 'Closed' },
+    status: { type: String, enum: ['Draft', 'Closed', 'Reopened'], default: 'Closed' },
     clients: { type: [clientRowSchema], default: [] },
     totals: {
       posts: { type: totalsSchema, default: () => ({}) },
@@ -69,6 +69,9 @@ const contentCalendarSubmissionSchema = new mongoose.Schema(
       overall: { type: totalsSchema, default: () => ({}) },
     },
     overallRemarks: { type: String, default: '', trim: true },
+    draftSavedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    draftSavedByName: { type: String, default: '' },
+    draftSavedAt: { type: Date, default: null },
     submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     submittedByName: { type: String, default: '' },
     submittedAt: { type: Date, default: null },
