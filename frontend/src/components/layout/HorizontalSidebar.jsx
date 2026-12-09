@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { FiUsers, FiX, FiSearch, FiArrowLeft, FiChevronDown } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { sidebarConfig } from "../../config/sidebarConfig";
-import { isFullStackDeveloper, isCinematographerUser } from "../../utils/userDepartment";
+import { isFullStackDeveloper, isCinematographerUser, canAccessSeo } from "../../utils/userDepartment";
 import { useSocketContext } from "../../context/SocketContext";
 import useUnreadAnnouncements from "../../hooks/useUnreadAnnouncements";
 import { markAllChatAsRead } from "../../features/notifications/notificationSlice";
@@ -350,6 +350,9 @@ const HorizontalSidebar = ({ role }) => {
       return item;
     })
     .filter((item) => {
+      // SEO workspace: admin / operation manager / SEO department only
+      if (item.name === "SEO" && !canAccessSeo(currentUser)) return false;
+
       // Full Stack Developer: no calendars in the sidebar
       if (item.name === "All Calendar" && isFullStackDeveloper(currentUser)) {
         return false;
@@ -650,7 +653,7 @@ const HorizontalSidebar = ({ role }) => {
                 if (target.includes("sm-tasks") && current.includes("sm-tasks")) return true;
                 if (target.includes("designer-tasks") && current.includes("designer-tasks")) return true;
                 if (target.includes("cinematographer-tasks") && current.includes("cinematographer-tasks")) return true;
-                if (target.endsWith("/tasks") && current.endsWith("/tasks")) return true;
+                if (target.endsWith("/tasks") && current.endsWith("/tasks") && !target.includes("/seo/") && !current.includes("/seo/")) return true;
                 if (target.includes("shootcalendor") && current.includes("shootcalendor")) return true;
                 if (target.endsWith("/content-calendar-report") && (current.endsWith("/content-calendar-report") || current.includes("/content-calendar-report/"))) return true;
                 if (target.endsWith("/content-calendar") && (current.endsWith("/content-calendar") || current.includes("/content-calendar/"))) return true;

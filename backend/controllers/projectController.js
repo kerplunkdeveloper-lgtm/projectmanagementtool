@@ -76,6 +76,9 @@ exports.getProjects = async (req, res) => {
         };
       }
     }
+    // SEO module backing projects live in their own workspace
+    query = { $and: [query, { isSeo: { $ne: true } }] };
+
     if (req.query.minimal === 'true') {
       const projects = await Project.find(query)
         .select("name client status")

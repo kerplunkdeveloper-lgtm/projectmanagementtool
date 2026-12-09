@@ -255,6 +255,11 @@ const Notifications = () => {
       };
     }
     switch (type) {
+      case "seo_alert":
+        return {
+          icon: FiCheckSquare,
+          bgColor: "bg-emerald-50 text-emerald-600 border-emerald-100",
+        };
       case "sm_task_created":
       case "sm_task_assigned":
       case "sm_task_updated":
@@ -459,7 +464,9 @@ const Notifications = () => {
                         if (!n.isRead) {
                           handleMarkAsRead(n._id);
                         }
-                        if (n.type === "sm_task_created" || n.type === "sm_task_assigned" || n.type === "sm_task_updated" || (n.message && (n.message.toLowerCase().includes("sme task") || n.tab === "sme"))) {
+                        if (n.type === "seo_alert" && n.link) {
+                          navigate(`/${user?.role}/${n.link}`);
+                        } else if (n.type === "sm_task_created" || n.type === "sm_task_assigned" || n.type === "sm_task_updated" || (n.message && (n.message.toLowerCase().includes("sme task") || n.tab === "sme"))) {
                           const taskId = n.smTaskId || (typeof n.smTask === "object" ? n.smTask?._id : n.smTask);
                           navigate(`/${user?.role}/sm-tasks?tab=sme${taskId ? `&taskId=${taskId}` : ""}`);
                         } else if (n.type === "message_received" || n.chatRoomId) {

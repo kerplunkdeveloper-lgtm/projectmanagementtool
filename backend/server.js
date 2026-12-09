@@ -316,6 +316,7 @@ app.use('/api/content-calendar-submissions', require('./routes/contentCalendarSu
 app.use('/api/leads', require('./routes/leadRoutes'));
 app.use('/api/followups', require('./routes/followUpRoutes'));
 app.use('/api/quality', require('./routes/qualityRoutes'));
+app.use('/api/seo', require('./routes/seoRoutes'));
 app.use('/api/rooms', require('./routes/roomRoutes'));
 
 
@@ -635,6 +636,10 @@ startRoomCleanupScheduler(app);
 
 const { startAnnouncementScheduler } = require("./utils/announcementScheduler");
 startAnnouncementScheduler(app);
+
+// SEO daily alert check (deadlines, commitments, reports, critical issues…) — de-duplicated per person
+const { startSeoNotificationScheduler } = require("./utils/seoNotificationScheduler");
+startSeoNotificationScheduler(app);
 
 // Global error handler
 app.use((err, req, res, next) => {

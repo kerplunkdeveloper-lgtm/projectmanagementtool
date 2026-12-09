@@ -29,6 +29,12 @@ const ProjectSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
     },
+    // Backing record of an SEO Project. Hidden from the regular Projects list and
+    // never used as the auto-resolved project for a client's ordinary tasks.
+    isSeo: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

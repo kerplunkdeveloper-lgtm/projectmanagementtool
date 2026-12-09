@@ -854,7 +854,7 @@ exports.createTask = async (req, res) => {
     // Auto-resolve project if client is provided without project
     if (!req.body.project && req.body.client) {
       const Client = require("../models/Client");
-      let proj = await Project.findOne({ client: req.body.client });
+      let proj = await Project.findOne({ client: req.body.client, isSeo: { $ne: true } });
       if (!proj) {
         const clientDoc = await Client.findById(req.body.client);
         proj = await Project.create({
@@ -1049,6 +1049,23 @@ exports.updateTask = async (req, res) => {
 
     if (!task) {
       return res.status(404).json({ success: false, message: "Task not found" });
+    }
+
+    // SEO tasks: a completion report is needed to go to review, and only verified work counts toward commitments
+    if (task.seo && req.body.status === "In Review" && task.status !== "In Review") {
+      const submitError = require("./seoController").submissionError(task);
+      if (submitError) return res.status(400).json({ success: false, message: submitError });
+    }
+    if (task.seo && req.body.status === "Completed" && task.status !== "Completed") {
+      const verifyError = require("./seoController").verificationError(req.user, task);
+      if (verifyError) return res.status(403).json({ success: false, message: verifyError });
+    }
+    // SEO metadata is only ever changed through the SEO endpoints, never through the generic task update
+    delete req.body.seo;
+    if (task.seo) {
+      // Blocked needs a full blocker record; leaving Blocked archives it
+      const blockError = require("./seoTaskExtrasController").beforeStatusChange(task, req);
+      if (blockError) return res.status(400).json({ success: false, message: blockError });
     }
 
     // Validate that new assignee is an active employee
@@ -1347,6 +1364,11 @@ exports.updateTask = async (req, res) => {
     // Apply updates and run save() to trigger pre-save validation/hooks
     Object.assign(task, req.body);
     await task.save();
+    if (task.seo && task.status !== previousStatus) {
+      // keeps linked technical issues in step; never throws
+      require("./seoWorkflowController").onSeoTaskStatusChange(task, previousStatus, req);
+      require("./seoTaskExtrasController").afterStatusChange(task, previousStatus, req);
+    }
     if (task.shoot && task.status !== previousStatus) {
       await logDeliverableActivity(task, req.user._id, { previousStatus });
       const ioForShoot = req.app.get("io");

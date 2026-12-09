@@ -441,6 +441,12 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
       };
     }
     switch (type) {
+      case "seo_alert":
+        return {
+          icon: FiCheckSquare,
+          bgColor:
+            "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border border-emerald-100/50 dark:border-emerald-900/30",
+        };
       case "sm_task_created":
       case "sm_task_assigned":
       case "sm_task_updated":
@@ -1067,7 +1073,9 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
                                     markAsReadTrigger(n._id);
                                   }
                                   setOpenNotifications(false);
-                                  if (n.type === "sm_task_created" || n.type === "sm_task_assigned" || n.type === "sm_task_updated" || (n.message && (n.message.toLowerCase().includes("sme task") || n.tab === "sme"))) {
+                                  if (n.type === "seo_alert" && n.link) {
+                                    navigate(`/${user?.role}/${n.link}`);
+                                  } else if (n.type === "sm_task_created" || n.type === "sm_task_assigned" || n.type === "sm_task_updated" || (n.message && (n.message.toLowerCase().includes("sme task") || n.tab === "sme"))) {
                                     const taskId = n.smTaskId || (typeof n.smTask === "object" ? n.smTask?._id : n.smTask);
                                     navigate(`/${user?.role}/sm-tasks?tab=sme${taskId ? `&taskId=${taskId}` : ""}`);
                                   } else if (n.type === "message_received" || n.chatRoomId) {

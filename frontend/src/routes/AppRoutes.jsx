@@ -129,6 +129,7 @@ const ErrorLog = lazyWithRetry(() => import("../pages/quality/ErrorLog.jsx"));
 const ClientEscalations = lazyWithRetry(() => import("../pages/quality/ClientEscalations.jsx"));
 const QcReview = lazyWithRetry(() => import("../pages/quality/QcReview.jsx"));
 const QualityReports = lazyWithRetry(() => import("../pages/quality/QualityReports.jsx"));
+const SeoModule = lazyWithRetry(() => import("../pages/seo/SeoModule.jsx"));
 
 // Dictionary of route preloading functions for hover-intent preloading
 export const routePreloaders = {
@@ -475,6 +476,19 @@ const AppRoutes = () => {
           <Route path="quality/escalations" element={<ClientEscalations />} />
           <Route path="quality/qc-review" element={<QcReview />} />
           <Route path="quality/reports" element={<QualityReports />} />
+          <Route path="seo" element={<SeoModule page="overview" />} />
+          <Route path="seo/overview" element={<SeoModule page="overview" />} />
+          <Route path="seo/projects" element={<SeoModule page="projects" />} />
+          <Route path="seo/templates" element={<SeoModule page="templates" />} />
+          <Route path="seo/projects/:projectId" element={<SeoModule page="workspace" />} />
+          <Route path="seo/projects/:projectId/:tab" element={<SeoModule page="workspace" />} />
+          <Route path="seo/tasks" element={<SeoModule page="tasks" />} />
+          <Route path="seo/issues" element={<SeoModule page="issues" />} />
+          <Route path="seo/keywords" element={<SeoModule page="keywords" />} />
+          <Route path="seo/goals" element={<SeoModule page="goals" />} />
+          <Route path="seo/integrations" element={<SeoModule page="integrations" />} />
+          <Route path="seo/reports" element={<SeoModule page="reports" />} />
+          <Route path="seo/kpi" element={<SeoModule page="kpi" />} />
           <Route path="mom-points" element={<MomPoints />} />
         </Route>
 
@@ -643,6 +657,19 @@ const AppRoutes = () => {
           <Route path="quality/escalations" element={<ClientEscalations />} />
           <Route path="quality/qc-review" element={<QcReview />} />
           <Route path="quality/reports" element={<QualityReports />} />
+          <Route path="seo" element={<SeoModule page="overview" />} />
+          <Route path="seo/overview" element={<SeoModule page="overview" />} />
+          <Route path="seo/projects" element={<SeoModule page="projects" />} />
+          <Route path="seo/templates" element={<SeoModule page="templates" />} />
+          <Route path="seo/projects/:projectId" element={<SeoModule page="workspace" />} />
+          <Route path="seo/projects/:projectId/:tab" element={<SeoModule page="workspace" />} />
+          <Route path="seo/tasks" element={<SeoModule page="tasks" />} />
+          <Route path="seo/issues" element={<SeoModule page="issues" />} />
+          <Route path="seo/keywords" element={<SeoModule page="keywords" />} />
+          <Route path="seo/goals" element={<SeoModule page="goals" />} />
+          <Route path="seo/integrations" element={<SeoModule page="integrations" />} />
+          <Route path="seo/reports" element={<SeoModule page="reports" />} />
+          <Route path="seo/kpi" element={<SeoModule page="kpi" />} />
           <Route path="mom-points" element={<MomPoints />} />
         </Route>
 
@@ -813,6 +840,19 @@ const AppRoutes = () => {
           <Route path="quality/escalations" element={<ClientEscalations />} />
           <Route path="quality/qc-review" element={<QcReview />} />
           <Route path="quality/reports" element={<QualityReports />} />
+          <Route path="seo" element={<SeoModule page="overview" />} />
+          <Route path="seo/overview" element={<SeoModule page="overview" />} />
+          <Route path="seo/projects" element={<SeoModule page="projects" />} />
+          <Route path="seo/templates" element={<SeoModule page="templates" />} />
+          <Route path="seo/projects/:projectId" element={<SeoModule page="workspace" />} />
+          <Route path="seo/projects/:projectId/:tab" element={<SeoModule page="workspace" />} />
+          <Route path="seo/tasks" element={<SeoModule page="tasks" />} />
+          <Route path="seo/issues" element={<SeoModule page="issues" />} />
+          <Route path="seo/keywords" element={<SeoModule page="keywords" />} />
+          <Route path="seo/goals" element={<SeoModule page="goals" />} />
+          <Route path="seo/integrations" element={<SeoModule page="integrations" />} />
+          <Route path="seo/reports" element={<SeoModule page="reports" />} />
+          <Route path="seo/kpi" element={<SeoModule page="kpi" />} />
           <Route path="mom-points" element={<MomPoints />} />
 
           <Route path="workload" element={<Workload />} />

@@ -27,3 +27,12 @@ export const isCinematographerUser = (user) => {
   const desig = (user.designation || "").toLowerCase();
   return [dept, desig].some((v) => /cinema|video|camera|shoot/.test(v));
 };
+
+// SEO workspace: admins, operation managers and the SEO department
+export const canAccessSeo = (user) => {
+  if (!user) return false;
+  const role = (user.role?.name || user.role || "").toString().toLowerCase().replace(/[\s_]+/g, "");
+  if (role === "admin" || role === "operationmanager") return true;
+  const dept = (user.department || user.profile?.department || "").toLowerCase();
+  return /\bseo\b|search engine/.test(dept);
+};

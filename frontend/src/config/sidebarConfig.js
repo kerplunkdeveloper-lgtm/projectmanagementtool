@@ -28,6 +28,12 @@ import {
   LuChartColumn,
   LuBellRing,
   LuMegaphone,
+  LuSearchCheck,
+  LuLayoutDashboard,
+  LuKeyRound,
+  LuFileText,
+  LuPlug,
+  LuGauge,
 } from "react-icons/lu";
 import { TbPencilHeart } from "react-icons/tb";
 import { FiBarChart2, FiUser, FiHome, FiBell, FiSettings, FiFileText, FiKey, FiTrendingUp } from "react-icons/fi";
@@ -55,6 +61,24 @@ const crmMenu = (base) => ({
     { name: "Sales Pipeline", path: `/${base}/crm/sales-pipeline`, icon: FiTrendingUp },
     { name: "Deals", path: `/${base}/crm/deals`, icon: LuHandshake },
     { name: "Contacts", path: `/${base}/crm/contacts`, icon: LuUsers },
+  ],
+});
+
+// SEO workspace (Overview, Projects, Tasks). Team users only see it when in the SEO department.
+const seoMenu = (base) => ({
+  name: "SEO",
+  path: `/${base}/seo/overview`,
+  icon: LuSearchCheck,
+  children: [
+    { name: "Overview", path: `/${base}/seo/overview`, icon: LuLayoutDashboard },
+    { name: "SEO Projects", path: `/${base}/seo/projects`, icon: LuFolderKanban },
+    { name: "SEO Tasks", path: `/${base}/seo/tasks`, icon: LuListTodo },
+    { name: "Keyword Tracking", path: `/${base}/seo/keywords`, icon: LuKeyRound },
+    { name: "Goals & Targets", path: `/${base}/seo/goals`, icon: LuTarget },
+    { name: "Audits & Issues", path: `/${base}/seo/issues`, icon: LuBug },
+    { name: "Reports", path: `/${base}/seo/reports`, icon: LuFileText },
+    { name: "Integrations", path: `/${base}/seo/integrations`, icon: LuPlug },
+    { name: "Team KPI", path: `/${base}/seo/kpi`, icon: LuGauge },
   ],
 });
 
@@ -100,6 +124,7 @@ export const sidebarConfig = {
       ],
     },
     qualityMenu("admin"),
+    seoMenu("admin"),
     { name: "Workload", path: "/admin/workload", icon: LuActivity },
     { name: "Chat", path: "/admin/chat", icon: LuMessagesSquare },
     { name: "Rooms", path: "/admin/rooms", icon: LuDoorOpen },
@@ -144,6 +169,7 @@ export const sidebarConfig = {
       ],
     },
     qualityMenu("operationmanager"),
+    seoMenu("operationmanager"),
     { name: "Workload", path: "/operationmanager/workload", icon: LuActivity },
     { name: "Chat", path: "/operationmanager/chat", icon: LuMessagesSquare },
     { name: "Rooms", path: "/operationmanager/rooms", icon: LuDoorOpen },
@@ -187,6 +213,7 @@ export const sidebarConfig = {
     },
     crmMenu("team"),
     qualityMenu("team"),
+    seoMenu("team"),
     { name: "Workload", path: "/team/workload", icon: LuActivity },
     { name: "Chat", path: "/team/chat", icon: LuMessagesSquare },
     { name: "Rooms", path: "/team/rooms", icon: LuDoorOpen },

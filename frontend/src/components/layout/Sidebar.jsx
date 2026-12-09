@@ -18,7 +18,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import { sidebarConfig } from "../../config/sidebarConfig";
-import { isFullStackDeveloper, isCinematographerUser } from "../../utils/userDepartment";
+import { isFullStackDeveloper, isCinematographerUser, canAccessSeo } from "../../utils/userDepartment";
 import {
   logoutUser,
   impersonateUser,
@@ -481,6 +481,9 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         return item;
       })
       .filter((item) => {
+        // SEO workspace: admin / operation manager / SEO department only
+        if (item.name === "SEO" && !canAccessSeo(currentUser)) return false;
+
         // Full Stack Developer: no calendars in the sidebar
         if (item.name === "All Calendar" && isFullStackDeveloper(currentUser)) {
           return false;
@@ -751,10 +754,16 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         p.includes("designer-tasks") ||
         p.includes("cinematographer-tasks") ||
         p.includes("hr-tasks") ||
-        p.endsWith("/tasks")
+        (p.endsWith("/tasks") && !p.includes("/seo/"))
       ) {
         if (!next["Tasks"]) {
           next["Tasks"] = true;
+          changed = true;
+        }
+      }
+      if (p.includes("/seo/") || p.endsWith("/seo")) {
+        if (!next["SEO"]) {
+          next["SEO"] = true;
           changed = true;
         }
       }
@@ -958,7 +967,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       if (target.includes("designer-tasks") && currentPath.includes("designer-tasks")) return true;
       if (target.includes("cinematographer-tasks") && currentPath.includes("cinematographer-tasks")) return true;
       if (target.includes("hr-tasks") && currentPath.includes("hr-tasks")) return true;
-      if (target.endsWith("/tasks") && currentPath.endsWith("/tasks")) return true;
+      if (target.endsWith("/tasks") && currentPath.endsWith("/tasks") && !target.includes("/seo/") && !currentPath.includes("/seo/")) return true;
       if (target.includes("shootcalendor") && currentPath.includes("shootcalendor")) return true;
       if (target.endsWith("/content-calendar-report") && (currentPath.endsWith("/content-calendar-report") || currentPath.includes("/content-calendar-report/"))) return true;
       if (target.endsWith("/content-calendar") && (currentPath.endsWith("/content-calendar") || currentPath.includes("/content-calendar/"))) return true;
@@ -1801,7 +1810,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                   if (target.includes("designer-tasks") && current.includes("designer-tasks")) return true;
                   if (target.includes("cinematographer-tasks") && current.includes("cinematographer-tasks")) return true;
                   if (target.includes("hr-tasks") && current.includes("hr-tasks")) return true;
-                  if (target.endsWith("/tasks") && current.endsWith("/tasks")) return true;
+                  if (target.endsWith("/tasks") && current.endsWith("/tasks") && !target.includes("/seo/") && !current.includes("/seo/")) return true;
                   if (target.includes("shootcalendor") && current.includes("shootcalendor")) return true;
                   if (target.endsWith("/content-calendar-report") && (current.endsWith("/content-calendar-report") || current.includes("/content-calendar-report/"))) return true;
                   if (target.endsWith("/content-calendar") && (current.endsWith("/content-calendar") || current.includes("/content-calendar/"))) return true;
