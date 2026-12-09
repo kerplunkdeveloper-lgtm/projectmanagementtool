@@ -684,6 +684,30 @@ const ContentCalendar = () => {
   // e.g. "Valli Vilas") are never shown, and clients with no Posts, Reels or Stories are hidden.
   const clientOptions = useMemo(() => {
     const set = new Set();
+
+    // When a "Created By" user is selected, only show that user's clients
+    // (clients assigned to them + clients they created/assigned calendar tasks for).
+    const filterByUser = isPrivileged && selectedAssignee !== "All";
+    const selectedLower = filterByUser ? selectedAssignee.trim().toLowerCase() : "";
+    const userClientNames = new Set();
+    const userClientIds = new Set();
+    if (filterByUser) {
+      uniqueTasks.forEach((t) => {
+        const names = [
+          t.createdBy?.name,
+          t.createdByName,
+          t.assignee?.name,
+          t.assigneeName,
+          getCreatorInfo(t)?.name,
+        ];
+        if (!names.some((n) => n && n.trim().toLowerCase() === selectedLower)) return;
+        const cId = (t.client?._id || t.client)?.toString();
+        if (cId) userClientIds.add(cId);
+        const cName = (t.clientName || t.client?.companyName || "").trim().toLowerCase();
+        if (cName) userClientNames.add(cName);
+      });
+    }
+
     (activeClients || []).forEach((c) => {
       if (isSocialMediaHead) {
         const b = (c.branch || "").trim().toLowerCase();
@@ -692,11 +716,42 @@ const ContentCalendar = () => {
       if (!isClientInBranch(c)) return;
       const deliverables = (Number(c.posts) || 0) + (Number(c.reels) || 0) + (Number(c.story) || 0);
       if (deliverables <= 0) return;
-      if (c.companyName) set.add(c.companyName.trim());
+      if (!c.companyName) return;
+
+      if (filterByUser) {
+        const assignees = Array.isArray(c.assignedTo) ? c.assignedTo : c.assignedTo ? [c.assignedTo] : [];
+        const isAssigned = assignees.some((a) => {
+          const id = (a && typeof a === "object" ? a._id : a)?.toString();
+          const matched = (id && usersMap.get(id)) || (a && typeof a === "object" ? a : null);
+          return matched?.name && matched.name.trim().toLowerCase() === selectedLower;
+        });
+        const hasTasks =
+          (c._id && userClientIds.has(String(c._id))) ||
+          userClientNames.has(c.companyName.trim().toLowerCase());
+        if (!isAssigned && !hasTasks) return;
+      }
+
+      set.add(c.companyName.trim());
     });
     const sorted = Array.from(set).filter(Boolean).sort((a, b) => a.localeCompare(b));
     return ["All", ...sorted];
-  }, [activeClients, isSocialMediaHead, isClientInBranch]);
+  }, [
+    activeClients,
+    isSocialMediaHead,
+    isClientInBranch,
+    isPrivileged,
+    selectedAssignee,
+    uniqueTasks,
+    getCreatorInfo,
+    usersMap,
+  ]);
+
+  // If the selected client is no longer valid for the chosen user, reset it
+  useEffect(() => {
+    if (selectedClient !== "All" && !clientOptions.includes(selectedClient)) {
+      setSelectedClient("All");
+    }
+  }, [clientOptions, selectedClient]);
 
   // Helper to identify Social Media Executives
   const isSocialMediaManager = useCallback((u) => {
