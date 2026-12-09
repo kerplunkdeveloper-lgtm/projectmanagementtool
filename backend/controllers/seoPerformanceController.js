@@ -10,6 +10,7 @@ const cfg = require("../config/seo");
 const planner = require("../utils/seoPlanner");
 const metrics = require("../utils/seoMetrics");
 const seo = require("./seoController");
+const pageSpeed = require("../utils/seoPageSpeed");
 
 const { projectScope, fail, isId, str, istDate } = seo.helpers;
 
@@ -540,8 +541,11 @@ exports.deleteGoal = async (req, res) => {
 };
 
 // ───────────────────────── Integrations & metrics ─────────────────────────
-// No provider connector is implemented on this server yet, so nothing can be "Connected".
-const connectorState = () => ({ available: false, reason: "Automatic sync is not enabled on this server yet. Record the property and enter reported figures manually." });
+// Only PageSpeed Insights (public API, no OAuth) can sync automatically; every other provider stays manual.
+const CONNECTORS = { pagespeed: "Runs a real Google PageSpeed test (mobile + desktop) on the tested URL and stores this month’s scores." };
+const connectorState = (provider) => CONNECTORS[provider]
+  ? { available: true, reason: CONNECTORS[provider] }
+  : { available: false, reason: "Automatic sync is not enabled for this provider yet. Record the property and enter reported figures manually." };
 
 const clampMetric = (key, v) => {
   if (v === null) return { ok: true, value: null };
@@ -591,8 +595,8 @@ exports.listIntegrations = async (req, res) => {
         mappedBy: rec?.mappedBy || null,
         mappedAt: rec?.mappedAt || null,
         history: (rec?.history || []).slice(-10),
-        dataAvailability: p.metrics.length ? { months: months.length, latest: months[months.length - 1] || null, manualOnly: true } : null,
-        connector: connectorState(),
+        dataAvailability: p.metrics.length ? { months: months.length, latest: months[months.length - 1] || null, manualOnly: !snaps.some((s) => s.source !== "Manual entry" && p.metrics.some((m) => s.metrics?.[m] != null)) } : null,
+        connector: connectorState(p.key),
       };
     });
     res.json({ success: true, data: { integrations, canManage: seo.isSeoLead(req.user) } });
@@ -620,6 +624,60 @@ exports.mapIntegration = async (req, res) => {
     await rec.save();
     await logActivity(project, req, "integration", `${def.label}: ${propertyId ? "property recorded" : "mapping cleared"}`);
     res.json({ success: true, data: { provider: def.key, status: rec.status, propertyId: rec.propertyId } });
+  } catch (e) {
+    fail(res, 500, e.message);
+  }
+};
+
+// POST /api/seo/projects/:id/integrations/pagespeed/sync   (lead / manager)
+// Runs a real PageSpeed test on the mapped URL and stores the scores as this month's connector snapshot.
+// On total failure the integration is marked Error with the real reason; nothing is written as zero.
+exports.syncPageSpeed = async (req, res) => {
+  try {
+    const project = await loadProject(req, res, { lead: true });
+    if (!project) return;
+    const rec = await SeoIntegration.findOne({ project: project._id, provider: "pagespeed" });
+    if (!rec || !rec.propertyId) return fail(res, 400, "Map the tested URL first, then sync.");
+    if (!pageSpeed.normalizeUrl(rec.propertyId)) return fail(res, 400, "The mapped value is not a valid website URL.");
+
+    let result;
+    try {
+      result = await pageSpeed.runPageSpeed(rec.propertyId);
+    } catch (e) {
+      result = { url: null, scores: {}, errors: [e.message] };
+    }
+    const got = Object.keys(result.scores).length;
+    if (!got) {
+      rec.status = "Error";
+      rec.lastError = result.errors.join(" · ").slice(0, 300);
+      rec.history.push({ status: "Error", note: rec.lastError, by: req.user._id });
+      await rec.save();
+      await logActivity(project, req, "integration", "PageSpeed Insights sync failed");
+      return fail(res, 502, rec.lastError || "PageSpeed sync failed");
+    }
+
+    const periodKey = istDate().slice(0, 7);
+    const SRC = "PageSpeed Insights";
+    const snap = (await SeoMetricSnapshot.findOne({ project: project._id, periodKey, source: SRC })) ||
+      new SeoMetricSnapshot({ project: project._id, client: project.client, periodKey, source: SRC });
+    if (snap.revisions.length >= 30) snap.revisions.shift();
+    snap.revisions.push({ by: req.user._id, metrics: snap.isNew ? null : JSON.parse(JSON.stringify(snap.metrics || {})) });
+    if (result.scores.mobile != null) snap.metrics.pageSpeedMobile = result.scores.mobile;
+    if (result.scores.desktop != null) snap.metrics.pageSpeedDesktop = result.scores.desktop;
+    snap.note = `Lighthouse performance score for ${result.url}, tested ${istDate()}`;
+    snap.enteredBy = req.user._id;
+    snap.markModified("metrics");
+    await snap.save();
+
+    const partial = result.errors.length > 0;
+    rec.status = "Connected";
+    rec.lastSyncAt = new Date();
+    rec.lastError = partial ? result.errors.join(" · ").slice(0, 300) : "";
+    rec.history.push({ status: "Connected", note: `Synced${partial ? " (partial)" : ""}: ${Object.entries(result.scores).map(([k, v]) => `${k} ${v}`).join(", ")}`, by: req.user._id });
+    if (rec.history.length > 50) rec.history = rec.history.slice(-50);
+    await rec.save();
+    await logActivity(project, req, "integration", `PageSpeed Insights synced (${Object.entries(result.scores).map(([k, v]) => `${k} ${v}`).join(", ")})`);
+    res.json({ success: true, data: { scores: result.scores, partial, errors: result.errors, periodKey } });
   } catch (e) {
     fail(res, 500, e.message);
   }

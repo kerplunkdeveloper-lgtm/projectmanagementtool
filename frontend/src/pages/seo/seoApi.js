@@ -66,6 +66,7 @@ export const seoApi = {
   // Integrations & performance figures
   integrations: (projectId) => unwrap(axiosInstance.get(`/seo/projects/${projectId}/integrations`)),
   mapIntegration: (projectId, provider, data) => unwrap(axiosInstance.put(`/seo/projects/${projectId}/integrations/${provider}`, data)),
+  syncPageSpeed: (projectId) => unwrap(axiosInstance.post(`/seo/projects/${projectId}/integrations/pagespeed/sync`, {}, { timeout: 150000 })),
   metrics: (projectId) => unwrap(axiosInstance.get(`/seo/projects/${projectId}/metrics`)),
   saveMetrics: (projectId, periodKey, data) => unwrap(axiosInstance.put(`/seo/projects/${projectId}/metrics/${periodKey}`, data)),
 

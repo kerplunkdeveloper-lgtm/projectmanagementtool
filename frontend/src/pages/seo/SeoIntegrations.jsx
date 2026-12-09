@@ -92,6 +92,7 @@ const SeoIntegrations = () => {
   const [met, setMet] = useState(null);
   const [mapping, setMapping] = useState(null);
   const [entering, setEntering] = useState(false);
+  const [syncing, setSyncing] = useState("");
 
   const load = useCallback(() => {
     if (!projectId) return;
@@ -99,6 +100,21 @@ const SeoIntegrations = () => {
     seoApi.metrics(projectId).then((r) => setMet(r.data)).catch((e) => toast.error(apiError(e)));
   }, [projectId]);
   useEffect(() => { setIntg(null); setMet(null); load(); }, [load]);
+
+  const sync = async (i) => {
+    setSyncing(i.provider);
+    try {
+      const r = await seoApi.syncPageSpeed(projectId);
+      const sc = r.data.scores;
+      toast.success(`PageSpeed synced — mobile ${sc.mobile ?? "n/a"}, desktop ${sc.desktop ?? "n/a"}`);
+      if (r.data.partial) toast(r.data.errors.join(" · "), { icon: "⚠️" });
+    } catch (e) {
+      toast.error(apiError(e));
+    } finally {
+      setSyncing("");
+      load();
+    }
+  };
 
   if (!projects) return <PageShell title="Integrations" icon={FiLink2} compact><Loading /></PageShell>;
   if (!projects.length) return <PageShell title="Integrations" icon={FiLink2} compact><NoProjects /></PageShell>;
@@ -113,7 +129,7 @@ const SeoIntegrations = () => {
       </Toolbar>
 
       <div className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
-        Automatic syncing with Google and other providers is not enabled on this server yet. You can record each client’s property here and enter the reported monthly figures below — they are labelled “Manual entry” everywhere they appear, including reports.
+        PageSpeed Insights syncs automatically (real Google test). Search Console, Analytics and the other providers are not connected on this server yet — you can record each client’s property here and enter the reported monthly figures below — manually entered figures are labelled “Manual entry” everywhere they appear, including reports.
       </div>
 
       {!intg ? <Loading /> : (
@@ -132,7 +148,9 @@ const SeoIntegrations = () => {
               </dl>
               <div className="flex gap-1.5 pt-1">
                 {intg.canManage && <GhostBtn className="!px-2.5 !py-1.5 !text-xs" onClick={() => setMapping(i)}><FiEdit2 className="inline -mt-0.5 mr-1" />{i.propertyId ? "Edit property" : "Map property"}</GhostBtn>}
-                <GhostBtn className="!px-2.5 !py-1.5 !text-xs" disabled title={i.connector.reason}><FiRefreshCw className="inline -mt-0.5 mr-1" />Reconnect</GhostBtn>
+                {i.connector.available
+                  ? intg.canManage && <GhostBtn className="!px-2.5 !py-1.5 !text-xs" disabled={!i.propertyId || syncing === i.provider} title={i.propertyId ? i.connector.reason : "Map the tested URL first"} onClick={() => sync(i)}><FiRefreshCw className={`inline -mt-0.5 mr-1 ${syncing === i.provider ? "animate-spin" : ""}`} />{syncing === i.provider ? "Testing…" : i.status === "Error" ? "Retry sync" : "Sync now"}</GhostBtn>
+                  : <GhostBtn className="!px-2.5 !py-1.5 !text-xs" disabled title={i.connector.reason}><FiRefreshCw className="inline -mt-0.5 mr-1" />Reconnect</GhostBtn>}
               </div>
             </div>
           ))}

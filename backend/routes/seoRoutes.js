@@ -82,6 +82,7 @@ router.post("/goals/:id/actual", pf.recordGoalActual);
 
 // Integrations & performance figures
 router.get("/projects/:id/integrations", pf.listIntegrations);
+router.post("/projects/:id/integrations/pagespeed/sync", pf.syncPageSpeed);
 router.put("/projects/:id/integrations/:provider", pf.mapIntegration);
 router.get("/projects/:id/metrics", pf.listMetrics);
 router.put("/projects/:id/metrics/:periodKey", pf.saveMetrics);
