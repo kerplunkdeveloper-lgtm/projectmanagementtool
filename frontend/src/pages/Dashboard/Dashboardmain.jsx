@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import WelcomeUser from "../admin/partnerhub/components/WelcomeUser";
@@ -52,7 +51,7 @@ import {
   useDeleteGoalMutation,
 } from "../../features/api/apiSlice";
 import toast from "react-hot-toast";
-import supermanImg from "../../assets/superman.png";
+import RocketCelebration from "./components/RocketCelebration";
 
 import {
   FiCalendar,
@@ -1103,7 +1102,7 @@ const Dashboardmain = () => {
   const [newGoalName, setNewGoalName] = useState("");
   const [newGoalStartDate, setNewGoalStartDate] = useState("");
   const [newGoalEndDate, setNewGoalEndDate] = useState("");
-  const [goalTab, setGoalTab] = useState("Pending");
+  const [goalTab, setGoalTab] = useState("All");
   const [editingGoalId, setEditingGoalId] = useState(null);
   const [editingGoalName, setEditingGoalName] = useState("");
   const [editingGoalStartDate, setEditingGoalStartDate] = useState("");
@@ -1115,7 +1114,7 @@ const Dashboardmain = () => {
   const [newCreatedGoalId, setNewCreatedGoalId] = useState(null);
   const [calendarPosition, setCalendarPosition] = useState({ top: 0, left: 0 });
   const [goalPage, setGoalPage] = useState(1);
-  const [showCelebration, setShowCelebration] = useState(false);
+  const celebrationRef = useRef(null);
   const [goalSortBy, setGoalSortBy] = useState(() => {
     return localStorage.getItem("my_goals_sort_by") || "newest";
   });
@@ -1151,7 +1150,8 @@ const Dashboardmain = () => {
 
   const activeTabGoals = React.useMemo(() => {
     let list = [];
-    if (goalTab === "Pending") list = goalStats.pending;
+    if (goalTab === "All") list = [...goalStats.pending, ...goalStats.completed];
+    else if (goalTab === "Pending") list = goalStats.pending;
     else list = goalStats.completed;
 
     return [...list].sort((a, b) => {
@@ -1206,12 +1206,6 @@ const Dashboardmain = () => {
   useEffect(() => {
     setGoalPage(1);
   }, [goalTab]);
-
-  useEffect(() => {
-    // Preload celebration image to eliminate initial GPU texture decode lag
-    const img = new Image();
-    img.src = supermanImg;
-  }, []);
 
   const getClientObjectForProject = React.useCallback((proj) => {
     if (!proj || !proj.client) return null;
@@ -1618,16 +1612,8 @@ const Dashboardmain = () => {
   const handleToggleGoalComplete = async (goal) => {
     const nextCompletedState = !goal.completed;
 
-    if (nextCompletedState) {
-      setShowCelebration(true);
-      setTimeout(() => {
-        setShowCelebration(false);
-      }, 2500);
-    }
-
-    toast.success(
-      nextCompletedState ? "Goal completed!" : "Goal marked as pending",
-    );
+    // Play first (isolated component, no dashboard re-render), then update.
+    if (nextCompletedState) celebrationRef.current?.play();
 
     try {
       await updateGoal({
@@ -1789,69 +1775,6 @@ const Dashboardmain = () => {
     }
   };
 
-  const renderRocketCelebration = () => {
-    if (!showCelebration || typeof document === "undefined") return null;
-    return createPortal(
-      <div className="fixed inset-0 z-[999999] pointer-events-none overflow-hidden select-none">
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `
-        @keyframes launchSuperman {
-          /* 1. START: Left Side Bottom Corner */
-          0% {
-            transform: translate3d(-100px, calc(100vh - 80px), 0) scale(0.5);
-            opacity: 0;
-          }
-          12% {
-            transform: translate3d(calc(12vw - 40px), calc(80vh - 100px), 0) scale(0.8);
-            opacity: 1;
-          }
-
-          /* 2. CENTER: Grand Heroic View (Eye-level & larger for clear user view) */
-          45% {
-            transform: translate3d(calc(50vw - 160px), calc(48vh - 160px), 0) scale(1.3);
-            opacity: 1;
-          }
-          62% {
-            transform: translate3d(calc(65vw - 150px), calc(33vh - 150px), 0) scale(1.22);
-            opacity: 1;
-          }
-
-          /* 3. END: Flying up and out directly through Top Right Corner */
-          85% {
-            transform: translate3d(calc(88vw - 100px), calc(12vh - 80px), 0) scale(0.95);
-            opacity: 1;
-          }
-          100% {
-            transform: translate3d(calc(100vw + 60px), -180px, 0) scale(0.65);
-            opacity: 0;
-          }
-        }
-
-        .superman-container {
-          position: absolute;
-          top: 0;
-          left: 0;
-          animation: launchSuperman 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-          will-change: transform, opacity;
-          filter: drop-shadow(0 20px 35px rgba(0, 0, 0, 0.35)) drop-shadow(0 0 25px rgba(59, 130, 246, 0.35));
-        }
-      `,
-          }}
-        />
-
-        <div className="superman-container w-[320px] h-[320px]">
-          <img
-            src={supermanImg}
-            alt="Superman"
-            decoding="async"
-            className="w-full h-full object-contain select-none pointer-events-none"
-          />
-        </div>
-      </div>,
-      document.body
-    );
-  };
   const roleNorm = (user?.role || "").toLowerCase().replace(/[\s_]+/g, "");
   const desigNorm = (
     user?.designation ||
@@ -1972,7 +1895,7 @@ const Dashboardmain = () => {
 
   return (
     <div className="space-y-4 pb-6 ">
-      {renderRocketCelebration()}
+      <RocketCelebration ref={celebrationRef} />
       {/* GREETING */}
       <WelcomeUser />
 
@@ -2141,6 +2064,10 @@ const Dashboardmain = () => {
             <div className="flex items-center gap-4 sm:gap-6">
               {[
                 {
+                  id: "All",
+                  label: `All Tasks (${goals.length})`,
+                },
+                {
                   id: "Pending",
                   label: `Pending (${goalStats.pending.length})`,
                 },
@@ -2175,8 +2102,8 @@ const Dashboardmain = () => {
               })}
             </div>
 
-            {/* + Create task button - only visible in Pending tab */}
-            {goalTab === "Pending" && (
+            {/* + Create task button - visible in All & Pending tabs */}
+            {(goalTab === "All" || goalTab === "Pending") && (
               <button
                 type="button"
                 onClick={() => handleCreateGoal(null, "")}
@@ -2351,12 +2278,14 @@ const Dashboardmain = () => {
                     <div className="h-full flex flex-col items-center justify-center text-center py-8">
                       <FiCheck className="w-6 h-6 text-emerald-500 bg-emerald-50 dark:bg-emerald-500/10 rounded-full p-1 mb-1" />
                       <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                        {goalTab === "Pending"
+                        {goalTab === "All"
+                          ? "No tasks yet"
+                          : goalTab === "Pending"
                           ? "No pending goals — you're all caught up!"
                           : "No completed goals yet"}
                       </span>
                       <span className="text-[10px] text-slate-400 mt-0.5">
-                        {goalTab === "Pending"
+                        {goalTab === "All" || goalTab === "Pending"
                           ? "Click '+ Create task' above to add your first goal"
                           : "Track your target & completed goals here"}
                       </span>

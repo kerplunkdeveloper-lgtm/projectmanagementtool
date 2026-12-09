@@ -303,7 +303,6 @@ const PendingCommitmentChart = () => {
         hoverBackgroundColor: TYPE_META[k].color,
         borderRadius: 6,
         borderSkipped: false,
-        barThickness: 11,
         maxBarThickness: 12,
       })),
     }),
@@ -332,7 +331,7 @@ const PendingCommitmentChart = () => {
       },
       y: {
         stacked: true,
-        ticks: { color: textColor, font: { size: 10, weight: "700" } },
+        ticks: { color: textColor, font: { size: 10, weight: "600" } },
         grid: { display: false },
         border: { display: false },
       },
@@ -348,7 +347,7 @@ const PendingCommitmentChart = () => {
           boxWidth: 7,
           boxHeight: 7,
           padding: 12,
-          font: { size: 9.5, weight: "700" },
+          font: { size: 9.5, weight: "600" },
         },
       },
       tooltip: {
@@ -360,23 +359,23 @@ const PendingCommitmentChart = () => {
     },
   };
 
-  const barHeight = Math.max(120, creatorRows.length * 17 + 36);
+  const barHeight = Math.min(230, Math.max(140, creatorRows.length * 22 + 40));
   const isCurrentMonth = isSameMonth(selectedMonthDate, new Date());
 
   return (
-    <div className="w-full sidebar-bg rounded-2xl border border-slate-200 dark:border-[#223149] shadow-xs p-3.5 sm:p-4 flex flex-col gap-3">
+    <div className="w-full sidebar-bg rounded-3xl border border-white/70 dark:border-[#223149] shadow-[0_10px_40px_-12px_rgba(15,23,42,0.12)] p-4 sm:p-5 flex flex-col gap-4">
       {/* ─── Header ─────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 pb-3.5 border-b border-slate-100 dark:border-white/10">
+      <div className="flex flex-col gap-3.5 pb-4 border-b border-slate-900/[0.06] dark:border-white/10">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 rounded-xl theme-bg-accent text-white shadow-xs shrink-0">
-              <FiBarChart2 size={16} className="stroke-[2.5]" />
+            <div className="w-10 h-10 rounded-2xl theme-bg-accent text-white shadow-lg shadow-emerald-500/25 ring-4 ring-white/60 dark:ring-white/5 flex items-center justify-center shrink-0">
+              <FiBarChart2 size={17} className="stroke-[2.5]" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-[13px] sm:text-sm font-black text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-[13px] sm:text-[14px] font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Pending Commitments
               </h2>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">
                 Posts, Reels &amp; Stories yet to publish •{" "}
                 <span className="font-bold text-slate-700 dark:text-slate-300">
                   {format(selectedMonthDate, "MMMM yyyy")}
@@ -388,7 +387,7 @@ const PendingCommitmentChart = () => {
             type="button"
             onClick={() => setRefreshTick((t) => t + 1)}
             title="Refresh"
-            className="p-2 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors shrink-0"
+            className="p-2 rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/80 shadow-sm text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-white/5 transition-all shrink-0"
           >
             <FiRefreshCw size={13} className={loading || fetching ? "animate-spin" : ""} />
           </button>
@@ -396,7 +395,7 @@ const PendingCommitmentChart = () => {
 
         {/* Filters: month + client */}
         <div className="flex flex-col sm:flex-row gap-2">
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-white/10 p-1 shrink-0">
+          <div className="flex items-center gap-1 rounded-2xl border border-slate-200/70 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] shadow-sm p-1 shrink-0">
             <button
               type="button"
               onClick={() => setSelectedMonthDate((d) => subMonths(d, 1))}
@@ -408,9 +407,9 @@ const PendingCommitmentChart = () => {
             <button
               type="button"
               onClick={() => setSelectedMonthDate(new Date())}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-black min-w-24 text-center transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-[10px] font-bold min-w-24 text-center transition-colors ${
                 isCurrentMonth
-                  ? "theme-bg-accent text-white"
+                  ? "theme-bg-accent text-white shadow-md shadow-emerald-500/25"
                   : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
               title="Go to current month"
@@ -429,7 +428,7 @@ const PendingCommitmentChart = () => {
           <select
             value={selectedClient}
             onChange={(e) => setSelectedClient(e.target.value)}
-            className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a2b] text-[11px] font-bold text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/30"
+            className="flex-1 min-w-0 px-4 py-2.5 rounded-2xl border border-slate-200/70 dark:border-white/10 bg-white/80 dark:bg-[#0f1a2b] shadow-sm text-[11px] font-semibold text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-emerald-500/30"
           >
             <option value="all">All clients ({committedClients.length})</option>
             {committedClients.map((c) => (
@@ -456,8 +455,8 @@ const PendingCommitmentChart = () => {
       ) : (
         <>
           {/* ─── Doughnut + type tiles ─────────────────────────── */}
-          <div className="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-4 items-center">
-            <div className="relative h-32 w-full max-w-32 mx-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-5 items-center">
+            <div className="relative h-36 w-full max-w-36 mx-auto">
               <Doughnut
                 key={`d-${isDark}`}
                 data={doughnutData}
@@ -472,45 +471,45 @@ const PendingCommitmentChart = () => {
                 return (
                   <div
                     key={k}
-                    className="rounded-xl border border-slate-100 dark:border-white/5 px-2.5 py-1.5"
-                    style={{ background: meta.soft }}
+                    className="rounded-2xl border border-white/70 dark:border-white/5 px-3.5 py-2.5 shadow-sm"
+                    style={{ background: `linear-gradient(135deg, ${meta.soft}, rgba(255,255,255,0.55))` }}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span
-                          className="w-5 h-5 rounded-md flex items-center justify-center text-white shrink-0"
-                          style={{ background: meta.color }}
+                          className="w-7 h-7 rounded-xl flex items-center justify-center text-white shrink-0"
+                          style={{ background: meta.color, boxShadow: `0 6px 14px -4px ${meta.color}99` }}
                         >
-                          <meta.Icon size={10} />
+                          <meta.Icon size={13} />
                         </span>
-                        <span className="text-[11px] font-black text-slate-800 dark:text-slate-100">
+                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
                           {meta.label}
                         </span>
                       </div>
                       <div className="text-right leading-tight">
-                        <span className="text-[14px] font-black" style={{ color: meta.color }}>
+                        <span className="text-[16px] font-extrabold tracking-tight" style={{ color: meta.color }}>
                           {s.pending}
                         </span>
-                        <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 ml-1">
+                        <span className="text-[9.5px] font-semibold text-slate-500 dark:text-slate-400 ml-1">
                           pending
                         </span>
                       </div>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <div className="flex-1 h-1.5 rounded-full bg-white/70 dark:bg-white/10 overflow-hidden">
+                    <div className="mt-2 flex items-center gap-2.5">
+                      <div className="flex-1 h-2 rounded-full bg-white/80 dark:bg-white/10 overflow-hidden shadow-inner">
                         <div
                           className="h-full rounded-full transition-[width] duration-1000 ease-out"
                           style={{ width: `${s.pct}%`, background: meta.color }}
                         />
                       </div>
-                      <span className="text-[9px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      <span className="text-[9.5px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {s.published}/{s.committed} published
                       </span>
                     </div>
                   </div>
                 );
               })}
-              <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400 px-1">
+              <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-slate-400 px-1 pt-1">
                 <span>
                   Overall {overallPct}% delivered
                 </span>
@@ -520,20 +519,20 @@ const PendingCommitmentChart = () => {
           </div>
 
           {/* ─── Pending by creator ────────────────────────────── */}
-          <div className="rounded-xl border border-slate-100 dark:border-white/5 p-3 flex-1 flex flex-col min-h-0">
-            <div className="flex items-center gap-2 mb-1">
+          <div className="rounded-2xl border border-slate-200/60 dark:border-white/5 bg-white/70 dark:bg-white/[0.02] shadow-sm p-4 flex-1 flex flex-col min-h-0">
+            <div className="flex items-center gap-2 mb-2">
               <FiUsers size={13} className="text-slate-500 dark:text-slate-400" />
-              <h3 className="text-[11px] font-black text-slate-800 dark:text-slate-100">
+              <h3 className="text-[13px] font-bold text-slate-800 dark:text-slate-100">
                 Pending by creator
               </h3>
-              <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500">
+              <span className="text-[9.5px] font-medium text-slate-400 dark:text-slate-500">
                 (not yet published)
               </span>
             </div>
             {creatorRows.length === 0 ? (
               <div className="flex-1 min-h-40 flex flex-col items-center justify-center text-center gap-1">
                 <span className="text-2xl">🎉</span>
-                <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <p className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300">
                   No pending content for this filter
                 </p>
                 <p className="text-[10px] text-slate-400 dark:text-slate-500">

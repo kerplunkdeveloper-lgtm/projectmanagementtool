@@ -38,71 +38,77 @@ import {
   fetchContentCalendarMonth,
 } from "../../../utils/contentCalendarMonthCache";
 
-// Status styles helper
+// Status styles helper — neutral rows; colour lives only in the accent bar + soft badge
+const ROW_BASE =
+  "bg-white/70 hover:bg-white dark:bg-white/[0.02] dark:hover:bg-white/[0.06]";
+// Full literal class names (Tailwind must see them statically)
+const STATUS_STYLES = {
+  live: {
+    rowBg: ROW_BASE,
+    cardBg: "bg-white/80 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10",
+    badge: "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/25",
+    dot: "bg-emerald-500",
+    bar: "shadow-[inset_3px_0_0_0_#10b981]",
+    cardBorder: "hover:border-emerald-300 dark:hover:border-emerald-500/50",
+  },
+  scheduled: {
+    rowBg: ROW_BASE,
+    cardBg: "bg-white/80 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10",
+    badge: "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/25",
+    dot: "bg-sky-500",
+    bar: "shadow-[inset_3px_0_0_0_#0ea5e9]",
+    cardBorder: "hover:border-sky-300 dark:hover:border-sky-500/50",
+  },
+  qc: {
+    rowBg: ROW_BASE,
+    cardBg: "bg-white/80 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10",
+    badge: "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/25",
+    dot: "bg-amber-500",
+    bar: "shadow-[inset_3px_0_0_0_#f59e0b]",
+    cardBorder: "hover:border-amber-300 dark:hover:border-amber-500/50",
+  },
+  progress: {
+    rowBg: ROW_BASE,
+    cardBg: "bg-white/80 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10",
+    badge: "bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/25",
+    dot: "bg-indigo-500",
+    bar: "shadow-[inset_3px_0_0_0_#6366f1]",
+    cardBorder: "hover:border-indigo-300 dark:hover:border-indigo-500/50",
+  },
+  overdue: {
+    rowBg: ROW_BASE,
+    cardBg: "bg-white/80 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10",
+    badge: "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/25",
+    dot: "bg-rose-500",
+    bar: "shadow-[inset_3px_0_0_0_#f43f5e]",
+    cardBorder: "hover:border-rose-300 dark:hover:border-rose-500/50",
+  },
+  completed: {
+    rowBg: ROW_BASE,
+    cardBg: "bg-white/80 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10",
+    badge: "bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/25",
+    dot: "bg-teal-500",
+    bar: "shadow-[inset_3px_0_0_0_#14b8a6]",
+    cardBorder: "hover:border-teal-300 dark:hover:border-teal-500/50",
+  },
+  notStarted: {
+    rowBg: ROW_BASE,
+    cardBg: "bg-white/80 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10",
+    badge: "bg-rose-50 text-rose-600 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/25",
+    dot: "bg-rose-500",
+    bar: "shadow-[inset_3px_0_0_0_#fb7185]",
+    cardBorder: "hover:border-rose-300 dark:hover:border-rose-500/50",
+  },
+};
 const getStatusStyles = (status = "") => {
   const s = (status || "").toLowerCase().trim();
-  if (s.includes("live") || s.includes("published")) {
-    return {
-      rowBg: "bg-green-100/85 hover:bg-green-200/80 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/50",
-      cardBg: "bg-green-100 dark:bg-emerald-950/35 border-green-300 dark:border-emerald-800/60",
-      badge: "bg-green-200 dark:bg-emerald-500/20 text-green-900 dark:text-emerald-300 border-green-300 dark:border-emerald-500/35",
-      dot: "bg-green-600 dark:bg-emerald-400",
-      cardBorder: "hover:border-green-400 dark:hover:border-emerald-500/50",
-    };
-  }
-  if (s.includes("schedule")) {
-    return {
-      rowBg: "",
-      cardBg: "bg-[#e8f4fd] dark:bg-sky-950/25 border-sky-200/90 dark:border-sky-800/60",
-      badge: "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30",
-      dot: "bg-sky-500",
-      cardBorder: "hover:border-sky-400 dark:hover:border-sky-500/50",
-    };
-  }
-  if (s.includes("qc")) {
-    return {
-      rowBg: "",
-      cardBg: "bg-[#fef7e3] dark:bg-amber-950/25 border-amber-200/90 dark:border-amber-800/60",
-      badge: "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30",
-      dot: "bg-amber-500",
-      cardBorder: "hover:border-amber-400 dark:hover:border-amber-500/50",
-    };
-  }
-  if (s.includes("progress")) {
-    return {
-      rowBg: "",
-      cardBg: "bg-[#eef0fe] dark:bg-indigo-950/25 border-indigo-200/90 dark:border-indigo-800/60",
-      badge: "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30",
-      dot: "bg-indigo-500",
-      cardBorder: "hover:border-indigo-400 dark:hover:border-indigo-500/50",
-    };
-  }
-  if (s.includes("overdue") || s.includes("past due")) {
-    return {
-      rowBg: "bg-red-100/80 hover:bg-red-200/75 dark:bg-rose-950/35 dark:hover:bg-rose-950/50",
-      cardBg: "bg-red-100 dark:bg-rose-950/35 border-red-300 dark:border-rose-800/60",
-      badge: "bg-red-200 dark:bg-rose-500/20 text-red-900 dark:text-rose-300 border-red-300 dark:border-rose-500/35",
-      dot: "bg-red-600 dark:bg-rose-400",
-      cardBorder: "hover:border-red-400 dark:hover:border-rose-500/50",
-    };
-  }
-  if (s.includes("completed")) {
-    return {
-      rowBg: "bg-green-100/70 hover:bg-green-200/70 dark:bg-teal-950/25 dark:hover:bg-teal-950/40",
-      cardBg: "bg-[#e6f9ee] dark:bg-teal-950/25 border-teal-200/90 dark:border-teal-800/60",
-      badge: "bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-500/30",
-      dot: "bg-teal-500",
-      cardBorder: "hover:border-teal-400 dark:hover:border-teal-500/50",
-    };
-  }
-  // Not Started / default -> light red background
-  return {
-    rowBg: "bg-red-100/85 hover:bg-red-200/80 dark:bg-rose-950/35 dark:hover:bg-rose-950/50",
-    cardBg: "bg-red-100 dark:bg-rose-950/35 border-red-300 dark:border-rose-800/60",
-    badge: "bg-red-200 dark:bg-rose-500/20 text-red-900 dark:text-rose-300 border-red-300 dark:border-rose-500/35",
-    dot: "bg-red-600 dark:bg-rose-400",
-    cardBorder: "hover:border-red-400 dark:hover:border-rose-500/50",
-  };
+  if (s.includes("live") || s.includes("published")) return STATUS_STYLES.live;
+  if (s.includes("schedule")) return STATUS_STYLES.scheduled;
+  if (s.includes("qc")) return STATUS_STYLES.qc;
+  if (s.includes("progress")) return STATUS_STYLES.progress;
+  if (s.includes("overdue") || s.includes("past due")) return STATUS_STYLES.overdue;
+  if (s.includes("completed")) return STATUS_STYLES.completed;
+  return STATUS_STYLES.notStarted;
 };
 
 // Content type helper & icon
@@ -206,8 +212,8 @@ const statusRank = (status) => {
 };
 
 // Pagination sizing: list rows are fitted to the height the card is given.
-const TABLE_ROW_FALLBACK_PX = 52;
-const TABLE_HEAD_PX = 30;
+const TABLE_ROW_FALLBACK_PX = 50;
+const TABLE_HEAD_PX = 44;
 const GRID_CARD_FALLBACK_PX = 120;
 const MIN_PAGE_SIZE = 3;
 
@@ -762,23 +768,23 @@ const ContentCalendarOverview = () => {
   }
 
   return (
-    <div className="w-full sidebar-bg rounded-2xl border border-slate-200 dark:border-[#223149] shadow-xs p-3.5 sm:p-4 transition-all flex flex-col">
+    <div className="w-full sidebar-bg rounded-3xl border border-white/70 dark:border-[#223149] shadow-[0_10px_40px_-12px_rgba(15,23,42,0.12)] p-4 sm:p-5 transition-all flex flex-col">
       {/* ─── Top Section: Header, Metrics, Actions ─────────────────── */}
       <div className="flex-1 flex flex-col min-h-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-1 border-b border-slate-900/[0.06] dark:border-white/10">
           {/* Title & Description */}
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl theme-bg-accent text-white shadow-xs shrink-0">
+            <div className="w-10 h-10 rounded-2xl theme-bg-accent text-white shadow-lg shadow-emerald-500/25 ring-4 ring-white/60 dark:ring-white/5 flex items-center justify-center shrink-0">
               <FiCalendar size={18} className="stroke-[2.5]" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-[13px] sm:text-sm font-black text-slate-900 dark:text-white tracking-tight">
+                <h2 className="text-[13px] sm:text-[14px] font-extrabold text-slate-900 dark:text-white tracking-tight">
                   Content Calendar Overview
                 </h2>
                 {metrics.today > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8.5px] font-black bg-emerald-500 text-white shadow-xs animate-pulse">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500 text-white shadow-md shadow-emerald-500/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white" />
                     {metrics.today} Today
                   </span>
                 )}
@@ -790,7 +796,7 @@ const ContentCalendarOverview = () => {
           {/* Action & View Mode Controls */}
           <div className="flex items-center gap-1.5 flex-wrap shrink-0">
             {/* Present Month Navigator */}
-            <div className="flex items-center bg-slate-100 dark:bg-[#131d2e] p-0.5 rounded-lg border border-slate-200/80 dark:border-white/10 shadow-2xs">
+            <div className="flex items-center bg-white/80 dark:bg-[#131d2e] p-1 rounded-xl border border-slate-200/70 dark:border-white/10 shadow-sm">
               <button
                 type="button"
                 onClick={goToPreviousMonth}
@@ -799,7 +805,7 @@ const ContentCalendarOverview = () => {
               >
                 <FiChevronLeft size={13} />
               </button>
-              <span className="text-[10px] font-extrabold text-slate-800 dark:text-slate-200 px-1.5 flex items-center gap-1 whitespace-nowrap">
+              <span className="text-[10px] font-bold text-slate-800 dark:text-slate-200 px-2 flex items-center gap-1 whitespace-nowrap">
                 <FiCalendar size={11} className="theme-text-accent shrink-0" />
                 {format(selectedMonthDate, "MMM yyyy")}
               </span>
@@ -824,7 +830,7 @@ const ContentCalendarOverview = () => {
             </div>
 
             {/* Table / Grid Switcher */}
-            <div className="flex items-center bg-slate-100 dark:bg-[#131d2e] p-0.5 rounded-lg border border-slate-200/80 dark:border-white/10">
+            <div className="flex items-center bg-white/80 dark:bg-[#131d2e] p-1 rounded-xl border border-slate-200/70 dark:border-white/10 shadow-sm">
               <button
                 type="button"
                 onClick={() => setViewMode("table")}
@@ -855,7 +861,7 @@ const ContentCalendarOverview = () => {
               type="button"
               onClick={() => fetchTasks()}
               title="Refresh Content Tasks"
-              className="p-1.5 rounded-lg border border-slate-200/90 dark:border-white/10 bg-slate-50 dark:bg-[#131d2e] hover:bg-slate-100 dark:hover:bg-[#1a2538] text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-2xs"
+              className="p-2 rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/80 dark:bg-[#131d2e] hover:bg-white dark:hover:bg-[#1a2538] text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-sm hover:shadow"
             >
               <FiRefreshCw size={13} className={loading || fetching ? "animate-spin" : ""} />
             </button>
@@ -863,7 +869,7 @@ const ContentCalendarOverview = () => {
             {!isReadOnly && (
               <Link
                 to={calendarPath}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold rounded-lg theme-bg-accent text-white shadow-2xs hover:opacity-95 transition-all cursor-pointer"
+                className="flex items-center gap-1 px-3 py-2 text-[10px] font-bold rounded-xl theme-bg-accent text-white shadow-md shadow-emerald-500/20 hover:opacity-95 transition-all cursor-pointer"
               >
                 <FiPlus size={12} /> Create
               </Link>
@@ -871,7 +877,7 @@ const ContentCalendarOverview = () => {
 
             <Link
               to={calendarPath}
-              className="flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131d2e] hover:bg-slate-100 dark:hover:bg-[#1a2538] text-slate-700 dark:text-slate-200 transition-all cursor-pointer group"
+              className="flex items-center gap-1 px-3.5 py-2 text-[10px] font-bold rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/80 dark:bg-[#131d2e] hover:bg-white dark:hover:bg-[#1a2538] shadow-sm text-slate-700 dark:text-slate-200 transition-all cursor-pointer group"
             >
               <span>Full View</span>
               <FiChevronRight size={12} className="group-hover:translate-x-0.5 transition-transform theme-text-accent" />
@@ -880,13 +886,13 @@ const ContentCalendarOverview = () => {
         </div>
 
         {/* ─── Minimalist Filter Bar: Client, Type & Search ───────────── */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 mb-2.5">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-3 mb-3.5">
           {/* Client Selector Filter */}
-          <div className="relative shrink-0 w-full sm:w-36">
+          <div className="relative shrink-0 w-full sm:w-40">
             <select
               value={selectedClient}
               onChange={(e) => setSelectedClient(e.target.value)}
-              className="w-full text-[10px]! font-semibold py-1! pl-2! pr-6! bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[10px]! font-semibold py-2! pl-3! pr-7! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">🏢 All Clients</option>
               {clientOptions.map((cName) => (
@@ -898,11 +904,11 @@ const ContentCalendarOverview = () => {
           </div>
 
           {/* Content Type Selector Filter */}
-          <div className="relative shrink-0 w-full sm:w-32">
+          <div className="relative shrink-0 w-full sm:w-36">
             <select
               value={selectedContentType}
               onChange={(e) => setSelectedContentType(e.target.value)}
-              className="w-full text-[10px]! font-semibold py-1! pl-2! pr-6! bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[10px]! font-semibold py-2! pl-3! pr-7! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">🎬 All Types</option>
               {contentTypeOptions.map((type) => (
@@ -914,11 +920,11 @@ const ContentCalendarOverview = () => {
           </div>
 
           {/* Social Media Executive Selector Filter */}
-          <div className="relative shrink-0 w-full sm:w-38">
+          <div className="relative shrink-0 w-full sm:w-44">
             <select
               value={selectedExecutive}
               onChange={(e) => setSelectedExecutive(e.target.value)}
-              className="w-full text-[10px]! font-semibold py-1! pl-2! pr-6! bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[10px]! font-semibold py-2! pl-3! pr-7! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">👤 All Executives</option>
               {socialMediaExecutiveOptions.map((exec) => (
@@ -936,7 +942,7 @@ const ContentCalendarOverview = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search post, client, creator..."
-              className="w-full pl-2.5! pr-5! py-1! text-[10px]! bg-slate-50 dark:bg-[#131d2e] border border-slate-200 dark:border-white/10 rounded-lg font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+              className="w-full pl-3.5! pr-7! py-2! text-[10px]! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
             />
             {searchQuery && (
               <button
@@ -984,7 +990,7 @@ const ContentCalendarOverview = () => {
             <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-2 border border-indigo-500/20">
               <FiCalendar size={18} />
             </div>
-            <h4 className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
+            <h4 className="text-[9.5px] font-bold text-slate-800 dark:text-slate-200">
               No Commitment Posts for Today
             </h4>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 max-w-xs mt-0.5 mb-3 font-medium">
@@ -1004,18 +1010,18 @@ const ContentCalendarOverview = () => {
           </div>
         ) : viewMode === "table" ? (
           /* ─── MINIMALIST TABLE VIEW ─── */
-          <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10 scrollbar-thin">
+          <div className="overflow-x-auto overflow-y-hidden rounded-2xl border border-slate-200/70 dark:border-white/10 bg-white/50 dark:bg-white/[0.02] shadow-sm scrollbar-thin">
             <table className="w-full text-left border-collapse dashboard-overview-table">
               <thead>
-                <tr className="bg-slate-50/90 dark:bg-[#111927] border-b border-slate-200/80 dark:border-white/10 text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 select-none">
-                  <th className="py-1.5 px-2.5">Date</th>
-                  <th className="py-1.5 px-2.5">Post & Client</th>
-                  <th className="py-1.5 px-2.5 hidden sm:table-cell">Type</th>
-                  <th className="py-1.5 px-2.5 hidden md:table-cell">Creator / Assignee</th>
-                  <th className="py-1.5 px-2.5 text-right">Status</th>
+                <tr className="bg-slate-50/90 dark:bg-[#111927] border-b border-slate-200/70 dark:border-white/10 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-400 select-none">
+                  <th className="py-2.5 px-3.5">Date</th>
+                  <th className="py-2.5 px-3.5">Post & Client</th>
+                  <th className="py-2.5 px-3.5 hidden sm:table-cell">Type</th>
+                  <th className="py-2.5 px-3.5 hidden md:table-cell">Creator / Assignee</th>
+                  <th className="py-2.5 px-3.5 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-[11px]">
+              <tbody className="divide-y divide-slate-900/[0.05] dark:divide-white/[0.06] text-[10.5px]">
                 {pagedTasks.map((task, rowIdx) => {
                   const statusStyle = getStatusStyles(task.status);
                   const dateStr = task.publishDate || task.dueDate;
@@ -1031,10 +1037,10 @@ const ContentCalendarOverview = () => {
                       key={task._id}
                       ref={rowIdx === 0 ? measureItem : undefined}
                       onClick={() => setSelectedTaskForModal(task)}
-                      className={`${statusStyle.rowBg || "hover:bg-slate-50/80 dark:hover:bg-[#162235]"} transition-colors cursor-pointer group`}
+                      className={`${statusStyle.rowBg} transition-colors duration-150 cursor-pointer group`}
                     >
                       {/* Date */}
-                      <td className="py-1.5 px-2.5 whitespace-nowrap">
+                      <td className={`py-2.5 px-3.5 whitespace-nowrap ${statusStyle.bar}`}>
                         <div className="flex flex-col">
                           <div className="flex items-center gap-1.5">
                             <span className="font-bold text-slate-800 dark:text-slate-200 text-[10.5px]">
@@ -1042,47 +1048,47 @@ const ContentCalendarOverview = () => {
                             </span>
                             {relativeDate && (
                               <span
-                                className={`px-1.5 py-0.2 rounded text-[8px] font-black uppercase ${relativeDate.color}`}
+                                className={`px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wide ${relativeDate.color}`}
                               >
                                 {relativeDate.text}
                               </span>
                             )}
                           </div>
-                          <span className="text-[9px] text-slate-400 dark:text-slate-500 font-medium">
+                          <span className="text-[9.5px] text-slate-400 dark:text-slate-500 font-medium mt-0.5">
                             {task.publishDate ? "Publish Date" : "Due Date"}
                           </span>
                         </div>
                       </td>
 
                       {/* Post & Client */}
-                      <td className="py-1.5 px-2.5">
+                      <td className="py-2.5 px-3.5">
                         <div className="flex flex-col min-w-0 max-w-[180px] sm:max-w-[220px]">
                           <div className="flex items-center gap-1">
-                            <span className="font-bold text-slate-900 dark:text-white text-[10.5px] truncate group-hover:text-indigo-500 transition-colors">
+                            <span className="font-semibold text-slate-900 dark:text-white text-[11px] truncate group-hover:text-emerald-600 transition-colors">
                               {task.taskTitle}
                             </span>
                             {task.commitment && (
                               <FiStar size={10} className="fill-amber-500 text-amber-500 shrink-0" title="Commitment" />
                             )}
                           </div>
-                          <span className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate">
+                          <span className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                             {clientName}
                           </span>
                         </div>
                       </td>
 
                       {/* Content Type */}
-                      <td className="py-1.5 px-2.5 hidden sm:table-cell whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-bold bg-slate-100 dark:bg-[#1a2538] text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10">
+                      <td className="py-2.5 px-3.5 hidden sm:table-cell whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[9.5px] font-semibold bg-white dark:bg-[#1a2538] text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10 shadow-sm">
                           {getContentTypeIcon(task.contentType)}
                           <span>{getNormalizedContentType(task.contentType)}</span>
                         </span>
                       </td>
 
                       {/* Creator / Assignee */}
-                      <td className="py-1.5 px-2.5 hidden md:table-cell whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 hidden md:table-cell whitespace-nowrap">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <div className="relative shrink-0 w-5 h-5 rounded-full overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#131d2e] shadow-2xs">
+                          <div className="relative shrink-0 w-7 h-7 rounded-full overflow-hidden ring-2 ring-white dark:ring-white/10 bg-slate-100 dark:bg-[#131d2e] shadow-sm">
                             {creatorOrAssignee.avatarUrl ? (
                               <img
                                 src={creatorOrAssignee.avatarUrl}
@@ -1097,23 +1103,23 @@ const ContentCalendarOverview = () => {
                               />
                             ) : null}
                             <div
-                              className={`cal-avatar-fallback w-full h-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold flex items-center justify-center text-[8.5px] ${
+                              className={`cal-avatar-fallback w-full h-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold flex items-center justify-center text-[10px] ${
                                 creatorOrAssignee.avatarUrl ? "hidden" : "flex"
                               }`}
                             >
                               {creatorOrAssignee.initials}
                             </div>
                           </div>
-                          <span className="text-[10px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[90px]" title={creatorOrAssignee.name}>
+                          <span className="text-[10px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[110px]" title={creatorOrAssignee.name}>
                             {creatorOrAssignee.name}
                           </span>
                         </div>
                       </td>
 
                       {/* Status */}
-                      <td className="py-1.5 px-2.5 text-right whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold border shadow-2xs ${statusStyle.badge}`}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9.5px] font-semibold border ${statusStyle.badge}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
                           <span>{task.status || "Not started"}</span>
@@ -1154,7 +1160,7 @@ const ContentCalendarOverview = () => {
                       {task.status || "Not started"}
                     </span>
                   </div>
-                  <h4 className="font-bold text-slate-900 dark:text-white text-[11px] truncate group-hover:text-indigo-500 transition-colors">
+                  <h4 className="font-bold text-slate-900 dark:text-white text-[9.5px] truncate group-hover:text-indigo-500 transition-colors">
                     {task.taskTitle}
                   </h4>
                   <p className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate mb-2">
@@ -1203,7 +1209,7 @@ const ContentCalendarOverview = () => {
       </div>
 
       {/* ─── Bottom Footer: Count & Calendar Link ─────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 mt-2.5 border-t border-slate-100 dark:border-white/10 text-[10px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3.5 mt-3.5 border-t border-slate-900/[0.06] dark:border-white/10 text-[10px]">
         <span className="text-slate-400 dark:text-slate-500 font-medium">
           {filteredTasks.length > 0
             ? `Showing ${pageStart + 1}–${pageStart + pagedTasks.length} of ${filteredTasks.length} posts`
@@ -1217,7 +1223,7 @@ const ContentCalendarOverview = () => {
               type="button"
               onClick={() => goToPage(currentPage - 1)}
               disabled={currentPage === 1}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-2 rounded-xl border border-slate-200/70 bg-white/80 shadow-sm dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               aria-label="Previous page"
             >
               <FiChevronLeft size={13} />
@@ -1238,9 +1244,9 @@ const ContentCalendarOverview = () => {
                     type="button"
                     onClick={() => goToPage(p)}
                     aria-current={p === currentPage ? "page" : undefined}
-                    className={`min-w-7 h-7 px-1.5 rounded-lg text-[10px] font-black transition-colors ${
+                    className={`min-w-8 h-8 px-2 rounded-xl text-[10px] font-bold transition-all ${
                       p === currentPage
-                        ? "theme-bg-accent text-white shadow-xs"
+                        ? "theme-bg-accent text-white shadow-md shadow-emerald-500/25"
                         : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
                     }`}
                   >
@@ -1252,7 +1258,7 @@ const ContentCalendarOverview = () => {
               type="button"
               onClick={() => goToPage(currentPage + 1)}
               disabled={currentPage === totalPages}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-2 rounded-xl border border-slate-200/70 bg-white/80 shadow-sm dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               aria-label="Next page"
             >
               <FiChevronRight size={13} />
@@ -1344,7 +1350,7 @@ const ContentCalendarOverview = () => {
                         : "No publish date"}
                     </p>
                     {selectedTaskForModal.dueDate && (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-1">
+                      <p className="text-[9.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-1">
                         <FiClock size={12} />
                         Due: {format(new Date(selectedTaskForModal.dueDate), "MMM d, yyyy")}
                       </p>
@@ -1454,7 +1460,7 @@ const ContentCalendarOverview = () => {
                 {/* Notes or caption */}
                 {selectedTaskForModal.notes && (
                   <div>
-                    <h4 className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+                    <h4 className="text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                       Notes & Copy Preview
                     </h4>
                     <p className="p-3 rounded-xl bg-slate-50 dark:bg-[#131d2e] border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
