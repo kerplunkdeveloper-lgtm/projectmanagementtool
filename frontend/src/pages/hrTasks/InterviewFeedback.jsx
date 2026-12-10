@@ -128,6 +128,8 @@ const InterviewFeedback = () => {
       if (rating) params.rating = rating;
       const r = await api.getInterviewFeedback(params);
       if (my !== reqId.current) return;
+      // Current page no longer exists (e.g. last row on the last page was deleted) -> go to the new last page
+      if (r.pagination.pages < page) { setPage(r.pagination.pages); return; }
       setRows(r.data);
       setPg(r.pagination);
       setSummary(r.summary);

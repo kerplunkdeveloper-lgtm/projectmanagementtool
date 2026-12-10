@@ -915,11 +915,11 @@ const CandidateDatabase = () => {
   const allOnPage = rows.length > 0 && rows.every((r) => selected.includes(r._id));
   const toggleAll = () => setSelected(allOnPage ? [] : rows.map((r) => r._id));
   const toggleOne = (id) => setSelected((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
-  const sel = "h-9 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] pl-3 pr-8 text-[12.5px] text-zinc-800 dark:text-zinc-100 outline-none hover:border-zinc-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 cursor-pointer";
+  const sel = "h-8 rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] pl-2.5 pr-7 text-[12px] text-zinc-800 dark:text-zinc-100 outline-none hover:border-zinc-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 cursor-pointer";
 
   return (
     <div className="min-h-screen bg-[#f6f8f7] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100 antialiased">
-    <div className="px-4 sm:px-6 lg:px-8 py-5 max-w-[1440px] mx-auto">
+    <div className="px-3 sm:px-4 lg:px-5 py-3 max-w-[1600px] mx-auto">
       <style>{`
         @keyframes cdbSlide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
         @keyframes cdbFade{from{opacity:0}to{opacity:1}}
@@ -933,33 +933,34 @@ const CandidateDatabase = () => {
 
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center"><FiUsers size={20} /></span>
-          <div>
-            <h1 className="text-[19px] leading-tight font-bold tracking-tight text-zinc-900 dark:text-white">Candidate Database</h1>
-            <p className="text-[12px] text-zinc-500 dark:text-zinc-400">Maintain all candidates, interview details and hiring status in one place.</p>
-          </div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 shrink-0 rounded-lg bg-emerald-600 text-white flex items-center justify-center"><FiUsers size={15} /></span>
+          <h1 className="text-[16px] leading-tight font-bold tracking-tight text-zinc-900 dark:text-white">Candidate Database</h1>
+          {summary?.total !== undefined && (
+            <span className="rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 px-2 py-px text-[10.5px] font-semibold tabular-nums">{summary.total}</span>
+          )}
+          <span className="hidden lg:inline text-[11.5px] text-zinc-500 dark:text-zinc-400 truncate">· Candidates, interviews and hiring status</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button className={btnGhost} onClick={() => setQr(true)}><FiGrid size={14} /> QR Code</button>
-          <button className={btnGhost} onClick={() => importRef.current?.click()}><FiUpload size={14} /> Import</button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button className={`${btnGhost} !text-[12px] !py-1`} onClick={() => setQr(true)}><FiGrid size={13} /> QR</button>
+          <button className={`${btnGhost} !text-[12px] !py-1`} onClick={() => importRef.current?.click()}><FiUpload size={13} /> Import</button>
           <input ref={importRef} type="file" accept=".csv,text/csv" className="hidden" onChange={onImport} />
-          <button className={btnGhost} onClick={onExport}><FiDownload size={14} /> Export</button>
-          <button className={btnPrimary} onClick={() => { setEditing(null); setFormOpen(true); }}><FiPlus size={14} /> Add Candidate</button>
+          <button className={`${btnGhost} !text-[12px] !py-1`} onClick={onExport}><FiDownload size={13} /> Export</button>
+          <button className={`${btnPrimary} !text-[12px] !py-1`} onClick={() => { setEditing(null); setFormOpen(true); }}><FiPlus size={13} /> Add Candidate</button>
         </div>
       </div>
 
       {/* KPI cards */}
-      <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5">
+      <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2">
         {CARDS.map((c) => {
           const active = cardActive(c);
           return (
             <button key={c.label} onClick={() => setFilter({ status: c.key || "", quick: "" })}
-              className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer hover:shadow-md hover:-translate-y-0.5 ${c.bg} ${active ? "ring-2 ring-emerald-600/60" : ""}`}>
-              <span className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center ${c.iconCls}`}><c.icon size={16} /></span>
+              className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-all cursor-pointer hover:shadow-sm ${c.bg} ${active ? "ring-2 ring-emerald-600/60" : ""}`}>
+              <span className={`w-6 h-6 shrink-0 rounded-md flex items-center justify-center ${c.iconCls}`}><c.icon size={12} /></span>
               <span className="min-w-0">
-                <span className="block text-[20px] leading-none font-bold tabular-nums text-zinc-900 dark:text-white">{cardValue(c)}</span>
-                <span className="mt-1 block text-[11px] leading-tight text-zinc-600 dark:text-zinc-400">{c.label}</span>
+                <span className="block text-[15px] leading-none font-bold tabular-nums text-zinc-900 dark:text-white">{cardValue(c)}</span>
+                <span className="mt-0.5 block truncate text-[10px] leading-tight text-zinc-500 dark:text-zinc-400">{c.label}</span>
               </span>
             </button>
           );
@@ -967,63 +968,61 @@ const CandidateDatabase = () => {
       </div>
 
       {/* View tabs */}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-x-0.5 border-b border-zinc-200 dark:border-white/10">
         {QUICK_TABS.map((t) => {
           const count = t.id === "" ? summary?.total : t.id === "shortlisted" ? summary?.counts?.Shortlisted : t.id === "followups" ? summary?.followups : t.id === "future" ? summary?.future : summary?.counts?.Joined;
           const active = filters.quick === t.id && !filters.status;
           return (
             <button key={t.id} onClick={() => setFilter({ quick: t.id, status: "" })}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer transition-colors ${active ? "bg-emerald-800 border-emerald-800 text-white shadow-sm" : "bg-white dark:bg-white/[0.04] border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-white/[0.08]"}`}>
-              <t.icon size={15} />{t.label}{count !== undefined ? <span className={active ? "text-white/80" : "text-zinc-500"}>({count})</span> : null}
-            </button>
-          );
-        })}
-        <span className="hidden md:block h-6 w-px bg-zinc-300/70 dark:bg-white/10 mx-1" />
-        {QUICK_FILTERS.map((q) => {
-          const on = filters.quick === q.id;
-          const n = q.id === "overdue" ? summary?.overdue : q.id === "today" ? summary?.today : 0;
-          return (
-            <button key={q.id} onClick={() => setFilter({ quick: on ? "" : q.id, status: "" })}
-              className={`rounded-full border px-2.5 py-1 text-[11.5px] font-medium cursor-pointer transition-colors ${on ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-400 hover:border-zinc-300"}`}>
-              {q.label}{n ? <span className="ml-1.5 rounded-full bg-rose-500 text-white px-1.5 text-[10px] font-semibold">{n}</span> : null}
+              className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-[12px] font-semibold cursor-pointer transition-colors ${active ? "border-emerald-600 text-emerald-700 dark:text-emerald-300" : "border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"}`}>
+              <t.icon size={13} />{t.label}
+              {count !== undefined ? <span className={`rounded-full px-1.5 text-[10px] tabular-nums ${active ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-zinc-100 text-zinc-500 dark:bg-white/10 dark:text-zinc-400"}`}>{count}</span> : null}
             </button>
           );
         })}
       </div>
 
-      {/* Filter row */}
-      <div className="mt-3 flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-1 min-w-[240px] max-w-[420px]">
-          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" size={15} />
-          <input className="h-9 w-full rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] pl-9 pr-3 text-[12.5px] outline-none placeholder:text-zinc-400 hover:border-zinc-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
-            placeholder="Search by name, mobile, designation..." value={filters.search} onChange={(e) => setFilter({ search: e.target.value })} />
+      {/* Filter row (single line) */}
+      <div className="mt-2 flex flex-wrap lg:flex-nowrap items-center gap-2">
+        <div className="relative flex-1 min-w-[180px]">
+          <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" size={13} />
+          <input className="h-8 w-full rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] pl-8 pr-2.5 text-[12px] outline-none placeholder:text-zinc-400 hover:border-zinc-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+            placeholder="Search name, mobile, designation…" value={filters.search} onChange={(e) => setFilter({ search: e.target.value })} />
         </div>
-        <select className={`${sel} w-[150px]`} value={filters.source} onChange={(e) => setFilter({ source: e.target.value })} aria-label="Source">
+        <select className={`${sel} w-[120px] shrink-0`} value={filters.source} onChange={(e) => setFilter({ source: e.target.value })} aria-label="Source">
           <option value="">Source: All</option>{SOURCES.map((x) => <option key={x}>{x}</option>)}
         </select>
-        <input className={`${sel} w-[150px] !pr-3 placeholder:text-zinc-500`} placeholder="Designation" value={filters.designation} onChange={(e) => setFilter({ designation: e.target.value })} aria-label="Designation" />
-        <select className={`${sel} w-[170px]`} value={filters.status} onChange={(e) => setFilter({ status: e.target.value, quick: "" })} aria-label="Status">
+        <input className={`${sel} w-[120px] shrink-0 !pr-2.5 placeholder:text-zinc-500`} placeholder="Designation" value={filters.designation} onChange={(e) => setFilter({ designation: e.target.value })} aria-label="Designation" />
+        <select className={`${sel} w-[140px] shrink-0`} value={filters.status} onChange={(e) => setFilter({ status: e.target.value, quick: "" })} aria-label="Status">
           <option value="">Status: All</option>{STATUSES.map((st) => <option key={st}>{st}</option>)}
         </select>
-        <button className={`h-9 w-9 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${showAdv || advCount ? "border-emerald-600 text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50"}`}
+        <select className={`${sel} w-[150px] shrink-0 ${QUICK_FILTERS.some((q) => q.id === filters.quick) ? "!border-emerald-600 !text-emerald-700 dark:!text-emerald-300" : ""}`}
+          value={QUICK_FILTERS.some((q) => q.id === filters.quick) ? filters.quick : ""} onChange={(e) => setFilter({ quick: e.target.value, status: "" })} aria-label="Quick filter">
+          <option value="">Quick: Any</option>
+          {QUICK_FILTERS.map((q) => {
+            const n = q.id === "overdue" ? summary?.overdue : q.id === "today" ? summary?.today : 0;
+            return <option key={q.id} value={q.id}>{q.label}{n ? ` (${n})` : ""}</option>;
+          })}
+        </select>
+        <button className={`h-8 px-2.5 shrink-0 rounded-md border inline-flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors ${showAdv || advCount ? "border-emerald-600 text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50"}`}
           onClick={() => setShowAdv((v) => !v)} title="More filters" aria-expanded={showAdv}>
-          <FiFilter size={15} />
+          <FiFilter size={13} />More{advCount ? <span className="rounded-full bg-emerald-600 text-white px-1.5 text-[10px]">{advCount}</span> : null}
         </button>
-        <div className="relative">
-          <button className="h-9 w-9 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 flex items-center justify-center cursor-pointer" onClick={() => setColMenu((v) => !v)} title="Columns"><FiColumns size={15} /></button>
+        <div className="relative shrink-0">
+          <button className="h-8 w-8 rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 flex items-center justify-center cursor-pointer" onClick={() => setColMenu((v) => !v)} title="Columns"><FiColumns size={13} /></button>
           {colMenu && (
             <div className="absolute right-0 z-20 mt-1.5 w-48 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#131316] shadow-xl p-1">
               {ALL_COLUMNS.filter((c) => !c.always).map((c) => (
-                <label key={c.id} className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[12.5px] hover:bg-zinc-50 dark:hover:bg-white/5 cursor-pointer"><input type="checkbox" className="accent-emerald-700" checked={cols.includes(c.id)} onChange={() => toggleCol(c.id)} />{c.label}</label>
+                <label key={c.id} className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[12px] hover:bg-zinc-50 dark:hover:bg-white/5 cursor-pointer"><input type="checkbox" className="accent-emerald-700" checked={cols.includes(c.id)} onChange={() => toggleCol(c.id)} />{c.label}</label>
               ))}
             </div>
           )}
         </div>
-        {hasFilters && <button className="inline-flex items-center gap-1.5 h-9 px-2 text-[12.5px] font-medium text-zinc-600 dark:text-zinc-300 hover:text-rose-600 cursor-pointer" onClick={clearAll}><FiXCircle size={14} /> Clear</button>}
+        {hasFilters && <button className="inline-flex shrink-0 items-center gap-1 h-8 px-1.5 text-[12px] font-medium text-zinc-600 dark:text-zinc-300 hover:text-rose-600 cursor-pointer" onClick={clearAll}><FiXCircle size={13} /> Clear</button>}
       </div>
 
       {showAdv && (
-        <div className="mt-2.5 grid grid-cols-2 md:grid-cols-5 gap-3 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
+        <div className="mt-2 grid grid-cols-2 md:grid-cols-5 gap-2.5 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
           <Field label="Min rating (0–10)"><input type="number" min="0" max="10" className={inputCls} value={filters.minRating} onChange={(e) => setFilter({ minRating: e.target.value })} /></Field>
           <Field label="Min experience (yrs)"><input type="number" min="0" className={inputCls} value={filters.minExp} onChange={(e) => setFilter({ minExp: e.target.value })} /></Field>
           <Field label="Max experience (yrs)"><input type="number" min="0" className={inputCls} value={filters.maxExp} onChange={(e) => setFilter({ maxExp: e.target.value })} /></Field>
@@ -1033,10 +1032,10 @@ const CandidateDatabase = () => {
       )}
 
       {/* Table */}
-      <div className="mt-3 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.02] shadow-sm overflow-auto max-h-[calc(100vh-380px)] min-h-[280px]">
-        <table className="w-full text-[11.5px]">
+      <div className="mt-2 rounded-lg border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-white/[0.02] shadow-sm overflow-auto max-h-[calc(100vh-250px)] min-h-[280px]">
+        <table className="w-full text-[12px]">
           <thead>
-            <tr className="sticky top-0 z-10 bg-zinc-50 dark:bg-[#101013] text-left text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 border-b border-zinc-200 dark:border-white/10">
+            <tr className="sticky top-0 z-10 bg-zinc-50 dark:bg-[#101013] text-left text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-white/10">
               <th className="pl-3 pr-1 py-2 w-8"><input type="checkbox" className="accent-emerald-700 w-3 h-3 cursor-pointer" checked={allOnPage} onChange={toggleAll} aria-label="Select all" /></th>
               {visible.map((c) => (
                 <th key={c.id} onClick={() => doSort(c)} className={`px-2.5 py-2 whitespace-nowrap ${c.sort ? "cursor-pointer select-none hover:text-zinc-900 dark:hover:text-white" : ""}`}>
@@ -1116,7 +1115,7 @@ const CandidateDatabase = () => {
       </div>
 
       {/* Footer: count / pagination / page size */}
-      <div className="mt-3 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-3 text-[12.5px] text-zinc-600 dark:text-zinc-300">
+      <div className="mt-2 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-2 text-[12px] text-zinc-600 dark:text-zinc-300">
         <span className="tabular-nums">
           Showing {pg.total ? (pg.page - 1) * pg.limit + 1 : 0} – {Math.min(pg.page * pg.limit, pg.total)} of {pg.total} candidates
           {selected.length > 0 && <span className="ml-3 text-emerald-700 dark:text-emerald-300 font-medium">{selected.length} selected · <button className="underline cursor-pointer" onClick={() => setSelected([])}>clear</button></span>}

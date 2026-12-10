@@ -79,12 +79,18 @@ exports.list = async (req, res) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
     const filter = {};
     if (req.query.search) {
-      const r = new RegExp(esc(req.query.search.trim()), "i");
-      const digits = req.query.search.replace(/\D/g, "");
+      if (typeof req.query.search !== "string") return fail(res, 400, "Invalid search");
+      const search = req.query.search.trim();
+      const r = new RegExp(esc(search), "i");
+      const digits = search.replace(/\D/g, "");
       filter.$or = [{ name: r }, { feedback: r }];
       if (digits.length >= 3) filter.$or.push({ phoneNorm: new RegExp(digits) });
     }
-    if (req.query.rating) filter.rating = Number(req.query.rating);
+    if (req.query.rating) {
+      const rating = Number(req.query.rating);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail(res, 400, "Rating must be 1 to 5");
+      filter.rating = rating;
+    }
 
     const [rows, total, stats] = await Promise.all([
       InterviewFeedback.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),

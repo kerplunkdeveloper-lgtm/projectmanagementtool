@@ -1862,11 +1862,21 @@ const Dashboardmain = () => {
     roleNorm !== "admin" &&
     roleNorm !== "operationmanager";
 
+  // HR department: no content calendar overview on the dashboard
+  const isHrDept =
+    roleNorm !== "admin" &&
+    roleNorm !== "operationmanager" &&
+    (roleNorm === "humanresource" ||
+      roleNorm === "hr" ||
+      deptNorm === "hr" ||
+      deptNorm.includes("human resource"));
+
   const showContentCalendar =
     !isFinance &&
     !isGraphicDesigner &&
     !isCinematographer &&
     !isSales &&
+    !isHrDept &&
     !isFullStackDeveloper &&
     !isMobileDev;
 
@@ -2720,6 +2730,7 @@ const Dashboardmain = () => {
         !isSocialMediaExecutive &&
         !isFinance &&
         !isSales &&
+        !isHrDept &&
         !isGraphicDesigner &&
         !isCinematographer &&
         !isFullStackDeveloper && (

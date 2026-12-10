@@ -9,7 +9,7 @@ const router = express.Router();
 // Public: candidate scans the feedback QR and submits (no login)
 const publicLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: 100, // many candidates can share one office/venue Wi-Fi (same IP)
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "Too many submissions. Please try again later." },
