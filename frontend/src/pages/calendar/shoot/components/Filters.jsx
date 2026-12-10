@@ -9,6 +9,8 @@ import {
   LuBuilding2,
   LuMapPin,
   LuUser,
+  LuCamera,
+  LuSmartphone,
 } from "react-icons/lu";
 import {
   KPI_DEFS,
@@ -20,11 +22,11 @@ import {
   statusTone,
 } from "../shootConfig";
 import { fmtNum, RANGE_PRESETS, presetRange, rangeLabel, isKey } from "../shootUtils";
-import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Skeleton } from "./ui";
+import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Segmented, Skeleton } from "./ui";
 
 /* KPI strip --------------------------------------------------------------- */
 
-export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading, periodLabel }) {
+export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading, periodLabel, shootType, onShootType, typeCounts }) {
   const defs = expanded ? KPI_DEFS : KPI_DEFS.slice(0, KPI_PRIMARY_COUNT);
   let activeKey = null;
   if (!statuses.length) activeKey = "total";
@@ -36,6 +38,17 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
         <p className="sc-eyebrow">
           Summary <span className="sc-muted normal-case tracking-normal font-medium">· {periodLabel}</span>
         </p>
+        <Segmented
+          size="sm"
+          ariaLabel="Filter by shoot type"
+          value={shootType || ""}
+          onChange={onShootType}
+          options={[
+            { value: "", label: `All devices · ${typeCounts?.all || 0}` },
+            { value: "DSLR", icon: LuCamera, label: `DSLR · ${typeCounts?.dslr || 0}` },
+            { value: "Phone Shoot", icon: LuSmartphone, label: `Phone · ${typeCounts?.phone || 0}` },
+          ]}
+        />
         <button type="button" className="sc-btn sc-btn-ghost sc-btn-sm" onClick={onToggle} aria-expanded={expanded}>
           {expanded ? <LuChevronUp /> : <LuChevronDown />}
           {expanded ? "Fewer metrics" : `All ${KPI_DEFS.length} metrics`}
@@ -43,26 +56,38 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
       </div>
       <div className={`sc-kpis ${expanded ? "is-expanded" : ""}`}>
         {defs.map((def) => {
-          const tone = def.statuses ? statusTone(def.statuses[0]) : "var(--s-accent)";
+          const tone = def.statuses ? statusTone(def.statuses[0]) : "#0e7ca8";
           const value = kpis[def.key] || 0;
           const share = kpis.total ? Math.round((value / kpis.total) * 100) : 0;
           return (
-            <button
-              key={def.key}
-              type="button"
-              className={`sc-kpi ${activeKey === def.key ? "is-active" : ""}`}
-              style={{ "--tone": tone }}
-              onClick={() => onSelect(def)}
-              aria-pressed={activeKey === def.key}
-              title={def.statuses ? `Show ${def.label.toLowerCase()} shoots` : "Show all shoots"}
-            >
+              <button
+                key={def.key}
+                type="button"
+                className={`sc-kpi ${activeKey === def.key ? "is-active" : ""}`}
+                style={{ "--tone": tone }}
+                onClick={() => onSelect(def)}
+                aria-pressed={activeKey === def.key}
+                title={def.statuses ? `Show ${def.label.toLowerCase()} shoots` : "Show all shoots"}
+              >
               <span className="sc-kpi-label">
                 <Dot tone={tone} />
                 <span className="sc-truncate">{def.label}</span>
               </span>
-              {loading ? <Skeleton className="h-7 w-12" /> : <span className="sc-kpi-value">{fmtNum(value)}</span>}
+              {loading ? <Skeleton className="h-8 w-14" /> : <span className="sc-kpi-value">{fmtNum(value)}</span>}
               <span className="sc-kpi-foot">{def.key === "total" ? "in this period" : `${share}% of total`}</span>
-            </button>
+              {!loading && (
+                <span className="sc-kpi-split" title="DSLR shoots · Phone shoots">
+                  <span className="sc-kpi-split-item is-dslr">
+                    <LuCamera />
+                    {fmtNum(kpis.split?.[def.key]?.dslr || 0)} DSLR
+                  </span>
+                  <span className="sc-kpi-split-item is-phone">
+                    <LuSmartphone />
+                    {fmtNum(kpis.split?.[def.key]?.phone || 0)} Phone
+                  </span>
+                </span>
+              )}
+              </button>
           );
         })}
       </div>

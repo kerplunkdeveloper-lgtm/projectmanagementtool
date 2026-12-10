@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LuPlus, LuCalendarPlus, LuCalendarDays } from "react-icons/lu";
+import { LuPlus, LuCalendarPlus, LuCalendarDays, LuVideo } from "react-icons/lu";
 import { statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
   WEEKDAYS_SHORT,
@@ -22,7 +22,7 @@ import {
   timeRange,
   fmtTime,
 } from "../shootUtils";
-import { ShootCard, ShootChip } from "./ShootCard";
+import { ShootCard, ShootChip, ShootTypeIcon } from "./ShootCard";
 import { Dot, EmptyState, Popover, Skeleton } from "./ui";
 
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -47,25 +47,18 @@ function MoreShoots({ day, shoots, onOpen }) {
       </button>
       <Popover anchorRef={anchorRef} open={open} onClose={() => setOpen(false)} width="17rem">
         <div className="sc-menu-label">{fmtDate(day, { weekday: true })}</div>
-        {shoots.map((shoot) => (
-          <button
-            key={shoot._id}
-            type="button"
-            className="sc-menu-item"
-            onClick={() => {
-              setOpen(false);
-              onOpen(shoot);
-            }}
-          >
-            <Dot tone={statusTone(shoot.status)} />
-            <span className="min-w-0 flex-1">
-              <span className="block sc-truncate font-semibold sc-strong">{clientName(shoot)}</span>
-              <span className="block sc-truncate text-[0.6875rem] sc-subtle">
-                {fmtTime(shoot.schedule?.startTime)} · {shootTitle(shoot)}
-              </span>
-            </span>
-          </button>
-        ))}
+        <div className="flex flex-col gap-1.5 p-1.5">
+          {shoots.map((shoot) => (
+            <ShootChip
+              key={shoot._id}
+              shoot={shoot}
+              onOpen={(item) => {
+                setOpen(false);
+                onOpen(item);
+              }}
+            />
+          ))}
+        </div>
       </Popover>
     </>
   );
@@ -604,9 +597,18 @@ export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCrea
                       title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${draggable ? " (drag to move)" : ""}`}
                     >
                       <span className="sc-event-title sc-truncate block" style={muted ? { textDecoration: "line-through" } : undefined}>
+                        <ShootTypeIcon shoot={shoot} className="mr-1" />
                         {clientName(shoot)}
                       </span>
-                      <span className="sc-event-meta sc-truncate block">{timeRange(shoot.schedule)}</span>
+                      <span className="sc-event-meta flex items-center justify-between gap-2 min-w-0">
+                        <span className="sc-truncate">{timeRange(shoot.schedule)}</span>
+                        {shoot.assignedTo?.name && (
+                          <span className="sc-chip-lead" title={`Lead cinematographer: ${shoot.assignedTo.name}`}>
+                            <LuVideo />
+                            <span className="sc-truncate">{shoot.assignedTo.name}</span>
+                          </span>
+                        )}
+                      </span>
                       {tall && <span className="sc-event-meta sc-truncate block">{shootTitle(shoot)}</span>}
                       {tall && conflicts.has(shoot._id) && (
                         <span className="sc-event-meta block font-semibold" style={{ color: "var(--s-warning)" }}>

@@ -242,6 +242,15 @@ export default function ShootCalendarPage() {
     const base = fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period));
     return computeKpis(applyFilters(base, { ...filters, statuses: [] }));
   }, [fetchedShoots, period, filters]);
+  // Tab counts ignore the type filter itself so every tab always shows its own total.
+  const typeCounts = useMemo(() => {
+    const base = applyFilters(
+      fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)),
+      { ...filters, statuses: [], shootType: "" },
+    );
+    const phone = base.filter((shoot) => shoot.shootType === "Phone Shoot").length;
+    return { all: base.length, dslr: base.length - phone, phone };
+  }, [fetchedShoots, period, filters]);
   const shootsByDay = useMemo(() => groupByDay(filteredShoots), [filteredShoots]);
   const conflicts = useMemo(() => detectConflicts(fetchedShoots), [fetchedShoots]);
   const activeCount = activeFilterCount(filters);
@@ -571,6 +580,9 @@ export default function ShootCalendarPage() {
               onToggle={toggleKpis}
               loading={loading && data.shoots.length === 0}
               periodLabel={period.label}
+              shootType={filters.shootType}
+              onShootType={(value) => setFilters((current) => ({ ...current, shootType: value }))}
+              typeCounts={typeCounts}
             />
 
             <div className="flex flex-col gap-2">

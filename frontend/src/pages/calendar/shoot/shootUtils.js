@@ -1,4 +1,4 @@
-import { INACTIVE_STATUSES, COMPLETED_STATUSES, CREW_STATUS_TARGETS, PRIMARY_STATUSES, ALL_STATUSES } from "./shootConfig";
+import { KPI_DEFS, INACTIVE_STATUSES, COMPLETED_STATUSES, CREW_STATUS_TARGETS, PRIMARY_STATUSES, ALL_STATUSES } from "./shootConfig";
 
 /* Generic ----------------------------------------------------------------- */
 
@@ -372,7 +372,7 @@ export const applyFilters = (shoots, filters) => {
     if (filters.smm && idOf(shoot.smm) !== filters.smm) return false;
     if (filters.cinematographer && idOf(shoot.assignedTo) !== filters.cinematographer) return false;
     if (filters.member && !memberIds(shoot).includes(filters.member)) return false;
-    if (filters.shootType && shoot.shootType !== filters.shootType) return false;
+    if (filters.shootType && (shoot.shootType || "DSLR") !== filters.shootType) return false;
     if (filters.statuses?.length && !filters.statuses.includes(shoot.status)) return false;
     if (location && !String(shoot.location || "").toLowerCase().includes(location)) return false;
     if (query) {
@@ -466,6 +466,13 @@ export const computeKpis = (shoots) => {
   counts.delivered = byStatus.Delivered || 0;
   counts.reshoot = byStatus["Reshoot Required"] || 0;
   counts.cancelled = byStatus.Cancelled || 0;
+  // DSLR vs phone split for every summary card.
+  counts.split = {};
+  KPI_DEFS.forEach((def) => {
+    const rows = def.statuses ? shoots.filter((shoot) => def.statuses.includes(shoot.status)) : shoots;
+    const phone = rows.filter((shoot) => shoot.shootType === "Phone Shoot").length;
+    counts.split[def.key] = { dslr: rows.length - phone, phone };
+  });
   return counts;
 };
 

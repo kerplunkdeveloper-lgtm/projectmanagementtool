@@ -60,7 +60,7 @@ export const STATUS_META = {
   Confirmed: { tone: "#4f46e5", hint: "Client has confirmed the shoot" },
   "Ready to Shoot": { tone: "#0284c7", hint: "Team and kit are ready" },
   "In Progress": { tone: "#d97706", hint: "Shoot is happening now" },
-  "Shoot Completed": { tone: "#059669", hint: "Completion report submitted" },
+  "Shoot Completed": { tone: "#00c853", hint: "Completion report submitted" },
   "Post Production": { tone: "#7c3aed", hint: "Editing and QC in progress" },
   Delivered: { tone: "#0891b2", hint: "Deliverables shared with the client" },
   Closed: { tone: "#475569", hint: "Shoot closed" },
@@ -145,13 +145,13 @@ export const LIST_VIEWS = ["agenda", "table", "board"];
 // The first six are shown by default; the rest appear in the expanded summary.
 export const KPI_DEFS = [
   { key: "total", label: "Total shoots", statuses: null },
+  { key: "completed", label: "Shoot completed", statuses: ["Shoot Completed"] },
   { key: "awaiting", label: "Awaiting confirmation", statuses: ["Planning"] },
   { key: "confirmed", label: "Confirmed", statuses: ["Confirmed"] },
+  { key: "ready", label: "Ready to shoot", statuses: ["Ready to Shoot"] },
   { key: "inProgress", label: "In progress", statuses: ["In Progress"] },
   { key: "post", label: "Post production", statuses: ["Post Production"] },
   { key: "reshoot", label: "Reshoots required", statuses: ["Reshoot Required"] },
-  { key: "ready", label: "Ready to shoot", statuses: ["Ready to Shoot"] },
-  { key: "completed", label: "Shoot completed", statuses: ["Shoot Completed"] },
   { key: "delivered", label: "Delivered", statuses: ["Delivered"] },
   { key: "cancelled", label: "Cancelled", statuses: ["Cancelled"] },
 ];

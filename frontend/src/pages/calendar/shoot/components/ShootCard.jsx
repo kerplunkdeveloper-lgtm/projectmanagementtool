@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck } from "react-icons/lu";
+import { LuVideo, LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck } from "react-icons/lu";
 import { SHOOT_TYPE_ICONS, statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
   clientName,
@@ -15,6 +15,17 @@ import {
   relativeDay,
 } from "../shootUtils";
 import { AvatarStack, ClientMark, StatusPill, Pill } from "./ui";
+
+// Camera icon for DSLR, phone icon for phone shoots (missing type counts as DSLR).
+export function ShootTypeIcon({ shoot, className = "" }) {
+  const type = shoot?.shootType === "Phone Shoot" ? "Phone Shoot" : "DSLR";
+  const Icon = SHOOT_TYPE_ICONS[type];
+  return (
+    <span className={`sc-type-icon ${type === "Phone Shoot" ? "is-phone" : "is-dslr"} ${className}`} title={type === "Phone Shoot" ? "Phone shoot" : "DSLR shoot"}>
+      <Icon />
+    </span>
+  );
+}
 
 const REPORT_DUE_STATUSES = ["Confirmed", "Ready to Shoot", "In Progress"];
 
@@ -75,16 +86,29 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
     >
       <span className="sc-chip-label">{client?.companyName || shootTitle(shoot)}</span>
       <span className="sc-chip-meta">
+        <ShootTypeIcon shoot={shoot} />
         <span className="sc-chip-time">{fmtTime(shoot.schedule?.startTime).replace(":00", "")}</span>
         <span className="sc-chip-status">{shoot.status}</span>
-        {conflict && <LuTriangleAlert className="h-3 w-3 shrink-0 ml-auto" style={{ color: "var(--s-warning)" }} />}
       </span>
+      {(shoot.assignedTo?.name || conflict) && (
+        <span className="sc-chip-foot">
+          {shoot.assignedTo?.name ? (
+            <span className="sc-chip-lead" title={`Lead cinematographer: ${shoot.assignedTo.name}`}>
+              <LuVideo />
+              <span className="sc-truncate">{shoot.assignedTo.name}</span>
+            </span>
+          ) : (
+            <span />
+          )}
+          {conflict && <LuTriangleAlert className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--s-warning)" }} />}
+        </span>
+      )}
     </button>
   );
 });
 
 export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, today, showDate = false, showStatus = true, isDragging = false, dragProps }) {
-  const TypeIcon = SHOOT_TYPE_ICONS[shoot.shootType] || SHOOT_TYPE_ICONS.Other;
+  const TypeIcon = SHOOT_TYPE_ICONS[shoot.shootType] || SHOOT_TYPE_ICONS.DSLR;
   const client = clientOf(shoot);
   const team = teamOf(shoot).filter((member) => member.key !== "smm").map((member) => member.user);
   const muted = INACTIVE_STATUSES.includes(shoot.status);
