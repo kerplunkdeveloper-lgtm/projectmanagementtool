@@ -387,6 +387,9 @@ const Dash = () => <span className="text-slate-300 dark:text-slate-600">—</spa
 
 const CUSTOM_INCHARGE = "__custom__";
 
+// Names removed from the incharge dropdowns / filter (existing leads keep their saved value)
+const HIDDEN_INCHARGE_NAMES = ["shilpa", "varsha", "karuna"];
+
 // Dropdown options: Not assigned, existing incharge names (plus the current value), Custom
 const inchargeOptions = (names, value) => [
   { value: "", label: "Not assigned" },
@@ -786,7 +789,16 @@ const Leads = () => {
   const loadFilterOptions = useCallback(
     () =>
       getLeadFilterOptions()
-        .then((res) => res?.data && setFilterOptions(res.data))
+        .then(
+          (res) =>
+            res?.data &&
+            setFilterOptions({
+              ...res.data,
+              incharge: (res.data.incharge || []).filter(
+                (n) => !HIDDEN_INCHARGE_NAMES.includes(String(n).trim().toLowerCase())
+              ),
+            })
+        )
         .catch(() => {}),
     []
   );
