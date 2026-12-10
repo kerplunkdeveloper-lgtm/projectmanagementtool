@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   LuX,
@@ -18,7 +18,6 @@ import {
   LuCirclePause,
   LuRepeat,
   LuUsers,
-  LuImages,
   LuListChecks,
   LuHistory,
   LuLayoutDashboard,
@@ -29,7 +28,6 @@ import {
   LuFolderOpen,
   LuSend,
   LuLink,
-  LuPlus,
   LuBadgeCheck,
   LuHourglass,
   LuShieldCheck,
@@ -42,7 +40,6 @@ import {
   AVAILABILITY_META,
   CONFIRMATION_TONES,
   CREW_ROLE_LABELS,
-  DELIVERABLE_TEMPLATES,
   EXCEPTION_STATUSES,
   PRIMARY_STATUSES,
   RESPONSE_TONES,
@@ -59,10 +56,7 @@ import {
   fmtTime,
   hasReport,
   idOf,
-  isActiveUser,
-  isCinematographer,
   isHttpUrl,
-  isKey,
   isoToKey,
   memberIds,
   myResponse,
@@ -77,17 +71,16 @@ import {
   timeRange,
   todayKey,
 } from "../shootUtils";
+import postImg from "../../../../assets/post.png";
+import reelsImg from "../../../../assets/reels.png";
+import storyImg from "../../../../assets/story.png";
 import { shootApi } from "../shootApi";
-import { MediaLibrary } from "./MediaLibrary";
 import {
   Avatar,
   Banner,
-  ChoiceGroup,
   ClientMark,
-  Combobox,
   Drawer,
   EmptyState,
-  Field,
   Menu,
   Pill,
   Progress,
@@ -580,16 +573,39 @@ function TeamTab({ shoot, access, currentUserId, onRespond, onEdit, saving }) {
   );
 }
 
+/* Client commitment cards (same mascots as the Content Calendar) ----------- */
+
+const COMMITMENT_CARDS = [
+  { key: "posts", label: "Posts", img: postImg, card: "bg-emerald-50/70 dark:bg-[#0c1a17] border-emerald-200/80 dark:border-emerald-800/60", count: "text-emerald-600 dark:text-emerald-400" },
+  { key: "reels", label: "Reels", img: reelsImg, card: "bg-purple-50/70 dark:bg-[#150d24] border-purple-200/80 dark:border-purple-800/60", count: "text-purple-600 dark:text-purple-400" },
+  { key: "story", label: "Stories", img: storyImg, card: "bg-amber-50/70 dark:bg-[#1a140b] border-amber-200/80 dark:border-amber-800/60", count: "text-amber-600 dark:text-amber-400" },
+];
+
+function CommitmentCards({ client }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="sc-section-title">Client commitment</p>
+      <div className="grid grid-cols-3 gap-2.5">
+        {COMMITMENT_CARDS.map((item) => (
+          <div key={item.key} className={`group relative flex items-end justify-between gap-1 overflow-hidden rounded-3xl border p-3 min-h-[104px] ${item.card}`}>
+            <div className="min-w-0 pb-1">
+              <span className={`block text-2xl font-black leading-none ${item.count}`}>{Number(client?.[item.key]) || 0}</span>
+              <span className="mt-1 block text-xs font-semibold sc-strong">{item.label}</span>
+              <span className="block text-[0.6875rem] sc-subtle">committed</span>
+            </div>
+            <img src={item.img} alt={`${item.label} mascot`} className="h-[58px] w-auto -mr-1 -mb-1.5 shrink-0 object-contain select-none pointer-events-none drop-shadow-sm transition-transform duration-300 group-hover:scale-105" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* Deliverables ------------------------------------------------------------ */
 
-function DeliverablesTab({ shoot, users, refreshToken }) {
+function DeliverablesTab({ shoot, refreshToken }) {
   const [state, setState] = useState({ key: "", list: [], error: "" });
-  const [reload, setReload] = useState(0);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: "", assignedTo: "", dueDate: "", priority: "Medium" });
-  const [saving, setSaving] = useState(false);
-  const can = shoot._can || {};
-  const key = `${shoot._id}|${refreshToken}|${reload}`;
+  const key = `${shoot._id}|${refreshToken}`;
 
   useEffect(() => {
     let active = true;
@@ -608,64 +624,16 @@ function DeliverablesTab({ shoot, users, refreshToken }) {
   const overall = list.length ? Math.round(list.reduce((sum, task) => sum + (task.progress || 0), 0) / list.length) : 0;
   const today = todayKey();
 
-  const userOptions = useMemo(
-    () =>
-      users
-        .filter((user) => isActiveUser(user) && isCinematographer(user))
-        .map((user) => ({
-          value: idOf(user),
-          label: user.name || "Unnamed",
-          sub: personSubtitle(user),
-          user,
-        })),
-    [users],
-  );
-
-  const create = async () => {
-    const title = form.title.trim();
-    if (!title) return toast.error("Name the deliverable");
-    if (list.some((task) => task.title.trim().toLowerCase() === title.toLowerCase())) {
-      return toast.error("A deliverable with this name already exists for the shoot");
-    }
-    if (form.dueDate && !isKey(form.dueDate)) return toast.error("Due date is not valid");
-    setSaving(true);
-    try {
-      await shootApi.createDeliverable({
-        title,
-        client: idOf(shoot.client),
-        shoot: shoot._id,
-        assignedTo: form.assignedTo || undefined,
-        dueDate: form.dueDate || undefined,
-        priority: form.priority,
-        description: `Production deliverable for ${shootCode(shoot)} — ${shootTitle(shoot)} (${clientName(shoot)}, ${fmtDate(shootKey(shoot))}).`,
-      });
-      toast.success("Deliverable created in Tasks");
-      setForm({ title: "", assignedTo: "", dueDate: "", priority: "Medium" });
-      setShowForm(false);
-      setReload((value) => value + 1);
-    } catch (error) {
-      toast.error(apiError(error, "Could not create the deliverable"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="sc-section-title">
-            <LuListChecks />
-            Production deliverables
-          </p>
-          <p className="sc-help">Editing, QC and delivery tasks live in Sorted Tasks and update here automatically.</p>
-        </div>
-        {(can.edit || can.production) && !showForm && (
-          <button type="button" className="sc-btn sc-btn-sm sc-btn-primary" onClick={() => setShowForm(true)}>
-            <LuPlus />
-            Add deliverable
-          </button>
-        )}
+      <CommitmentCards client={shoot.client} />
+
+      <div className="min-w-0">
+        <p className="sc-section-title">
+          <LuListChecks />
+          Production deliverables
+        </p>
+        <p className="sc-help">Editing, QC and delivery tasks live in Sorted Tasks and update here automatically.</p>
       </div>
 
       {list.length > 0 && (
@@ -677,47 +645,6 @@ function DeliverablesTab({ shoot, users, refreshToken }) {
             <span className="sc-subtle">{overall}% overall</span>
           </div>
           <Progress value={overall} />
-        </div>
-      )}
-
-      {showForm && (
-        <div className="sc-card p-3.5 flex flex-col gap-3">
-          <Field label="Deliverable">
-            <div className="flex flex-col gap-2">
-              <ChoiceGroup
-                options={DELIVERABLE_TEMPLATES.filter((item) => !list.some((task) => task.title.toLowerCase() === item.toLowerCase()))}
-                value={form.title}
-                onChange={(value) => setForm((current) => ({ ...current, title: value }))}
-              />
-              <input className="sc-input" placeholder="Or type a custom deliverable" value={form.title} maxLength={140} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
-            </div>
-          </Field>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Field label="Assign to" className="sm:col-span-1">
-              <Combobox value={form.assignedTo} onChange={(value) => setForm((current) => ({ ...current, assignedTo: value }))} options={userOptions} placeholder="Unassigned" clearable clearLabel="Unassigned" />
-            </Field>
-            <Field label="Due date">
-              <input type="date" className="sc-input" value={form.dueDate} min={today} onChange={(event) => setForm((current) => ({ ...current, dueDate: event.target.value }))} />
-            </Field>
-            <Field label="Priority">
-              <select className="sc-select" value={form.priority} onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value }))}>
-                {["Low", "Medium", "High"].map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="sc-btn sc-btn-sm" onClick={() => setShowForm(false)} disabled={saving}>
-              Cancel
-            </button>
-            <button type="button" className="sc-btn sc-btn-sm sc-btn-primary" onClick={create} disabled={saving}>
-              {saving && <Spinner />}
-              Create task
-            </button>
-          </div>
         </div>
       )}
 
@@ -733,7 +660,7 @@ function DeliverablesTab({ shoot, users, refreshToken }) {
         </Banner>
       ) : list.length === 0 ? (
         <div className="sc-card">
-          <EmptyState compact icon={LuListChecks} title="No deliverables yet" text="Add reel editing, photo editing, QC or delivery tasks to track post-production." />
+          <EmptyState compact icon={LuListChecks} title="No deliverables yet" text="Editing, QC and delivery tasks linked to this shoot will appear here." />
         </div>
       ) : (
         <div className="sc-card sc-list overflow-hidden">
@@ -973,7 +900,6 @@ function UpdatesTab({ shoot, refreshToken }) {
 
 export function ShootDetailDrawer({
   shoot: initialShoot,
-  users,
   access,
   currentUserId,
   refreshToken,
@@ -1153,7 +1079,6 @@ export function ShootDetailDrawer({
   const tabs = [
     { key: "overview", label: "Overview", icon: LuLayoutDashboard },
     { key: "team", label: "Team", icon: LuUsers, count: teamOf(shoot).length || null },
-    { key: "media", label: "Media", icon: LuImages },
     { key: "deliverables", label: "Deliverables", icon: LuListChecks },
     { key: "updates", label: "Updates", icon: LuHistory },
   ];
@@ -1265,19 +1190,7 @@ export function ShootDetailDrawer({
         {tab === "team" && (
           <TeamTab shoot={shoot} access={access} currentUserId={currentUserId} onRespond={respond} onEdit={onEdit} saving={saving} />
         )}
-        {tab === "media" && (
-          <div className="flex flex-col gap-4">
-            {report && (
-              <Banner tone="#6366f1" icon={LuInfo}>
-                Report: <strong>{shoot.completionReport.usableReelConcepts}</strong> usable reel concepts of{" "}
-                {shoot.completionReport.capturedReelConcepts} captured, <strong>{shoot.completionReport.usablePhotos}</strong> usable photos of{" "}
-                {shoot.completionReport.totalPhotos}, {shoot.completionReport.rawClips || 0} raw clips.
-              </Banner>
-            )}
-            <MediaLibrary shootId={shoot._id} clientId={idOf(shoot.client)} refreshToken={refreshToken} />
-          </div>
-        )}
-        {tab === "deliverables" && <DeliverablesTab shoot={shoot} users={users} refreshToken={refreshToken} />}
+        {tab === "deliverables" && <DeliverablesTab shoot={shoot} refreshToken={refreshToken} />}
         {tab === "updates" && <UpdatesTab shoot={shoot} refreshToken={refreshToken} />}
       </div>
     </Drawer>

@@ -502,13 +502,3 @@ export const shiftRange = (range, direction) => {
   return { from: addDays(range.from, direction * length), to: addDays(range.to, direction * length) };
 };
 
-/* Inventory ---------------------------------------------------------------- */
-
-export const fmtCoverage = (days) => {
-  if (days === null || days === undefined) return "—";
-  if (days >= 365) return "1y+";
-  if (days < 10) return `${Math.round(days * 10) / 10}d`;
-  return `${Math.round(days)}d`;
-};
-
-export const mediaCode = (asset) => asset?.mediaCode || `MED-${idOf(asset).slice(-6).toUpperCase()}`;

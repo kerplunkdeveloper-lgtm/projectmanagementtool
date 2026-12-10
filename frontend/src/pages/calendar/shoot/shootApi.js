@@ -20,21 +20,6 @@ export const shootApi = {
   activity: (id) => axiosInstance.get(`${BASE}/${id}/activity`).then(data),
   addActivity: (id, payload) => axiosInstance.post(`${BASE}/${id}/activity`, payload).then(data),
   deliverables: (id) => axiosInstance.get(`${BASE}/${id}/deliverables`).then(data),
-  // Deliverables are regular Sorted tasks linked to the shoot.
-  createDeliverable: (payload) => axiosInstance.post("/tasks", payload).then(data),
-
-  media: (params) => axiosInstance.get(`${BASE}/media`, { params }).then((response) => response.data),
-  createMedia: (payload) => axiosInstance.post(`${BASE}/media`, payload).then(data),
-  updateMedia: (id, payload) => axiosInstance.put(`${BASE}/media/${id}`, payload).then(data),
-  deleteMedia: (id) => axiosInstance.delete(`${BASE}/media/${id}`),
-  bulkUsage: (payload) => axiosInstance.patch(`${BASE}/media/bulk-status`, payload).then((response) => response.data),
-  reserve: (payload) => axiosInstance.post(`${BASE}/media/reserve`, payload).then((response) => response.data),
-  release: (payload) => axiosInstance.post(`${BASE}/media/release`, payload).then((response) => response.data),
-  contentTasks: (client) => axiosInstance.get(`${BASE}/media/content-tasks`, { params: { client } }).then(data),
-
-  inventory: (params) => axiosInstance.get(`${BASE}/inventory/summary`, { params }).then((response) => response.data),
-  settings: (client) => axiosInstance.get(`${BASE}/settings`, { params: client ? { client } : {} }).then(data),
-  saveSettings: (payload) => axiosInstance.put(`${BASE}/settings`, payload).then(data),
 
   clients: () => axiosInstance.get("/clients").then(data),
   users: () => axiosInstance.get("/users").then(data),

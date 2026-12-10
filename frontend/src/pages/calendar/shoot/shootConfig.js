@@ -4,7 +4,6 @@ import {
   LuLayoutList,
   LuTable2,
   LuSquareKanban,
-  LuLayers,
   LuCamera,
   LuSmartphone,
   LuVideo,
@@ -111,64 +110,8 @@ export const AVAILABILITY_META = {
   conflict: { label: "Overlapping shoot", tone: "#ef4444" },
 };
 
-/* Media ------------------------------------------------------------------- */
-
-export const MEDIA_TYPES = [
-  "Reel concept",
-  "Edited reel",
-  "Photograph",
-  "Photo set",
-  "Raw video",
-  "B-roll",
-  "Story clip",
-  "Product image",
-  "Other",
-];
-export const MEDIA_CLASS_BY_TYPE = {
-  "Reel concept": "reel",
-  "Edited reel": "reel",
-  Photograph: "photo",
-  "Photo set": "photo",
-  "Product image": "photo",
-  "Story clip": "story",
-  "Raw video": "raw",
-  "B-roll": "raw",
-  Other: "other",
-};
-export const MEDIA_CLASSES = [
-  { key: "reel", label: "Reels" },
-  { key: "photo", label: "Photos" },
-  { key: "story", label: "Stories" },
-  { key: "raw", label: "Raw & B-roll" },
-  { key: "other", label: "Other" },
-];
-
-export const USAGE_STATUSES = ["Available", "Reserved", "Used", "Unusable"];
-export const USAGE_META = {
-  Available: { tone: "#10b981", hint: "Usable and not allocated" },
-  Reserved: { tone: "#6366f1", hint: "Allocated to an upcoming content task" },
-  Used: { tone: "#64748b", hint: "Published or delivered" },
-  Unusable: { tone: "#ef4444", hint: "Rejected or unsuitable" },
-};
-
-export const HEALTH_META = {
-  red: { label: "Needs shoot", tone: "#ef4444" },
-  amber: { label: "Running low", tone: "#f59e0b" },
-  green: { label: "Healthy", tone: "#10b981" },
-  none: { label: "No plan set", tone: "#94a3b8" },
-};
-
 /* Deliverables ------------------------------------------------------------ */
 
-export const DELIVERABLE_TEMPLATES = [
-  "Reel editing",
-  "Photo editing",
-  "Thumbnail design",
-  "Story assets",
-  "QC review",
-  "Client approval",
-  "Final delivery",
-];
 export const TASK_STATUS_TONES = {
   "Not Started": "#94a3b8",
   Pending: "#94a3b8",
@@ -194,7 +137,6 @@ export const VIEWS = [
   { key: "agenda", label: "Agenda", icon: LuLayoutList },
   { key: "table", label: "Table", icon: LuTable2 },
   { key: "board", label: "Board", icon: LuSquareKanban },
-  { key: "inventory", label: "Inventory", icon: LuLayers },
 ];
 export const LIST_VIEWS = ["agenda", "table", "board"];
 
@@ -250,7 +192,6 @@ export const REPORT_ICON = LuClipboardCheck;
 export const STORAGE_KEYS = {
   view: "sorted.shootCalendar.view",
   kpiExpanded: "sorted.shootCalendar.kpiExpanded",
-  inventoryLayout: "sorted.shootCalendar.inventoryLayout",
 };
 
 export const EMPTY_FILTERS = {

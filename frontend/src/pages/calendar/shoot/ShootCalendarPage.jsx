@@ -46,7 +46,6 @@ import { AgendaView, TableView } from "./components/ListViews";
 import { ShootCalendarGuide } from "./components/ShootCalendarGuide";
 
 const BoardView = lazy(() => import("./components/BoardView").then((m) => ({ default: m.BoardView })));
-const InventoryView = lazy(() => import("./components/InventoryView").then((m) => ({ default: m.InventoryView })));
 const ScheduleDrawer = lazy(() => import("./components/ScheduleDrawer").then((m) => ({ default: m.ScheduleDrawer })));
 const ShootDetailDrawer = lazy(() => import("./components/ShootDetailDrawer").then((m) => ({ default: m.ShootDetailDrawer })));
 const CompletionReportModal = lazy(() => import("./components/ShootModals").then((m) => ({ default: m.CompletionReportModal })));
@@ -125,7 +124,7 @@ export default function ShootCalendarPage() {
   }, [view, cursor, isList, range.from, range.to]);
 
   const fetchRange = useMemo(() => {
-    if (view === "month" || view === "inventory") {
+    if (view === "month") {
       const grid = monthGrid(cursor);
       return { from: grid[0], to: grid[grid.length - 1] };
     }
@@ -198,12 +197,10 @@ export default function ShootCalendarPage() {
     socket.on("shoot_created", onShoot);
     socket.on("shoot_updated", onShoot);
     socket.on("shoot_activity", onLight);
-    socket.on("media_updated", onLight);
     return () => {
       socket.off("shoot_created", onShoot);
       socket.off("shoot_updated", onShoot);
       socket.off("shoot_activity", onLight);
-      socket.off("media_updated", onLight);
     };
   }, [socket, scheduleRefresh]);
 
@@ -301,7 +298,7 @@ export default function ShootCalendarPage() {
   };
 
   const step = (direction) => {
-    if (view === "month" || view === "inventory") setCursor((current) => addMonths(current, direction));
+    if (view === "month") setCursor((current) => addMonths(current, direction));
     else if (view === "week") setCursor((current) => addDays(current, direction * 7));
     else setRange((current) => shiftRange(current, direction));
   };
@@ -361,21 +358,6 @@ export default function ShootCalendarPage() {
     setDetail({ id: String(shoot._id), shoot });
   }, []);
 
-  const openShootById = async (id) => {
-    if (!id) return;
-    const existing = data.shoots.find((shoot) => String(shoot._id) === String(id));
-    if (existing) {
-      openDetail(existing);
-      return;
-    }
-    try {
-      const shoot = await shootApi.get(id);
-      if (shoot) openDetail(shoot);
-    } catch (error) {
-      toast.error(apiError(error, "Could not open the shoot"));
-    }
-  };
-
   const openPanel = useCallback((next) => {
     panelSeq.current += 1;
     setPanel({ ...next, seq: panelSeq.current });
@@ -390,22 +372,20 @@ export default function ShootCalendarPage() {
       if (detail || panel || event.metaKey || event.ctrlKey || event.altKey) return;
       const tag = event.target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
-      if (view !== "inventory") {
-        if (event.key === "ArrowLeft") {
-          event.preventDefault();
-          step(-1);
-          return;
-        }
-        if (event.key === "ArrowRight") {
-          event.preventDefault();
-          step(1);
-          return;
-        }
-        if (event.key.toLowerCase() === "t") {
-          event.preventDefault();
-          goToday();
-          return;
-        }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        step(-1);
+        return;
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        step(1);
+        return;
+      }
+      if (event.key.toLowerCase() === "t") {
+        event.preventDefault();
+        goToday();
+        return;
       }
       if (event.key.toLowerCase() === "n" && canCreate) {
         event.preventDefault();
@@ -527,34 +507,30 @@ export default function ShootCalendarPage() {
                 </button>
               </div>
             )}
-            <h1 className="sc-title sc-truncate flex items-center gap-2" title="Production schedule, crews and client media inventory">
+            <h1 className="sc-title sc-truncate flex items-center gap-2" title="Production schedule and crews">
               <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
                 <LuClapperboard className="w-4 h-4" />
               </span>
               <span className="sc-truncate">Shoot Calendar</span>
             </h1>
             <span className="hidden sm:block h-4 w-px bg-[var(--s-border-strong)] shrink-0" aria-hidden="true" />
-            {view !== "inventory" ? (
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="sc-nav-group shrink-0">
-                  <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(-1)} aria-label="Previous period">
-                    <LuChevronLeft />
-                  </button>
-                  <button type="button" className="sc-btn" onClick={goToday} disabled={todayInPeriod && (!compact || !selectedDay || selectedDay === today)}>
-                    Today
-                  </button>
-                  <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(1)} aria-label="Next period">
-                    <LuChevronRight />
-                  </button>
-                </div>
-                <h2 className="sc-period sc-truncate" aria-live="polite">
-                  {period.label}
-                </h2>
-                {loading && data.shoots.length > 0 && <span className="sc-refresh-dot shrink-0" title="Updating" />}
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="sc-nav-group shrink-0">
+                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(-1)} aria-label="Previous period">
+                  <LuChevronLeft />
+                </button>
+                <button type="button" className="sc-btn" onClick={goToday} disabled={todayInPeriod && (!compact || !selectedDay || selectedDay === today)}>
+                  Today
+                </button>
+                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(1)} aria-label="Next period">
+                  <LuChevronRight />
+                </button>
               </div>
-            ) : (
-              <h2 className="sc-period sc-truncate">Client media inventory</h2>
-            )}
+              <h2 className="sc-period sc-truncate" aria-live="polite">
+                {period.label}
+              </h2>
+              {loading && data.shoots.length > 0 && <span className="sc-refresh-dot shrink-0" title="Updating" />}
+            </div>
           </div>
 
           {/* Right: View Switcher + Refresh + Schedule Shoot */}
@@ -586,18 +562,7 @@ export default function ShootCalendarPage() {
           </div>
         </header>
 
-        {view === "inventory" ? (
-          <Suspense fallback={<div className="sc-card p-6 text-center sc-subtle">Loading inventory…</div>}>
-            <InventoryView
-              refreshToken={refreshToken}
-              access={access}
-              compact={compact}
-              onOpenShoot={openShootById}
-              onSchedule={(clientId) => openCreate({ client: clientId, date: today })}
-            />
-          </Suspense>
-        ) : (
-          <>
+        <>
             <KpiStrip
               kpis={kpis}
               statuses={filters.statuses}
@@ -692,12 +657,11 @@ export default function ShootCalendarPage() {
             )}
 
             {!compact && (view === "month" || view === "week") && legendStatuses.length > 0 && <StatusLegend statuses={legendStatuses} />}
-          </>
-        )}
+        </>
 
-        <ShootCalendarGuide isReadOnly={!canCreate} hasFab={canCreate && view !== "inventory"} />
+        <ShootCalendarGuide isReadOnly={!canCreate} hasFab={canCreate} />
 
-        {canCreate && view !== "inventory" && (
+        {canCreate && (
           <button type="button" className="sc-fab" onClick={() => openCreate({ date: createDate })}>
             <LuPlus />
             Schedule
@@ -710,7 +674,6 @@ export default function ShootCalendarPage() {
           <ShootDetailDrawer
             key={detail.id}
             shoot={detailShoot}
-            users={people}
             access={access}
             currentUserId={currentUserId}
             refreshToken={refreshToken}
@@ -778,7 +741,7 @@ export default function ShootCalendarPage() {
         confirmLabel="Delete shoot"
         message={
           panel?.type === "delete"
-            ? `${shootCode(panel.shoot)} · ${clientName(panel.shoot)} will be permanently deleted along with its schedule, team, and any linked media or activity.`
+            ? `${shootCode(panel.shoot)} · ${clientName(panel.shoot)} will be permanently deleted along with its schedule, team, and activity.`
             : ""
         }
       />

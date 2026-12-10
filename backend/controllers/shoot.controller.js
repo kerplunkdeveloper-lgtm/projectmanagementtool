@@ -4,7 +4,6 @@ const Client = require('../models/Client');
 const User = require('../models/User');
 const Task = require('../models/Task');
 const Notification = require('../models/Notification');
-const MediaAsset = require('../models/MediaAsset');
 const ShootActivity = require('../models/ShootActivity');
 const ShootSetting = require('../models/ShootSetting');
 const {
@@ -28,7 +27,6 @@ const {
   formatDateKey,
 } = require('../utils/shootTime');
 const { logShootActivity } = require('../utils/shootActivity');
-const { runInTransaction } = require('../utils/mediaUsage');
 
 const {
   SHOOT_PRIMARY_STATUSES,
@@ -58,7 +56,7 @@ const PERSON_POPULATE = {
 
 const populateShoot = (query) =>
   query
-    .populate('client', 'companyName color icon')
+    .populate('client', 'companyName color icon reels posts story')
     .populate({ path: 'smm', ...PERSON_POPULATE })
     .populate({ path: 'assignedTo', ...PERSON_POPULATE })
     .populate({ path: 'shootTeam', ...PERSON_POPULATE })
@@ -81,9 +79,6 @@ const handleError = (res, error, fallback = 'Something went wrong') => {
       .map((item) => item.message)
       .join(', ');
     return sendError(res, 400, message || 'Validation failed');
-  }
-  if (error?.code === 11000) {
-    return sendError(res, 409, 'A media record with the same name already exists for this shoot');
   }
   console.error('[ShootCalendar]', error);
   return sendError(res, 500, error?.message || fallback);
@@ -159,8 +154,6 @@ const serializeShoot = (shoot, access) => {
       edit: canOnShoot(access, data, 'edit'),
       production: canOnShoot(access, data, 'production'),
       delete: canOnShoot(access, data, 'delete'),
-      inventory: canOnShoot(access, data, 'inventory'),
-      correct: canOnShoot(access, data, 'correct'),
       respond: roles.lead || roles.crew,
     };
   }
@@ -1009,61 +1002,6 @@ exports.rescheduleShoot = async (req, res) => {
   }
 };
 
-const buildAssetDrafts = ({ body, shoot, userId }) => {
-  const drafts = [];
-  const errors = [];
-  const capturedDate = shoot.schedule?.shootDate || new Date();
-  const push = (assetType, item, quantity = 1) => {
-    const name = cleanText(item?.name, 160);
-    if (!name) return;
-    const link = cleanText(item?.link, 1000);
-    if (link && !isHttpUrl(link)) {
-      errors.push(`"${name}" has an invalid link`);
-      return;
-    }
-    drafts.push({
-      client: shoot.client,
-      shoot: shoot._id,
-      name,
-      assetType,
-      category: cleanText(item?.category, 80),
-      link,
-      thumbnailUrl: isHttpUrl(item?.thumbnailUrl) ? cleanText(item.thumbnailUrl, 1000) : '',
-      notes: cleanText(item?.notes, 1000),
-      quantity,
-      capturedDate,
-      capturedBy: userId,
-      usageStatus: 'Available',
-      usageLog: [{ from: null, to: 'Available', reason: 'Registered in completion report', by: userId }],
-      createdBy: userId,
-      dedupeKey: MediaAsset.buildMediaDedupeKey({ shoot: shoot._id, assetType, name }),
-    });
-  };
-
-  (Array.isArray(body.reelConcepts) ? body.reelConcepts : []).forEach((item) => push('Reel concept', item));
-  (Array.isArray(body.photos) ? body.photos : []).forEach((item) => push('Photograph', item));
-  (Array.isArray(body.photoSets) ? body.photoSets : []).forEach((item) => {
-    const quantity = toCount(item?.quantity, 5000);
-    if (Number.isNaN(quantity) || quantity < 1) {
-      if (cleanText(item?.name)) errors.push(`Photo set "${cleanText(item.name, 60)}" needs a photo count`);
-      return;
-    }
-    push('Photo set', item, quantity);
-  });
-
-  const seen = new Set();
-  const unique = [];
-  drafts.forEach((draft) => {
-    if (seen.has(draft.dedupeKey)) {
-      errors.push(`"${draft.name}" is listed twice`);
-      return;
-    }
-    seen.add(draft.dedupeKey);
-    unique.push(draft);
-  });
-  return { drafts: unique, errors };
-};
-
 // @desc    Cinematographer completion report (mandatory before "Shoot Completed")
 // @route   POST /api/shoot-calendar/:id/completion-report
 // @access  Private (assigned production team, SMM, managers)
@@ -1131,18 +1069,7 @@ exports.submitCompletionReport = async (req, res) => {
       errors.push('Describe what has to be reshot');
     }
 
-    const { drafts, errors: assetErrors } = buildAssetDrafts({ body, shoot, userId: req.user._id });
-    errors.push(...assetErrors);
     if (errors.length) return sendError(res, 400, errors[0], { errors });
-
-    if (drafts.length) {
-      const duplicates = await MediaAsset.find({ dedupeKey: { $in: drafts.map((draft) => draft.dedupeKey) } })
-        .select('name')
-        .lean();
-      if (duplicates.length) {
-        return sendError(res, 409, `Already registered: ${duplicates.map((item) => item.name).join(', ')}`);
-      }
-    }
 
     const isResubmission = Boolean(shoot.completionReport?.submittedAt);
     const previousLinks = {
@@ -1176,14 +1103,7 @@ exports.submitCompletionReport = async (req, res) => {
     }
     shoot.updatedBy = req.user._id;
 
-    await runInTransaction(async (session) => {
-      const options = session ? { session } : {};
-      // A failed transaction attempt leaves its session on the document; clear it
-      // before the non-transactional retry used by standalone MongoDB servers.
-      if (!session) shoot.$session(null);
-      await shoot.save(options);
-      if (drafts.length) await MediaAsset.insertMany(drafts, options);
-    });
+    await shoot.save();
 
     const populated = await populateShoot(Shoot.findById(shoot._id)).lean();
     const summary = `${counts.usableReelConcepts}/${counts.capturedReelConcepts} usable reel concepts, ${counts.usablePhotos}/${counts.totalPhotos} usable photos${counts.rawClips ? `, ${counts.rawClips} raw clips` : ''}`;
@@ -1213,14 +1133,6 @@ exports.submitCompletionReport = async (req, res) => {
         link: { url: photoFolderLink, label: 'Photos' },
       });
     }
-    if (drafts.length) {
-      entries.push({
-        shoot: populated,
-        type: 'media_updated',
-        actor: req.user._id,
-        message: `${drafts.length} media asset${drafts.length === 1 ? '' : 's'} registered in the inventory`,
-      });
-    }
     if (nextStatus !== current) {
       entries.push({
         shoot: populated,
@@ -1243,7 +1155,7 @@ exports.submitCompletionReport = async (req, res) => {
     }
     emitShootEvent(req, 'shoot_updated', shoot._id);
 
-    res.status(200).json({ success: true, data: serializeShoot(populated, access), registeredAssets: drafts.length });
+    res.status(200).json({ success: true, data: serializeShoot(populated, access) });
   } catch (error) {
     handleError(res, error, 'Failed to submit completion report');
   }
@@ -1321,7 +1233,6 @@ exports.deleteShoot = async (req, res) => {
 
     await shoot.deleteOne();
     await Promise.all([
-      MediaAsset.deleteMany({ shoot: shoot._id }),
       ShootActivity.deleteMany({ shoot: shoot._id }),
       Task.updateMany({ shoot: shoot._id }, { $unset: { shoot: 1 } }),
     ]);
@@ -1500,15 +1411,4 @@ exports.getDeliverables = async (req, res) => {
   } catch (error) {
     handleError(res, error, 'Failed to load deliverables');
   }
-};
-
-// Exposed for the media / inventory controller.
-exports._internal = {
-  canonicalStatus,
-  serializeShoot,
-  populateShoot,
-  computeAvailability,
-  teamMemberIds,
-  handleError,
-  sendError,
 };

@@ -10,7 +10,6 @@ import {
   FiUsers,
   FiActivity,
   FiClipboard,
-  FiLayers,
   FiShield,
   FiCheckCircle,
   FiAlertTriangle,
@@ -18,7 +17,6 @@ import {
 } from "react-icons/fi";
 import {
   CREW_ROLE_LABELS,
-  DELIVERABLE_TEMPLATES,
   EXCEPTION_STATUSES,
   KPI_DEFS,
   KPI_PRIMARY_COUNT,
@@ -44,7 +42,6 @@ const SECTIONS = [
           "Agenda: Chronological day-by-day list for quick daily shoot prep.",
           "Table: Compact rows for scanning shoot codes, clients, dates, crew, and status.",
           "Board: Kanban columns grouped by status — drag shoot cards between columns to update status.",
-          "Inventory: Client-by-client media stock, coverage health, and SLA/buffer settings.",
         ],
         tone: "tip",
       },
@@ -70,7 +67,7 @@ const SECTIONS = [
         a: [
           "Click any shoot pill, row, or card to open the Shoot Detail Drawer on the right.",
           "Drag and drop a shoot onto another date in Month view (or another day/time slot in Week view) to reschedule it — duration is preserved and crew availability is checked automatically.",
-          "From the detail drawer you can also edit details, update status, submit a completion report, manage media, create editing deliverables, or view the activity timeline.",
+          "From the detail drawer you can also edit details, update status, submit a completion report, create editing deliverables, or view the activity timeline.",
         ],
         tone: "tip",
       },
@@ -166,8 +163,8 @@ const SECTIONS = [
       {
         q: "Delete vs Cancel rule",
         a: [
-          "A shoot can only be deleted if it has no registered media assets and no completion report.",
-          "Once media or a completion report exists, deletion is blocked — cancel the shoot instead to preserve history.",
+          "Deleting a shoot permanently removes its schedule, team, and activity history.",
+          "To keep the history, cancel the shoot instead of deleting it.",
         ],
         tone: "rule",
       },
@@ -179,11 +176,10 @@ const SECTIONS = [
     icon: FiClipboard,
     items: [
       {
-        q: "Completion report & Media handover SLA",
+        q: "Completion report",
         a: [
           "After a shoot finishes, submit the Completion Report (raw footage link, shot count, notes, and any issues).",
           "Submitting a completion report automatically marks the shoot as Shoot Completed.",
-          "If a report isn't submitted within the configured Media handover SLA hours after the shoot day, it counts as overdue.",
         ],
         tone: "rule",
       },
@@ -197,51 +193,15 @@ const SECTIONS = [
       {
         q: "Deliverables & editing tasks",
         a: [
-          `Create editing tasks from templates (${DELIVERABLE_TEMPLATES.join(", ")}) or custom titles.`,
+          "The Deliverables tab shows the client's monthly commitment (posts, reels, stories) and any editing tasks linked to the shoot.",
           "Track task status (Not Started → In Progress → In Review → Completed) and client approval (Not submitted, In review, Approved, Changes requested).",
         ],
       },
       {
         q: "Activity timeline",
         a: [
-          "Every action — creation, date changes, status moves, team assignments, brief/footage links, media updates, QC, and notes — is logged chronologically in the Activity tab.",
+          "Every action — creation, date changes, status moves, team assignments, brief/footage links, QC, and notes — is logged chronologically in the Activity tab.",
         ],
-      },
-    ],
-  },
-  {
-    id: "inventory",
-    label: "Inventory",
-    icon: FiLayers,
-    items: [
-      {
-        q: "Media classes & usage statuses",
-        a: [
-          "Media is grouped into Reels, Photos, Stories, Raw & B-roll, and Other.",
-          "Available (Green): Usable and not allocated to a task.",
-          "Reserved (Indigo): Allocated to an upcoming content task.",
-          "Used (Slate): Published or delivered.",
-          "Unusable (Red): Rejected or unsuitable.",
-        ],
-      },
-      {
-        q: "Client coverage health",
-        a: [
-          "Healthy (Green): Available stock covers beyond the lead time + amber buffer.",
-          "Running low (Amber): Stock is within the amber buffer window — plan a shoot soon.",
-          "Needs shoot (Red): Coverage days are below the client's shoot lead time or below minimum reels/photos.",
-          "No plan set (Grey): Client has no deliverable plan configured yet.",
-        ],
-        tone: "rule",
-      },
-      {
-        q: "Inventory & SLA settings",
-        a: [
-          "Per-client thresholds: Shoot lead time (days), Amber buffer (days), Minimum available reels, and Minimum available photos.",
-          "Global settings: Travel buffer (minutes between shoots at different locations) and Media handover SLA (hours after shoot day).",
-          "Click 'Schedule' on any client row in Inventory to book a shoot for that client immediately.",
-        ],
-        tone: "tip",
       },
     ],
   },
@@ -253,7 +213,7 @@ const SECTIONS = [
       {
         q: "Live real-time sync",
         a: [
-          "The Shoot Calendar updates automatically over WebSockets when shoots, statuses, media, or activity change.",
+          "The Shoot Calendar updates automatically over WebSockets when shoots, statuses, or activity change.",
           "Your last selected view and KPI expanded state are saved in your browser.",
         ],
         tone: "tip",
@@ -420,7 +380,7 @@ export function ShootCalendarGuide({ isReadOnly = false, hasFab = false }) {
                     ref={searchRef}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search rules, e.g. “conflict”, “inventory”, “SLA”"
+                    placeholder="Search rules, e.g. “conflict”, “reschedule”, “report”"
                     className="w-full h-9 pl-9 pr-8 rounded-xl bg-white text-[12.5px] text-slate-800 placeholder:text-slate-400 border-0 outline-none focus:ring-2 focus:ring-white/60"
                   />
                   {query && (

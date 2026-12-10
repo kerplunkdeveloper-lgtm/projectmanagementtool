@@ -16,6 +16,7 @@ import {
   FiEyeOff,
 } from "react-icons/fi";
 import { FaMapMarkerAlt } from "react-icons/fa";
+import { MdOutlineBlock } from "react-icons/md";
 import { useSelector } from "react-redux";
 
 /* ─── Robust Avatar URL extractor ────────────────────────────── */
@@ -290,13 +291,15 @@ const UserTableRow = React.memo(
             {/* Avatar */}
             <div className="relative shrink-0">
               <div
-                className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarGrad(
-                  user.name,
-                )} flex items-center justify-center text-white font-bold text-sm overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-150 ${
-                  isRelieved ? "grayscale" : ""
-                }`}
+                className={`w-10 h-10 rounded-full ${
+                  isRelieved
+                    ? "bg-red-50"
+                    : `bg-gradient-to-br ${avatarGrad(user.name)}`
+                } flex items-center justify-center text-white font-bold text-sm overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-150`}
               >
-                {avatarUrl && !imgError ? (
+                {isRelieved ? (
+                  <MdOutlineBlock className="w-6 h-6 text-red-500" />
+                ) : avatarUrl && !imgError ? (
                   <img
                     src={avatarUrl}
                     alt={user.name || "User"}
@@ -618,13 +621,15 @@ const UserMobileCard = React.memo(
             {/* Avatar */}
             <div className="relative shrink-0">
               <div
-                className={`w-11 h-11 rounded-full bg-gradient-to-br ${avatarGrad(
-                  user.name,
-                )} flex items-center justify-center text-white font-bold text-base overflow-hidden shadow-xs ${
-                  isRelieved ? "grayscale" : ""
-                }`}
+                className={`w-11 h-11 rounded-full ${
+                  isRelieved
+                    ? "bg-red-50"
+                    : `bg-gradient-to-br ${avatarGrad(user.name)}`
+                } flex items-center justify-center text-white font-bold text-base overflow-hidden shadow-xs`}
               >
-                {avatarUrl && !imgError ? (
+                {isRelieved ? (
+                  <MdOutlineBlock className="w-6 h-6 text-red-500" />
+                ) : avatarUrl && !imgError ? (
                   <img
                     src={avatarUrl}
                     alt={user.name || "User"}

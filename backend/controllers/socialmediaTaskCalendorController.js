@@ -3,9 +3,6 @@ const Client = require('../models/Client');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 const { isChennaiClient } = require('../utils/smHeadBranch');
-// Shoot Calendar media inventory: publishing marks reserved media Used,
-// deleting a task releases its reservations.
-const { syncContentTaskMediaSafe, releaseContentTaskMediaSafe } = require('../utils/mediaUsage');
 
 // Helper to determine if a user belongs to Social Media Head department
 const isSocialMediaHeadUser = (user) => {
@@ -914,8 +911,6 @@ exports.updateSocialmediaTask = async (req, res) => {
       });
     }
 
-    syncContentTaskMediaSafe(task, req.user?._id);
-
     res.status(200).json({
       success: true,
       message: 'Task updated successfully',
@@ -1055,7 +1050,6 @@ exports.deleteSocialmediaTask = async (req, res) => {
     }
 
     await Notification.deleteMany({ smTaskId: req.params.id }).catch(() => {});
-    releaseContentTaskMediaSafe([req.params.id], req.user?._id, 'Content task deleted');
 
     res.status(200).json({
       success: true,
@@ -1110,15 +1104,6 @@ exports.bulkDeleteSocialmediaTasks = async (req, res) => {
 
     const deleteResult = await SocialmediaTaskCalendor.deleteMany(filter);
     await Notification.deleteMany({ smTaskId: { $in: taskIds } }).catch(() => {});
-    if (deleteResult.deletedCount > 0) {
-      const remaining = await SocialmediaTaskCalendor.find({ _id: { $in: taskIds } }).select('_id').lean().catch(() => []);
-      const remainingIds = new Set(remaining.map((item) => String(item._id)));
-      releaseContentTaskMediaSafe(
-        taskIds.filter((id) => !remainingIds.has(String(id))),
-        req.user?._id,
-        'Content task deleted',
-      );
-    }
 
     res.status(200).json({
       success: true,

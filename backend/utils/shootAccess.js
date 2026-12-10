@@ -1,8 +1,8 @@
-// Shoot Calendar access rules shared by the shoot and media controllers.
+// Shoot Calendar access rules shared by the shoot controller.
 //
 // Organisation-wide roles (from the user record):
-//   admin / operation manager      -> management: everything, incl. inventory corrections
-//   social media manager / head    -> manager: schedule, reschedule, assign, inventory
+//   admin / operation manager      -> management: everything
+//   social media manager / head    -> manager: schedule, reschedule, assign
 //   cinematographer / video dept.  -> read the calendar, production work on assigned shoots
 //   explicit manage_shoots / shoot_calendar permissions widen access per action
 //
@@ -79,7 +79,7 @@ const shootRoles = (shoot, userId) => {
   return { lead, smm, creator, crew, member: lead || smm || creator || crew };
 };
 
-// action: view | edit | production | delete | inventory | correct
+// action: view | edit | production | delete
 const canOnShoot = (access, shoot, action) => {
   const roles = shootRoles(shoot, access.userId);
   switch (action) {
@@ -91,10 +91,6 @@ const canOnShoot = (access, shoot, action) => {
       return access.updateAll || roles.creator || roles.smm || roles.lead || roles.crew;
     case 'delete':
       return access.deleteAny || roles.creator;
-    case 'inventory':
-      return access.updateAll || roles.creator || roles.smm;
-    case 'correct':
-      return access.management;
     default:
       return false;
   }

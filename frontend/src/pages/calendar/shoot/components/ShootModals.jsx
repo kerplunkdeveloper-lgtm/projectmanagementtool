@@ -5,10 +5,6 @@ import {
   LuClipboardCheck,
   LuInfo,
   LuArrowRight,
-  LuPlus,
-  LuTrash2,
-  LuWandSparkles,
-  LuTriangleAlert,
   LuLink,
 } from "react-icons/lu";
 import { CONFIRMATION_TONES, RESCHEDULE_REASONS } from "../shootConfig";
@@ -277,61 +273,6 @@ function CountField({ label, value, onChange, error, help }) {
   );
 }
 
-function AssetRows({ rows, onChange, withQuantity, namePlaceholder, addLabel }) {
-  const update = (index, key, value) => onChange(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, [key]: value } : row)));
-  return (
-    <div className="flex flex-col gap-2">
-      {rows.map((row, index) => (
-        <div key={index} className="grid grid-cols-12 gap-2 items-start">
-          <input
-            className="sc-input sc-input-sm col-span-12 sm:col-span-5"
-            value={row.name}
-            placeholder={namePlaceholder}
-            maxLength={160}
-            onChange={(event) => update(index, "name", event.target.value)}
-            aria-label="Asset name"
-          />
-          {withQuantity && (
-            <input
-              type="number"
-              min="1"
-              className="sc-input sc-input-sm col-span-4 sm:col-span-2"
-              value={row.quantity}
-              placeholder="Qty"
-              onChange={(event) => update(index, "quantity", event.target.value)}
-              aria-label="Photo count"
-            />
-          )}
-          <input
-            className={`sc-input sc-input-sm ${withQuantity ? "col-span-6 sm:col-span-4" : "col-span-10 sm:col-span-6"}`}
-            value={row.link}
-            placeholder="https:// link (optional)"
-            inputMode="url"
-            onChange={(event) => update(index, "link", event.target.value)}
-            aria-label="Link"
-          />
-          <button
-            type="button"
-            className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm col-span-2 sm:col-span-1 justify-self-end"
-            onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))}
-            aria-label="Remove row"
-          >
-            <LuTrash2 />
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        className="sc-btn sc-btn-ghost sc-btn-sm self-start"
-        onClick={() => onChange([...rows, withQuantity ? { name: "", quantity: "", link: "" } : { name: "", link: "" }])}
-      >
-        <LuPlus />
-        {addLabel}
-      </button>
-    </div>
-  );
-}
-
 export function CompletionReportModal({ shoot, onClose, onDone }) {
   const existing = shoot.completionReport?.submittedAt ? shoot.completionReport : null;
   const [form, setForm] = useState(() => ({
@@ -351,8 +292,6 @@ export function CompletionReportModal({ shoot, onClose, onDone }) {
     reshootReason: existing?.reshootReason || "",
     notes: existing?.notes || "",
   }));
-  const [assets, setAssets] = useState({ reelConcepts: [], photos: [], photoSets: [] });
-  const [assetTab, setAssetTab] = useState("reelConcepts");
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -361,19 +300,6 @@ export function CompletionReportModal({ shoot, onClose, onDone }) {
     setErrors((current) => ({ ...current, [key]: undefined }));
   };
   const num = (value) => (value === "" ? 0 : Number(value));
-
-  const generateReelRows = () => {
-    const target = num(form.usableReelConcepts);
-    const existingRows = assets.reelConcepts.length;
-    if (target <= existingRows) return toast("Rows already match the usable reel count");
-    const base = shoot.title || shoot.client?.companyName || "Reel";
-    const extra = Array.from({ length: Math.min(target - existingRows, 100) }, (_, index) => ({
-      name: `${base} – reel concept ${existingRows + index + 1}`,
-      link: "",
-    }));
-    setAssets((current) => ({ ...current, reelConcepts: [...current.reelConcepts, ...extra] }));
-    setAssetTab("reelConcepts");
-  };
 
   const submit = async () => {
     const found = {};
@@ -396,18 +322,9 @@ export function CompletionReportModal({ shoot, onClose, onDone }) {
     if (num(form.totalPhotos) > 0 && !form.photoFolderLink.trim()) found.photoFolderLink = "Add the photography folder link";
     if (!form.backupConfirmed) found.backupConfirmed = "Confirm the backup before submitting";
     if (form.reshootRequired && !form.reshootReason.trim() && !form.missingShots.trim()) found.reshootReason = "Describe what has to be reshot";
-    const badLink = [...assets.reelConcepts, ...assets.photos, ...assets.photoSets].find((row) => row.name.trim() && row.link.trim() && !isHttpUrl(row.link));
-    if (badLink) found.assets = `"${badLink.name}" has an invalid link`;
-    const badSet = assets.photoSets.find((row) => row.name.trim() && !(Number(row.quantity) >= 1));
-    if (badSet) found.assets = `Photo set "${badSet.name}" needs a photo count`;
     setErrors(found);
     const first = Object.values(found)[0];
     if (first) return toast.error(first);
-
-    const clean = (rows, withQuantity) =>
-      rows
-        .filter((row) => row.name.trim())
-        .map((row) => ({ name: row.name.trim(), link: row.link.trim(), ...(withQuantity ? { quantity: Number(row.quantity) } : {}) }));
 
     setSaving(true);
     try {
@@ -416,26 +333,14 @@ export function CompletionReportModal({ shoot, onClose, onDone }) {
         ...Object.fromEntries(counts.map((key) => [key, form[key] === "" ? (key === "plannedReelConcepts" ? undefined : 0) : Number(form[key])])),
         rawFootageLink: form.rawFootageLink.trim(),
         photoFolderLink: form.photoFolderLink.trim(),
-        reelConcepts: clean(assets.reelConcepts),
-        photos: clean(assets.photos),
-        photoSets: clean(assets.photoSets, true),
       });
-      const registered = result.registeredAssets || 0;
-      toast.success(
-        `${existing ? "Report updated" : "Completion report submitted"}${registered ? ` · ${registered} asset${registered === 1 ? "" : "s"} added to inventory` : ""}`,
-      );
+      toast.success(existing ? "Report updated" : "Completion report submitted");
       onDone?.(result.data);
     } catch (error) {
       toast.error(apiError(error, "Could not submit the report"));
     } finally {
       setSaving(false);
     }
-  };
-
-  const assetCounts = {
-    reelConcepts: assets.reelConcepts.filter((row) => row.name.trim()).length,
-    photos: assets.photos.filter((row) => row.name.trim()).length,
-    photoSets: assets.photoSets.filter((row) => row.name.trim()).length,
   };
 
   return (
@@ -527,44 +432,6 @@ export function CompletionReportModal({ shoot, onClose, onDone }) {
             <Field error={errors.reshootReason}>
               <textarea className={`sc-textarea ${errors.reshootReason ? "is-invalid" : ""}`} rows={2} value={form.reshootReason} maxLength={1000} placeholder="What has to be reshot and why?" onChange={(event) => set("reshootReason", event.target.value)} />
             </Field>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="sc-section-title">Register media <span className="sc-muted font-medium">(optional)</span></p>
-              <p className="sc-help">Selected items are added to the client's media inventory as Available.</p>
-            </div>
-            <button type="button" className="sc-btn sc-btn-soft sc-btn-sm" onClick={generateReelRows} disabled={!num(form.usableReelConcepts)}>
-              <LuWandSparkles />
-              Rows from usable count
-            </button>
-          </div>
-          <Segmented
-            size="sm"
-            value={assetTab}
-            onChange={setAssetTab}
-            options={[
-              { value: "reelConcepts", label: `Reel concepts${assetCounts.reelConcepts ? ` · ${assetCounts.reelConcepts}` : ""}` },
-              { value: "photos", label: `Photos${assetCounts.photos ? ` · ${assetCounts.photos}` : ""}` },
-              { value: "photoSets", label: `Photo sets${assetCounts.photoSets ? ` · ${assetCounts.photoSets}` : ""}` },
-            ]}
-          />
-          {assetTab === "reelConcepts" && (
-            <AssetRows rows={assets.reelConcepts} onChange={(rows) => setAssets((current) => ({ ...current, reelConcepts: rows }))} namePlaceholder="Reel concept name" addLabel="Add reel concept" />
-          )}
-          {assetTab === "photos" && (
-            <AssetRows rows={assets.photos} onChange={(rows) => setAssets((current) => ({ ...current, photos: rows }))} namePlaceholder="Photo name or file" addLabel="Add photograph" />
-          )}
-          {assetTab === "photoSets" && (
-            <AssetRows rows={assets.photoSets} onChange={(rows) => setAssets((current) => ({ ...current, photoSets: rows }))} withQuantity namePlaceholder="Set name, e.g. Menu flat-lays" addLabel="Add photo set" />
-          )}
-          {errors.assets && (
-            <p className="sc-field-error flex items-center gap-1">
-              <LuTriangleAlert className="h-3.5 w-3.5" />
-              {errors.assets}
-            </p>
           )}
         </div>
 
