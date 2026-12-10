@@ -326,7 +326,7 @@ exports.getSocialmediaTasks = async (req, res) => {
     const countClauses = [userCreatorCondition, chennaiBranchCondition, excludeInactiveCondition].filter(Boolean);
     const baseCountFilter = countClauses.length ? { $and: countClauses } : {};
 
-    const tasksQuery = SocialmediaTaskCalendor.find(query)
+    const tasksQuery = SocialmediaTaskCalendor.find(query, isLite ? { __v: 0 } : undefined)
       .populate('client', isLite ? 'companyName color status' : 'companyName color icon industry posts reels story status')
       .populate(
         isLite

@@ -28,6 +28,8 @@ const lazyWithRetry = (importFn) => {
 
 // Core layout & pages for instant dashboard transition
 const Login = lazyWithRetry(() => import("../pages/auth/Login.jsx"));
+const CandidateApply = lazyWithRetry(() => import("../pages/hrTasks/CandidateApply.jsx"));
+const InterviewFeedbackForm = lazyWithRetry(() => import("../pages/hrTasks/InterviewFeedbackForm.jsx"));
 import DashboardLayout from "../components/layout/DashboardLayout.jsx";
 import Dashboardmain from "../pages/Dashboard/Dashboardmain.jsx";
 const Project = lazyWithRetry(() => import("../pages/projects/Project.jsx"));
@@ -249,6 +251,11 @@ const AppRoutes = () => {
       <Routes>
         {/* LOGIN */}
         <Route path="/" element={<Login />} />
+
+        {/* PUBLIC CANDIDATE REGISTRATION (QR code target) */}
+        <Route path="/candidate-apply" element={<CandidateApply />} />
+        {/* PUBLIC INTERVIEW FEEDBACK (QR code target) */}
+        <Route path="/interview-feedback" element={<InterviewFeedbackForm />} />
 
         {/* SORTED ROOMS INVITE LINK (code in URL fragment) */}
         <Route path="/rooms/join" element={<JoinRoomRedirect />} />

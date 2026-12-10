@@ -177,6 +177,8 @@ const HorizontalSidebar = ({ role }) => {
         (n) =>
           !n.isRead &&
           (n.type?.startsWith("hr_task_") ||
+              n.type === "candidate_new" ||
+              n.type === "interview_feedback_new" ||
             n.hrTask ||
             n.message?.toLowerCase().includes("hr task") ||
             n.message?.toLowerCase().includes("hr department") ||
@@ -708,6 +710,8 @@ const HorizontalSidebar = ({ role }) => {
                                     if (
                                       !n.isRead &&
                                       (n.type?.startsWith("hr_task_") ||
+              n.type === "candidate_new" ||
+              n.type === "interview_feedback_new" ||
                                         n.hrTask ||
                                         n.message?.toLowerCase().includes("hr task") ||
                                         n.message?.toLowerCase().includes("hr department") ||
@@ -774,6 +778,8 @@ const HorizontalSidebar = ({ role }) => {
                       if (
                         !n.isRead &&
                         (n.type?.startsWith("hr_task_") ||
+              n.type === "candidate_new" ||
+              n.type === "interview_feedback_new" ||
                           n.hrTask ||
                           n.message?.toLowerCase().includes("hr task") ||
                           n.message?.toLowerCase().includes("hr department") ||

@@ -40,6 +40,7 @@ import {
   FiCalendar,
   FiClock,
   FiUsers,
+  FiStar,
 } from "react-icons/fi";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import { motion, AnimatePresence } from "framer-motion";
@@ -503,6 +504,15 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
           icon: FiInfo,
           bgColor:
             "bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 border border-rose-100/50 dark:border-rose-900/30 ring-2 ring-rose-500/20 animate-pulse",
+        };
+      case "candidate_new":
+      case "interview_feedback_new":
+        return {
+          icon: type === "candidate_new" ? FiUsers : FiStar,
+          bgColor:
+            type === "candidate_new"
+              ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border border-emerald-100/50 dark:border-emerald-900/30"
+              : "bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 border border-amber-100/50 dark:border-amber-900/30",
         };
       case "hr_task_assigned":
       case "hr_task_updated":
@@ -1073,7 +1083,7 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
                                     markAsReadTrigger(n._id);
                                   }
                                   setOpenNotifications(false);
-                                  if (n.type === "seo_alert" && n.link) {
+                                  if ((n.type === "seo_alert" || n.type === "candidate_new" || n.type === "interview_feedback_new") && n.link) {
                                     navigate(`/${user?.role}/${n.link}`);
                                   } else if (n.type === "sm_task_created" || n.type === "sm_task_assigned" || n.type === "sm_task_updated" || (n.message && (n.message.toLowerCase().includes("sme task") || n.tab === "sme"))) {
                                     const taskId = n.smTaskId || (typeof n.smTask === "object" ? n.smTask?._id : n.smTask);

@@ -253,6 +253,8 @@ const calendarEventRoutes = require("./routes/calendarEventRoutes");
 const socialmediaTaskCalendorRoutes = require("./routes/socialmediaTaskCalendorRoutes");
 const hrTaskRoutes = require("./routes/hrTaskRoutes");
 const hrDailyScheduleRoutes = require("./routes/hrDailyScheduleRoutes");
+const candidateRoutes = require("./routes/candidateRoutes");
+const interviewFeedbackRoutes = require("./routes/interviewFeedbackRoutes");
 
 
 
@@ -297,6 +299,8 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/hr-tasks', hrTaskRoutes);
 app.use("/api/hr-daily-schedule", hrDailyScheduleRoutes);
+app.use("/api/candidates", candidateRoutes);
+app.use("/api/interview-feedback", interviewFeedbackRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/portfolios', portfolioRoutes);
 app.use('/api/goals', goalRoutes);

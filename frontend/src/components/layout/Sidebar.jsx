@@ -205,6 +205,8 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
 
         if (
           type.startsWith("hr_task_") ||
+          type === "candidate_new" ||
+          type === "interview_feedback_new" ||
           n.hrTask ||
           n.message?.toLowerCase().includes("hr task") ||
           n.message?.toLowerCase().includes("hr department") ||
@@ -753,8 +755,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         p.includes("sm-tasks") ||
         p.includes("designer-tasks") ||
         p.includes("cinematographer-tasks") ||
-        p.includes("hr-tasks") ||
-        (p.endsWith("/tasks") && !p.includes("/seo/"))
+        (p.endsWith("/tasks") && !p.includes("hr-tasks") && !p.includes("/seo/"))
       ) {
         if (!next["Tasks"]) {
           next["Tasks"] = true;
@@ -1130,6 +1131,8 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
           if (
             !n.isRead &&
             (n.type?.startsWith("hr_task_") ||
+              n.type === "candidate_new" ||
+              n.type === "interview_feedback_new" ||
               n.hrTask ||
               n.message?.toLowerCase().includes("hr task") ||
               n.message?.toLowerCase().includes("hr department") ||
@@ -1934,6 +1937,8 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                                           if (
                                             !n.isRead &&
                                             (n.type?.startsWith("hr_task_") ||
+              n.type === "candidate_new" ||
+              n.type === "interview_feedback_new" ||
                                               n.hrTask ||
                                               n.message?.toLowerCase().includes("hr task") ||
                                               n.message?.toLowerCase().includes("hr department") ||
@@ -2029,6 +2034,8 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                           if (
                             !n.isRead &&
                             (n.type?.startsWith("hr_task_") ||
+              n.type === "candidate_new" ||
+              n.type === "interview_feedback_new" ||
                               n.hrTask ||
                               n.message?.toLowerCase().includes("hr task") ||
                               n.message?.toLowerCase().includes("hr department") ||

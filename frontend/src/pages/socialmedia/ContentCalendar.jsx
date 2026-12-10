@@ -44,6 +44,7 @@ import {
   FiCheckSquare,
   FiSquare,
   FiBriefcase,
+  FiUsers,
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -680,8 +681,9 @@ const ContentCalendar = () => {
   );
 
   // Dynamic client options (alphabetically sorted, filtered to Chennai branch for Social Media Head, excluding inactive clients)
-  // Only real, registered clients are listed — names that exist only on tasks (typos from imports,
-  // e.g. "Valli Vilas") are never shown, and clients with no Posts, Reels or Stories are hidden.
+  // Every active registered client of the selected branch is listed (same set as the SM Team
+  // panel), even if it has no Posts/Reels/Stories commitment set. Names that exist only on
+  // tasks (import typos) are never shown.
   const clientOptions = useMemo(() => {
     const set = new Set();
 
@@ -714,8 +716,6 @@ const ContentCalendar = () => {
         if (b && b !== "chennai") return;
       }
       if (!isClientInBranch(c)) return;
-      const deliverables = (Number(c.posts) || 0) + (Number(c.reels) || 0) + (Number(c.story) || 0);
-      if (deliverables <= 0) return;
       if (!c.companyName) return;
 
       if (filterByUser) {
@@ -826,6 +826,45 @@ const ContentCalendar = () => {
     return ["All", ...sorted];
   }, [users, activeClients, uniqueTasks, usersMap, user, isSocialMediaManager, canSwitchBranch, branchTab, isClientInBranch]);
 
+  // Registered clients (id / normalized name -> canonical key) so the "N clients" count
+  // matches real clients of the selected branch, not raw task name variants.
+  const registeredClientKeyMap = useMemo(() => {
+    const map = new Map();
+    (activeClients || []).forEach((c) => {
+      const key = String(c._id || c.id || (c.companyName || "").trim().toLowerCase());
+      if (c._id) map.set(String(c._id), key);
+      if (c.id) map.set(String(c.id), key);
+      const name = (c.companyName || c.name || "").trim().toLowerCase();
+      if (name) map.set(name, key);
+    });
+    return map;
+  }, [activeClients]);
+
+  const resolveCalendarClientKey = useCallback(
+    (t) => {
+      const cId = (t.client?._id || t.client)?.toString();
+      if (cId && registeredClientKeyMap.has(cId)) return registeredClientKeyMap.get(cId);
+      const cName = (t.clientName || t.client?.companyName || "").trim().toLowerCase();
+      if (cName && registeredClientKeyMap.has(cName)) return registeredClientKeyMap.get(cName);
+      return null;
+    },
+    [registeredClientKeyMap]
+  );
+
+  // Client dropdown match: by client id first, then case/space-insensitive name
+  // (exact `clientName ===` dropped posts whose stored name differs slightly from the client record).
+  const taskMatchesSelectedClient = useCallback(
+    (t) => {
+      if (selectedClient === "All") return true;
+      const selLower = selectedClient.trim().toLowerCase();
+      const selKey = registeredClientKeyMap.get(selLower);
+      const tKey = resolveCalendarClientKey(t);
+      if (selKey && tKey) return selKey === tKey;
+      return (t.clientName || t.client?.companyName || "").trim().toLowerCase() === selLower;
+    },
+    [selectedClient, registeredClientKeyMap, resolveCalendarClientKey]
+  );
+
   // Filtered tasks for calendar (ONLY Commitment: Yes tasks with publishDate)
   const calendarTasks = useMemo(() => {
     return uniqueTasks.filter((task) => {
@@ -875,7 +914,7 @@ const ContentCalendar = () => {
         if (!isMine) return false;
       }
 
-      if (selectedClient !== "All" && task.clientName !== selectedClient) return false;
+      if (!taskMatchesSelectedClient(task)) return false;
       if (selectedCategory && selectedCategory !== "All") {
         const isSelCal = selectedCategory === "Content Calendar" || selectedCategory === "Content" || selectedCategory === "Content calendor";
         const isTaskCal = !task.category || task.category === "Content Calendar" || task.category === "Content" || task.category === "Content calendor";
@@ -941,6 +980,7 @@ const ContentCalendar = () => {
     user,
     getCreatorInfo,
     selectedClient,
+    taskMatchesSelectedClient,
     selectedCategory,
     selectedContentType,
     selectedStatus,
@@ -951,6 +991,13 @@ const ContentCalendar = () => {
     currentYear,
     currentMonth,
   ]);
+
+  // Count = clients available in the client dropdown for the current filters (same list the
+  // user sees), not only clients that happen to have posts in the displayed month.
+  const calendarClientCount = useMemo(() => {
+    if (selectedClient !== "All") return 1;
+    return Math.max(clientOptions.length - 1, 0);
+  }, [clientOptions, selectedClient]);
 
   const relevantClients = useMemo(() => {
     let list = activeClients || [];
@@ -1011,7 +1058,7 @@ const ContentCalendar = () => {
       list = list.filter((t) => isTaskFromChennaiClient(t));
     }
     if (selectedClient !== "All") {
-      list = list.filter((t) => t.clientName === selectedClient);
+      list = list.filter(taskMatchesSelectedClient);
     }
     if (isPrivileged && selectedAssignee !== "All") {
       const selectedLower = selectedAssignee.trim().toLowerCase();
@@ -1027,7 +1074,7 @@ const ContentCalendar = () => {
       });
     }
     return list;
-  }, [uniqueTasks, selectedClient, isPrivileged, selectedAssignee, getCreatorInfo, isSocialMediaHead, isTaskFromChennaiClient]);
+  }, [uniqueTasks, selectedClient, taskMatchesSelectedClient, isPrivileged, selectedAssignee, getCreatorInfo, isSocialMediaHead, isTaskFromChennaiClient]);
 
   // Compute live commitments across all clients (posts, reels, deliverables) - 2nd Reference Image
   const commitmentOverview = useMemo(() => {
@@ -1068,7 +1115,7 @@ const ContentCalendar = () => {
           return false;
         }
 
-        if (isFilteredByClient && t.clientName !== selectedClient) {
+        if (isFilteredByClient && !taskMatchesSelectedClient(t)) {
           return false;
         }
 
@@ -1150,6 +1197,7 @@ const ContentCalendar = () => {
     isPrivileged,
     selectedAssignee,
     selectedClient,
+    taskMatchesSelectedClient,
     uniqueTasks,
     currentYear,
     currentMonth,
@@ -2232,9 +2280,11 @@ const ContentCalendar = () => {
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5">
-              Showing <span className="font-bold text-slate-800 dark:text-slate-200">{calendarTasks.length}</span>
-              posts ·
-              <span className="font-bold text-slate-800 dark:text-slate-200">{new Set(calendarTasks.map((t) => t.clientName).filter(Boolean)).size}</span> clients
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-500/10 dark:to-violet-500/10 px-3 py-1 shadow-sm">
+                <FiUsers size={12} className="text-indigo-500 dark:text-indigo-400" />
+                <span className="text-[13px] font-extrabold text-indigo-700 dark:text-indigo-300">{calendarClientCount}</span>
+                <span className="text-[11px] font-semibold text-indigo-600/80 dark:text-indigo-300/80">clients</span>
+              </span>
               {isRefreshing && (
                 <FiRefreshCw size={11} className="animate-spin text-indigo-500 ml-1" aria-label="Refreshing" />
               )}

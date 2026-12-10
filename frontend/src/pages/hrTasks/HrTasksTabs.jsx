@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
+import toast from "react-hot-toast";
+import useHrRealtime from "../../hooks/useHrRealtime";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "framer-motion";
 import { FiBriefcase, FiClipboard, FiFileText } from "react-icons/fi";
-import { LuCalendarDays, LuCalendarRange } from "react-icons/lu";
+import { LuCalendarDays, LuCalendarRange, LuContact, LuMessageSquareText } from "react-icons/lu";
 import HrTasks from "./HrTasks";
 import { isHrLeadership, isHrMember } from "./dailyTask/hrDailyConfig";
 
@@ -12,6 +14,10 @@ const loadDailyTask = () => import("./HrDailyTask");
 const loadDailyReport = () => import("./HrDailyReport");
 const HrDailyTask = lazy(loadDailyTask);
 const HrDailyReport = lazy(loadDailyReport);
+const loadCandidates = () => import("./CandidateDatabase");
+const CandidateDatabase = lazy(loadCandidates);
+const loadFeedback = () => import("./InterviewFeedback");
+const InterviewFeedback = lazy(loadFeedback);
 
 const PILL_SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.8 };
 const EASE_OUT = [0.22, 1, 0.36, 1];
@@ -113,6 +119,24 @@ const TABS = [
     fallback: DailyReportSkeleton,
     hrTeam: true,
   },
+  {
+    id: "candidates",
+    label: "Candidate Database",
+    icon: LuContact,
+    Component: CandidateDatabase,
+    preload: loadCandidates,
+    fallback: DailyReportSkeleton,
+    hrTeam: true,
+  },
+  {
+    id: "interview-feedback",
+    label: "Interview Feedback",
+    icon: LuMessageSquareText,
+    Component: InterviewFeedback,
+    preload: loadFeedback,
+    fallback: DailyReportSkeleton,
+    hrTeam: true,
+  },
 ];
 
 const HrTasksTabs = () => {
@@ -137,6 +161,50 @@ const HrTasksTabs = () => {
     const id = setTimeout(preloadAll, 1500);
     return () => clearTimeout(id);
   }, [isHrTeam]);
+
+  // Live "new" counters for tabs that are not open (Candidate Database / Interview Feedback)
+  const [fresh, setFresh] = useState({});
+  const KIND_TAB = { candidate: "candidates", feedback: "interview-feedback" };
+
+  const onRealtime = useCallback(
+    (e) => {
+      const tabId = KIND_TAB[e?.kind];
+      if (!tabId || e.action !== "created" || e.actor === String(user?._id)) return;
+      if (tabId === active.id) return; // the open tab refreshes itself
+      setFresh((f) => ({ ...f, [tabId]: (f[tabId] || 0) + 1 }));
+      toast.custom(
+        (t) => (
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id);
+              setSearchParams({ tab: tabId }, { replace: true });
+            }}
+            className={`${t.visible ? "animate-enter" : "opacity-0"} flex items-center gap-3 rounded-xl border border-emerald-200 dark:border-emerald-400/20 bg-white dark:bg-[#131316] shadow-xl px-4 py-3 text-left cursor-pointer`}
+          >
+            <span className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[11px] font-bold">NEW</span>
+            <span>
+              <span className="block text-[13px] font-semibold text-zinc-900 dark:text-white">
+                {e.kind === "candidate" ? "New candidate registered" : "New interview feedback"}
+              </span>
+              <span className="block text-[12px] text-zinc-500">
+                {e.name || ""}{e.kind === "feedback" && e.rating ? ` · ${e.rating}/5 stars` : ""} · tap to view
+              </span>
+            </span>
+          </button>
+        ),
+        { duration: 6000, position: "top-right", id: `hr-new-${e.id || Date.now()}` }
+      );
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [active.id, user?._id]
+  );
+  useHrRealtime(onRealtime);
+
+  // Opening a tab clears its "new" counter
+  useEffect(() => {
+    setFresh((f) => (f[active.id] ? { ...f, [active.id]: 0 } : f));
+  }, [active.id]);
 
   const selectTab = (id) => {
     if (id === active.id) return;
@@ -191,6 +259,12 @@ const HrTasksTabs = () => {
                         }`}
                       />
                       <span className="relative whitespace-nowrap">{label}</span>
+                      {fresh[id] > 0 && (
+                        <span className="relative inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold tabular-nums">
+                          <span className="absolute inset-0 rounded-full bg-rose-500 opacity-60 motion-safe:animate-ping" />
+                          <span className="relative">{fresh[id] > 99 ? "99+" : fresh[id]}</span>
+                        </span>
+                      )}
                       {/* Dot space is always reserved so tab widths never jump */}
                       <motion.span
                         initial={false}
