@@ -3081,3 +3081,87 @@
   --tone-bd: initial !important;
   --tone-fg: initial !important;
 }
+
+/* Shoot category cards (Normal / Pub) */
+.shoot-ui .sc-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.shoot-ui .sc-cat {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--s-border);
+  border-radius: 1rem;
+  background: var(--s-card);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.shoot-ui .sc-cat:hover {
+  border-color: color-mix(in srgb, var(--s-accent) 45%, var(--s-border));
+}
+
+.shoot-ui .sc-cat.is-on {
+  border-color: var(--s-accent);
+  background: color-mix(in srgb, var(--s-accent) 9%, var(--s-card));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-accent) 18%, transparent);
+}
+
+.shoot-ui .sc-cat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--s-accent) 12%, var(--s-card));
+  color: var(--s-accent);
+}
+
+.shoot-ui .sc-cat-icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.shoot-ui .sc-cat.is-on .sc-cat-icon {
+  background: var(--s-accent);
+  color: #fff;
+}
+
+.shoot-ui .sc-cat-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.shoot-ui .sc-cat-title {
+  color: var(--s-strong);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.shoot-ui .sc-cat-text {
+  color: var(--s-subtle);
+  font-size: 0.6875rem;
+}
+
+.shoot-ui .sc-cat-radio {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--s-border);
+  border-radius: 999px;
+  background: var(--s-card);
+}
+
+.shoot-ui .sc-cat.is-on .sc-cat-radio {
+  border-color: var(--s-accent);
+  background: radial-gradient(circle, var(--s-accent) 0 38%, transparent 42%);
+}

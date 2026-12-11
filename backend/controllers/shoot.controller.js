@@ -718,6 +718,7 @@ exports.updateShoot = async (req, res) => {
     const before = {
       title: shoot.title,
       shootType: shoot.shootType,
+      pubShoot: !!shoot.pubShoot,
       location: shoot.location || '',
       mapsLink: shoot.mapsLink || '',
       briefLink: shoot.briefLink || '',

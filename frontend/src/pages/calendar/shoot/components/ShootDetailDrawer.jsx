@@ -32,6 +32,7 @@ import {
   LuHourglass,
   LuShieldCheck,
   LuCheck,
+  LuBeer,
 } from "react-icons/lu";
 import {
   ACTIVITY_FALLBACK,
@@ -1151,8 +1152,8 @@ export function ShootDetailDrawer({
           )}
           {shoot.shootType && (
             <span className="sc-tag">
-              {SHOOT_TYPE_ICONS[shoot.shootType] ? (() => { const Icon = SHOOT_TYPE_ICONS[shoot.shootType]; return <Icon />; })() : null}
-              {shoot.pubShoot ? `Pub shoot · ${shoot.shootType === "Phone Shoot" ? "Mobile" : shoot.shootType}` : shoot.shootType}
+              {shoot.pubShoot ? <LuBeer /> : SHOOT_TYPE_ICONS[shoot.shootType] ? (() => { const Icon = SHOOT_TYPE_ICONS[shoot.shootType]; return <Icon />; })() : null}
+              {shoot.pubShoot ? `Pub shoot · ${shoot.shootType}` : shoot.shootType}
             </span>
           )}
           {shoot.rescheduleCount > 0 && (

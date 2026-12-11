@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LuPlus, LuCalendarPlus, LuCalendarDays, LuVideo } from "react-icons/lu";
-import { statusTone, statusVars, INACTIVE_STATUSES } from "../shootConfig";
+import { statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
   WEEKDAYS_SHORT,
   canRescheduleShoot,
@@ -579,7 +579,7 @@ function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate,
                       draggable={draggable}
                       className={`sc-event ${isDragging ? "is-dragging" : ""}`}
                       style={{
-                        ...statusVars(shoot.status),
+                        "--tone": statusTone(shoot.status),
                         top: `calc(var(--hour) * ${(start - startMinutes) / 60} + 1px)`,
                         height: `calc(var(--hour) * ${(end - start) / 60} - 2px)`,
                         left: `calc(${(lane / lanes) * 100}% + 2px)`,

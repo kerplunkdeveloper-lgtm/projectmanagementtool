@@ -83,7 +83,7 @@ export const STATUS_PALETTE = {
   Cancelled: { bg: "#E2E4E8", bd: "#C4C8D0", fg: "#525B6A" },
 };
 
-export const statusTone = (status) => STATUS_PALETTE[status]?.fg || STATUS_META[status]?.tone || "#64748b";
+export const statusTone = (status) => STATUS_META[status]?.tone || "#64748b";
 
 // Inline CSS variables for a status (the stylesheet falls back to tone-derived tints when bg/border are absent).
 export const paletteVars = (key, fallbackTone = "#64748b") => {

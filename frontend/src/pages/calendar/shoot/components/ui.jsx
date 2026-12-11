@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { LuX, LuChevronDown, LuSearch, LuCheck, LuLoaderCircle } from "react-icons/lu";
 import { getClientIconComponent } from "../../../../utils/clientHelpers";
-import { statusTone, statusVars } from "../shootConfig";
+import { statusTone } from "../shootConfig";
 import { avatarUrl, initials } from "../shootUtils";
 import { useOutsideClick, useOverlay } from "../shootHooks";
 
@@ -420,7 +420,7 @@ export function Pill({ tone = "#64748b", vars, icon: Icon, children, large, titl
 
 export function StatusPill({ status, large }) {
   return (
-    <Pill tone={statusTone(status)} vars={statusVars(status)} large={large} dot>
+    <Pill tone={statusTone(status)} large={large} dot>
       {status}
     </Pill>
   );

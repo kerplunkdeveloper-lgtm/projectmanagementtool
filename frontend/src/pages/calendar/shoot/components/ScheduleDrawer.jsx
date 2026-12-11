@@ -7,6 +7,7 @@ import {
   LuUsers,
   LuBadgeCheck,
   LuClapperboard,
+  LuBeer,
   LuFileText,
   LuTrash2,
   LuUserPlus,
@@ -46,7 +47,7 @@ import {
 } from "../shootUtils";
 import { shootApi } from "../shootApi";
 import { useDebouncedValue } from "../shootHooks";
-import { Avatar, Banner, ChoiceGroup, Combobox, Drawer, DrawerHeader, Field, Pill, Segmented, Spinner } from "./ui";
+import { Avatar, Banner, ChoiceGroup, Combobox, Drawer, DrawerHeader, Field, Pill, Spinner } from "./ui";
 
 const userOption = (user, group, entry = null) => ({
   value: idOf(user),
@@ -98,7 +99,7 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
     client: clientId,
     title: initial?.title || "",
     shootType: source?.shootType || "DSLR",
-    pubShoot: false,
+    pubShoot: !!source?.pubShoot,
     date: initial?.date && isKey(initial.date) ? initial.date : todayKey(),
     callTime: "",
     startTime: start,
@@ -376,21 +377,39 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
                 onChange={(event) => set("title", event.target.value)}
               />
             </Field>
-            <Segmented
-              ariaLabel="Shoot category"
-              value={form.pubShoot ? "pub" : "normal"}
-              onChange={(value) => set("pubShoot", value === "pub")}
-              options={[
-                { value: "normal", label: "Normal shoot" },
-                { value: "pub", label: "Pub shoot" },
-              ]}
-            />
+            <div className="sc-cat-grid" role="radiogroup" aria-label="Shoot category">
+              {[
+                { value: false, icon: LuClapperboard, title: "Normal shoot", text: "Regular client shoot" },
+                { value: true, icon: LuBeer, title: "Pub shoot", text: "Pub / venue shoot" },
+              ].map((cat) => {
+                const on = !!form.pubShoot === cat.value;
+                return (
+                  <button
+                    key={cat.title}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    className={`sc-cat ${on ? "is-on" : ""}`}
+                    onClick={() => set("pubShoot", cat.value)}
+                  >
+                    <span className="sc-cat-icon">
+                      <cat.icon />
+                    </span>
+                    <span className="sc-cat-body">
+                      <span className="sc-cat-title">{cat.title}</span>
+                      <span className="sc-cat-text">{cat.text}</span>
+                    </span>
+                    <span className="sc-cat-radio" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
             <Field label={form.pubShoot ? "Pub shoot type" : "Shoot type"} required error={errors.shootType}>
               <ChoiceGroup
                 options={
                   form.pubShoot
                     ? [
-                        { value: "Phone Shoot", label: "Mobile", icon: SHOOT_TYPE_ICONS["Phone Shoot"] },
+                        { value: "Phone Shoot", label: "Phone Shoot", icon: SHOOT_TYPE_ICONS["Phone Shoot"] },
                         { value: "DSLR", label: "DSLR", icon: SHOOT_TYPE_ICONS.DSLR },
                       ]
                     : SHOOT_TYPES.map((type) => ({ value: type, label: type, icon: SHOOT_TYPE_ICONS[type] }))

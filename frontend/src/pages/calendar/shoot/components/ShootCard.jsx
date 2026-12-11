@@ -1,6 +1,6 @@
 import { memo } from "react";
-import { LuVideo, LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck } from "react-icons/lu";
-import { SHOOT_TYPE_ICONS, statusVars, INACTIVE_STATUSES } from "../shootConfig";
+import { LuVideo, LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck, LuBeer } from "react-icons/lu";
+import { SHOOT_TYPE_ICONS, statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
   clientName,
   clientOf,
@@ -75,7 +75,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
       type="button"
       draggable={draggable}
       className={`sc-chip ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
-      style={{ ...statusVars(shoot.status) }}
+      style={{ "--tone": statusTone(shoot.status) }}
       onDragStart={draggable ? (event) => onDragStart?.(event, shoot) : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
       onClick={(event) => {
@@ -120,7 +120,7 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
       role="button"
       tabIndex={0}
       className={`sc-shoot-card ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
-      style={{ ...statusVars(shoot.status) }}
+      style={{ "--tone": statusTone(shoot.status) }}
       onClick={() => onOpen(shoot)}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -147,8 +147,8 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
           {timeRange(shoot.schedule) || "Time not set"}
         </span>
         <span className="sc-meta">
-          <TypeIcon />
-          {shoot.pubShoot ? `Pub · ${shoot.shootType === "Phone Shoot" ? "Mobile" : shoot.shootType}` : shoot.shootType}
+          {shoot.pubShoot ? <LuBeer /> : <TypeIcon />}
+          {shoot.pubShoot ? `Pub · ${shoot.shootType}` : shoot.shootType}
         </span>
         {shoot.location && (
           <span className="sc-meta min-w-0 max-w-full">

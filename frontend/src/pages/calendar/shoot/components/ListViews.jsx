@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { LuArrowDown, LuArrowUp, LuArrowUpDown, LuCalendarSearch, LuTriangleAlert, LuCalendarClock } from "react-icons/lu";
+import { LuArrowDown, LuArrowUp, LuArrowUpDown, LuCalendarSearch, LuTriangleAlert, LuCalendarClock, LuBeer } from "react-icons/lu";
 import { ALL_STATUSES, CONFIRMATION_TONES, SHOOT_TYPE_ICONS, statusTone } from "../shootConfig";
 import {
   clientName,
@@ -242,8 +242,8 @@ export function TableView({ shoots, conflicts, today, onOpen, loading, compact, 
                       <TypeIcon className="h-3.5 w-3.5 sc-subtle" />
                       {shoot.shootType}
                       {shoot.pubShoot && (
-                        <span className="rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ background: "#F4DEDA", color: "#A23D35" }}>
-                          Pub
+                        <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ background: "#F4DEDA", color: "#A23D35" }} title="Pub shoot">
+                          <LuBeer className="h-3 w-3" /> Pub
                         </span>
                       )}
                     </span>
