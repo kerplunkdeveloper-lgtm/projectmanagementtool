@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClapperboard } from "react-icons/lu";
 import "./shoot.css";
 import { useSocketContext } from "../../../context/SocketContext";
+import { ChipDensityContext } from "./components/chipDensity";
 import { ALL_STATUSES, EMPTY_FILTERS, LIST_VIEWS, STORAGE_KEYS, VIEWS } from "./shootConfig";
 import {
   activeFilterCount,
@@ -96,6 +97,7 @@ export default function ShootCalendarPage() {
   const [selectedDay, setSelectedDay] = useState(null);
   const [range, setRange] = useState(() => presetRange("month", today));
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [density, setDensity] = useState(() => (readStored(STORAGE_KEYS.density, "normal") === "detailed" ? "detailed" : "normal"));
   const [kpiExpanded, setKpiExpanded] = useState(() => readStored(STORAGE_KEYS.kpiExpanded, "0") === "1");
 
   const [dataState, setData] = useState({ key: "", range: "", shoots: [], access: null, error: "" });
@@ -406,8 +408,12 @@ export default function ShootCalendarPage() {
   const selectKpi = (def) =>
     setFilters((current) => {
       if (!def.statuses) return { ...current, statuses: [] };
-      const same = current.statuses.length === def.statuses.length && def.statuses.every((status) => current.statuses.includes(status));
-      return { ...current, statuses: same ? [] : def.statuses };
+      // Click toggles this status in or out of the filter, so several cards can be combined.
+      const on = def.statuses.every((status) => current.statuses.includes(status));
+      const statuses = on
+        ? current.statuses.filter((status) => !def.statuses.includes(status))
+        : [...current.statuses, ...def.statuses.filter((status) => !current.statuses.includes(status))];
+      return { ...current, statuses };
     });
 
   const refreshNow = () => {
@@ -575,6 +581,7 @@ export default function ShootCalendarPage() {
   }));
 
   return (
+    <ChipDensityContext.Provider value={density}>
     <div className="shoot-ui">
       <div className="sc-page">
         <header className="sc-card px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
@@ -616,6 +623,7 @@ export default function ShootCalendarPage() {
           {/* Right: View Switcher + Refresh + Schedule Shoot */}
           <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
             <Segmented
+              size="sm"
               options={viewOptions}
               value={view}
               onChange={setView}
@@ -624,7 +632,7 @@ export default function ShootCalendarPage() {
             />
             <button
               type="button"
-              className="sc-btn sc-btn-ghost sc-btn-icon"
+              className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
               onClick={refreshNow}
               aria-label="Refresh"
               title={loading ? "Updating…" : "Refresh"}
@@ -633,7 +641,7 @@ export default function ShootCalendarPage() {
             </button>
             {canCreate && (
               <div className="hidden md:block">
-                <button type="button" className="sc-btn sc-btn-primary" title="Schedule a shoot (N)" onClick={() => openCreate({ date: createDate })}>
+                <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" title="Schedule a shoot (N)" onClick={() => openCreate({ date: createDate })}>
                   <LuPlus />
                   Schedule shoot
                 </button>
@@ -661,6 +669,8 @@ export default function ShootCalendarPage() {
             />
 
             <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1">
               <FilterBar
                 filters={filters}
                 setFilters={setFilters}
@@ -674,6 +684,24 @@ export default function ShootCalendarPage() {
                 resultCount={periodShoots.length}
                 currentUserId={currentUserId}
               />
+              </div>
+              {(view === "month" || view === "week") && (
+                <Segmented
+                  size="sm"
+                  ariaLabel="Calendar detail level"
+                  className="shrink-0 ml-auto sc-seg-color"
+                  value={density}
+                  onChange={(value) => {
+                    setDensity(value);
+                    writeStored(STORAGE_KEYS.density, value);
+                  }}
+                  options={[
+                    { value: "normal", label: "Normal view", title: "One line per shoot: client and lead" },
+                    { value: "detailed", label: "Detailed view", title: "Type, time, status and lead" },
+                  ]}
+                />
+              )}
+              </div>
               <ActiveFilterChips filters={filters} setFilters={setFilters} options={filterOptions} />
             </div>
 
@@ -836,5 +864,6 @@ export default function ShootCalendarPage() {
         }
       />
     </div>
+    </ChipDensityContext.Provider>
   );
 }

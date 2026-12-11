@@ -1,4 +1,5 @@
-import { memo } from "react";
+import { memo, useContext } from "react";
+import { ChipDensityContext } from "./chipDensity";
 import { LuVideo, LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck, LuBeer } from "react-icons/lu";
 import { SHOOT_TYPE_ICONS, statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
@@ -70,6 +71,28 @@ export function ShootFlags({ shoot, conflicts, today, compact = false }) {
 export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, draggable = false, isDragging = false, onDragStart, onDragEnd }) {
   const muted = INACTIVE_STATUSES.includes(shoot.status);
   const client = clientOf(shoot);
+  const detailed = useContext(ChipDensityContext) === "detailed";
+  if (!detailed) {
+    return (
+      <button
+        type="button"
+        draggable={draggable}
+        className={`sc-chip is-compact ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+        style={{ "--tone": statusTone(shoot.status) }}
+        onDragStart={draggable ? (event) => onDragStart?.(event, shoot) : undefined}
+        onDragEnd={draggable ? onDragEnd : undefined}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen(shoot);
+        }}
+        title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${shoot.assignedTo?.name ? ` · Lead: ${shoot.assignedTo.name}` : ""}${draggable ? " (drag to move)" : ""}`}
+      >
+        <span className="sc-chip-label sc-chip-client">{client?.companyName || shootTitle(shoot)}</span>
+        {conflict && <LuTriangleAlert className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--s-warning)" }} />}
+        {shoot.assignedTo?.name && <span className="sc-chip-lead-right">{shoot.assignedTo.name}</span>}
+      </button>
+    );
+  }
   return (
     <button
       type="button"

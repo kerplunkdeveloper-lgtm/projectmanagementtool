@@ -10,6 +10,9 @@ import {
   LuMapPin,
   LuUser,
   LuCamera,
+  LuBeer,
+  LuClapperboard,
+  LuLayoutGrid,
   LuSmartphone,
 } from "react-icons/lu";
 import {
@@ -28,9 +31,7 @@ import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Segmented, Skeleton 
 
 export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading, periodLabel, shootType, onShootType, typeCounts, pubShoot, onPubShoot, categoryCounts }) {
   const defs = expanded ? KPI_DEFS : KPI_DEFS.slice(0, KPI_PRIMARY_COUNT);
-  let activeKey = null;
-  if (!statuses.length) activeKey = "total";
-  else if (statuses.length === 1) activeKey = KPI_DEFS.find((def) => def.statuses?.[0] === statuses[0])?.key || null;
+  const isActive = (def) => (def.statuses ? def.statuses.every((status) => statuses.includes(status)) : !statuses.length);
 
   return (
     <section aria-label="Shoot summary" className="flex flex-col gap-2.5">
@@ -44,9 +45,9 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
           value={pubShoot || ""}
           onChange={onPubShoot}
           options={[
-            { value: "", label: `All shoots · ${categoryCounts?.all || 0}` },
-            { value: "normal", label: `Normal shoot · ${categoryCounts?.normal || 0}` },
-            { value: "pub", label: `Pub shoot · ${categoryCounts?.pub || 0}` },
+            { value: "", icon: LuLayoutGrid, label: `All shoots · ${categoryCounts?.all || 0}` },
+            { value: "normal", icon: LuClapperboard, label: `Normal shoot · ${categoryCounts?.normal || 0}` },
+            { value: "pub", icon: LuBeer, label: `Pub shoot · ${categoryCounts?.pub || 0}` },
           ]}
         />
         <Segmented
@@ -69,23 +70,29 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
         {defs.map((def) => {
           const tone = def.statuses ? statusTone(def.statuses[0]) : "#0e7ca8";
           const value = kpis[def.key] || 0;
-          const share = kpis.total ? Math.round((value / kpis.total) * 100) : 0;
           return (
               <button
                 key={def.key}
                 type="button"
-                className={`sc-kpi ${activeKey === def.key ? "is-active" : ""}`}
+                className={`sc-kpi ${isActive(def) ? "is-active" : ""}`}
                 style={{ "--tone": tone }}
                 onClick={() => onSelect(def)}
-                aria-pressed={activeKey === def.key}
-                title={def.statuses ? `Show ${def.label.toLowerCase()} shoots` : "Show all shoots"}
+                aria-pressed={isActive(def)}
+                title={def.statuses ? `Click to ${isActive(def) ? "remove" : "add"} ${def.label.toLowerCase()} in the filter (select several to combine)` : "Show all statuses"}
               >
               <span className="sc-kpi-label">
                 <Dot tone={tone} />
                 <span className="sc-truncate">{def.label}</span>
               </span>
-              {loading ? <Skeleton className="h-8 w-14" /> : <span className="sc-kpi-value">{fmtNum(value)}</span>}
-              {!loading && <span className="sc-kpi-foot">{def.key === "total" ? "in this period" : `${share}% of total`}</span>}
+              {loading ? (
+                <Skeleton className="h-8 w-14" />
+              ) : (
+                <span className="sc-kpi-value">
+                  {fmtNum(value)}
+                  {def.key !== "total" && <span className="sc-kpi-of">/ {fmtNum(kpis.total || 0)}</span>}
+                </span>
+              )}
+              {!loading && def.key === "total" && <span className="sc-kpi-foot">in this period</span>}
               {loading ? (
                 <>
                   <Skeleton className="h-3 w-20" />

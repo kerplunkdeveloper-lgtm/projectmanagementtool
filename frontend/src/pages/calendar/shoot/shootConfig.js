@@ -57,9 +57,9 @@ export const CREW_STATUS_TARGETS = ["Ready to Shoot", "In Progress", "Post Produ
 // Tones are used for a small dot / tint only, always next to the status text.
 export const STATUS_META = {
   Planning: { tone: "#ef4444", hint: "Awaiting client confirmation" },
-  Confirmed: { tone: "#4f46e5", hint: "Client has confirmed the shoot" },
+  Confirmed: { tone: "#eab308", hint: "Client has confirmed the shoot" },
   "Ready to Shoot": { tone: "#0284c7", hint: "Team and kit are ready" },
-  "In Progress": { tone: "#d97706", hint: "Shoot is happening now" },
+  "In Progress": { tone: "#f97316", hint: "Shoot is happening now" },
   "Shoot Completed": { tone: "#00c853", hint: "Completion report submitted" },
   "Post Production": { tone: "#7c3aed", hint: "Editing and QC in progress" },
   Delivered: { tone: "#0891b2", hint: "Deliverables shared with the client" },
@@ -214,6 +214,7 @@ export const REPORT_ICON = LuClipboardCheck;
 export const STORAGE_KEYS = {
   view: "sorted.shootCalendar.view",
   kpiExpanded: "sorted.shootCalendar.kpiExpanded",
+  density: "sorted.shootCalendar.density",
 };
 
 export const EMPTY_FILTERS = {

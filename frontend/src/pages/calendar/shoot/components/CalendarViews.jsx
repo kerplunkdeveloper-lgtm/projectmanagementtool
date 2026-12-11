@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ChipDensityContext } from "./chipDensity";
 import { LuPlus, LuCalendarPlus, LuCalendarDays, LuVideo } from "react-icons/lu";
 import { statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
@@ -29,7 +30,7 @@ const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Se
 
 /* Shared ------------------------------------------------------------------ */
 
-function MoreShoots({ day, shoots, onOpen }) {
+function MoreShoots({ day, shoots, onOpen, limit = 3 }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   return (
@@ -43,7 +44,7 @@ function MoreShoots({ day, shoots, onOpen }) {
           setOpen((value) => !value);
         }}
       >
-        +{shoots.length - 3} more
+        +{shoots.length - limit} more
       </button>
       <Popover anchorRef={anchorRef} open={open} onClose={() => setOpen(false)} width="17rem">
         <div className="sc-menu-label">{fmtDate(day, { weekday: true })}</div>
@@ -110,6 +111,7 @@ const ensureDayInRange = (selected, days, today) => {
 /* Month ------------------------------------------------------------------- */
 
 function MonthViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, loading }) {
+  const chipLimit = useContext(ChipDensityContext) === "detailed" ? 3 : Infinity;
   const days = useMemo(() => monthGrid(cursor), [cursor]);
   const monthDays = useMemo(() => days.filter((day) => sameMonth(day, cursor)), [days, cursor]);
   const [dragShoot, setDragShoot] = useState(null);
@@ -250,7 +252,7 @@ function MonthViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate
                 // 0-2 placeholder chips, varied per day so the grid doesn't look uniform.
                 Array.from({ length: (number * 7) % 3 }, (_, index) => <Skeleton key={index} className="sc-skel-chip" />)
               ) : (
-                list.slice(0, 3).map((shoot) => {
+                list.slice(0, chipLimit).map((shoot) => {
                   const draggable = Boolean(onMoveShoot && canRescheduleShoot(shoot));
                   return (
                     <ShootChip
@@ -266,7 +268,7 @@ function MonthViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate
                   );
                 })
               )}
-              {list.length > 3 && <MoreShoots day={day} shoots={list} onOpen={onOpen} />}
+              {list.length > chipLimit && <MoreShoots day={day} shoots={list} onOpen={onOpen} limit={chipLimit} />}
             </div>
           );
         })}
