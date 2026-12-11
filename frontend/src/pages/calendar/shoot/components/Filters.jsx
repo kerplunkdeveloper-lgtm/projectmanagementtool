@@ -20,6 +20,8 @@ import {
   SHOOT_TYPES,
   SHOOT_TYPE_ICONS,
   statusTone,
+  paletteVars,
+  STATUS_PALETTE,
 } from "../shootConfig";
 import { fmtNum, RANGE_PRESETS, presetRange, rangeLabel, isKey } from "../shootUtils";
 import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Segmented, Skeleton } from "./ui";
@@ -56,7 +58,7 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
       </div>
       <div className={`sc-kpis ${expanded ? "is-expanded" : ""}`}>
         {defs.map((def) => {
-          const tone = def.statuses ? statusTone(def.statuses[0]) : "#0e7ca8";
+          const tone = def.statuses ? statusTone(def.statuses[0]) : STATUS_PALETTE.Total.fg;
           const value = kpis[def.key] || 0;
           const share = kpis.total ? Math.round((value / kpis.total) * 100) : 0;
           return (
@@ -64,7 +66,7 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
                 key={def.key}
                 type="button"
                 className={`sc-kpi ${activeKey === def.key ? "is-active" : ""}`}
-                style={{ "--tone": tone }}
+                style={paletteVars(def.statuses ? def.statuses[0] : "Total")}
                 onClick={() => onSelect(def)}
                 aria-pressed={activeKey === def.key}
                 title={def.statuses ? `Show ${def.label.toLowerCase()} shoots` : "Show all shoots"}

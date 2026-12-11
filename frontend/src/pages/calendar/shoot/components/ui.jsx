@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { LuX, LuChevronDown, LuSearch, LuCheck, LuLoaderCircle } from "react-icons/lu";
 import { getClientIconComponent } from "../../../../utils/clientHelpers";
-import { statusTone } from "../shootConfig";
+import { statusTone, statusVars } from "../shootConfig";
 import { avatarUrl, initials } from "../shootUtils";
 import { useOutsideClick, useOverlay } from "../shootHooks";
 
@@ -408,9 +408,9 @@ export function Dot({ tone, className = "" }) {
   return <span className={`sc-dot ${className}`} style={{ "--tone": tone }} aria-hidden="true" />;
 }
 
-export function Pill({ tone = "#64748b", icon: Icon, children, large, title, dot = false }) {
+export function Pill({ tone = "#64748b", vars, icon: Icon, children, large, title, dot = false }) {
   return (
-    <span className={`sc-pill ${large ? "sc-pill-lg" : ""}`} style={{ "--tone": tone }} title={title}>
+    <span className={`sc-pill ${large ? "sc-pill-lg" : ""}`} style={vars || { "--tone": tone }} title={title}>
       {dot && <Dot tone={tone} />}
       {Icon && <Icon />}
       <span className="sc-truncate">{children}</span>
@@ -420,7 +420,7 @@ export function Pill({ tone = "#64748b", icon: Icon, children, large, title, dot
 
 export function StatusPill({ status, large }) {
   return (
-    <Pill tone={statusTone(status)} large={large} dot>
+    <Pill tone={statusTone(status)} vars={statusVars(status)} large={large} dot>
       {status}
     </Pill>
   );

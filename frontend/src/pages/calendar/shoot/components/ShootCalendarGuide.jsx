@@ -81,7 +81,7 @@ const SECTIONS = [
       {
         q: "Clickable KPI summary strip",
         a: [
-          `Shows ${KPI_PRIMARY_COUNT} key metrics by default (Total shoots, Awaiting confirmation, Confirmed, In progress, Post production, Reshoots required).`,
+          `Shows ${KPI_PRIMARY_COUNT} key metrics by default (Total shoots, Planning, Confirmed, In progress, Post production, Reshoots required).`,
           `Click 'All ${KPI_DEFS.length} metrics' to expand Ready to shoot, Shoot completed, Delivered, and Cancelled.`,
           "Click any KPI card to filter the current view to that status; click Total shoots (or click again) to clear.",
         ],

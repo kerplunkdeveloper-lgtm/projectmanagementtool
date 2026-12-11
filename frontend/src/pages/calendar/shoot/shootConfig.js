@@ -56,7 +56,7 @@ export const CREW_STATUS_TARGETS = ["Ready to Shoot", "In Progress", "Post Produ
 
 // Tones are used for a small dot / tint only, always next to the status text.
 export const STATUS_META = {
-  Planning: { tone: "#eab308", hint: "Awaiting client confirmation" },
+  Planning: { tone: "#ef4444", hint: "Awaiting client confirmation" },
   Confirmed: { tone: "#4f46e5", hint: "Client has confirmed the shoot" },
   "Ready to Shoot": { tone: "#0284c7", hint: "Team and kit are ready" },
   "In Progress": { tone: "#d97706", hint: "Shoot is happening now" },
@@ -69,7 +69,29 @@ export const STATUS_META = {
   Cancelled: { tone: "#dc2626", hint: "Shoot will not happen" },
 };
 
-export const statusTone = (status) => STATUS_META[status]?.tone || "#64748b";
+// Final colour codes per status: background / border / text & icon (light theme).
+export const STATUS_PALETTE = {
+  Total: { bg: "#E9E6DF", bd: "#D4CFC4", fg: "#635B4E" },
+  "Shoot Completed": { bg: "#E1EAD5", bd: "#C2D2AD", fg: "#45632F" },
+  Planning: { bg: "#F4DEDA", bd: "#E4B6AE", fg: "#A23D35" },
+  Confirmed: { bg: "#DFE5F4", bd: "#BAC8E4", fg: "#394F92" },
+  "Ready to Shoot": { bg: "#D8EBED", bd: "#AFD1D6", fg: "#27666F" },
+  "In Progress": { bg: "#F5E8C9", bd: "#E2CA91", fg: "#89601B" },
+  "Post Production": { bg: "#EAE0F2", bd: "#D2BEDF", fg: "#70448F" },
+  "Reshoot Required": { bg: "#F0DCE7", bd: "#DBB5CB", fg: "#963D70" },
+  Delivered: { bg: "#D8EDE3", bd: "#AED3C1", fg: "#17654C" },
+  Cancelled: { bg: "#E2E4E8", bd: "#C4C8D0", fg: "#525B6A" },
+};
+
+export const statusTone = (status) => STATUS_PALETTE[status]?.fg || STATUS_META[status]?.tone || "#64748b";
+
+// Inline CSS variables for a status (the stylesheet falls back to tone-derived tints when bg/border are absent).
+export const paletteVars = (key, fallbackTone = "#64748b") => {
+  const c = STATUS_PALETTE[key];
+  if (!c) return { "--tone": fallbackTone };
+  return { "--tone": c.fg, "--tone-bg": c.bg, "--tone-bd": c.bd, "--tone-fg": c.fg };
+};
+export const statusVars = (status) => paletteVars(status, STATUS_META[status]?.tone || "#64748b");
 
 /* Shoot fields ------------------------------------------------------------ */
 
@@ -146,7 +168,7 @@ export const LIST_VIEWS = ["agenda", "table", "board"];
 export const KPI_DEFS = [
   { key: "total", label: "Total shoots", statuses: null },
   { key: "completed", label: "Shoot completed", statuses: ["Shoot Completed"] },
-  { key: "awaiting", label: "Awaiting confirmation", statuses: ["Planning"] },
+  { key: "awaiting", label: "Planning", statuses: ["Planning"] },
   { key: "confirmed", label: "Confirmed", statuses: ["Confirmed"] },
   { key: "ready", label: "Ready to shoot", statuses: ["Ready to Shoot"] },
   { key: "inProgress", label: "In progress", statuses: ["In Progress"] },
