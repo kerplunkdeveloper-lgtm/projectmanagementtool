@@ -11,10 +11,13 @@ import {
   FiRefreshCw,
   FiSend,
   FiClock,
+  FiChevronDown,
+  FiUsers,
 } from "react-icons/fi";
 import BranchTabs from "../../components/common/BranchTabs";
 import { useBranchTab } from "../../hooks/useBranchFilter";
 import ContentCalendarSubmitModal from "./ContentCalendarSubmitModal";
+import TeamPerformanceDrawer from "./ContentCalendarTeamPerformance";
 import { getYearReport, BUCKET_LABELS, normalizeTotals } from "../../services/contentCalendarSubmissionService";
 
 const MONTH_NAMES = [
@@ -33,6 +36,22 @@ const csvCell = (v) => {
   const s = v === null || v === undefined ? "" : String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
+
+// Report is due on the last day of its month. Returns how late / how long is left.
+// Overdue tracking starts from this month; earlier months are never flagged.
+const TRACKING_START = { year: 2026, month: 11 };
+const getDueInfo = (y, m, now = new Date()) => {
+  if (y * 12 + m < TRACKING_START.year * 12 + TRACKING_START.month) return { kind: "before", days: 0 };
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dueDay = new Date(y, m, 0); // last day of month m
+  const diff = Math.round((today - dueDay) / 86400000);
+  if (diff > 0) return { kind: "overdue", days: diff };
+  if (today.getFullYear() === y && today.getMonth() + 1 === m) return { kind: "current", days: -diff };
+  return { kind: "upcoming", days: -diff };
+};
+const dayWord = (n) => `${n} day${n === 1 ? "" : "s"}`;
+const overdueTone = (days) =>
+  days > 30 ? "text-rose-600 dark:text-rose-400" : days > 7 ? "text-orange-600 dark:text-orange-400" : "text-amber-600 dark:text-amber-400";
 
 const StatusPill = ({ status }) => {
   if (status === "Closed")
@@ -71,6 +90,8 @@ const ContentCalendarReport = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [submitMonth, setSubmitMonth] = useState(null);
+  const [overdueOpen, setOverdueOpen] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
 
   const requestIdRef = useRef(0);
   const load = useCallback(async () => {
@@ -137,6 +158,25 @@ const ContentCalendarReport = () => {
     });
     return t;
   }, [report]);
+
+  // Months in this year that are part of tracking (2026 → Nov, Dec = 2)
+  const trackedMonths = useMemo(
+    () => Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => getDueInfo(year, m).kind !== "before").length,
+    [year]
+  );
+
+  // Past months (this year) that were never submitted, oldest first
+  const overdueMonths = useMemo(() => {
+    if (!report) return [];
+    const list = [];
+    for (let m = 1; m <= 12; m++) {
+      const s = byMonth.get(m);
+      if (s && s.status !== "Draft") continue;
+      const info = getDueInfo(year, m);
+      if (info.kind === "overdue") list.push({ month: m, days: info.days, draft: !!s });
+    }
+    return list;
+  }, [report, byMonth, year]);
 
   const exportCsv = (onlySelected) => {
     const subs = onlySelected ? (selected ? [selected] : []) : report?.submissions || [];
@@ -209,6 +249,14 @@ const ContentCalendarReport = () => {
           </button>
           <button
             type="button"
+            onClick={() => setTeamOpen(true)}
+            disabled={!report?.submissions?.length}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer disabled:opacity-40"
+          >
+            <FiUsers size={13} /> Team performance
+          </button>
+          <button
+            type="button"
             onClick={() => exportCsv(false)}
             disabled={!report?.submissions?.length}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 cursor-pointer disabled:opacity-40"
@@ -222,16 +270,69 @@ const ContentCalendarReport = () => {
         <div className="px-4 py-3 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-600 text-xs font-semibold">{error}</div>
       )}
 
+      {/* Overdue warning (collapsible) */}
+      {!loading && overdueMonths.length > 0 && (
+        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-gradient-to-r from-rose-50 via-orange-50 to-white dark:from-rose-950/40 dark:via-orange-950/20 dark:to-[#0c1220] shadow-2xs overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setOverdueOpen((v) => !v)}
+            aria-expanded={overdueOpen}
+            className="w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer"
+          >
+            <span className="relative flex h-3 w-3 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-rose-500" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-extrabold text-rose-700 dark:text-rose-300">
+                {overdueMonths.length} monthly report{overdueMonths.length > 1 ? "s" : ""} not submitted
+              </span>
+              <span className="block text-xs text-slate-600 dark:text-slate-400">
+                Oldest: {MONTH_NAMES[overdueMonths[0].month - 1]} · <b className={overdueTone(overdueMonths[0].days)}>{dayWord(overdueMonths[0].days)} overdue</b> · still counting
+              </span>
+            </span>
+            <span className="hidden sm:inline text-[11px] font-bold text-rose-600 dark:text-rose-300">{overdueOpen ? "Hide" : "View all"}</span>
+            <FiChevronDown size={18} className={`text-rose-500 transition-transform ${overdueOpen ? "rotate-180" : ""}`} />
+          </button>
+
+          {overdueOpen && (
+            <div className="border-t border-rose-200/70 dark:border-rose-900/50 bg-white/70 dark:bg-[#0c1220]/70 max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-[#1e2a40]">
+              {[...overdueMonths].reverse().map((o) => {
+                const dueDate = new Date(year, o.month, 0).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+                return (
+                  <button
+                    key={o.month}
+                    type="button"
+                    onClick={() => { setSelectedMonth(o.month); setOverdueOpen(false); }}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left cursor-pointer hover:bg-rose-50/70 dark:hover:bg-rose-950/20 transition-colors"
+                  >
+                    <span className="text-lg">😢</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-extrabold">{MONTH_NAMES[o.month - 1]} {year}</span>
+                      <span className="block text-[11px] text-slate-500">Due {dueDate}{o.draft ? " · draft only" : " · not submitted"}</span>
+                    </span>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold bg-slate-100 dark:bg-[#182338] ${overdueTone(o.days)}`}>
+                      {dayWord(o.days)} overdue
+                    </span>
+                    <FiChevronRight size={14} className="shrink-0 text-slate-400" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Year summary */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         {[
-          { label: "Months closed", value: `${yearTotals.closed}/12` },
-          { label: "Delivered / Committed", value: `${yearTotals.delivered}/${yearTotals.committed}`, sub: `${pct(yearTotals.delivered, yearTotals.committed)}%` },
-          { label: "Pending", value: yearTotals.pending, tone: "text-rose-500" },
-          { label: "Compensated", value: yearTotals.compensated, tone: "text-emerald-500" },
-          { label: "Net pending", value: yearTotals.netPending, tone: "text-amber-500" },
+          { label: "Months closed", value: `${yearTotals.closed}/${Math.max(trackedMonths, yearTotals.closed)}`, tone: "text-indigo-600 dark:text-indigo-300", card: "border-indigo-200 dark:border-indigo-900/60 bg-gradient-to-br from-indigo-50 to-white dark:from-indigo-950/40 dark:to-[#0c1220]" },
+          { label: "Delivered / Committed", value: `${yearTotals.delivered}/${yearTotals.committed}`, sub: `${pct(yearTotals.delivered, yearTotals.committed)}%`, tone: "text-sky-600 dark:text-sky-300", card: "border-sky-200 dark:border-sky-900/60 bg-gradient-to-br from-sky-50 to-white dark:from-sky-950/40 dark:to-[#0c1220]" },
+          { label: "Pending", value: yearTotals.pending, tone: "text-rose-500", card: "border-rose-200 dark:border-rose-900/60 bg-gradient-to-br from-rose-50 to-white dark:from-rose-950/40 dark:to-[#0c1220]" },
+          { label: "Compensated", value: yearTotals.compensated, tone: "text-emerald-500", card: "border-emerald-200 dark:border-emerald-900/60 bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-950/40 dark:to-[#0c1220]" },
+          { label: "Net pending", value: yearTotals.netPending, tone: "text-amber-500", card: "border-amber-200 dark:border-amber-900/60 bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/40 dark:to-[#0c1220]" },
         ].map((c) => (
-          <div key={c.label} className="rounded-2xl border border-slate-200 dark:border-[#1e2a40] bg-white dark:bg-[#0c1220] p-3 shadow-2xs">
+          <div key={c.label} className={`rounded-2xl border p-3 shadow-2xs ${c.card}`}>
             <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{c.label}</div>
             <div className={`text-xl font-extrabold ${c.tone || ""}`}>
               {c.value} {c.sub && <span className="text-xs text-slate-400 font-bold">{c.sub}</span>}
@@ -247,6 +348,9 @@ const ContentCalendarReport = () => {
           const s = byMonth.get(m);
           const o = s ? normalizeTotals(s.totals)?.overall : null;
           const active = selectedMonth === m;
+          const due = getDueInfo(year, m);
+          // Months before tracking started (and never submitted) are not shown
+          if (due.kind === "before" && !s) return null;
           return (
             <button
               key={name}
@@ -255,11 +359,24 @@ const ContentCalendarReport = () => {
               className={`text-left rounded-2xl border p-3 transition-all cursor-pointer ${
                 active
                   ? "border-indigo-500 ring-2 ring-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-950/30"
-                  : "border-slate-200 dark:border-[#1e2a40] bg-white dark:bg-[#0c1220] hover:border-indigo-300"
+                  : s?.status === "Closed"
+                  ? "border-emerald-200 dark:border-emerald-900/60 bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-950/40 dark:to-[#0c1220] hover:border-emerald-400"
+                  : s?.status === "Reopened"
+                  ? "border-amber-200 dark:border-amber-900/60 bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/40 dark:to-[#0c1220] hover:border-amber-400"
+                  : s
+                  ? "border-sky-200 dark:border-sky-900/60 bg-gradient-to-br from-sky-50 to-white dark:from-sky-950/40 dark:to-[#0c1220] hover:border-sky-400"
+                  : due.kind === "overdue"
+                  ? "border-rose-300 dark:border-rose-800/70 bg-gradient-to-br from-rose-50 to-white dark:from-rose-950/40 dark:to-[#0c1220] hover:border-rose-500"
+                  : "border-violet-200 dark:border-violet-900/50 bg-gradient-to-br from-violet-50/70 to-white dark:from-violet-950/30 dark:to-[#0c1220] hover:border-violet-400"
               } ${isFutureMonth(m) && !s ? "opacity-50" : ""}`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-sm font-extrabold">{name.slice(0, 3)}</span>
+                <span className="text-sm font-extrabold flex items-center gap-1.5">
+                  {name.slice(0, 3)}
+                  <span className="text-lg leading-none" title={s && s.status !== "Draft" ? "Submitted" : "Not submitted"}>
+                    {s && s.status !== "Draft" ? "😊" : isFutureMonth(m) ? "⏳" : "😢"}
+                  </span>
+                </span>
                 <StatusPill status={s?.status} />
               </div>
               {o ? (
@@ -273,7 +390,27 @@ const ContentCalendarReport = () => {
                   </div>
                 </>
               ) : (
-                <div className="mt-2 text-[10px] text-slate-400 font-semibold">{loading ? "…" : "No data"}</div>
+                <div className="mt-2 text-[11px] font-bold">
+                  {loading ? (
+                    <span className="text-slate-400">…</span>
+                  ) : due.kind === "overdue" ? (
+                    <span className={`inline-flex items-center gap-1 ${overdueTone(due.days)}`}>
+                      <span className="relative flex h-1.5 w-1.5">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-rose-500" />
+                      </span>
+                      {dayWord(due.days)} overdue
+                    </span>
+                  ) : due.kind === "current" ? (
+                    <span className="text-violet-600 dark:text-violet-300">
+                      In progress · {due.days === 0 ? "due today" : `${dayWord(due.days)} left`}
+                    </span>
+                  ) : due.kind === "before" ? (
+                    <span className="text-slate-400">No data</span>
+                  ) : (
+                    <span className="text-slate-400">Upcoming</span>
+                  )}
+                </div>
               )}
             </button>
           );
@@ -316,9 +453,31 @@ const ContentCalendarReport = () => {
           </div>
 
           {!selected ? (
-            <p className="py-8 text-center text-sm text-slate-500">
-              {isFutureMonth(selectedMonth) ? "This month hasn't started yet." : "This month hasn't been submitted yet."}
-            </p>
+            (() => {
+              const due = getDueInfo(year, selectedMonth);
+              if (due.kind === "overdue")
+                return (
+                  <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 px-4 py-6 text-center">
+                    <div className="text-3xl">😢</div>
+                    <p className="mt-2 text-sm font-extrabold text-rose-700 dark:text-rose-300">
+                      {MONTH_NAMES[selectedMonth - 1]} report not submitted
+                    </p>
+                    <p className={`mt-1 text-xs font-bold ${overdueTone(due.days)}`}>
+                      {dayWord(due.days)} overdue · was due on {new Date(year, selectedMonth, 0).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })} · still counting
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">Submit it now so delivered vs committed and pending reasons are recorded.</p>
+                  </div>
+                );
+              if (due.kind === "current")
+                return (
+                  <p className="py-8 text-center text-sm text-slate-500">
+                    This month is in progress · {due.days === 0 ? "report is due today" : `report due in ${dayWord(due.days)}`}.
+                  </p>
+                );
+              if (due.kind === "before")
+                return <p className="py-8 text-center text-sm text-slate-500">No report for this month. Tracking started from {MONTH_NAMES[TRACKING_START.month - 1]} {TRACKING_START.year}.</p>;
+              return <p className="py-8 text-center text-sm text-slate-500">This month hasn't started yet.</p>;
+            })()
           ) : (
             <>
               {/* Per type totals */}
@@ -420,6 +579,15 @@ const ContentCalendarReport = () => {
       )}
 
       <AnimatePresence>
+        {teamOpen && (
+          <TeamPerformanceDrawer
+            report={report}
+            year={year}
+            branch={branchTab}
+            trackingFrom={Math.min(12, Math.max(1, ...[1].concat(year === TRACKING_START.year ? [TRACKING_START.month] : [])))}
+            onClose={() => setTeamOpen(false)}
+          />
+        )}
         {submitMonth && (
           <ContentCalendarSubmitModal
             year={year}

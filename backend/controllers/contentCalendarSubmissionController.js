@@ -336,7 +336,16 @@ exports.getYearReport = async (req, res) => {
     if (!year) return res.status(400).json({ success: false, message: 'Valid year is required' });
     const branch = normBranch(req.query.branch);
     const docs = await ContentCalendarSubmission.find({ year, branch }).sort({ month: 1 }).lean();
-    res.json({ success: true, data: { year, branch, submissions: docs, reasons: PENDING_REASONS } });
+    // Current assignees per client, used for team performance attribution
+    const clientIds = [...new Set(docs.flatMap((d) => (d.clients || []).map((c) => c.client && String(c.client)).filter(Boolean)))];
+    const assigned = clientIds.length
+      ? await Client.find({ _id: { $in: clientIds } }).select('assignedTo').populate('assignedTo', 'name role').lean()
+      : [];
+    const owners = {};
+    assigned.forEach((c) => {
+      owners[String(c._id)] = (c.assignedTo || []).map((u) => ({ _id: String(u._id), name: u.name, role: u.role }));
+    });
+    res.json({ success: true, data: { year, branch, submissions: docs, reasons: PENDING_REASONS, owners } });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
