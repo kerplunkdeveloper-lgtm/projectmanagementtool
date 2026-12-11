@@ -8,7 +8,7 @@ export const shootApi = {
   get: (id) => axiosInstance.get(`${BASE}/${id}`).then(data),
   create: (payload) => axiosInstance.post(BASE, payload).then(data),
   update: (id, payload) => axiosInstance.put(`${BASE}/${id}`, payload).then(data),
-  setStatus: (id, status, reason) => axiosInstance.patch(`${BASE}/${id}/status`, { status, reason }).then(data),
+  setStatus: (id, status, reason, extra = {}) => axiosInstance.patch(`${BASE}/${id}/status`, { status, reason, ...extra }).then(data),
   reschedule: (id, payload) => axiosInstance.post(`${BASE}/${id}/reschedule`, payload).then((response) => response.data),
   submitReport: (id, payload) =>
     axiosInstance.post(`${BASE}/${id}/completion-report`, payload).then((response) => response.data),

@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import toast from "react-hot-toast";
-import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClapperboard } from "react-icons/lu";
+import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClapperboard, LuCheck, LuClipboardCheck } from "react-icons/lu";
 import "./shoot.css";
 import { useSocketContext } from "../../../context/SocketContext";
 import { ChipDensityContext } from "./components/chipDensity";
@@ -39,7 +39,7 @@ import {
 } from "./shootUtils";
 import { shootApi } from "./shootApi";
 import { useMediaQuery, useNow } from "./shootHooks";
-import { Banner, ConfirmDialog, Segmented } from "./components/ui";
+import { Banner, ConfirmDialog, Modal, Segmented } from "./components/ui";
 import { ActiveFilterChips, FilterBar, KpiStrip } from "./components/Filters";
 import { MonthView, StatusLegend, WeekView } from "./components/CalendarViews";
 import { AgendaView, DeliverablesTableView, TableView } from "./components/ListViews";
@@ -74,6 +74,100 @@ const inRange = (key, range) => Boolean(key) && key >= range.from && key <= rang
 
 const optionForUser = (user) => ({ value: idOf(user), label: user.name || "Unnamed", sub: personSubtitle(user), user });
 const byLabel = (a, b) => a.label.localeCompare(b.label);
+
+const READY_ITEMS = [
+  { key: "allEquipment", label: "All Equipment", hint: "Cameras, lenses, lights, audio & batteries packed and ready" },
+  { key: "allAssets", label: "All Assets", hint: "Props, reference files, wardrobe & brand assets ready" },
+  { key: "shootRequirement", label: "Shoot Requirement", hint: "Location, crew call time & shoot brief requirements verified" },
+];
+
+function ReadyToShootDialog({ shoot, onClose, onConfirm }) {
+  const [checks, setChecks] = useState({
+    allEquipment: Boolean(shoot?.readyToShootChecklist?.allEquipment),
+    allAssets: Boolean(shoot?.readyToShootChecklist?.allAssets),
+    shootRequirement: Boolean(shoot?.readyToShootChecklist?.shootRequirement),
+  });
+  const [busy, setBusy] = useState(false);
+
+  const count = READY_ITEMS.filter((item) => checks[item.key]).length;
+  const allReady = count === READY_ITEMS.length;
+
+  const submit = async () => {
+    if (!allReady || busy) return;
+    setBusy(true);
+    try {
+      await onConfirm(checks);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Ready to Shoot Checklist"
+      subtitle={`${shootTitle(shoot)} · ${clientName(shoot)}`}
+      icon={LuClipboardCheck}
+      tone="#10b981"
+      size="sm"
+      footer={
+        <>
+          <button type="button" className="sc-btn sc-btn-ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button type="button" className="sc-btn sc-btn-primary" onClick={submit} disabled={!allReady || busy}>
+            <LuCheck />
+            {busy ? "Updating…" : "Confirm Ready to Shoot"}
+          </button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between text-xs">
+          <span className="sc-subtle">Confirm all items before moving to Ready to Shoot ({count}/3)</span>
+          {!allReady && (
+            <button
+              type="button"
+              className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+              onClick={() => setChecks({ allEquipment: true, allAssets: true, shootRequirement: true })}
+            >
+              Check all
+            </button>
+          )}
+        </div>
+        <div className="flex flex-col gap-2">
+          {READY_ITEMS.map((item) => {
+            const checked = checks[item.key];
+            return (
+              <label
+                key={item.key}
+                className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition ${
+                  checked
+                    ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30"
+                    : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => setChecks((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
+                />
+                <div className="min-w-0 flex-1">
+                  <span className={`block text-[0.8125rem] font-semibold ${checked ? "text-emerald-700 dark:text-emerald-300" : "sc-strong"}`}>
+                    {item.label}
+                  </span>
+                  <span className="block text-[0.75rem] sc-subtle leading-snug mt-0.5">{item.hint}</span>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
 export default function ShootCalendarPage() {
   const { setSidebarOpen } = useOutletContext() || {};
@@ -506,12 +600,12 @@ export default function ShootCalendarPage() {
     scheduleRefresh(true);
   };
 
-  const changeStatus = async (shoot, target, reason = "") => {
+  const changeStatus = async (shoot, target, reason = "", extra = {}) => {
     putShoot({ ...shoot, status: target });
     try {
-      const updated = await shootApi.setStatus(shoot._id, target, reason);
+      const updated = await shootApi.setStatus(shoot._id, target, reason, extra);
       putShoot(updated);
-      toast.success(`${shootCode(shoot)} moved to ${target}`);
+      toast.success(`${shootTitle(shoot)} moved to ${target}`);
       scheduleRefresh(true);
       return true;
     } catch (error) {
@@ -522,6 +616,28 @@ export default function ShootCalendarPage() {
   };
 
   const requestStatus = (shoot, target) => {
+    if (target === "Confirmed" && !String(shoot?.briefLink || "").trim()) {
+      openPanel({ type: "briefRequired", shoot });
+      return;
+    }
+    if (target === "Ready to Shoot") {
+      openPanel({ type: "readyToShoot", shoot });
+      return;
+    }
+    const hasDeliverables = (shoot?.commitmentTasks?.length || 0) > 0 || (shoot?.nonCommitmentTasks?.length || 0) > 0;
+    if (target === "In Progress" && !hasDeliverables) {
+      openPanel({ type: "deliverablesRequired", shoot });
+      return;
+    }
+    if (target === "Shoot Completed") {
+      const comm = Array.isArray(shoot?.commitmentTasks) ? shoot.commitmentTasks : [];
+      const nonComm = Array.isArray(shoot?.nonCommitmentTasks) ? shoot.nonCommitmentTasks : [];
+      const hasCompleted = comm.some((t) => t.done) || nonComm.some((t) => t.done);
+      if (!hasCompleted) {
+        openPanel({ type: "completeDeliverablesRequired", shoot });
+        return;
+      }
+    }
     if (target === "Cancelled" || target === "Postponed") {
       openPanel({ type: "reason", shoot, status: target });
       return;
@@ -784,8 +900,9 @@ export default function ShootCalendarPage() {
       <Suspense fallback={null}>
         {detail && detailShoot && (
           <ShootDetailDrawer
-            key={detail.id}
+            key={`${detail.id}-${detail.tab || "overview"}`}
             shoot={detailShoot}
+            initialTab={detail.tab || "overview"}
             access={access}
             currentUserId={currentUserId}
             refreshToken={refreshToken}
@@ -823,6 +940,17 @@ export default function ShootCalendarPage() {
         {panel?.type === "report" && (
           <CompletionReportModal key={panel.seq} shoot={panel.shoot} onClose={() => setPanel(null)} onDone={panelDone} />
         )}
+        {panel?.type === "readyToShoot" && (
+          <ReadyToShootDialog
+            key={panel.seq}
+            shoot={panel.shoot}
+            onClose={() => setPanel(null)}
+            onConfirm={async (checks) => {
+              const ok = await changeStatus(panel.shoot, "Ready to Shoot", "", { readyToShootChecklist: checks });
+              if (ok) setPanel(null);
+            }}
+          />
+        )}
         {panel?.type === "reason" && (
           <ReasonDialog
             key={panel.seq}
@@ -842,6 +970,40 @@ export default function ShootCalendarPage() {
           />
         )}
       </Suspense>
+      <Modal
+        open={panel?.type === "completeDeliverablesRequired"}
+        onClose={() => setPanel(null)}
+        title="First do Deliverables"
+        size="sm"
+      />
+      <ConfirmDialog
+        open={panel?.type === "deliverablesRequired"}
+        onClose={() => setPanel(null)}
+        onConfirm={() => {
+          const targetShoot = panel?.shoot;
+          setPanel(null);
+          if (targetShoot) {
+            setDetail({ id: String(targetShoot._id), shoot: targetShoot, tab: "deliverables" });
+          }
+        }}
+        title="Deliverables required"
+        message="Please enter Deliverables first — assign Posts, Reels, and shoot tasks before moving to In Progress."
+        confirmLabel="Enter Deliverables"
+        cancelLabel="Close"
+      />
+      <ConfirmDialog
+        open={panel?.type === "briefRequired"}
+        onClose={() => setPanel(null)}
+        onConfirm={() => {
+          const targetShoot = panel?.shoot;
+          setPanel(null);
+          if (targetShoot) openPanel({ type: "schedule", mode: "edit", shoot: targetShoot });
+        }}
+        title="Shoot Brief required"
+        message="Please add Shoot Brief before Confirmed"
+        confirmLabel="Add Shoot Brief"
+        cancelLabel="Close"
+      />
       <ConfirmDialog
         open={panel?.type === "delete"}
         onClose={() => setPanel(null)}

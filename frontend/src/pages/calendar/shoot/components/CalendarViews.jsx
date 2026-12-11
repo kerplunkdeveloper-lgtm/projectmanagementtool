@@ -1,6 +1,6 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChipDensityContext } from "./chipDensity";
-import { LuPlus, LuCalendarPlus, LuCalendarDays, LuVideo } from "react-icons/lu";
+import { LuPlus, LuCalendarPlus, LuCalendarDays, LuCalendarClock, LuVideo } from "react-icons/lu";
 import { statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
   WEEKDAYS_SHORT,
@@ -23,7 +23,7 @@ import {
   timeRange,
   fmtTime,
 } from "../shootUtils";
-import { ShootCard, ShootChip, ShootTypeIcon } from "./ShootCard";
+import { ShootCard, ShootChip, ShootTypeIcon, rescheduleSummary } from "./ShootCard";
 import { Dot, EmptyState, Popover, Skeleton } from "./ui";
 
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -574,12 +574,13 @@ function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate,
                   const tall = end - start >= 75;
                   const draggable = Boolean(onMoveShoot && canRescheduleShoot(shoot));
                   const isDragging = dragShoot?._id === shoot._id;
+                  const resched = rescheduleSummary(shoot);
                   return (
                     <button
                       key={shoot._id}
                       type="button"
                       draggable={draggable}
-                      className={`sc-event ${isDragging ? "is-dragging" : ""}`}
+                      className={`sc-event ${resched ? "is-rescheduled" : ""} ${shoot.reshootOf ? "is-reshoot" : ""} ${isDragging ? "is-dragging" : ""}`}
                       style={{
                         "--tone": statusTone(shoot.status),
                         top: `calc(var(--hour) * ${(start - startMinutes) / 60} + 1px)`,
@@ -600,11 +601,14 @@ function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate,
                       }
                       onDragEnd={draggable ? clearDrag : undefined}
                       onClick={() => onOpen(shoot)}
-                      title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${draggable ? " (drag to move)" : ""}`}
+                      title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
                     >
-                      <span className="sc-event-title sc-truncate block" style={muted ? { textDecoration: "line-through" } : undefined}>
-                        <ShootTypeIcon shoot={shoot} className="mr-1" />
-                        {clientName(shoot)}
+                      <span className="sc-event-title flex items-center gap-1 min-w-0" style={muted ? { textDecoration: "line-through" } : undefined}>
+                        <ShootTypeIcon shoot={shoot} className="shrink-0" />
+                        <span className="sc-truncate flex-1">{clientName(shoot)}</span>
+                        {resched && (
+                          <LuCalendarClock className="h-3 w-3 shrink-0 text-pink-500" title={resched.tooltip} />
+                        )}
                       </span>
                       <span className="sc-event-meta flex items-center justify-between gap-2 min-w-0">
                         <span className="sc-truncate">{timeRange(shoot.schedule)}</span>

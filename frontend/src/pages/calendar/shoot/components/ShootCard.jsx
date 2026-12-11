@@ -8,6 +8,7 @@ import {
   fmtDate,
   fmtTime,
   hasReport,
+  isoToKey,
   shootCode,
   shootKey,
   shootTitle,
@@ -51,7 +52,7 @@ export function ShootFlags({ shoot, conflicts, today, compact = false }) {
   }
   if (shoot.rescheduleCount > 0) {
     flags.push(
-      <Pill key="resched" tone="#f97316" icon={LuCalendarClock} title={`Rescheduled ${shoot.rescheduleCount} time(s)`}>
+      <Pill key="resched" tone="#ec4899" icon={LuCalendarClock} title={`Rescheduled ${shoot.rescheduleCount} time(s)`}>
         {compact ? `×${shoot.rescheduleCount}` : `Rescheduled${shoot.rescheduleCount > 1 ? ` ×${shoot.rescheduleCount}` : ""}`}
       </Pill>,
     );
@@ -67,18 +68,38 @@ export function ShootFlags({ shoot, conflicts, today, compact = false }) {
   return <div className="flex flex-wrap items-center gap-1.5">{flags}</div>;
 }
 
+export function rescheduleSummary(shoot) {
+  if (!shoot?.rescheduleCount) return null;
+  const history = Array.isArray(shoot.rescheduleHistory) ? shoot.rescheduleHistory : [];
+  const last = history[history.length - 1];
+  const prevDate = last?.previous?.shootDate ? fmtDate(isoToKey(last.previous.shootDate), { year: false }) : "";
+  const prevTime = last?.previous?.startTime ? fmtTime(last.previous.startTime) : "";
+  const reason = last?.reasonCategory ? `${last.reasonCategory}${last.reason ? `: ${last.reason}` : ""}` : "";
+  const parts = [`Rescheduled ×${shoot.rescheduleCount}`];
+  if (prevDate) parts.push(`From ${prevDate}${prevTime ? ` ${prevTime}` : ""}`);
+  if (reason) parts.push(reason);
+  return {
+    count: shoot.rescheduleCount,
+    prevDate,
+    reason,
+    tooltip: parts.join(" · "),
+  };
+}
+
 // Month-cell chip
 export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, draggable = false, isDragging = false, onDragStart, onDragEnd }) {
   const muted = INACTIVE_STATUSES.includes(shoot.status);
   const client = clientOf(shoot);
   const detailed = useContext(ChipDensityContext) === "detailed";
   const StatusIcon = STATUS_ICONS[shoot.status];
+  const resched = rescheduleSummary(shoot);
+  const isReshoot = Boolean(shoot.reshootOf);
   if (!detailed) {
     return (
       <button
         type="button"
         draggable={draggable}
-        className={`sc-chip is-compact ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+        className={`sc-chip is-compact ${resched ? "is-rescheduled" : ""} ${isReshoot ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
         style={{ "--tone": statusTone(shoot.status) }}
         onDragStart={draggable ? (event) => onDragStart?.(event, shoot) : undefined}
         onDragEnd={draggable ? onDragEnd : undefined}
@@ -86,10 +107,19 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
           event.stopPropagation();
           onOpen(shoot);
         }}
-        title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${shoot.assignedTo?.name ? ` · Lead: ${shoot.assignedTo.name}` : ""}${draggable ? " (drag to move)" : ""}`}
+        title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${shoot.assignedTo?.name ? ` · Lead: ${shoot.assignedTo.name}` : ""}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
       >
         {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
         <span className="sc-chip-label sc-chip-client">{client?.companyName || shootTitle(shoot)}</span>
+        {resched && (
+          <span
+            className="inline-flex items-center gap-1 shrink-0 rounded-full bg-pink-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-pink-600 dark:text-pink-400"
+            title={resched.tooltip}
+          >
+            <LuCalendarClock className="h-3 w-3 shrink-0" />
+            <span>Rescheduled{resched.count > 1 ? ` ×${resched.count}` : ""}</span>
+          </span>
+        )}
         {conflict && <LuTriangleAlert className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--s-warning)" }} />}
         {shoot.assignedTo?.name && <span className="sc-chip-lead-right">{shoot.assignedTo.name}</span>}
       </button>
@@ -99,7 +129,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
     <button
       type="button"
       draggable={draggable}
-      className={`sc-chip ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+      className={`sc-chip ${resched ? "is-rescheduled" : ""} ${isReshoot ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
       style={{ "--tone": statusTone(shoot.status) }}
       onDragStart={draggable ? (event) => onDragStart?.(event, shoot) : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
@@ -107,7 +137,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
         event.stopPropagation();
         onOpen(shoot);
       }}
-      title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${draggable ? " (drag to move)" : ""}`}
+      title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
     >
       <span className="sc-chip-label sc-chip-label-icon">
         {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
@@ -118,6 +148,18 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
         <span className="sc-chip-time">{fmtTime(shoot.schedule?.startTime).replace(":00", "")}</span>
         <span className="sc-chip-status">{shoot.status}</span>
       </span>
+      {resched && (
+        <span
+          className="inline-flex items-center gap-1 text-[0.625rem] font-semibold text-pink-600 dark:text-pink-400 sc-truncate"
+          title={resched.tooltip}
+        >
+          <LuCalendarClock className="h-3 w-3 shrink-0" />
+          <span className="sc-truncate">
+            Rescheduled{resched.count > 1 ? ` ×${resched.count}` : ""}
+            {resched.prevDate ? ` · from ${resched.prevDate}` : ""}
+          </span>
+        </span>
+      )}
       {(shoot.assignedTo?.name || conflict) && (
         <span className="sc-chip-foot">
           {shoot.assignedTo?.name ? (
@@ -147,7 +189,7 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
     <div
       role="button"
       tabIndex={0}
-      className={`sc-shoot-card ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+      className={`sc-shoot-card ${shoot.reshootOf ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
       style={{ "--tone": statusTone(shoot.status) }}
       onClick={() => onOpen(shoot)}
       onKeyDown={(event) => {

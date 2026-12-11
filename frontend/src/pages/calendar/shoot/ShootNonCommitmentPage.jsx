@@ -5,10 +5,13 @@ import {
   LuCalendarDays,
   LuCheck,
   LuClock,
+  LuExternalLink,
+  LuFileText,
   LuFilm,
   LuImage,
   LuImages,
   LuListChecks,
+  LuMapPin,
   LuPlus,
   LuTrash2,
   LuTriangleAlert,
@@ -81,6 +84,7 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [openReasonIdx, setOpenReasonIdx] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -126,19 +130,33 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
     setItems((prev) =>
       prev.map((item, i) =>
         i === idx
-          ? { ...item, done: !item.done, doneAt: item.done ? null : new Date().toISOString() }
+          ? {
+              ...item,
+              done: !item.done,
+              doneAt: item.done ? null : new Date().toISOString(),
+              pendingReason: !item.done ? "" : item.pendingReason || "",
+            }
           : item,
       ),
+    );
+    if (openReasonIdx === idx) setOpenReasonIdx(null);
+  };
+
+  const updatePendingReason = (idx, reason) => {
+    setItems((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, pendingReason: reason.slice(0, 300) } : item)),
     );
   };
 
   const removeItem = (idx) => {
     setItems((prev) => prev.filter((_, i) => i !== idx));
+    if (openReasonIdx === idx) setOpenReasonIdx(null);
   };
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
-    if (saving) return;
+    const unresolved = items.filter((item) => !item.done && !String(item.pendingReason || "").trim()).length;
+    if (saving || items.length === 0 || unresolved > 0) return;
     setSaving(true);
     try {
       const updated = isCommitment
@@ -227,6 +245,52 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                 {timeRange(shoot.schedule)}
               </span>
             )}
+          </div>
+
+          {/* Location & Shoot Brief */}
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="flex items-start gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-xs">
+              <LuMapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
+              <div className="min-w-0 flex-1">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Location</span>
+                {shoot.location ? (
+                  <span className="block font-medium text-slate-800 dark:text-slate-100 break-words">
+                    {shoot.location}
+                  </span>
+                ) : (
+                  <span className="text-slate-400">Location not set</span>
+                )}
+                {(shoot.mapsLink || shoot.location) && (
+                  <a
+                    href={shoot.mapsLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shoot.location)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  >
+                    Open Map <LuExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-xs">
+              <LuFileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-500" />
+              <div className="min-w-0 flex-1">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Shoot Brief</span>
+                {shoot.briefLink ? (
+                  <a
+                    href={shoot.briefLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-0.5 inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline break-all"
+                  >
+                    Open Shoot Brief <LuExternalLink className="h-3 w-3 shrink-0" />
+                  </a>
+                ) : (
+                  <span className="text-slate-400">No brief linked</span>
+                )}
+              </div>
+            </div>
           </div>
 
           {lastUpdated && (
@@ -434,30 +498,78 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                             {item.done ? <LuCheck className="h-3.5 w-3.5" /> : stepIdx + 1}
                           </span>
 
-                          <label className="min-w-0 flex-1 flex items-start gap-2.5 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={item.done}
-                              onChange={() => toggleItem(idx)}
-                              className="mt-0.5 h-5 w-5 shrink-0 rounded accent-emerald-600 cursor-pointer"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <span
-                                className={`block text-sm break-words leading-snug ${
-                                  item.done
-                                    ? "line-through text-slate-400 dark:text-slate-500"
-                                    : "font-medium text-slate-800 dark:text-slate-100"
-                                }`}
-                              >
-                                {item.text}
-                              </span>
-                              {item.done && (
-                                <span className="mt-1 block text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                  Completed {item.doneAt ? `· ${fmtDateTime(item.doneAt)}` : ""}
+                          <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                            <div className="flex items-start gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={item.done}
+                                onChange={() => toggleItem(idx)}
+                                className="mt-0.5 h-5 w-5 shrink-0 rounded accent-emerald-600 cursor-pointer"
+                                aria-label={`Mark ${cat.label} step ${stepIdx + 1} completed`}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <span
+                                  onClick={() => toggleItem(idx)}
+                                  className={`block text-sm break-words leading-snug cursor-pointer ${
+                                    item.done
+                                      ? "line-through text-slate-400 dark:text-slate-500"
+                                      : "font-medium text-slate-800 dark:text-slate-100"
+                                  }`}
+                                >
+                                  {item.text}
                                 </span>
-                              )}
+                                {item.done ? (
+                                  <span className="mt-1 block text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                    Completed {item.doneAt ? `· ${fmtDateTime(item.doneAt)}` : ""}
+                                  </span>
+                                ) : (
+                                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setOpenReasonIdx((cur) => (cur === idx ? null : idx))}
+                                      className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 hover:bg-amber-200/80 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 transition"
+                                      title="Add or edit pending reason"
+                                    >
+                                      <span>Pending</span>
+                                      <LuPlus className="h-3 w-3" />
+                                    </button>
+                                    {item.pendingReason && openReasonIdx !== idx && (
+                                      <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300 break-words">
+                                        Reason: {item.pendingReason}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          </label>
+
+                            {!item.done && openReasonIdx === idx && (
+                              <div className="flex items-center gap-1.5 pl-7">
+                                <input
+                                  type="text"
+                                  value={item.pendingReason || ""}
+                                  maxLength={300}
+                                  autoFocus
+                                  placeholder="Enter pending reason…"
+                                  onChange={(e) => updatePendingReason(idx, e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      setOpenReasonIdx(null);
+                                    }
+                                  }}
+                                  className="h-8 min-w-0 flex-1 rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenReasonIdx(null)}
+                                  className="h-8 shrink-0 rounded-lg bg-amber-600 hover:bg-amber-700 px-2.5 text-[11px] font-bold text-white"
+                                >
+                                  Save
+                                </button>
+                              </div>
+                            )}
+                          </div>
 
                           <button
                             type="button"
@@ -483,27 +595,40 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
         </section>
 
         {/* Submit Button */}
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur px-4 py-3 sm:static sm:border-0 sm:bg-transparent sm:p-0">
-          <div className="mx-auto max-w-xl">
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 active:scale-[0.99] transition flex items-center justify-center gap-2"
-            >
-              {saving ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Updating Tasks…
-                </>
-              ) : (
-                <>
-                  <LuCheck className="h-4 w-4" />
-                  {isCommitment ? "Submit Commitment" : "Submit Non-Commitment"}
-                </>
-              )}
-            </button>
-          </div>
-        </div>
+        {(() => {
+          const unresolvedCount = items.filter((item) => !item.done && !String(item.pendingReason || "").trim()).length;
+          const canSubmit = items.length > 0 && unresolvedCount === 0;
+          return (
+            <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur px-4 py-3 sm:static sm:border-0 sm:bg-transparent sm:p-0">
+              <div className="mx-auto max-w-xl flex flex-col gap-1.5">
+                {!canSubmit && (
+                  <p className="text-center text-xs font-semibold text-amber-600 dark:text-amber-400">
+                    {items.length === 0
+                      ? "Add at least one task before submitting"
+                      : `${unresolvedCount} pending — check or add a pending reason to submit`}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={!canSubmit || saving}
+                  className="w-full rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 active:scale-[0.99] transition flex items-center justify-center gap-2"
+                >
+                  {saving ? (
+                    <>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      Updating Tasks…
+                    </>
+                  ) : (
+                    <>
+                      <LuCheck className="h-4 w-4" />
+                      {isCommitment ? "Submit Commitment" : "Submit Non-Commitment"}
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
       </form>
     </div>
   );

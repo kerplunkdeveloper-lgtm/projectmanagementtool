@@ -273,7 +273,13 @@ function OverviewTab({ shoot, today, access, onUpdate, onStatus, onEdit, onRepor
                     type="button"
                     className="sc-btn sc-btn-sm"
                     disabled={saving}
-                    onClick={() => onUpdate({ clientConfirmation: value }, `Client confirmation set to ${value.toLowerCase()}`)}
+                    onClick={() => {
+                      if (value === "Confirmed" && shoot.status === "Planning" && !String(shoot.briefLink || "").trim()) {
+                        onStatus?.(shoot, "Confirmed");
+                        return;
+                      }
+                      onUpdate({ clientConfirmation: value }, `Client confirmation set to ${value.toLowerCase()}`);
+                    }}
                   >
                     {value === "Confirmed" ? "Mark confirmed" : value === "Pending" ? "Set pending" : "Declined"}
                   </button>
@@ -1282,7 +1288,14 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                         onChange={() => toggle(index)}
                         aria-label={`Mark ${cat.label} step ${stepIdx + 1} completed`}
                       />
-                      <span className={`min-w-0 flex-1 text-[0.8125rem] break-words ${item.done ? "sc-subtle line-through" : "sc-body"}`}>{item.text}</span>
+                      <div className="min-w-0 flex-1">
+                        <span className={`block text-[0.8125rem] break-words ${item.done ? "sc-subtle line-through" : "sc-body"}`}>{item.text}</span>
+                        {!item.done && item.pendingReason && (
+                          <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-amber-100/90 dark:bg-amber-950/60 px-2 py-0.5 text-[0.6875rem] font-semibold text-amber-700 dark:text-amber-300">
+                            Pending: {item.pendingReason}
+                          </span>
+                        )}
+                      </div>
                       {item.done && (
                         <span className="shrink-0 text-right text-[0.6875rem] font-semibold text-emerald-600">
                           Completed
@@ -1579,6 +1592,10 @@ export function ShootDetailDrawer({
 }) {
   const [shoot, setShoot] = useState(initialShoot);
   const [tab, setTab] = useState(initialTab);
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
   const [saving, setSaving] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);

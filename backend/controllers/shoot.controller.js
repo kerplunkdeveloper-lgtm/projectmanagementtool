@@ -468,6 +468,29 @@ const checkTransition = ({ access, shoot, current, target }) => {
   if (['Post Production', 'Delivered', 'Closed'].includes(target) && from >= 0 && from < completedIndex) {
     return { ok: false, code: 400, message: 'The shoot has to be completed first' };
   }
+  if (target === 'Confirmed' && !String(shoot?.briefLink || '').trim()) {
+    return { ok: false, code: 400, message: 'Please add Shoot Brief before Confirmed' };
+  }
+  const hasDeliverables = (shoot?.commitmentTasks?.length || 0) > 0 || (shoot?.nonCommitmentTasks?.length || 0) > 0;
+  if (target === 'In Progress' && !hasDeliverables) {
+    return {
+      ok: false,
+      code: 400,
+      message: 'Please enter Deliverables first — assign Posts, Reels and shoot tasks before moving to In Progress',
+    };
+  }
+  if (target === 'Shoot Completed') {
+    const comm = Array.isArray(shoot?.commitmentTasks) ? shoot.commitmentTasks : [];
+    const nonComm = Array.isArray(shoot?.nonCommitmentTasks) ? shoot.nonCommitmentTasks : [];
+    const hasCompleted = comm.some((t) => t.done) || nonComm.some((t) => t.done);
+    if (!hasCompleted) {
+      return {
+        ok: false,
+        code: 400,
+        message: 'First do Deliverables',
+      };
+    }
+  }
   if (!canEdit) {
     if (!CREW_STATUS_TARGETS.includes(target)) {
       return {
@@ -610,6 +633,12 @@ exports.createShoot = async (req, res) => {
 
     const confirmation = readConfirmation(req.body.clientConfirmation) || 'Pending';
     const now = new Date();
+    const reshootOfId = isValidId(req.body.reshootOf) ? req.body.reshootOf : null;
+    const sourceShoot = reshootOfId
+      ? await Shoot.findById(reshootOfId)
+          .select('commitmentTasks nonCommitmentTasks commitmentUpdatedAt nonCommitmentUpdatedAt')
+          .lean()
+      : null;
 
     const shoot = await Shoot.create({
       ...out,
@@ -621,7 +650,15 @@ exports.createShoot = async (req, res) => {
       clientConfirmation: { status: confirmation, updatedAt: now, updatedBy: req.user._id },
       status: 'Planning',
       statusChangedAt: now,
-      reshootOf: isValidId(req.body.reshootOf) ? req.body.reshootOf : null,
+      reshootOf: reshootOfId,
+      ...(sourceShoot
+        ? {
+            commitmentTasks: Array.isArray(sourceShoot.commitmentTasks) ? sourceShoot.commitmentTasks : [],
+            nonCommitmentTasks: Array.isArray(sourceShoot.nonCommitmentTasks) ? sourceShoot.nonCommitmentTasks : [],
+            commitmentUpdatedAt: sourceShoot.commitmentUpdatedAt || null,
+            nonCommitmentUpdatedAt: sourceShoot.nonCommitmentUpdatedAt || null,
+          }
+        : {}),
       createdBy: req.user._id,
     });
 
@@ -754,6 +791,9 @@ exports.updateShoot = async (req, res) => {
       shoot.clientConfirmation = { status: confirmation, updatedAt: now, updatedBy: req.user._id };
       if (confirmation === 'Confirmed' && nextStatus === 'Planning') nextStatus = 'Confirmed';
       if (confirmation !== 'Confirmed' && nextStatus === 'Confirmed') nextStatus = 'Planning';
+    }
+    if (nextStatus === 'Confirmed' && !String((out.briefLink !== undefined ? out.briefLink : shoot.briefLink) || '').trim()) {
+      return sendError(res, 400, 'Please add Shoot Brief before Confirmed');
     }
 
     if (req.body.status !== undefined) {
@@ -890,6 +930,15 @@ exports.updateShootStatus = async (req, res) => {
     if (!check.ok) return sendError(res, check.code, check.message, { requiresReport: check.requiresReport });
 
     const reason = cleanText(req.body.reason, 500);
+    if (target === 'Ready to Shoot' && req.body.readyToShootChecklist) {
+      const cl = req.body.readyToShootChecklist;
+      shoot.readyToShootChecklist = {
+        allEquipment: Boolean(cl.allEquipment),
+        allAssets: Boolean(cl.allAssets),
+        shootRequirement: Boolean(cl.shootRequirement),
+        confirmedAt: new Date(),
+      };
+    }
     shoot.status = target;
     shoot.statusChangedAt = new Date();
     shoot.updatedBy = req.user._id;
@@ -990,6 +1039,9 @@ exports.rescheduleShoot = async (req, res) => {
       nextStatus = clientReconfirmation === 'Confirmed' ? 'Confirmed' : 'Planning';
     } else if (current === 'Planning' && clientReconfirmation === 'Confirmed') {
       nextStatus = 'Confirmed';
+    }
+    if (nextStatus === 'Confirmed' && !String(shoot.briefLink || '').trim()) {
+      return sendError(res, 400, 'Please add Shoot Brief before Confirmed');
     }
     if (nextStatus !== current) {
       shoot.status = nextStatus;
@@ -1094,6 +1146,9 @@ const formatPublicCommitmentShoot = (shoot) => ({
   pubShoot: Boolean(shoot.pubShoot),
   status: shoot.status,
   schedule: shoot.schedule || {},
+  location: shoot.location || '',
+  mapsLink: shoot.mapsLink || '',
+  briefLink: shoot.briefLink || '',
   client: shoot.client || null,
   assignedTo: shoot.assignedTo ? { _id: shoot.assignedTo._id, name: shoot.assignedTo.name } : null,
   commitmentTasks: Array.isArray(shoot.commitmentTasks) ? shoot.commitmentTasks : [],
@@ -1109,8 +1164,8 @@ exports.getPublicCommitment = async (req, res) => {
       return sendError(res, 404, 'Shoot not found');
     }
     const shoot = await Shoot.findById(req.params.id)
-      .select('title shootType pubShoot status schedule client assignedTo commitmentTasks commitmentUpdatedAt')
-      .populate('client', 'companyName color icon')
+      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo commitmentTasks commitmentUpdatedAt')
+      .populate('client', 'companyName color icon posts reels')
       .populate('assignedTo', 'name')
       .lean();
     if (!shoot) return sendError(res, 404, 'Shoot not found');
@@ -1142,8 +1197,8 @@ exports.updatePublicCommitment = async (req, res) => {
     await shoot.save();
     emitShootEvent(req, 'shoot_updated', shoot._id);
     const updated = await Shoot.findById(shoot._id)
-      .select('title shootType pubShoot status schedule client assignedTo commitmentTasks commitmentUpdatedAt')
-      .populate('client', 'companyName color icon')
+      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo commitmentTasks commitmentUpdatedAt')
+      .populate('client', 'companyName color icon posts reels')
       .populate('assignedTo', 'name')
       .lean();
     return res.json({ success: true, data: formatPublicCommitmentShoot(updated) });
@@ -1167,8 +1222,9 @@ const cleanTaskItems = (list, existing = []) => {
       const category = TASK_CATEGORIES.includes(item?.category) ? item.category : '';
       const text = cleanText(item?.text, 500);
       const done = Boolean(item?.done);
+      const pendingReason = done ? '' : cleanText(item?.pendingReason, 300);
       const prevAt = doneBefore.get(`${category}::${text}`) || doneBefore.get(text);
-      return { category, text, done, doneAt: done ? prevAt || new Date() : null };
+      return { category, text, done, doneAt: done ? prevAt || new Date() : null, pendingReason };
     })
     .filter((item) => item.text)
     .slice(0, 200);
@@ -1181,6 +1237,9 @@ const formatPublicNonCommitmentShoot = (shoot) => ({
   pubShoot: Boolean(shoot.pubShoot),
   status: shoot.status,
   schedule: shoot.schedule || {},
+  location: shoot.location || '',
+  mapsLink: shoot.mapsLink || '',
+  briefLink: shoot.briefLink || '',
   client: shoot.client || null,
   assignedTo: shoot.assignedTo ? { _id: shoot.assignedTo._id, name: shoot.assignedTo.name } : null,
   nonCommitmentTasks: Array.isArray(shoot.nonCommitmentTasks) ? shoot.nonCommitmentTasks : [],
@@ -1196,7 +1255,7 @@ exports.getPublicNonCommitment = async (req, res) => {
       return sendError(res, 404, 'Shoot not found');
     }
     const shoot = await Shoot.findById(req.params.id)
-      .select('title shootType pubShoot status schedule client assignedTo nonCommitmentTasks nonCommitmentUpdatedAt')
+      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo nonCommitmentTasks nonCommitmentUpdatedAt')
       .populate('client', 'companyName color icon')
       .populate('assignedTo', 'name')
       .lean();
@@ -1224,7 +1283,7 @@ exports.updatePublicNonCommitment = async (req, res) => {
     await shoot.save();
     emitShootEvent(req, 'shoot_updated', shoot._id);
     const updated = await Shoot.findById(shoot._id)
-      .select('title shootType pubShoot status schedule client assignedTo nonCommitmentTasks nonCommitmentUpdatedAt')
+      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo nonCommitmentTasks nonCommitmentUpdatedAt')
       .populate('client', 'companyName color icon')
       .populate('assignedTo', 'name')
       .lean();
