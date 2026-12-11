@@ -1812,6 +1812,7 @@ const GraphicDesignerDashboard = ({
     const deptLower = targetDept.toLowerCase();
     const baseDesigners =
       users?.filter((u) => {
+        if (u.employmentStatus === "relieved") return false;
         const uDept = u.department?.toLowerCase() || "";
         if (deptLower.includes("graphic")) {
           return uDept.includes("graphic") || uDept.includes("design");
