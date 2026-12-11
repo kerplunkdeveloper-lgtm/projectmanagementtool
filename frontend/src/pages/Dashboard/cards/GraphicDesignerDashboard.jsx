@@ -1649,7 +1649,25 @@ const GraphicDesignerDashboard = ({
       refetchOnReconnect: true,
     },
   );
-  const allTasks = hasParentTasks ? parentTasks : queriedTasks;
+  const sourceTasks = hasParentTasks ? parentTasks : queriedTasks;
+  // Hide tasks belonging to inactive clients
+  const allTasks = useMemo(() => {
+    const isInactive = (c) => c?.status?.toLowerCase() === "inactive";
+    return (sourceTasks || []).filter((t) => {
+      let c = t.client;
+      if (!c && t.project) {
+        const p =
+          typeof t.project === "object"
+            ? t.project
+            : projectMap.get(String(t.project));
+        c = p?.client;
+      }
+      if (!c) return true;
+      if (typeof c === "object" && c.status) return !isInactive(c);
+      const id = typeof c === "object" ? c._id : c;
+      return !isInactive(clientMap.get(String(id)));
+    });
+  }, [sourceTasks, projectMap, clientMap]);
   const isLoading = hasParentTasks ? false : isTasksQueryLoading;
 
   const [selectedDate, setSelectedDate] = useState(new Date());
