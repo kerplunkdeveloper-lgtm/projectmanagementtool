@@ -100,6 +100,7 @@ const completionReportSchema = new mongoose.Schema(
 
 const taskItemSchema = new mongoose.Schema(
   {
+    category: { type: String, enum: ['Photos', 'Carousel', 'Reels', ''], default: '' },
     text: { type: String, trim: true, required: true, maxlength: 500 },
     done: { type: Boolean, default: false },
     doneAt: { type: Date, default: null },
@@ -109,6 +110,7 @@ const taskItemSchema = new mongoose.Schema(
 
 const commitmentPostItemSchema = new mongoose.Schema(
   {
+    title: { type: String, trim: true, maxlength: 200, default: '' },
     postType: { type: String, enum: ['Photos', 'Carousel'], default: 'Photos' },
     count: { type: Number, min: 0, default: 1 },
     carouselPhotos: {
@@ -132,6 +134,7 @@ const commitmentDeliverablesSchema = new mongoose.Schema(
   {
     posts: { type: [commitmentPostItemSchema], default: [] },
     reels: {
+      title: { type: String, trim: true, maxlength: 200, default: '' },
       count: { type: Number, min: 0, default: 0 },
       done: { type: Boolean, default: false },
       doneAt: { type: Date, default: null },

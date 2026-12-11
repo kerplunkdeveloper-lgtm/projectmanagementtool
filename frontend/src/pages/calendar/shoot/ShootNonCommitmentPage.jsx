@@ -5,6 +5,9 @@ import {
   LuCalendarDays,
   LuCheck,
   LuClock,
+  LuFilm,
+  LuImage,
+  LuImages,
   LuListChecks,
   LuPlus,
   LuTrash2,
@@ -13,17 +16,63 @@ import {
 import { shootApi } from "./shootApi";
 import { apiError, fmtDate, fmtDateTime, isoToKey, timeRange } from "./shootUtils";
 
-const parsePoints = (text) =>
-  String(text || "")
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*(?:\d+\s*[.)\-:]|[-*\u2022\u25CF\u25AA>]+)\s*/, "").trim())
-    .filter(Boolean)
-    .map((line) => ({ text: line.slice(0, 500), done: false, doneAt: null }));
+const CATEGORIES = [
+  {
+    key: "Photos",
+    label: "Photos",
+    icon: LuImage,
+    card: "bg-emerald-50/80 dark:bg-[#0c1a17] border-emerald-200/90 dark:border-emerald-800/60",
+    accent: "text-emerald-600 dark:text-emerald-400",
+    bar: "bg-emerald-500",
+  },
+  {
+    key: "Carousel",
+    label: "Carousel",
+    icon: LuImages,
+    card: "bg-sky-50/80 dark:bg-[#0c1524] border-sky-200/90 dark:border-sky-800/60",
+    accent: "text-sky-600 dark:text-sky-400",
+    bar: "bg-sky-500",
+  },
+  {
+    key: "Reels",
+    label: "Reels",
+    icon: LuFilm,
+    card: "bg-purple-50/80 dark:bg-[#150d24] border-purple-200/90 dark:border-purple-800/60",
+    accent: "text-purple-600 dark:text-purple-400",
+    bar: "bg-purple-500",
+  },
+];
+
+const detectHeading = (line) => {
+  const clean = String(line || "").replace(/[:\-–—]+$/, "").trim().toLowerCase();
+  if (clean === "photo" || clean === "photos") return "Photos";
+  if (clean === "carousel" || clean === "carousels" || clean === "carasouel") return "Carousel";
+  if (clean === "reel" || clean === "reels") return "Reels";
+  return null;
+};
+
+const parsePoints = (text, defaultCategory = "Photos") => {
+  let activeCategory = defaultCategory;
+  const result = [];
+  for (const rawLine of String(text || "").split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const heading = detectHeading(trimmed);
+    if (heading) {
+      activeCategory = heading;
+      continue;
+    }
+    const clean = trimmed.replace(/^\s*(?:\d+\s*[.)\-:]|[-*\u2022\u25CF\u25AA>]+)\s*/, "").trim();
+    if (clean) result.push({ category: activeCategory, text: clean.slice(0, 500), done: false, doneAt: null });
+  }
+  return result;
+};
 
 export default function ShootNonCommitmentPage() {
   const { id } = useParams();
   const [shoot, setShoot] = useState(null);
   const [items, setItems] = useState([]);
+  const [category, setCategory] = useState("Photos");
   const [singleTask, setSingleTask] = useState("");
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkText, setBulkText] = useState("");
@@ -59,12 +108,12 @@ export default function ShootNonCommitmentPage() {
   const addSingle = () => {
     const clean = singleTask.trim().slice(0, 500);
     if (!clean) return;
-    setItems((prev) => [...prev, { text: clean, done: false, doneAt: null }]);
+    setItems((prev) => [...prev, { category, text: clean, done: false, doneAt: null }]);
     setSingleTask("");
   };
 
   const addBulk = () => {
-    const added = parsePoints(bulkText);
+    const added = parsePoints(bulkText, category);
     if (!added.length) return;
     setItems((prev) => [...prev, ...added]);
     setBulkText("");
@@ -183,6 +232,35 @@ export default function ShootNonCommitmentPage() {
           )}
         </header>
 
+        {/* Category Color Summary Cards */}
+        <section className="grid grid-cols-3 gap-2">
+          {CATEGORIES.map((cat) => {
+            const Icon = cat.icon;
+            const group = items.filter((item) => (item.category || "") === cat.key);
+            const total = group.length;
+            const done = group.filter((item) => item.done).length;
+            const groupPct = total ? Math.round((done / total) * 100) : 0;
+            return (
+              <div key={cat.key} className={`rounded-2xl border p-3 flex flex-col gap-1.5 shadow-sm ${cat.card}`}>
+                <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${cat.accent}`}>
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{cat.label}</span>
+                </div>
+                <div className="flex items-baseline gap-1 tabular-nums">
+                  <span className={`text-xl font-black leading-none ${cat.accent}`}>{done}</span>
+                  <span className="text-xs font-semibold text-slate-400">/ {total}</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                  <div className={`h-full rounded-full transition-all duration-300 ${cat.bar}`} style={{ width: `${groupPct}%` }} />
+                </div>
+                <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                  {total} entered · {done} done
+                </div>
+              </div>
+            );
+          })}
+        </section>
+
         {/* Step 1: Add Task */}
         <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
@@ -201,13 +279,35 @@ export default function ShootNonCommitmentPage() {
             </button>
           </div>
 
+          {/* Category Heading Selector */}
+          <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1">
+            {CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setCategory(cat.key)}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                    category === cat.key
+                      ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                      : "text-slate-600 dark:text-slate-400"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
           {!bulkMode ? (
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={singleTask}
                 maxLength={500}
-                placeholder="Type a task and tap Add…"
+                placeholder={`Type a ${category} step point…`}
                 onChange={(e) => setSingleTask(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -273,62 +373,85 @@ export default function ShootNonCommitmentPage() {
           )}
 
           {items.length > 0 ? (
-            <ol className="flex flex-col gap-2">
-              {items.map((item, idx) => (
-                <li
-                  key={`${idx}-${item.text}`}
-                  className={`flex items-start gap-3 rounded-xl border p-3 transition ${
-                    item.done
-                      ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/20"
-                      : "border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40"
-                  }`}
-                >
-                  <span
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                      item.done
-                        ? "bg-emerald-600 text-white"
-                        : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
-                    }`}
-                  >
-                    {item.done ? <LuCheck className="h-3.5 w-3.5" /> : idx + 1}
-                  </span>
-
-                  <label className="min-w-0 flex-1 flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={item.done}
-                      onChange={() => toggleItem(idx)}
-                      className="mt-0.5 h-5 w-5 shrink-0 rounded accent-emerald-600 cursor-pointer"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <span
-                        className={`block text-sm break-words leading-snug ${
-                          item.done
-                            ? "line-through text-slate-400 dark:text-slate-500"
-                            : "font-medium text-slate-800 dark:text-slate-100"
-                        }`}
-                      >
-                        {item.text}
+            <div className="flex flex-col gap-3">
+              {[...CATEGORIES, { key: "", label: "General", icon: LuListChecks }].map((cat) => {
+                const group = items
+                  .map((item, idx) => ({ item, idx }))
+                  .filter(({ item }) => (item.category || "") === cat.key);
+                if (!group.length) return null;
+                const Icon = cat.icon;
+                const groupDone = group.filter(({ item }) => item.done).length;
+                return (
+                  <div key={cat.key || "general"} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                        <Icon className="h-3.5 w-3.5 text-indigo-500" />
+                        {cat.label}
                       </span>
-                      {item.done && (
-                        <span className="mt-1 block text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                          Completed {item.doneAt ? `· ${fmtDateTime(item.doneAt)}` : ""}
-                        </span>
-                      )}
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        {groupDone}/{group.length}
+                      </span>
                     </div>
-                  </label>
+                    <ol className="flex flex-col gap-2">
+                      {group.map(({ item, idx }, stepIdx) => (
+                        <li
+                          key={`${idx}-${item.text}`}
+                          className={`flex items-start gap-3 rounded-xl border p-3 transition ${
+                            item.done
+                              ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/20"
+                              : "border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40"
+                          }`}
+                        >
+                          <span
+                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                              item.done
+                                ? "bg-emerald-600 text-white"
+                                : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                            }`}
+                          >
+                            {item.done ? <LuCheck className="h-3.5 w-3.5" /> : stepIdx + 1}
+                          </span>
 
-                  <button
-                    type="button"
-                    onClick={() => removeItem(idx)}
-                    aria-label={`Remove task ${idx + 1}`}
-                    className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                  >
-                    <LuTrash2 className="h-4 w-4" />
-                  </button>
-                </li>
-              ))}
-            </ol>
+                          <label className="min-w-0 flex-1 flex items-start gap-2.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={item.done}
+                              onChange={() => toggleItem(idx)}
+                              className="mt-0.5 h-5 w-5 shrink-0 rounded accent-emerald-600 cursor-pointer"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <span
+                                className={`block text-sm break-words leading-snug ${
+                                  item.done
+                                    ? "line-through text-slate-400 dark:text-slate-500"
+                                    : "font-medium text-slate-800 dark:text-slate-100"
+                                }`}
+                              >
+                                {item.text}
+                              </span>
+                              {item.done && (
+                                <span className="mt-1 block text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                  Completed {item.doneAt ? `· ${fmtDateTime(item.doneAt)}` : ""}
+                                </span>
+                              )}
+                            </div>
+                          </label>
+
+                          <button
+                            type="button"
+                            onClick={() => removeItem(idx)}
+                            aria-label={`Remove ${cat.label} step ${stepIdx + 1}`}
+                            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                          >
+                            <LuTrash2 className="h-4 w-4" />
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 py-8 text-center">
               <LuListChecks className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />

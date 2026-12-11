@@ -1059,6 +1059,7 @@ const normalizeCommitmentDeliverables = (incoming = {}, existing = {}) => {
         .slice(0, 50)
         .map((photo) => ({ label: cleanText(photo?.label, 200) }));
       return {
+        title: cleanText(item?.title, 200),
         postType,
         count: toCount(item?.count),
         carouselPhotos,
@@ -1077,6 +1078,7 @@ const normalizeCommitmentDeliverables = (incoming = {}, existing = {}) => {
   return {
     posts,
     reels: {
+      title: cleanText(incomingReels.title, 200),
       count: toCount(incomingReels.count),
       done: reelsDone,
       doneAt: reelsDoneAt,
@@ -1151,13 +1153,22 @@ exports.updatePublicCommitment = async (req, res) => {
 };
 
 // Keep the original completion time of items that were already done; stamp new completions with "now".
+const TASK_CATEGORIES = ['Photos', 'Carousel', 'Reels'];
 const cleanTaskItems = (list, existing = []) => {
-  const doneBefore = new Map(existing.filter((item) => item.done && item.doneAt).map((item) => [item.text, item.doneAt]));
+  const doneBefore = new Map();
+  existing.forEach((item) => {
+    if (item.done && item.doneAt) {
+      doneBefore.set(`${item.category || ''}::${item.text}`, item.doneAt);
+      if (!doneBefore.has(item.text)) doneBefore.set(item.text, item.doneAt);
+    }
+  });
   return (Array.isArray(list) ? list : [])
     .map((item) => {
+      const category = TASK_CATEGORIES.includes(item?.category) ? item.category : '';
       const text = cleanText(item?.text, 500);
       const done = Boolean(item?.done);
-      return { text, done, doneAt: done ? doneBefore.get(text) || new Date() : null };
+      const prevAt = doneBefore.get(`${category}::${text}`) || doneBefore.get(text);
+      return { category, text, done, doneAt: done ? prevAt || new Date() : null };
     })
     .filter((item) => item.text)
     .slice(0, 200);

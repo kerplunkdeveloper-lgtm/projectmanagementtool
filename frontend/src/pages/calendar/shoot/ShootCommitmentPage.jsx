@@ -18,6 +18,7 @@ import { shootApi } from "./shootApi";
 import { apiError, fmtDate, fmtDateTime, isoToKey, timeRange } from "./shootUtils";
 
 const defaultPostRow = () => ({
+  title: "",
   postType: "Photos",
   count: 1,
   carouselPhotos: [{ label: "" }, { label: "" }],
@@ -29,6 +30,7 @@ const normalizeCommitment = (shoot) => {
   const raw = shoot?.commitmentDeliverables || {};
   const rawPosts = Array.isArray(raw.posts) && raw.posts.length > 0 ? raw.posts : [defaultPostRow()];
   const posts = rawPosts.map((p) => ({
+    title: p?.title || "",
     postType: p?.postType === "Carousel" ? "Carousel" : "Photos",
     count: Number.isFinite(Number(p?.count)) ? Math.max(0, Number(p.count)) : 1,
     carouselPhotos:
@@ -46,6 +48,7 @@ const normalizeCommitment = (shoot) => {
   return {
     posts,
     reels: {
+      title: rawReels.title || "",
       count: reelsCount,
       done: Boolean(rawReels.done),
       doneAt: rawReels.doneAt || null,
@@ -299,6 +302,16 @@ export default function ShootCommitmentPage() {
                 )}
               </div>
 
+              {/* Title */}
+              <input
+                type="text"
+                value={post.title}
+                maxLength={200}
+                placeholder="Post title (optional)"
+                onChange={(e) => updatePost(idx, { title: e.target.value })}
+                className="h-10 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
+              />
+
               {/* Photos / Carousel Split Toggle */}
               <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1">
                 <button
@@ -444,6 +457,19 @@ export default function ShootCommitmentPage() {
             Reels
           </h2>
           <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3.5">
+            <input
+              type="text"
+              value={data.reels.title}
+              maxLength={200}
+              placeholder="Reels title (optional)"
+              onChange={(e) =>
+                setData((prev) => ({
+                  ...prev,
+                  reels: { ...prev.reels, title: e.target.value },
+                }))
+              }
+              className="h-10 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
+            />
             <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 px-3.5 py-2.5">
               <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 <LuFilm className="h-4 w-4 text-purple-500" />

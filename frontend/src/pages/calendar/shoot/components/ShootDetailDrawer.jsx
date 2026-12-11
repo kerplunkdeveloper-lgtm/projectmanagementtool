@@ -525,11 +525,12 @@ function TeamTab({ shoot, access, currentUserId, onRespond, onEdit, saving }) {
 /* Manual task lists: Commitment / Non-commitment ---------------------------- */
 
 const TASK_TABS = [
-  { key: "commitmentTasks", label: "Commitment", placeholder: "Paste or type the commitment points — one per line" },
-  { key: "nonCommitmentTasks", label: "Non-commitment", placeholder: "Paste or type the non-commitment tasks — one per line" },
+  { key: "commitmentTasks", label: "Commitment", icon: LuClipboardCheck, placeholder: "Paste or type the commitment points — one per line" },
+  { key: "nonCommitmentTasks", label: "Non-commitment", icon: LuListChecks, placeholder: "Paste or type the non-commitment tasks — one per line" },
 ];
 
 const defaultPostRow = () => ({
+  title: "",
   postType: "Photos",
   count: 1,
   carouselPhotos: [{ label: "" }, { label: "" }],
@@ -541,6 +542,7 @@ const normalizeCommitment = (shoot) => {
   const raw = shoot?.commitmentDeliverables || {};
   const rawPosts = Array.isArray(raw.posts) && raw.posts.length > 0 ? raw.posts : [defaultPostRow()];
   const posts = rawPosts.map((p) => ({
+    title: p?.title || "",
     postType: p?.postType === "Carousel" ? "Carousel" : "Photos",
     count: Number.isFinite(Number(p?.count)) ? Math.max(0, Number(p.count)) : 1,
     carouselPhotos:
@@ -558,6 +560,7 @@ const normalizeCommitment = (shoot) => {
   return {
     posts,
     reels: {
+      title: rawReels.title || "",
       count: reelsCount,
       done: Boolean(rawReels.done),
       doneAt: rawReels.doneAt || null,
@@ -705,6 +708,17 @@ function CommitmentTable({ shoot, canEdit, onSaved }) {
                     <span className="sc-strong font-semibold text-[0.8125rem]">
                       {data.posts.length > 1 ? `Post ${idx + 1}` : "Post"}
                     </span>
+                    <input
+                      type="text"
+                      className="sc-input sc-input-sm w-full min-w-[120px]"
+                      placeholder="Post title…"
+                      maxLength={200}
+                      value={post.title}
+                      disabled={!canEdit}
+                      aria-label={`${data.posts.length > 1 ? `Post ${idx + 1}` : "Post"} title`}
+                      onChange={(e) => updatePost(idx, { title: e.target.value }, false)}
+                      onBlur={() => persist(data)}
+                    />
                     <div className="sc-seg sc-seg-xs w-fit" role="group" aria-label="Post type">
                       <button
                         type="button"
@@ -840,10 +854,28 @@ function CommitmentTable({ shoot, canEdit, onSaved }) {
             {/* Reels row */}
             <tr className="align-top" style={{ borderColor: "var(--s-border)" }}>
               <td className="px-3.5 py-3">
-                <span className="inline-flex items-center gap-1.5 sc-strong font-semibold text-[0.8125rem]">
-                  <LuFilm className="h-4 w-4 sc-subtle" />
-                  Reels
-                </span>
+                <div className="flex flex-col gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 sc-strong font-semibold text-[0.8125rem]">
+                    <LuFilm className="h-4 w-4 sc-subtle" />
+                    Reels
+                  </span>
+                  <input
+                    type="text"
+                    className="sc-input sc-input-sm w-full min-w-[120px]"
+                    placeholder="Reels title…"
+                    maxLength={200}
+                    value={data.reels.title}
+                    disabled={!canEdit}
+                    aria-label="Reels title"
+                    onChange={(e) =>
+                      setData((prev) => ({
+                        ...prev,
+                        reels: { ...prev.reels, title: e.target.value },
+                      }))
+                    }
+                    onBlur={() => persist(data)}
+                  />
+                </div>
               </td>
               <td className="px-3.5 py-3">
                 <div className="flex items-center gap-2">
@@ -990,13 +1022,58 @@ function CommitmentTable({ shoot, canEdit, onSaved }) {
   );
 }
 
-// "1. Do this", "2) Do that", "- item", "• item" -> plain text, blank lines dropped
-const parsePoints = (text) =>
-  String(text || "")
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*(?:\d+\s*[.)\-:]|[-*\u2022\u25CF\u25AA>]+)\s*/, "").trim())
-    .filter(Boolean)
-    .map((line) => ({ text: line.slice(0, 500), done: false }));
+const NON_COMMITMENT_CATEGORIES = [
+  {
+    key: "Photos",
+    label: "Photos",
+    icon: LuImage,
+    card: "bg-emerald-50/80 dark:bg-[#0c1a17] border-emerald-200/90 dark:border-emerald-800/60",
+    accent: "text-emerald-600 dark:text-emerald-400",
+    bar: "bg-emerald-500",
+  },
+  {
+    key: "Carousel",
+    label: "Carousel",
+    icon: LuImages,
+    card: "bg-sky-50/80 dark:bg-[#0c1524] border-sky-200/90 dark:border-sky-800/60",
+    accent: "text-sky-600 dark:text-sky-400",
+    bar: "bg-sky-500",
+  },
+  {
+    key: "Reels",
+    label: "Reels",
+    icon: LuFilm,
+    card: "bg-purple-50/80 dark:bg-[#150d24] border-purple-200/90 dark:border-purple-800/60",
+    accent: "text-purple-600 dark:text-purple-400",
+    bar: "bg-purple-500",
+  },
+];
+
+const detectHeading = (line) => {
+  const clean = String(line || "").replace(/[:\-–—]+$/, "").trim().toLowerCase();
+  if (clean === "photo" || clean === "photos") return "Photos";
+  if (clean === "carousel" || clean === "carousels" || clean === "carasouel") return "Carousel";
+  if (clean === "reel" || clean === "reels") return "Reels";
+  return null;
+};
+
+// "1. Do this", "2) Do that", "- item", "• item" -> plain text, blank lines dropped; supports Photos/Carousel/Reels headings
+const parsePoints = (text, defaultCategory = "Photos") => {
+  let activeCategory = defaultCategory;
+  const result = [];
+  for (const rawLine of String(text || "").split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const heading = detectHeading(trimmed);
+    if (heading) {
+      activeCategory = heading;
+      continue;
+    }
+    const clean = trimmed.replace(/^\s*(?:\d+\s*[.)\-:]|[-*\u2022\u25CF\u25AA>]+)\s*/, "").trim();
+    if (clean) result.push({ category: activeCategory, text: clean.slice(0, 500), done: false });
+  }
+  return result;
+};
 
 function TaskLists({ shoot, canEdit, onSaved }) {
   const [tab, setTab] = useState(TASK_TABS[0].key);
@@ -1005,6 +1082,7 @@ function TaskLists({ shoot, canEdit, onSaved }) {
     nonCommitmentTasks: shoot.nonCommitmentTasks || [],
   }));
   const [draft, setDraft] = useState("");
+  const [category, setCategory] = useState("Photos");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -1044,7 +1122,7 @@ function TaskLists({ shoot, canEdit, onSaved }) {
   };
 
   const addPoints = () => {
-    const added = parsePoints(draft);
+    const added = parsePoints(draft, category);
     if (!added.length) return;
     persist({ ...lists, [tab]: [...items, ...added] });
     setDraft("");
@@ -1058,37 +1136,90 @@ function TaskLists({ shoot, canEdit, onSaved }) {
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="sc-seg sc-seg-sm" role="tablist" aria-label="Task lists">
-        {TASK_TABS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.key}
-            className={`sc-seg-btn ${tab === item.key ? "is-active" : ""}`}
-            onClick={() => setTab(item.key)}
-          >
-            {item.key === "commitmentTasks" ? item.label : `${item.label} · ${lists[item.key].length}`}
-          </button>
-        ))}
+      <div className="sc-seg sc-seg-sm grid grid-cols-2 w-full" role="tablist" aria-label="Task lists">
+        {TASK_TABS.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`sc-seg-btn has-tone justify-center ${active ? "is-active" : ""}`}
+              style={{ "--seg-tone": "var(--s-accent)" }}
+              onClick={() => setTab(item.key)}
+            >
+              <Icon />
+              {item.key === "commitmentTasks" ? item.label : `${item.label} · ${lists[item.key].length}`}
+            </button>
+          );
+        })}
       </div>
 
       {tab === "commitmentTasks" && <CommitmentTable shoot={shoot} canEdit={canEdit} onSaved={onSaved} />}
 
       {tab === "nonCommitmentTasks" && (
         <>
+      <div className="grid grid-cols-3 gap-2">
+        {NON_COMMITMENT_CATEGORIES.map((cat) => {
+          const Icon = cat.icon;
+          const group = items.filter((item) => (item.category || "") === cat.key);
+          const total = group.length;
+          const done = group.filter((item) => item.done).length;
+          const pct = total ? Math.round((done / total) * 100) : 0;
+          return (
+            <div key={cat.key} className={`rounded-2xl border p-3 flex flex-col gap-1.5 ${cat.card}`}>
+              <div className={`flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider ${cat.accent}`}>
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{cat.label}</span>
+              </div>
+              <div className="flex items-baseline gap-1 tabular-nums">
+                <span className={`text-xl font-black leading-none ${cat.accent}`}>{done}</span>
+                <span className="text-xs font-semibold sc-subtle">/ {total}</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                <div className={`h-full rounded-full transition-all duration-300 ${cat.bar}`} style={{ width: `${pct}%` }} />
+              </div>
+              <div className="text-[0.6875rem] sc-subtle leading-tight">
+                {total} entered · {done} done
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
       {canEdit && (
         <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[0.6875rem] font-semibold uppercase tracking-wider sc-subtle">Add step points under</span>
+            <div className="sc-seg sc-seg-xs" role="group" aria-label="Task heading">
+              {NON_COMMITMENT_CATEGORIES.map((cat) => {
+                const Icon = cat.icon;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    className={`sc-seg-btn ${category === cat.key ? "is-active" : ""}`}
+                    onClick={() => setCategory(cat.key)}
+                  >
+                    <Icon />
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <textarea
             className="sc-textarea"
             rows={4}
             value={draft}
-            placeholder={current.placeholder}
+            placeholder={`Paste or type ${category} step points — one per line (or use Photos: / Carousel: / Reels: headings)`}
             onChange={(event) => setDraft(event.target.value)}
           />
           <div className="flex justify-end">
             <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" onClick={addPoints} disabled={!draft.trim() || saving}>
-              Add points
+              Add {category} points
             </button>
           </div>
         </div>
@@ -1102,43 +1233,64 @@ function TaskLists({ shoot, canEdit, onSaved }) {
             </span>
             <span className="sc-subtle">{Math.round((doneCount / items.length) * 100)}%</span>
           </div>
-          <ol className="sc-list border-t" style={{ borderColor: "var(--s-border)" }}>
-            {items.map((item, index) => (
-              <li key={`${index}-${item.text}`} className="sc-list-row">
-                <span className="w-6 shrink-0 text-right text-[0.75rem] font-semibold sc-subtle">{index + 1}.</span>
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
-                  checked={item.done}
-                  disabled={!canEdit || saving}
-                  onChange={() => toggle(index)}
-                  aria-label={`Mark point ${index + 1} completed`}
-                />
-                <span className={`min-w-0 flex-1 text-[0.8125rem] break-words ${item.done ? "sc-subtle line-through" : "sc-body"}`}>{item.text}</span>
-                {item.done && (
-                  <span className="shrink-0 text-right text-[0.6875rem] font-semibold text-emerald-600">
-                    Completed
-                    {item.doneAt ? (
-                      <span className="block font-medium sc-subtle">
-                        {new Date(item.doneAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
-                      </span>
-                    ) : null}
+          {[...NON_COMMITMENT_CATEGORIES, { key: "", label: "General", icon: LuListChecks }].map((cat) => {
+            const group = items
+              .map((item, index) => ({ item, index }))
+              .filter(({ item }) => (item.category || "") === cat.key);
+            if (!group.length) return null;
+            const Icon = cat.icon;
+            const groupDone = group.filter(({ item }) => item.done).length;
+            return (
+              <div key={cat.key || "general"} className="border-t" style={{ borderColor: "var(--s-border)" }}>
+                <div className="flex items-center justify-between px-3.5 py-2 text-[0.75rem] bg-slate-50/70 dark:bg-white/[0.02]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold sc-strong">
+                    <Icon className="h-3.5 w-3.5 sc-subtle" />
+                    {cat.label}
                   </span>
-                )}
-                {canEdit && (
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
-                    aria-label={`Remove point ${index + 1}`}
-                    onClick={() => remove(index)}
-                    disabled={saving}
-                  >
-                    <LuTrash2 />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ol>
+                  <span className="text-[0.6875rem] font-semibold sc-subtle">
+                    {groupDone}/{group.length}
+                  </span>
+                </div>
+                <ol className="sc-list border-t" style={{ borderColor: "var(--s-border)" }}>
+                  {group.map(({ item, index }, stepIdx) => (
+                    <li key={`${index}-${item.text}`} className="sc-list-row">
+                      <span className="w-6 shrink-0 text-right text-[0.75rem] font-semibold sc-subtle">{stepIdx + 1}.</span>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
+                        checked={item.done}
+                        disabled={!canEdit || saving}
+                        onChange={() => toggle(index)}
+                        aria-label={`Mark ${cat.label} step ${stepIdx + 1} completed`}
+                      />
+                      <span className={`min-w-0 flex-1 text-[0.8125rem] break-words ${item.done ? "sc-subtle line-through" : "sc-body"}`}>{item.text}</span>
+                      {item.done && (
+                        <span className="shrink-0 text-right text-[0.6875rem] font-semibold text-emerald-600">
+                          Completed
+                          {item.doneAt ? (
+                            <span className="block font-medium sc-subtle">
+                              {new Date(item.doneAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                            </span>
+                          ) : null}
+                        </span>
+                      )}
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
+                          aria-label={`Remove ${cat.label} step ${stepIdx + 1}`}
+                          onClick={() => remove(index)}
+                          disabled={saving}
+                        >
+                          <LuTrash2 />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <p className="sc-help">{canEdit ? "No points yet — paste a list above and click Add points." : "No points added yet."}</p>
