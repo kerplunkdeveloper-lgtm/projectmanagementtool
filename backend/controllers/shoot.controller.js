@@ -1096,13 +1096,8 @@ const formatPublicCommitmentShoot = (shoot) => ({
   schedule: shoot.schedule || {},
   client: shoot.client || null,
   assignedTo: shoot.assignedTo ? { _id: shoot.assignedTo._id, name: shoot.assignedTo.name } : null,
-  plannedReels: shoot.plannedReels || 0,
-  plannedPhotos: shoot.plannedPhotos || 0,
-  commitmentDeliverables: shoot.commitmentDeliverables || {
-    posts: [],
-    reels: { count: 0, done: false, doneAt: null },
-    updatedAt: null,
-  },
+  commitmentTasks: Array.isArray(shoot.commitmentTasks) ? shoot.commitmentTasks : [],
+  commitmentUpdatedAt: shoot.commitmentUpdatedAt || null,
 });
 
 // @desc    Get commitment details for a shoot (QR / mobile form)
@@ -1114,7 +1109,7 @@ exports.getPublicCommitment = async (req, res) => {
       return sendError(res, 404, 'Shoot not found');
     }
     const shoot = await Shoot.findById(req.params.id)
-      .select('title shootType pubShoot status schedule client assignedTo plannedReels plannedPhotos commitmentDeliverables')
+      .select('title shootType pubShoot status schedule client assignedTo commitmentTasks commitmentUpdatedAt')
       .populate('client', 'companyName color icon')
       .populate('assignedTo', 'name')
       .lean();
@@ -1135,14 +1130,19 @@ exports.updatePublicCommitment = async (req, res) => {
     }
     const shoot = await Shoot.findById(req.params.id);
     if (!shoot) return sendError(res, 404, 'Shoot not found');
-    shoot.commitmentDeliverables = normalizeCommitmentDeliverables(
-      req.body?.commitmentDeliverables || {},
-      shoot.commitmentDeliverables,
-    );
+    if (req.body?.commitmentTasks !== undefined) {
+      shoot.commitmentTasks = cleanTaskItems(req.body.commitmentTasks, shoot.commitmentTasks);
+    } else if (req.body?.commitmentDeliverables !== undefined) {
+      shoot.commitmentDeliverables = normalizeCommitmentDeliverables(
+        req.body.commitmentDeliverables,
+        shoot.commitmentDeliverables,
+      );
+    }
+    shoot.commitmentUpdatedAt = new Date();
     await shoot.save();
     emitShootEvent(req, 'shoot_updated', shoot._id);
     const updated = await Shoot.findById(shoot._id)
-      .select('title shootType pubShoot status schedule client assignedTo plannedReels plannedPhotos commitmentDeliverables')
+      .select('title shootType pubShoot status schedule client assignedTo commitmentTasks commitmentUpdatedAt')
       .populate('client', 'companyName color icon')
       .populate('assignedTo', 'name')
       .lean();
@@ -1246,7 +1246,10 @@ exports.updateTaskLists = async (req, res) => {
       return sendError(res, 403, 'You do not have permission to update this shoot');
     }
     const body = req.body || {};
-    if (body.commitmentTasks !== undefined) shoot.commitmentTasks = cleanTaskItems(body.commitmentTasks, shoot.commitmentTasks);
+    if (body.commitmentTasks !== undefined) {
+      shoot.commitmentTasks = cleanTaskItems(body.commitmentTasks, shoot.commitmentTasks);
+      shoot.commitmentUpdatedAt = new Date();
+    }
     if (body.nonCommitmentTasks !== undefined) {
       shoot.nonCommitmentTasks = cleanTaskItems(body.nonCommitmentTasks, shoot.nonCommitmentTasks);
       shoot.nonCommitmentUpdatedAt = new Date();

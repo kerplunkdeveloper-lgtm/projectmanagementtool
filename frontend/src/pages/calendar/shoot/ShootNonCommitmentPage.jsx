@@ -68,7 +68,8 @@ const parsePoints = (text, defaultCategory = "Photos") => {
   return result;
 };
 
-export default function ShootNonCommitmentPage() {
+export function ShootChecklistPage({ mode = "non-commitment" }) {
+  const isCommitment = mode === "commitment";
   const { id } = useParams();
   const [shoot, setShoot] = useState(null);
   const [items, setItems] = useState([]);
@@ -85,17 +86,18 @@ export default function ShootNonCommitmentPage() {
     let active = true;
     setLoading(true);
     setError("");
-    shootApi
-      .publicNonCommitment(id)
+    const fetcher = isCommitment ? shootApi.publicCommitment : shootApi.publicNonCommitment;
+    fetcher(id)
       .then((res) => {
         if (!active) return;
         setShoot(res);
-        setItems(Array.isArray(res?.nonCommitmentTasks) ? res.nonCommitmentTasks : []);
-        setLastUpdated(res?.nonCommitmentUpdatedAt || null);
+        const list = isCommitment ? res?.commitmentTasks : res?.nonCommitmentTasks;
+        setItems(Array.isArray(list) ? list : []);
+        setLastUpdated((isCommitment ? res?.commitmentUpdatedAt : res?.nonCommitmentUpdatedAt) || null);
       })
       .catch((err) => {
         if (!active) return;
-        setError(apiError(err, "Could not load non-commitment tasks"));
+        setError(apiError(err, `Could not load ${isCommitment ? "commitment" : "non-commitment"} tasks`));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -103,7 +105,7 @@ export default function ShootNonCommitmentPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, isCommitment]);
 
   const addSingle = () => {
     const clean = singleTask.trim().slice(0, 500);
@@ -139,13 +141,16 @@ export default function ShootNonCommitmentPage() {
     if (saving) return;
     setSaving(true);
     try {
-      const updated = await shootApi.savePublicNonCommitment(id, { nonCommitmentTasks: items });
+      const updated = isCommitment
+        ? await shootApi.savePublicCommitment(id, { commitmentTasks: items })
+        : await shootApi.savePublicNonCommitment(id, { nonCommitmentTasks: items });
       setShoot(updated);
-      setItems(Array.isArray(updated?.nonCommitmentTasks) ? updated.nonCommitmentTasks : []);
-      setLastUpdated(updated?.nonCommitmentUpdatedAt || new Date().toISOString());
-      toast.success("Non-commitment tasks updated!");
+      const list = isCommitment ? updated?.commitmentTasks : updated?.nonCommitmentTasks;
+      setItems(Array.isArray(list) ? list : []);
+      setLastUpdated((isCommitment ? updated?.commitmentUpdatedAt : updated?.nonCommitmentUpdatedAt) || new Date().toISOString());
+      toast.success(`${isCommitment ? "Commitment" : "Non-commitment"} tasks updated!`);
     } catch (err) {
-      toast.error(apiError(err, "Failed to update non-commitment tasks"));
+      toast.error(apiError(err, `Failed to update ${isCommitment ? "commitment" : "non-commitment"} tasks`));
     } finally {
       setSaving(false);
     }
@@ -190,11 +195,11 @@ export default function ShootNonCommitmentPage() {
                   style={{ backgroundColor: shoot.client?.color || "#6366f1" }}
                 />
                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 truncate">
-                  {shoot.client?.companyName || "Client Shoot"} · Non-Commitment
+                  {shoot.client?.companyName || "Client Shoot"} · {isCommitment ? "Commitment" : "Non-Commitment"}
                 </span>
               </div>
               <h1 className="mt-1 text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">
-                {shoot.title || "Non-Commitment Tasks"}
+                {shoot.title || (isCommitment ? "Commitment Tasks" : "Non-Commitment Tasks")}
               </h1>
             </div>
             <div className="shrink-0 flex flex-col items-end gap-1">
@@ -232,34 +237,61 @@ export default function ShootNonCommitmentPage() {
           )}
         </header>
 
-        {/* Category Color Summary Cards */}
-        <section className="grid grid-cols-3 gap-2">
-          {CATEGORIES.map((cat) => {
-            const Icon = cat.icon;
-            const group = items.filter((item) => (item.category || "") === cat.key);
-            const total = group.length;
-            const done = group.filter((item) => item.done).length;
-            const groupPct = total ? Math.round((done / total) * 100) : 0;
-            return (
-              <div key={cat.key} className={`rounded-2xl border p-3 flex flex-col gap-1.5 shadow-sm ${cat.card}`}>
-                <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${cat.accent}`}>
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{cat.label}</span>
+        {/* Category Color Summary Cards (Posts: Photos + Carousel, and Reels) */}
+        {(() => {
+          const photosGroup = items.filter((item) => (item.category || "") === "Photos");
+          const carouselGroup = items.filter((item) => (item.category || "") === "Carousel");
+          const reelsGroup = items.filter((item) => (item.category || "") === "Reels");
+
+          const photosDone = photosGroup.filter((i) => i.done).length;
+          const carouselDone = carouselGroup.filter((i) => i.done).length;
+          const postsTotal = photosGroup.length + carouselGroup.length;
+          const postsDone = photosDone + carouselDone;
+          const postsPct = postsTotal ? Math.round((postsDone / postsTotal) * 100) : 0;
+
+          const reelsTotal = reelsGroup.length;
+          const reelsDone = reelsGroup.filter((i) => i.done).length;
+          const reelsPct = reelsTotal ? Math.round((reelsDone / reelsTotal) * 100) : 0;
+
+          return (
+            <section className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-2xl border p-3 flex flex-col gap-1.5 shadow-sm bg-emerald-50/80 dark:bg-[#0c1a17] border-emerald-200/90 dark:border-emerald-800/60">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  <LuImages className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Posts · Photos &amp; Carousel</span>
                 </div>
                 <div className="flex items-baseline gap-1 tabular-nums">
-                  <span className={`text-xl font-black leading-none ${cat.accent}`}>{done}</span>
-                  <span className="text-xs font-semibold text-slate-400">/ {total}</span>
+                  <span className="text-xl font-black leading-none text-emerald-600 dark:text-emerald-400">{postsDone}</span>
+                  <span className="text-xs font-semibold text-slate-400">/ {postsTotal}</span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
-                  <div className={`h-full rounded-full transition-all duration-300 ${cat.bar}`} style={{ width: `${groupPct}%` }} />
+                  <div className="h-full rounded-full transition-all duration-300 bg-emerald-500" style={{ width: `${postsPct}%` }} />
                 </div>
-                <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
-                  {total} entered · {done} done
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                  <span>Photos: <strong className="text-slate-700 dark:text-slate-200">{photosDone}/{photosGroup.length}</strong></span>
+                  <span>Carousel: <strong className="text-slate-700 dark:text-slate-200">{carouselDone}/{carouselGroup.length}</strong></span>
                 </div>
               </div>
-            );
-          })}
-        </section>
+
+              <div className="rounded-2xl border p-3 flex flex-col gap-1.5 shadow-sm bg-purple-50/80 dark:bg-[#150d24] border-purple-200/90 dark:border-purple-800/60">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                  <LuFilm className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Reels</span>
+                </div>
+                <div className="flex items-baseline gap-1 tabular-nums">
+                  <span className="text-xl font-black leading-none text-purple-600 dark:text-purple-400">{reelsDone}</span>
+                  <span className="text-xs font-semibold text-slate-400">/ {reelsTotal}</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                  <div className="h-full rounded-full transition-all duration-300 bg-purple-500" style={{ width: `${reelsPct}%` }} />
+                </div>
+                <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                  {reelsTotal} entered · {reelsDone} done
+                </div>
+              </div>
+            </section>
+          );
+        })()}
 
         {/* Step 1: Add Task */}
         <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3">
@@ -476,7 +508,7 @@ export default function ShootNonCommitmentPage() {
               ) : (
                 <>
                   <LuCheck className="h-4 w-4" />
-                  Submit Non-Commitment
+                  {isCommitment ? "Submit Commitment" : "Submit Non-Commitment"}
                 </>
               )}
             </button>
@@ -485,4 +517,8 @@ export default function ShootNonCommitmentPage() {
       </form>
     </div>
   );
+}
+
+export default function ShootNonCommitmentPage() {
+  return <ShootChecklistPage mode="non-commitment" />;
 }

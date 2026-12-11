@@ -1092,11 +1092,16 @@ function TaskLists({ shoot, canEdit, onSaved }) {
     });
   }, [shoot.commitmentTasks, shoot.nonCommitmentTasks]);
 
-  const nonCommitmentUrl = typeof window !== "undefined" ? `${window.location.origin}/shoot-non-commitment/${shoot._id}` : `/shoot-non-commitment/${shoot._id}`;
-  const copyNonCommitmentLink = async () => {
+  const isCommitment = tab === "commitmentTasks";
+  const formPath = isCommitment ? `/shoot-commitment/${shoot._id}` : `/shoot-non-commitment/${shoot._id}`;
+  const formUrl = typeof window !== "undefined" ? `${window.location.origin}${formPath}` : formPath;
+  const formTitle = isCommitment ? "Quick Commitment Form" : "Quick Non-Commitment Form";
+  const updatedAt = isCommitment ? shoot.commitmentUpdatedAt : shoot.nonCommitmentUpdatedAt;
+
+  const copyFormLink = async () => {
     try {
-      await navigator.clipboard.writeText(nonCommitmentUrl);
-      toast.success("Non-commitment form link copied");
+      await navigator.clipboard.writeText(formUrl);
+      toast.success(`${isCommitment ? "Commitment" : "Non-commitment"} form link copied`);
     } catch {
       toast.error("Could not copy link");
     }
@@ -1151,43 +1156,66 @@ function TaskLists({ shoot, canEdit, onSaved }) {
               onClick={() => setTab(item.key)}
             >
               <Icon />
-              {item.key === "commitmentTasks" ? item.label : `${item.label} · ${lists[item.key].length}`}
+              {item.label} · {lists[item.key].length}
             </button>
           );
         })}
       </div>
 
-      {tab === "commitmentTasks" && <CommitmentTable shoot={shoot} canEdit={canEdit} onSaved={onSaved} />}
+      {(() => {
+        const photosGroup = items.filter((item) => (item.category || "") === "Photos");
+        const carouselGroup = items.filter((item) => (item.category || "") === "Carousel");
+        const reelsGroup = items.filter((item) => (item.category || "") === "Reels");
 
-      {tab === "nonCommitmentTasks" && (
-        <>
-      <div className="grid grid-cols-3 gap-2">
-        {NON_COMMITMENT_CATEGORIES.map((cat) => {
-          const Icon = cat.icon;
-          const group = items.filter((item) => (item.category || "") === cat.key);
-          const total = group.length;
-          const done = group.filter((item) => item.done).length;
-          const pct = total ? Math.round((done / total) * 100) : 0;
-          return (
-            <div key={cat.key} className={`rounded-2xl border p-3 flex flex-col gap-1.5 ${cat.card}`}>
-              <div className={`flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider ${cat.accent}`}>
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{cat.label}</span>
+        const photosDone = photosGroup.filter((i) => i.done).length;
+        const carouselDone = carouselGroup.filter((i) => i.done).length;
+        const postsTotal = photosGroup.length + carouselGroup.length;
+        const postsDone = photosDone + carouselDone;
+        const postsPct = postsTotal ? Math.round((postsDone / postsTotal) * 100) : 0;
+
+        const reelsTotal = reelsGroup.length;
+        const reelsDone = reelsGroup.filter((i) => i.done).length;
+        const reelsPct = reelsTotal ? Math.round((reelsDone / reelsTotal) * 100) : 0;
+
+        return (
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-2xl border p-3 flex flex-col gap-1.5 bg-emerald-50/80 dark:bg-[#0c1a17] border-emerald-200/90 dark:border-emerald-800/60">
+              <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                <LuImages className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Posts · Photos &amp; Carousel</span>
               </div>
               <div className="flex items-baseline gap-1 tabular-nums">
-                <span className={`text-xl font-black leading-none ${cat.accent}`}>{done}</span>
-                <span className="text-xs font-semibold sc-subtle">/ {total}</span>
+                <span className="text-xl font-black leading-none text-emerald-600 dark:text-emerald-400">{postsDone}</span>
+                <span className="text-xs font-semibold sc-subtle">/ {postsTotal}</span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
-                <div className={`h-full rounded-full transition-all duration-300 ${cat.bar}`} style={{ width: `${pct}%` }} />
+                <div className="h-full rounded-full transition-all duration-300 bg-emerald-500" style={{ width: `${postsPct}%` }} />
               </div>
-              <div className="text-[0.6875rem] sc-subtle leading-tight">
-                {total} entered · {done} done
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.6875rem] sc-subtle leading-tight">
+                <span>Photos: <strong className="sc-strong">{photosDone}/{photosGroup.length}</strong></span>
+                <span>Carousel: <strong className="sc-strong">{carouselDone}/{carouselGroup.length}</strong></span>
               </div>
             </div>
-          );
-        })}
-      </div>
+
+            <div className="rounded-2xl border p-3 flex flex-col gap-1.5 bg-purple-50/80 dark:bg-[#150d24] border-purple-200/90 dark:border-purple-800/60">
+              <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                <LuFilm className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Reels</span>
+              </div>
+              <div className="flex items-baseline gap-1 tabular-nums">
+                <span className="text-xl font-black leading-none text-purple-600 dark:text-purple-400">{reelsDone}</span>
+                <span className="text-xs font-semibold sc-subtle">/ {reelsTotal}</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                <div className="h-full rounded-full transition-all duration-300 bg-purple-500" style={{ width: `${reelsPct}%` }} />
+              </div>
+              <div className="text-[0.6875rem] sc-subtle leading-tight">
+                {reelsTotal} entered · {reelsDone} done
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {canEdit && (
         <div className="flex flex-col gap-2">
@@ -1296,29 +1324,29 @@ function TaskLists({ shoot, canEdit, onSaved }) {
         <p className="sc-help">{canEdit ? "No points yet — paste a list above and click Add points." : "No points added yet."}</p>
       )}
 
-      {shoot.nonCommitmentUpdatedAt && (
+      {updatedAt && (
         <div className="flex items-center gap-1.5 text-[0.6875rem] font-medium text-emerald-600 dark:text-emerald-400">
           <LuClock className="h-3.5 w-3.5 shrink-0" />
-          <span>Last updated: {fmtDateTime(shoot.nonCommitmentUpdatedAt)}</span>
+          <span>Last updated: {fmtDateTime(updatedAt)}</span>
         </div>
       )}
 
-      {/* QR Code / Mobile Non-Commitment Form */}
+      {/* QR Code / Mobile Form */}
       <div className="sc-panel p-3 flex items-center gap-3.5">
         <a
-          href={nonCommitmentUrl}
+          href={formUrl}
           target="_blank"
           rel="noopener noreferrer"
-          title="Click to open Non-commitment form in a new tab"
+          title={`Click to open ${formTitle} in a new tab`}
           className="shrink-0 rounded-xl bg-white p-2 border border-slate-200 hover:ring-2 hover:ring-indigo-500/40 transition"
         >
-          <QRCodeSVG value={nonCommitmentUrl} size={76} level="M" />
+          <QRCodeSVG value={formUrl} size={76} level="M" />
         </a>
         <div className="min-w-0 flex-1 flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold sc-strong">
               <LuQrCode className="h-3.5 w-3.5 sc-subtle" />
-              Quick Non-Commitment Form
+              {formTitle}
             </div>
             {shoot.assignedTo?.name && (
               <span className="text-[0.6875rem] font-semibold sc-subtle shrink-0">
@@ -1331,7 +1359,7 @@ function TaskLists({ shoot, canEdit, onSaved }) {
           </p>
           <div className="flex flex-wrap items-center gap-2 mt-0.5">
             <a
-              href={nonCommitmentUrl}
+              href={formUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="sc-btn sc-btn-primary sc-btn-sm"
@@ -1339,15 +1367,13 @@ function TaskLists({ shoot, canEdit, onSaved }) {
               <LuExternalLink />
               Open Form
             </a>
-            <button type="button" className="sc-btn sc-btn-soft sc-btn-sm" onClick={copyNonCommitmentLink}>
+            <button type="button" className="sc-btn sc-btn-soft sc-btn-sm" onClick={copyFormLink}>
               <LuCopy />
               Copy Link
             </button>
           </div>
         </div>
       </div>
-        </>
-      )}
     </div>
   );
 }

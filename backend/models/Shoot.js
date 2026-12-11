@@ -148,6 +148,7 @@ const shootSchema = new mongoose.Schema(
   {
     // Manual checklists shown in the shoot drawer (Commitment / Non-commitment tabs)
     commitmentTasks: { type: [taskItemSchema], default: [] },
+    commitmentUpdatedAt: { type: Date, default: null },
     nonCommitmentTasks: { type: [taskItemSchema], default: [] },
     nonCommitmentUpdatedAt: { type: Date, default: null },
     commitmentDeliverables: {
