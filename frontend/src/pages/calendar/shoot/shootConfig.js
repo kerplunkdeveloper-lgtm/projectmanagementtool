@@ -12,6 +12,7 @@ import {
   LuLayoutList,
   LuTable2,
   LuSquareKanban,
+  LuListChecks,
   LuCamera,
   LuSmartphone,
   LuVideo,
@@ -181,8 +182,9 @@ export const VIEWS = [
   { key: "agenda", label: "Agenda", icon: LuLayoutList },
   { key: "table", label: "Table", icon: LuTable2 },
   { key: "board", label: "Board", icon: LuSquareKanban },
+  { key: "deliverables", label: "All Deliverables", icon: LuListChecks },
 ];
-export const LIST_VIEWS = ["agenda", "table", "board"];
+export const LIST_VIEWS = ["agenda", "table", "board", "deliverables"];
 
 /* KPI strip --------------------------------------------------------------- */
 

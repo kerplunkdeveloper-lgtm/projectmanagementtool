@@ -42,7 +42,7 @@ import { useMediaQuery, useNow } from "./shootHooks";
 import { Banner, ConfirmDialog, Segmented } from "./components/ui";
 import { ActiveFilterChips, FilterBar, KpiStrip } from "./components/Filters";
 import { MonthView, StatusLegend, WeekView } from "./components/CalendarViews";
-import { AgendaView, TableView } from "./components/ListViews";
+import { AgendaView, DeliverablesTableView, TableView } from "./components/ListViews";
 import { ShootCalendarGuide } from "./components/ShootCalendarGuide";
 
 const BoardView = lazy(() => import("./components/BoardView").then((m) => ({ default: m.BoardView })));
@@ -755,6 +755,15 @@ export default function ShootCalendarPage() {
               <Suspense fallback={<div className="sc-card p-6 text-center sc-subtle">Loading board…</div>}>
                 <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={openDetail} onMove={requestStatus} access={access} loading={loading} />
               </Suspense>
+            )}
+            {view === "deliverables" && (
+              <DeliverablesTableView
+                shoots={periodShoots}
+                today={today}
+                onOpen={openDetail}
+                loading={loading}
+                filtered={activeCount > 0}
+              />
             )}
 
             </div>

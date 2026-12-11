@@ -1,5 +1,17 @@
 import React, { useMemo, useState } from "react";
-import { LuArrowDown, LuArrowUp, LuArrowUpDown, LuCalendarSearch, LuTriangleAlert, LuCalendarClock, LuBeer } from "react-icons/lu";
+import {
+  LuArrowDown,
+  LuArrowUp,
+  LuArrowUpDown,
+  LuCalendarSearch,
+  LuTriangleAlert,
+  LuCalendarClock,
+  LuBeer,
+  LuImage,
+  LuImages,
+  LuFilm,
+  LuListChecks,
+} from "react-icons/lu";
 import { ALL_STATUSES, CONFIRMATION_TONES, SHOOT_TYPE_ICONS, statusTone } from "../shootConfig";
 import {
   clientName,
@@ -7,6 +19,7 @@ import {
   compareShoots,
   dayOfMonth,
   fmtDate,
+  fmtDateTime,
   groupByDay,
   monthLabel,
   relativeDay,
@@ -307,6 +320,219 @@ export function TableView({ shoots, conflicts, today, onOpen, loading, compact, 
         </table>
       </div>
       {showMore && <div className="border-t pb-3" style={{ borderColor: "var(--s-border)" }}>{showMore}</div>}
+    </div>
+  );
+}
+
+/* Deliverables table view ------------------------------------------------ */
+
+const summarizeTaskBucket = (tasks = []) => {
+  const list = Array.isArray(tasks) ? tasks : [];
+  const count = (cat) => {
+    const group = list.filter((t) => (t.category || "") === cat);
+    return { total: group.length, done: group.filter((t) => t.done).length };
+  };
+  return {
+    total: list.length,
+    done: list.filter((t) => t.done).length,
+    photos: count("Photos"),
+    carousel: count("Carousel"),
+    reels: count("Reels"),
+  };
+};
+
+function DeliverableCell({ summary, updatedAt }) {
+  if (!summary.total) {
+    return <span className="sc-muted text-[0.75rem]">No items</span>;
+  }
+  const allDone = summary.done === summary.total;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1.5">
+        <span className={`text-[0.75rem] font-bold tabular-nums ${allDone ? "text-emerald-600 dark:text-emerald-400" : "sc-strong"}`}>
+          {summary.done}/{summary.total} done
+        </span>
+        {updatedAt && (
+          <span className="text-[0.625rem] sc-subtle" title={`Updated ${fmtDateTime(updatedAt)}`}>
+            · {fmtDateTime(updatedAt)}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 text-[0.6875rem]">
+        {summary.photos.total > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+            <LuImage className="h-3 w-3" />
+            {summary.photos.done}/{summary.photos.total}
+          </span>
+        )}
+        {summary.carousel.total > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-md bg-sky-500/10 px-1.5 py-0.5 font-semibold text-sky-700 dark:text-sky-300 tabular-nums">
+            <LuImages className="h-3 w-3" />
+            {summary.carousel.done}/{summary.carousel.total}
+          </span>
+        )}
+        {summary.reels.total > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-md bg-purple-500/10 px-1.5 py-0.5 font-semibold text-purple-700 dark:text-purple-300 tabular-nums">
+            <LuFilm className="h-3 w-3" />
+            {summary.reels.done}/{summary.reels.total}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function DeliverablesTableView({ shoots, today, onOpen, loading, filtered }) {
+  const [dateAsc, setDateAsc] = useState(true);
+
+  const sorted = useMemo(() => {
+    return [...shoots].sort((a, b) => {
+      const cmp = `${shootKey(a)} ${a.schedule?.startTime || ""}`.localeCompare(`${shootKey(b)} ${b.schedule?.startTime || ""}`);
+      return dateAsc ? cmp : -cmp;
+    });
+  }, [shoots, dateAsc]);
+
+  const totals = useMemo(() => {
+    let commTotal = 0;
+    let commDone = 0;
+    let nonCommTotal = 0;
+    let nonCommDone = 0;
+    for (const s of sorted) {
+      const c = summarizeTaskBucket(s.commitmentTasks);
+      const n = summarizeTaskBucket(s.nonCommitmentTasks);
+      commTotal += c.total;
+      commDone += c.done;
+      nonCommTotal += n.total;
+      nonCommDone += n.done;
+    }
+    return { commTotal, commDone, nonCommTotal, nonCommDone };
+  }, [sorted]);
+
+  if (loading && !shoots.length) {
+    return (
+      <div className="sc-card p-4 flex flex-col gap-3">
+        {Array.from({ length: 6 }, (_, index) => (
+          <Skeleton key={index} className="h-10 w-full" />
+        ))}
+      </div>
+    );
+  }
+
+  if (!shoots.length) {
+    return (
+      <div className="sc-card">
+        <EmptyState
+          icon={LuListChecks}
+          title={filtered ? "No shoots match these filters" : "No shoots in this period"}
+          text={filtered ? "Clear one of the filters to see deliverables." : "Scheduled shoots and their deliverables will appear here."}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="sc-card p-3 flex items-center justify-between">
+          <span className="text-xs font-semibold sc-subtle">Shoots in view</span>
+          <span className="text-lg font-black sc-strong tabular-nums">{sorted.length}</span>
+        </div>
+        <div className="sc-card p-3 flex items-center justify-between">
+          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Commitment completed</span>
+          <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+            {totals.commDone} <span className="text-xs font-semibold sc-subtle">/ {totals.commTotal}</span>
+          </span>
+        </div>
+        <div className="sc-card p-3 flex items-center justify-between">
+          <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Non-commitment completed</span>
+          <span className="text-lg font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
+            {totals.nonCommDone} <span className="text-xs font-semibold sc-subtle">/ {totals.nonCommTotal}</span>
+          </span>
+        </div>
+      </div>
+
+      <div className="sc-card overflow-hidden">
+        <div className="sc-table-wrap">
+          <table className="sc-table">
+            <thead>
+              <tr>
+                <th>
+                  <button type="button" className="sc-sort" onClick={() => setDateAsc((v) => !v)}>
+                    Date &amp; time
+                    {dateAsc ? <LuArrowUp className="h-3.5 w-3.5" /> : <LuArrowDown className="h-3.5 w-3.5" />}
+                  </button>
+                </th>
+                <th style={{ minWidth: "14rem" }}>Shoot / Client</th>
+                <th>Lead</th>
+                <th style={{ minWidth: "14rem" }}>Commitment</th>
+                <th style={{ minWidth: "14rem" }}>Non-commitment</th>
+                <th>Client Target</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((shoot) => {
+                const day = shootKey(shoot);
+                const rel = relativeDay(day, today);
+                const comm = summarizeTaskBucket(shoot.commitmentTasks);
+                const nonComm = summarizeTaskBucket(shoot.nonCommitmentTasks);
+                const cObj = clientOf(shoot);
+                return (
+                  <tr key={shoot._id} onClick={() => onOpen(shoot)} style={{ "--tone": statusTone(shoot.status) }}>
+                    <td className="whitespace-nowrap">
+                      <p className="sc-strong font-semibold">
+                        {fmtDate(day, { weekday: true, year: false })}
+                        {rel && <span className="sc-accent-text text-[0.6875rem] font-bold ml-1.5">{rel}</span>}
+                      </p>
+                      <p className="sc-subtle text-[0.75rem]">{timeRange(shoot.schedule) || "—"}</p>
+                    </td>
+                    <td>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <ClientMark client={cObj} size={1.75} />
+                        <div className="min-w-0">
+                          <p className="sc-strong font-semibold sc-truncate" style={{ maxWidth: "16rem" }}>
+                            {shootTitle(shoot)}
+                          </p>
+                          <p className="sc-subtle text-[0.75rem] sc-truncate" style={{ maxWidth: "16rem" }}>
+                            {clientName(shoot)} · <span className="sc-mono">{shootCode(shoot)}</span>
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      {shoot.assignedTo ? (
+                        <span className="inline-flex items-center gap-2">
+                          <Avatar user={shoot.assignedTo} size={1.5} />
+                          <span className="sc-truncate" style={{ maxWidth: "8rem" }}>
+                            {shoot.assignedTo.name}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="sc-muted">Unassigned</span>
+                      )}
+                    </td>
+                    <td>
+                      <DeliverableCell summary={comm} updatedAt={shoot.commitmentUpdatedAt} />
+                    </td>
+                    <td>
+                      <DeliverableCell summary={nonComm} updatedAt={shoot.nonCommitmentUpdatedAt} />
+                    </td>
+                    <td className="whitespace-nowrap text-[0.75rem]">
+                      <span className="sc-strong font-semibold">{Number(cObj?.posts) || 0}</span>{" "}
+                      <span className="sc-subtle">posts · </span>
+                      <span className="sc-strong font-semibold">{Number(cObj?.reels) || 0}</span>{" "}
+                      <span className="sc-subtle">reels</span>
+                    </td>
+                    <td>
+                      <StatusPill status={shoot.status} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

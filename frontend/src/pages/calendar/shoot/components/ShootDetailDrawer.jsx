@@ -1163,56 +1163,47 @@ function TaskLists({ shoot, canEdit, onSaved }) {
       </div>
 
       {(() => {
-        const photosGroup = items.filter((item) => (item.category || "") === "Photos");
-        const carouselGroup = items.filter((item) => (item.category || "") === "Carousel");
-        const reelsGroup = items.filter((item) => (item.category || "") === "Reels");
-
-        const photosDone = photosGroup.filter((i) => i.done).length;
-        const carouselDone = carouselGroup.filter((i) => i.done).length;
-        const postsTotal = photosGroup.length + carouselGroup.length;
-        const postsDone = photosDone + carouselDone;
-        const postsPct = postsTotal ? Math.round((postsDone / postsTotal) * 100) : 0;
-
-        const reelsTotal = reelsGroup.length;
-        const reelsDone = reelsGroup.filter((i) => i.done).length;
-        const reelsPct = reelsTotal ? Math.round((reelsDone / reelsTotal) * 100) : 0;
+        const clientObj = clientOf(shoot);
+        const clientTargets = {
+          Photos: Number(clientObj?.posts) || 0,
+          Carousel: Number(clientObj?.posts) || 0,
+          Reels: Number(clientObj?.reels) || 0,
+        };
 
         return (
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border p-3 flex flex-col gap-1.5 bg-emerald-50/80 dark:bg-[#0c1a17] border-emerald-200/90 dark:border-emerald-800/60">
-              <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                <LuImages className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Posts · Photos &amp; Carousel</span>
-              </div>
-              <div className="flex items-baseline gap-1 tabular-nums">
-                <span className="text-xl font-black leading-none text-emerald-600 dark:text-emerald-400">{postsDone}</span>
-                <span className="text-xs font-semibold sc-subtle">/ {postsTotal}</span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
-                <div className="h-full rounded-full transition-all duration-300 bg-emerald-500" style={{ width: `${postsPct}%` }} />
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.6875rem] sc-subtle leading-tight">
-                <span>Photos: <strong className="sc-strong">{photosDone}/{photosGroup.length}</strong></span>
-                <span>Carousel: <strong className="sc-strong">{carouselDone}/{carouselGroup.length}</strong></span>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border p-3 flex flex-col gap-1.5 bg-purple-50/80 dark:bg-[#150d24] border-purple-200/90 dark:border-purple-800/60">
-              <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                <LuFilm className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Reels</span>
-              </div>
-              <div className="flex items-baseline gap-1 tabular-nums">
-                <span className="text-xl font-black leading-none text-purple-600 dark:text-purple-400">{reelsDone}</span>
-                <span className="text-xs font-semibold sc-subtle">/ {reelsTotal}</span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
-                <div className="h-full rounded-full transition-all duration-300 bg-purple-500" style={{ width: `${reelsPct}%` }} />
-              </div>
-              <div className="text-[0.6875rem] sc-subtle leading-tight">
-                {reelsTotal} entered · {reelsDone} done
-              </div>
-            </div>
+          <div className="grid grid-cols-3 gap-2">
+            {NON_COMMITMENT_CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              const group = items.filter((item) => (item.category || "") === cat.key);
+              const total = group.length;
+              const done = group.filter((item) => item.done).length;
+              const pct = total ? Math.round((done / total) * 100) : 0;
+              return (
+                <div key={cat.key} className={`rounded-2xl border p-3 flex flex-col gap-1.5 ${cat.card}`}>
+                  <div className="flex items-center justify-between gap-1">
+                    <div className={`flex items-center gap-1 text-[0.6875rem] font-bold uppercase tracking-wider min-w-0 ${cat.accent}`}>
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{cat.label}</span>
+                    </div>
+                    {isCommitment && (
+                      <span className={`shrink-0 rounded-full bg-black/5 dark:bg-white/10 px-1.5 py-0.5 text-[0.625rem] font-bold tabular-nums ${cat.accent}`}>
+                        Client: {clientTargets[cat.key]}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-baseline gap-1 tabular-nums">
+                    <span className={`text-xl font-black leading-none ${cat.accent}`}>{done}</span>
+                    <span className="text-xs font-semibold sc-subtle">/ {total}</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                    <div className={`h-full rounded-full transition-all duration-300 ${cat.bar}`} style={{ width: `${pct}%` }} />
+                  </div>
+                  <div className="text-[0.6875rem] sc-subtle leading-tight">
+                    {total} entered · {done} done
+                  </div>
+                </div>
+              );
+            })}
           </div>
         );
       })()}
