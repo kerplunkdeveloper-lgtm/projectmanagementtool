@@ -3214,3 +3214,125 @@
 .shoot-ui .sc-seg-color .sc-seg-btn:not(.is-active):hover {
   color: var(--s-accent);
 }
+
+/* Big status icon on the right of each summary card */
+.shoot-ui .sc-kpi-icon {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+  pointer-events: none;
+}
+
+.shoot-ui .sc-kpi-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  stroke-width: 1.75;
+}
+
+/* Soft glass look for summary cards */
+.shoot-ui .sc-kpi {
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, var(--s-mix-base));
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tone) 38%, transparent) 0%, transparent 60%),
+    linear-gradient(145deg, color-mix(in srgb, var(--tone) 38%, var(--s-mix-base)), color-mix(in srgb, var(--tone) 22%, var(--s-mix-base)));
+  box-shadow:
+    0 8px 20px -12px color-mix(in srgb, var(--tone) 45%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.dark .shoot-ui .sc-kpi {
+  box-shadow:
+    0 8px 20px -12px color-mix(in srgb, var(--tone) 40%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.shoot-ui .sc-kpi:hover {
+  border-color: color-mix(in srgb, var(--tone) 45%, var(--s-mix-base));
+  box-shadow:
+    0 14px 28px -14px color-mix(in srgb, var(--tone) 55%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.shoot-ui .sc-kpi.is-active {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 22%, transparent), 0 10px 24px -14px color-mix(in srgb, var(--tone) 55%, transparent);
+}
+
+.shoot-ui .sc-kpi-icon {
+  background: color-mix(in srgb, var(--tone) 30%, rgba(255, 255, 255, 0.45));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 12%, transparent);
+}
+
+.shoot-ui .sc-kpi-split-item {
+  background: color-mix(in srgb, var(--tone) 30%, rgba(255, 255, 255, 0.45));
+}
+
+.dark .shoot-ui .sc-kpi-icon,
+.dark .shoot-ui .sc-kpi-split-item {
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+}
+
+/* Per-option colour on segmented filters (category / device) */
+.shoot-ui .sc-seg-btn.has-tone svg {
+  color: var(--seg-tone);
+}
+
+.shoot-ui .sc-seg-btn.has-tone:not(.is-active):hover {
+  color: var(--seg-tone);
+  background: color-mix(in srgb, var(--seg-tone) 10%, transparent);
+}
+
+.shoot-ui .sc-seg-btn.has-tone.is-active,
+.dark .shoot-ui .sc-seg-btn.has-tone.is-active {
+  background: var(--seg-tone);
+  color: #fff;
+  box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--seg-tone) 70%, transparent);
+}
+
+.shoot-ui .sc-seg-btn.has-tone.is-active svg {
+  color: #fff;
+}
+
+/* Extra-compact segmented control (summary category / device filters) */
+.shoot-ui .sc-seg.sc-seg-xs {
+  padding: 0.125rem;
+  border-radius: 0.625rem;
+}
+
+.shoot-ui .sc-seg-xs .sc-seg-btn {
+  height: 1.375rem;
+  gap: 0.3125rem;
+  padding: 0 0.5rem;
+  border-radius: 0.4375rem;
+  font-size: 0.6875rem;
+}
+
+.shoot-ui .sc-seg-xs .sc-seg-btn svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+/* Status icon at the start of calendar chips */
+.shoot-ui .sc-chip-status-icon {
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--tone);
+}
+
+.shoot-ui .sc-chip-label-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+}

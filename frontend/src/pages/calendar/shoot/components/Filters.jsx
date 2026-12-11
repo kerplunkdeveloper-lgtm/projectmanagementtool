@@ -11,6 +11,16 @@ import {
   LuUser,
   LuCamera,
   LuBeer,
+  LuLayers,
+  LuCircleCheck,
+  LuClipboardList,
+  LuCalendarCheck,
+  LuVideo,
+  LuClock,
+  LuFilm,
+  LuRefreshCw,
+  LuPackageCheck,
+  LuCircleX,
   LuClapperboard,
   LuLayoutGrid,
   LuSmartphone,
@@ -29,36 +39,51 @@ import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Segmented, Skeleton 
 
 /* KPI strip --------------------------------------------------------------- */
 
+const KPI_ICONS = {
+  total: LuLayers,
+  completed: LuCircleCheck,
+  awaiting: LuClipboardList,
+  confirmed: LuCalendarCheck,
+  ready: LuVideo,
+  inProgress: LuClock,
+  post: LuFilm,
+  reshoot: LuRefreshCw,
+  delivered: LuPackageCheck,
+  cancelled: LuCircleX,
+};
+
 export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading, periodLabel, shootType, onShootType, typeCounts, pubShoot, onPubShoot, categoryCounts }) {
   const defs = expanded ? KPI_DEFS : KPI_DEFS.slice(0, KPI_PRIMARY_COUNT);
   const isActive = (def) => (def.statuses ? def.statuses.every((status) => statuses.includes(status)) : !statuses.length);
 
   return (
     <section aria-label="Shoot summary" className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <p className="sc-eyebrow">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+        <p className="sc-eyebrow mr-auto">
           Summary <span className="sc-muted normal-case tracking-normal font-medium">· {periodLabel}</span>
         </p>
         <Segmented
           size="sm"
+          className="sc-seg-xs"
           ariaLabel="Filter by shoot category"
           value={pubShoot || ""}
           onChange={onPubShoot}
           options={[
-            { value: "", icon: LuLayoutGrid, label: `All shoots · ${categoryCounts?.all || 0}` },
-            { value: "normal", icon: LuClapperboard, label: `Normal shoot · ${categoryCounts?.normal || 0}` },
-            { value: "pub", icon: LuBeer, label: `Pub shoot · ${categoryCounts?.pub || 0}` },
+            { value: "", tone: "#4f46e5", icon: LuLayoutGrid, label: `All shoots · ${categoryCounts?.all || 0}` },
+            { value: "normal", tone: "#0ea5e9", icon: LuClapperboard, label: `Normal shoot · ${categoryCounts?.normal || 0}` },
+            { value: "pub", tone: "#d97706", icon: LuBeer, label: `Pub shoot · ${categoryCounts?.pub || 0}` },
           ]}
         />
         <Segmented
           size="sm"
+          className="sc-seg-xs"
           ariaLabel="Filter by shoot type"
           value={shootType || ""}
           onChange={onShootType}
           options={[
-            { value: "", label: `All devices · ${typeCounts?.all || 0}` },
-            { value: "DSLR", icon: LuCamera, label: `DSLR · ${typeCounts?.dslr || 0}` },
-            { value: "Phone Shoot", icon: LuSmartphone, label: `Phone · ${typeCounts?.phone || 0}` },
+            { value: "", tone: "#4f46e5", label: `All devices · ${typeCounts?.all || 0}` },
+            { value: "DSLR", tone: "#2563eb", icon: LuCamera, label: `DSLR · ${typeCounts?.dslr || 0}` },
+            { value: "Phone Shoot", tone: "#7c3aed", icon: LuSmartphone, label: `Phone · ${typeCounts?.phone || 0}` },
           ]}
         />
         <button type="button" className="sc-btn sc-btn-ghost sc-btn-sm" onClick={onToggle} aria-expanded={expanded}>
@@ -80,6 +105,14 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
                 aria-pressed={isActive(def)}
                 title={def.statuses ? `Click to ${isActive(def) ? "remove" : "add"} ${def.label.toLowerCase()} in the filter (select several to combine)` : "Show all statuses"}
               >
+              {KPI_ICONS[def.key] && (
+                <span className="sc-kpi-icon" aria-hidden="true">
+                  {(() => {
+                    const Icon = KPI_ICONS[def.key];
+                    return <Icon />;
+                  })()}
+                </span>
+              )}
               <span className="sc-kpi-label">
                 <Dot tone={tone} />
                 <span className="sc-truncate">{def.label}</span>
@@ -92,7 +125,6 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
                   {def.key !== "total" && <span className="sc-kpi-of">/ {fmtNum(kpis.total || 0)}</span>}
                 </span>
               )}
-              {!loading && def.key === "total" && <span className="sc-kpi-foot">in this period</span>}
               {loading ? (
                 <>
                   <Skeleton className="h-3 w-20" />

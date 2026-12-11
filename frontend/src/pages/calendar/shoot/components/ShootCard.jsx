@@ -1,7 +1,7 @@
 import { memo, useContext } from "react";
 import { ChipDensityContext } from "./chipDensity";
 import { LuVideo, LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck, LuBeer } from "react-icons/lu";
-import { SHOOT_TYPE_ICONS, statusTone, INACTIVE_STATUSES } from "../shootConfig";
+import { SHOOT_TYPE_ICONS, STATUS_ICONS, statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
   clientName,
   clientOf,
@@ -72,6 +72,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
   const muted = INACTIVE_STATUSES.includes(shoot.status);
   const client = clientOf(shoot);
   const detailed = useContext(ChipDensityContext) === "detailed";
+  const StatusIcon = STATUS_ICONS[shoot.status];
   if (!detailed) {
     return (
       <button
@@ -87,6 +88,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
         }}
         title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${shoot.assignedTo?.name ? ` · Lead: ${shoot.assignedTo.name}` : ""}${draggable ? " (drag to move)" : ""}`}
       >
+        {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
         <span className="sc-chip-label sc-chip-client">{client?.companyName || shootTitle(shoot)}</span>
         {conflict && <LuTriangleAlert className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--s-warning)" }} />}
         {shoot.assignedTo?.name && <span className="sc-chip-lead-right">{shoot.assignedTo.name}</span>}
@@ -107,7 +109,10 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
       }}
       title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${draggable ? " (drag to move)" : ""}`}
     >
-      <span className="sc-chip-label">{client?.companyName || shootTitle(shoot)}</span>
+      <span className="sc-chip-label sc-chip-label-icon">
+        {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
+        {client?.companyName || shootTitle(shoot)}
+      </span>
       <span className="sc-chip-meta">
         <ShootTypeIcon shoot={shoot} />
         <span className="sc-chip-time">{fmtTime(shoot.schedule?.startTime).replace(":00", "")}</span>

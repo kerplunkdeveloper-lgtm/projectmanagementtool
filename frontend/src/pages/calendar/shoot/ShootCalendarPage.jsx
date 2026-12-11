@@ -689,15 +689,15 @@ export default function ShootCalendarPage() {
                 <Segmented
                   size="sm"
                   ariaLabel="Calendar detail level"
-                  className="shrink-0 ml-auto sc-seg-color"
+                  className="shrink-0 ml-auto sc-seg-xs"
                   value={density}
                   onChange={(value) => {
                     setDensity(value);
                     writeStored(STORAGE_KEYS.density, value);
                   }}
                   options={[
-                    { value: "normal", label: "Normal view", title: "One line per shoot: client and lead" },
-                    { value: "detailed", label: "Detailed view", title: "Type, time, status and lead" },
+                    { value: "normal", tone: "#0d9488", label: "Normal view", title: "One line per shoot: client and lead" },
+                    { value: "detailed", tone: "#4f46e5", label: "Detailed view", title: "Type, time, status and lead" },
                   ]}
                 />
               )}

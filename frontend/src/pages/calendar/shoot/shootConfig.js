@@ -1,4 +1,12 @@
 import {
+  LuCalendarCheck,
+  LuCircleCheck,
+  LuCircleX,
+  LuClock,
+  LuFilm,
+  LuLock,
+  LuPackageCheck,
+  LuRefreshCw,
   LuCalendarDays,
   LuCalendarRange,
   LuLayoutList,
@@ -33,7 +41,6 @@ import {
   LuArchive,
   LuMessageSquare,
   LuLink,
-  LuRefreshCw,
 } from "react-icons/lu";
 
 /* Workflow ---------------------------------------------------------------- */
@@ -81,6 +88,21 @@ export const STATUS_PALETTE = {
   "Reshoot Required": { bg: "#F0DCE7", bd: "#DBB5CB", fg: "#963D70" },
   Delivered: { bg: "#D8EDE3", bd: "#AED3C1", fg: "#17654C" },
   Cancelled: { bg: "#E2E4E8", bd: "#C4C8D0", fg: "#525B6A" },
+};
+
+// Same icons as the summary cards, so a shoot reads the same everywhere.
+export const STATUS_ICONS = {
+  Planning: LuClipboardList,
+  Confirmed: LuCalendarCheck,
+  "Ready to Shoot": LuVideo,
+  "In Progress": LuClock,
+  "Shoot Completed": LuCircleCheck,
+  "Post Production": LuFilm,
+  Delivered: LuPackageCheck,
+  Closed: LuLock,
+  Postponed: LuCalendarClock,
+  "Reshoot Required": LuRefreshCw,
+  Cancelled: LuCircleX,
 };
 
 export const statusTone = (status) => STATUS_META[status]?.tone || "#64748b";

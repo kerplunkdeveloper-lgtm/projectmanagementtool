@@ -508,7 +508,8 @@ export function Segmented({ options, value, onChange, size, ariaLabel, className
           type="button"
           role="tab"
           aria-selected={option.value === value}
-          className={`sc-seg-btn ${option.value === value ? "is-active" : ""}`}
+          className={`sc-seg-btn ${option.value === value ? "is-active" : ""} ${option.tone ? "has-tone" : ""}`}
+          style={option.tone ? { "--seg-tone": option.tone } : undefined}
           onClick={() => onChange(option.value)}
           title={option.title}
         >
