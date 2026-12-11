@@ -28,7 +28,7 @@ import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Segmented, Skeleton 
 
 /* KPI strip --------------------------------------------------------------- */
 
-export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading, periodLabel, shootType, onShootType, typeCounts }) {
+export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading, periodLabel, shootType, onShootType, typeCounts, pubShoot, onPubShoot, categoryCounts }) {
   const defs = expanded ? KPI_DEFS : KPI_DEFS.slice(0, KPI_PRIMARY_COUNT);
   let activeKey = null;
   if (!statuses.length) activeKey = "total";
@@ -36,10 +36,21 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
 
   return (
     <section aria-label="Shoot summary" className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <p className="sc-eyebrow">
           Summary <span className="sc-muted normal-case tracking-normal font-medium">· {periodLabel}</span>
         </p>
+        <Segmented
+          size="sm"
+          ariaLabel="Filter by shoot category"
+          value={pubShoot || ""}
+          onChange={onPubShoot}
+          options={[
+            { value: "", label: `All shoots · ${categoryCounts?.all || 0}` },
+            { value: "normal", label: `Normal shoot · ${categoryCounts?.normal || 0}` },
+            { value: "pub", label: `Pub shoot · ${categoryCounts?.pub || 0}` },
+          ]}
+        />
         <Segmented
           size="sm"
           ariaLabel="Filter by shoot type"
@@ -259,6 +270,17 @@ function FilterFields({ filters, set, options, includePrimary, showRange, range,
           onChange={(value) => set("shootType", value)}
         />
       </Field>
+      <Field label="Shoot category">
+        <ChoiceGroup
+          options={[
+            { value: "", label: "All" },
+            { value: "normal", label: "Normal shoot" },
+            { value: "pub", label: "Pub shoot" },
+          ]}
+          value={filters.pubShoot || ""}
+          onChange={(value) => set("pubShoot", value)}
+        />
+      </Field>
       <Field label="Location">
         <label className="sc-input-wrap">
           <LuMapPin />
@@ -286,7 +308,7 @@ export function FilterBar({ filters, setFilters, options, compact, showRange, ra
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef(null);
   const set = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
-  const secondaryCount = ["smm", "cinematographer", "member", "shootType", "location"].filter((key) => filters[key]).length;
+  const secondaryCount = ["smm", "cinematographer", "member", "shootType", "pubShoot", "location"].filter((key) => filters[key]).length;
   const mineOnly = Boolean(currentUserId && filters.member === currentUserId);
   const toggleMine = () => set("member", mineOnly ? "" : currentUserId);
 
@@ -412,6 +434,7 @@ export function ActiveFilterChips({ filters, setFilters, options }) {
   }
   if (filters.member) chips.push({ key: "member", text: `Team: ${label(options.members, filters.member)}`, clear: () => remove("member", "") });
   if (filters.shootType) chips.push({ key: "shootType", text: filters.shootType, clear: () => remove("shootType", "") });
+  if (filters.pubShoot) chips.push({ key: "pubShoot", text: filters.pubShoot === "pub" ? "Pub shoot" : "Normal shoot", clear: () => remove("pubShoot", "") });
   if (filters.location) chips.push({ key: "location", text: `Location: ${filters.location}`, clear: () => remove("location", "") });
   if (!chips.length) return null;
   return (

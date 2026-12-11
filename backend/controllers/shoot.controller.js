@@ -318,6 +318,7 @@ const buildShootFields = (body, { partial }) => {
     if (!type) errors.push('Choose a shoot type');
     else out.shootType = type;
   }
+  if (!partial || has('pubShoot')) out.pubShoot = body.pubShoot === true || body.pubShoot === 'true';
   if (has('location')) out.location = cleanText(body.location, 240);
 
   [
@@ -784,6 +785,7 @@ exports.updateShoot = async (req, res) => {
     const fieldLabels = {
       title: 'Title',
       shootType: 'Shoot type',
+      pubShoot: 'Pub shoot',
       location: 'Location',
       mapsLink: 'Google Maps link',
       plannedReels: 'Planned reels',

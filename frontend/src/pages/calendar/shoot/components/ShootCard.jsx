@@ -148,7 +148,7 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
         </span>
         <span className="sc-meta">
           <TypeIcon />
-          {shoot.shootType}
+          {shoot.pubShoot ? `Pub · ${shoot.shootType === "Phone Shoot" ? "Mobile" : shoot.shootType}` : shoot.shootType}
         </span>
         {shoot.location && (
           <span className="sc-meta min-w-0 max-w-full">

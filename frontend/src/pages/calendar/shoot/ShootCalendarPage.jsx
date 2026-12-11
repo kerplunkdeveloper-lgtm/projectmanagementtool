@@ -310,6 +310,15 @@ export default function ShootCalendarPage() {
     const phone = base.filter((shoot) => shoot.shootType === "Phone Shoot").length;
     return { all: base.length, dslr: base.length - phone, phone };
   }, [fetchedShoots, period, filters]);
+  // Category counts ignore the category filter itself (but respect the device filter).
+  const categoryCounts = useMemo(() => {
+    const base = applyFilters(
+      fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)),
+      { ...filters, statuses: [], pubShoot: "" },
+    );
+    const pub = base.filter((shoot) => shoot.pubShoot).length;
+    return { all: base.length, normal: base.length - pub, pub };
+  }, [fetchedShoots, period, filters]);
   const shootsByDay = useMemo(() => groupByDay(filteredShoots), [filteredShoots]);
   const conflicts = useMemo(() => detectConflicts(fetchedShoots), [fetchedShoots]);
   const activeCount = activeFilterCount(filters);
@@ -646,6 +655,9 @@ export default function ShootCalendarPage() {
               shootType={filters.shootType}
               onShootType={(value) => setFilters((current) => ({ ...current, shootType: value }))}
               typeCounts={typeCounts}
+              pubShoot={filters.pubShoot}
+              onPubShoot={(value) => setFilters((current) => ({ ...current, pubShoot: value }))}
+              categoryCounts={categoryCounts}
             />
 
             <div className="flex flex-col gap-2">

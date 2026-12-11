@@ -43,6 +43,7 @@ import {
   EXCEPTION_STATUSES,
   PRIMARY_STATUSES,
   RESPONSE_TONES,
+  SHOOT_TYPE_ICONS,
   TASK_STATUS_TONES,
   statusTone,
 } from "../shootConfig";
@@ -998,7 +999,7 @@ export function ShootDetailDrawer({
     const lines = [
       `${shootCode(shoot)} — ${clientName(shoot)}`,
       shootTitle(shoot),
-      `Status: ${shoot.status}${shoot.shootType ? ` · ${shoot.shootType}` : ""}`,
+      `Status: ${shoot.status}${shoot.shootType ? ` · ${shoot.pubShoot ? "Pub shoot " : ""}${shoot.shootType}` : ""}`,
       when && `When: ${when}`,
       shoot.location && `Location: ${shoot.location}`,
       shoot.locationMapUrl && `Map: ${shoot.locationMapUrl}`,
@@ -1146,6 +1147,12 @@ export function ShootDetailDrawer({
             <span className="sc-tag">
               <LuClock />
               {timeRange(shoot.schedule)}
+            </span>
+          )}
+          {shoot.shootType && (
+            <span className="sc-tag">
+              {SHOOT_TYPE_ICONS[shoot.shootType] ? (() => { const Icon = SHOOT_TYPE_ICONS[shoot.shootType]; return <Icon />; })() : null}
+              {shoot.pubShoot ? `Pub shoot · ${shoot.shootType === "Phone Shoot" ? "Mobile" : shoot.shootType}` : shoot.shootType}
             </span>
           )}
           {shoot.rescheduleCount > 0 && (

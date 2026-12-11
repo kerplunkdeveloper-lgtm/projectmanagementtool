@@ -46,7 +46,7 @@ import {
 } from "../shootUtils";
 import { shootApi } from "../shootApi";
 import { useDebouncedValue } from "../shootHooks";
-import { Avatar, Banner, ChoiceGroup, Combobox, Drawer, DrawerHeader, Field, Pill, Spinner } from "./ui";
+import { Avatar, Banner, ChoiceGroup, Combobox, Drawer, DrawerHeader, Field, Pill, Segmented, Spinner } from "./ui";
 
 const userOption = (user, group, entry = null) => ({
   value: idOf(user),
@@ -71,6 +71,7 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
       client: idOf(shoot.client),
       title: shoot.title || "",
       shootType: shoot.shootType || "DSLR",
+      pubShoot: !!shoot.pubShoot,
       date: shootKey(shoot),
       callTime: to24(shoot.schedule?.callTime),
       startTime: to24(shoot.schedule?.startTime),
@@ -97,6 +98,7 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
     client: clientId,
     title: initial?.title || "",
     shootType: source?.shootType || "DSLR",
+    pubShoot: false,
     date: initial?.date && isKey(initial.date) ? initial.date : todayKey(),
     callTime: "",
     startTime: start,
@@ -295,6 +297,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
       client: form.client,
       title: form.title.trim(),
       shootType: form.shootType,
+      pubShoot: !!form.pubShoot,
       location: form.location.trim(),
       mapsLink: form.mapsLink.trim(),
       assignedTo: form.assignedTo || null,
@@ -373,9 +376,25 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
                 onChange={(event) => set("title", event.target.value)}
               />
             </Field>
-            <Field label="Shoot type" required error={errors.shootType}>
+            <Segmented
+              ariaLabel="Shoot category"
+              value={form.pubShoot ? "pub" : "normal"}
+              onChange={(value) => set("pubShoot", value === "pub")}
+              options={[
+                { value: "normal", label: "Normal shoot" },
+                { value: "pub", label: "Pub shoot" },
+              ]}
+            />
+            <Field label={form.pubShoot ? "Pub shoot type" : "Shoot type"} required error={errors.shootType}>
               <ChoiceGroup
-                options={SHOOT_TYPES.map((type) => ({ value: type, label: type, icon: SHOOT_TYPE_ICONS[type] }))}
+                options={
+                  form.pubShoot
+                    ? [
+                        { value: "Phone Shoot", label: "Mobile", icon: SHOOT_TYPE_ICONS["Phone Shoot"] },
+                        { value: "DSLR", label: "DSLR", icon: SHOOT_TYPE_ICONS.DSLR },
+                      ]
+                    : SHOOT_TYPES.map((type) => ({ value: type, label: type, icon: SHOOT_TYPE_ICONS[type] }))
+                }
                 value={form.shootType}
                 onChange={(value) => set("shootType", value)}
               />

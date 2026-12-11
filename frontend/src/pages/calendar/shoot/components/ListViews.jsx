@@ -241,6 +241,11 @@ export function TableView({ shoots, conflicts, today, onOpen, loading, compact, 
                     <span className="inline-flex items-center gap-1.5">
                       <TypeIcon className="h-3.5 w-3.5 sc-subtle" />
                       {shoot.shootType}
+                      {shoot.pubShoot && (
+                        <span className="rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ background: "#F4DEDA", color: "#A23D35" }}>
+                          Pub
+                        </span>
+                      )}
                     </span>
                   </td>
                   <td>

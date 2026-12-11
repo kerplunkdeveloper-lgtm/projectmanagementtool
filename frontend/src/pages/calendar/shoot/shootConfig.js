@@ -223,6 +223,7 @@ export const EMPTY_FILTERS = {
   cinematographer: "",
   member: "",
   shootType: "",
+  pubShoot: "",
   location: "",
   statuses: [],
 };

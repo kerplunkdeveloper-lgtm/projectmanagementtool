@@ -361,7 +361,7 @@ export const statusTargets = (shoot, access = {}) => {
 /* Filters, sorting, grouping --------------------------------------------- */
 
 export const activeFilterCount = (filters) =>
-  ["q", "client", "smm", "cinematographer", "member", "shootType", "location"].filter((key) => filters[key]).length +
+  ["q", "client", "smm", "cinematographer", "member", "shootType", "pubShoot", "location"].filter((key) => filters[key]).length +
   (filters.statuses?.length ? 1 : 0);
 
 export const applyFilters = (shoots, filters) => {
@@ -373,6 +373,8 @@ export const applyFilters = (shoots, filters) => {
     if (filters.cinematographer && idOf(shoot.assignedTo) !== filters.cinematographer) return false;
     if (filters.member && !memberIds(shoot).includes(filters.member)) return false;
     if (filters.shootType && (shoot.shootType || "DSLR") !== filters.shootType) return false;
+    if (filters.pubShoot === "pub" && !shoot.pubShoot) return false;
+    if (filters.pubShoot === "normal" && shoot.pubShoot) return false;
     if (filters.statuses?.length && !filters.statuses.includes(shoot.status)) return false;
     if (location && !String(shoot.location || "").toLowerCase().includes(location)) return false;
     if (query) {

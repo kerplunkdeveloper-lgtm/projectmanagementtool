@@ -115,6 +115,8 @@ const shootSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    // Ticked when this is a pub shoot (shootType still holds the device: DSLR / Phone Shoot)
+    pubShoot: { type: Boolean, default: false },
     schedule: {
       shootDate: {
         type: Date,
