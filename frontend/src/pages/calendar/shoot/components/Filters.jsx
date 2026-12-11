@@ -74,8 +74,16 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
                 <span className="sc-truncate">{def.label}</span>
               </span>
               {loading ? <Skeleton className="h-8 w-14" /> : <span className="sc-kpi-value">{fmtNum(value)}</span>}
-              <span className="sc-kpi-foot">{def.key === "total" ? "in this period" : `${share}% of total`}</span>
-              {!loading && (
+              {!loading && <span className="sc-kpi-foot">{def.key === "total" ? "in this period" : `${share}% of total`}</span>}
+              {loading ? (
+                <>
+                  <Skeleton className="h-3 w-20" />
+                  <span className="sc-kpi-split">
+                    <Skeleton className="h-5 w-16 sc-skel-round" />
+                    <Skeleton className="h-5 w-16 sc-skel-round" />
+                  </span>
+                </>
+              ) : (
                 <span className="sc-kpi-split" title="DSLR shoots · Phone shoots">
                   <span className="sc-kpi-split-item is-dslr">
                     <LuCamera />

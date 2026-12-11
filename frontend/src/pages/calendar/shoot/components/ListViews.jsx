@@ -24,12 +24,41 @@ const PAGE = 60;
 
 function LoadingCards({ count = 4 }) {
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2.5" aria-busy="true" aria-label="Loading shoots">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="sc-card p-4 flex flex-col gap-2.5">
-          <Skeleton className="h-4 w-1/3" />
+        <div key={index} className="sc-card p-4 flex flex-col gap-3" style={{ opacity: 1 - index * 0.12 }}>
+          <div className="flex items-center gap-2.5">
+            <Skeleton className="h-7 w-7 sc-skel-round shrink-0" />
+            <Skeleton className="h-3.5 w-1/4" />
+            <Skeleton className="h-5 w-24 sc-skel-round ml-auto" />
+          </div>
           <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-3 w-1/2" />
+          <div className="flex gap-3">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-3 w-28" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LoadingTable({ rows = 6 }) {
+  return (
+    <div className="sc-card overflow-hidden" aria-busy="true" aria-label="Loading shoots">
+      <Skeleton className="h-9 w-full" style={{ borderRadius: 0 }} />
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex items-center gap-4 px-4 py-3 border-t" style={{ borderColor: "var(--s-border)", opacity: 1 - index * 0.1 }}>
+          <Skeleton className="h-7 w-7 sc-skel-round shrink-0" />
+          <div className="flex flex-col gap-1.5 w-1/4">
+            <Skeleton className="h-3.5 w-full" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+          <Skeleton className="h-3.5 w-24 hidden sm:block" />
+          <Skeleton className="h-3.5 w-16 hidden md:block" />
+          <Skeleton className="h-3.5 w-28 hidden md:block" />
+          <Skeleton className="h-5 w-24 sc-skel-round ml-auto" />
         </div>
       ))}
     </div>
@@ -129,7 +158,7 @@ export function TableView({ shoots, conflicts, today, onOpen, loading, compact, 
   const onSort = (key) =>
     setSort((current) => (current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
 
-  if (loading && !shoots.length) return <LoadingCards count={5} />;
+  if (loading && !shoots.length) return <LoadingTable />;
   if (!shoots.length) return <NoResults filtered={filtered} />;
 
   const visible = sorted.slice(0, limit);

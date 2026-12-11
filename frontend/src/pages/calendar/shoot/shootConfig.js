@@ -56,7 +56,7 @@ export const CREW_STATUS_TARGETS = ["Ready to Shoot", "In Progress", "Post Produ
 
 // Tones are used for a small dot / tint only, always next to the status text.
 export const STATUS_META = {
-  Planning: { tone: "#64748b", hint: "Awaiting client confirmation" },
+  Planning: { tone: "#eab308", hint: "Awaiting client confirmation" },
   Confirmed: { tone: "#4f46e5", hint: "Client has confirmed the shoot" },
   "Ready to Shoot": { tone: "#0284c7", hint: "Team and kit are ready" },
   "In Progress": { tone: "#d97706", hint: "Shoot is happening now" },

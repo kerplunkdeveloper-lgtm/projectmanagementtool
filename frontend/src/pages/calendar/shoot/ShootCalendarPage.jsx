@@ -98,7 +98,9 @@ export default function ShootCalendarPage() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [kpiExpanded, setKpiExpanded] = useState(() => readStored(STORAGE_KEYS.kpiExpanded, "0") === "1");
 
-  const [data, setData] = useState({ key: "", shoots: [], access: null, error: "" });
+  const [dataState, setData] = useState({ key: "", range: "", shoots: [], access: null, error: "" });
+  const [store, setStore] = useState({});
+  const storeRef = useRef({});
   const [reload, setReload] = useState(0);
   const [refreshToken, setRefreshToken] = useState(0);
   const [clients, setClients] = useState([]);
@@ -133,7 +135,12 @@ export default function ShootCalendarPage() {
 
   /* Data ------------------------------------------------------------------- */
 
-  const fetchKey = `${fetchRange.from}|${fetchRange.to}|${reload}`;
+  const rangeKey = `${fetchRange.from}|${fetchRange.to}`;
+  const fetchKey = `${rangeKey}|${reload}`;
+  // Stale-while-revalidate: a range we already loaded (or prefetched) shows instantly
+  // while the fresh copy loads in the background.
+  const cached = store[fetchKey];
+  const data = dataState.range !== rangeKey && cached ? { ...dataState, shoots: cached.shoots, access: cached.access || dataState.access } : dataState;
   useEffect(() => {
     let active = true;
     const [startDate, endDate] = fetchKey.split("|");
@@ -141,7 +148,9 @@ export default function ShootCalendarPage() {
       .list({ startDate, endDate })
       .then((response) => {
         if (!active) return;
-        setData({ key: fetchKey, shoots: response?.data || [], access: response?.access || null, error: "" });
+        const payload = { shoots: response?.data || [], access: response?.access || null };
+        setData({ key: fetchKey, range: `${startDate}|${endDate}`, ...payload, error: "" });
+        setStore((current) => ({ ...current, [fetchKey]: payload }));
       })
       .catch((error) => {
         if (!active) return;
@@ -152,7 +161,11 @@ export default function ShootCalendarPage() {
     };
   }, [fetchKey]);
 
+  // The full client and user directories are heavy and only feed filters/forms, so
+  // they load after the first shoot list has arrived instead of competing with it.
+  const firstLoaded = Boolean(dataState.key);
   useEffect(() => {
+    if (!firstLoaded) return undefined;
     let active = true;
     Promise.allSettled([shootApi.clients(), shootApi.users()]).then(([clientsResult, usersResult]) => {
       if (!active) return;
@@ -161,6 +174,52 @@ export default function ShootCalendarPage() {
     });
     return () => {
       active = false;
+    };
+  }, [firstLoaded]);
+
+  useEffect(() => {
+    storeRef.current = store;
+  }, [store]);
+
+  // Warm the neighbouring months while the browser is idle so paging is instant.
+  useEffect(() => {
+    if (view !== "month" || dataState.key !== fetchKey) return undefined;
+    let cancelled = false;
+    const run = () =>
+      [-1, 1].forEach((direction) => {
+        const grid = monthGrid(addMonths(cursor, direction));
+        const from = grid[0];
+        const to = grid[grid.length - 1];
+        const key = `${from}|${to}|${reload}`;
+        if (storeRef.current[key]) return;
+        shootApi
+          .list({ startDate: from, endDate: to })
+          .then((response) => {
+            if (cancelled) return;
+            setStore((current) => ({ ...current, [key]: { shoots: response?.data || [], access: response?.access || null } }));
+          })
+          .catch(() => {});
+      });
+    const handle = "requestIdleCallback" in window ? window.requestIdleCallback(run, { timeout: 2500 }) : setTimeout(run, 800);
+    return () => {
+      cancelled = true;
+      if ("cancelIdleCallback" in window) window.cancelIdleCallback(handle);
+      else clearTimeout(handle);
+    };
+  }, [view, cursor, fetchKey, reload, dataState.key]);
+
+  // Pre-load the drawers/board once the calendar is on screen so they open instantly.
+  useEffect(() => {
+    const warm = () => {
+      import("./components/ShootDetailDrawer");
+      import("./components/ScheduleDrawer");
+      import("./components/ShootModals");
+      import("./components/BoardView");
+    };
+    const handle = "requestIdleCallback" in window ? window.requestIdleCallback(warm, { timeout: 4000 }) : setTimeout(warm, 1500);
+    return () => {
+      if ("cancelIdleCallback" in window) window.cancelIdleCallback(handle);
+      else clearTimeout(handle);
     };
   }, []);
 
@@ -374,6 +433,9 @@ export default function ShootCalendarPage() {
 
   const openCreate = useCallback((initial = {}) => openPanel({ type: "schedule", mode: "create", initial }), [openPanel]);
   const moveShoot = useCallback((shoot, initial) => openPanel({ type: "reschedule", shoot, initial }), [openPanel]);
+  // Stable callbacks so the memoised month/week views skip unrelated re-renders.
+  const createOnDay = useCallback((day) => openCreate({ date: day }), [openCreate]);
+  const createOnSlot = useCallback((day, time) => openCreate({ date: day, startTime: time }), [openCreate]);
 
   // Keyboard shortcuts when browsing the calendar (ignored inside inputs or overlays).
   useEffect(() => {
@@ -525,13 +587,13 @@ export default function ShootCalendarPage() {
             <span className="hidden sm:block h-4 w-px bg-[var(--s-border-strong)] shrink-0" aria-hidden="true" />
             <div className="flex items-center gap-2 min-w-0">
               <div className="sc-nav-group shrink-0">
-                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(-1)} aria-label="Previous period">
+                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(-1)} aria-label="Previous period" title="Previous (←)">
                   <LuChevronLeft />
                 </button>
-                <button type="button" className="sc-btn" onClick={goToday} disabled={todayInPeriod && (!compact || !selectedDay || selectedDay === today)}>
+                <button type="button" className="sc-btn" title="Jump to today (T)" onClick={goToday} disabled={todayInPeriod && (!compact || !selectedDay || selectedDay === today)}>
                   Today
                 </button>
-                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(1)} aria-label="Next period">
+                <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(1)} aria-label="Next period" title="Next (→)">
                   <LuChevronRight />
                 </button>
               </div>
@@ -562,7 +624,7 @@ export default function ShootCalendarPage() {
             </button>
             {canCreate && (
               <div className="hidden md:block">
-                <button type="button" className="sc-btn sc-btn-primary" onClick={() => openCreate({ date: createDate })}>
+                <button type="button" className="sc-btn sc-btn-primary" title="Schedule a shoot (N)" onClick={() => openCreate({ date: createDate })}>
                   <LuPlus />
                   Schedule shoot
                 </button>
@@ -570,6 +632,7 @@ export default function ShootCalendarPage() {
             )}
           </div>
         </header>
+        <div className={`sc-loadbar ${loading ? "is-on" : ""}`} role="progressbar" aria-label="Loading shoots" aria-hidden={!loading} />
 
         <>
             <KpiStrip
@@ -616,6 +679,7 @@ export default function ShootCalendarPage() {
               </Banner>
             )}
 
+            <div key={view} className="sc-view-enter">
             {view === "month" && (
               <MonthView
                 cursor={cursor}
@@ -623,7 +687,7 @@ export default function ShootCalendarPage() {
                 conflicts={conflicts}
                 today={today}
                 onOpen={openDetail}
-                onCreate={(day) => openCreate({ date: day })}
+                onCreate={createOnDay}
                 onMoveShoot={moveShoot}
                 canCreate={canCreate}
                 compact={compact}
@@ -639,7 +703,7 @@ export default function ShootCalendarPage() {
                 conflicts={conflicts}
                 today={today}
                 onOpen={openDetail}
-                onCreate={(day, time) => openCreate({ date: day, startTime: time })}
+                onCreate={createOnSlot}
                 onMoveShoot={moveShoot}
                 canCreate={canCreate}
                 compact={compact}
@@ -667,6 +731,8 @@ export default function ShootCalendarPage() {
                 <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={openDetail} onMove={requestStatus} access={access} loading={loading} />
               </Suspense>
             )}
+
+            </div>
 
             {!compact && (view === "month" || view === "week") && legendStatuses.length > 0 && <StatusLegend statuses={legendStatuses} />}
         </>

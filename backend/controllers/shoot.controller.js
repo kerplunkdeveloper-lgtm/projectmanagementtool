@@ -67,6 +67,52 @@ const populateShoot = (query) =>
     .populate('rescheduleHistory.updatedBy', 'name')
     .populate('reshootOf', 'title schedule.shootDate');
 
+// List loader: the generic populate above runs ~14 sub-queries per request (each
+// person field is a user query plus a nested profile query). Here every person
+// referenced by the shoots is fetched once, then attached in memory.
+const loadShootList = async (filter) => {
+  const shoots = await Shoot.find(filter)
+    .populate('client', 'companyName color icon reels posts story')
+    .populate('reshootOf', 'title schedule.shootDate')
+    .sort({ 'schedule.shootDate': 1, createdAt: 1 })
+    .lean();
+
+  const ids = new Set();
+  const collect = (ref) => {
+    const id = idOf(ref);
+    if (id) ids.add(String(id));
+  };
+  shoots.forEach((shoot) => {
+    [shoot.smm, shoot.assignedTo, shoot.createdBy, shoot.updatedBy, shoot.completionReport?.submittedBy].forEach(collect);
+    (shoot.shootTeam || []).forEach(collect);
+    (shoot.crew || []).forEach((entry) => collect(entry?.user));
+    (shoot.rescheduleHistory || []).forEach((entry) => collect(entry?.updatedBy));
+  });
+
+  const people = ids.size
+    ? await User.find({ _id: { $in: [...ids] } })
+        .select(PERSON_POPULATE.select)
+        .populate(PERSON_POPULATE.populate)
+        .lean()
+    : [];
+  const byId = new Map(people.map((person) => [String(person._id), person]));
+  const person = (ref) => (ref ? byId.get(String(idOf(ref))) || null : ref);
+
+  shoots.forEach((shoot) => {
+    shoot.smm = person(shoot.smm);
+    shoot.assignedTo = person(shoot.assignedTo);
+    shoot.createdBy = person(shoot.createdBy);
+    shoot.updatedBy = person(shoot.updatedBy);
+    if (shoot.shootTeam) shoot.shootTeam = shoot.shootTeam.map(person).filter(Boolean);
+    if (shoot.crew) shoot.crew = shoot.crew.map((entry) => ({ ...entry, user: person(entry.user) }));
+    if (shoot.completionReport?.submittedBy) shoot.completionReport.submittedBy = person(shoot.completionReport.submittedBy);
+    if (shoot.rescheduleHistory) {
+      shoot.rescheduleHistory = shoot.rescheduleHistory.map((entry) => ({ ...entry, updatedBy: person(entry.updatedBy) }));
+    }
+  });
+  return shoots;
+};
+
 const sendError = (res, status, message, extra = {}) =>
   res.status(status).json({ success: false, message, ...extra });
 
@@ -499,9 +545,10 @@ exports.getShoots = async (req, res) => {
     if (isValidId(member)) conditions.push(memberShootFilter(member));
     const finalQuery = conditions.length > 1 ? { $and: conditions } : query;
 
-    const shoots = await populateShoot(Shoot.find(finalQuery))
-      .sort({ 'schedule.shootDate': 1, createdAt: 1 })
-      .lean();
+    const startedAt = Date.now();
+    const shoots = await loadShootList(finalQuery);
+    const elapsed = Date.now() - startedAt;
+    if (elapsed > 1000) console.warn(`[ShootCalendar] slow list: ${shoots.length} shoots in ${elapsed}ms`);
 
     const data = shoots.map((shoot) => serializeShoot(shoot, access));
     res.status(200).json({

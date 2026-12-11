@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LuPlus, LuCalendarPlus, LuCalendarDays, LuVideo } from "react-icons/lu";
 import { statusTone, INACTIVE_STATUSES } from "../shootConfig";
 import {
@@ -109,7 +109,7 @@ const ensureDayInRange = (selected, days, today) => {
 
 /* Month ------------------------------------------------------------------- */
 
-export function MonthView({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, loading }) {
+function MonthViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, loading }) {
   const days = useMemo(() => monthGrid(cursor), [cursor]);
   const monthDays = useMemo(() => days.filter((day) => sameMonth(day, cursor)), [days, cursor]);
   const [dragShoot, setDragShoot] = useState(null);
@@ -121,10 +121,17 @@ export function MonthView({ cursor, shootsByDay, conflicts, today, onOpen, onCre
     return map;
   }, [shootsByDay]);
 
-  const clearDrag = () => {
+  // Stable handlers keep the memoised chips from re-rendering while dragging.
+  const clearDrag = useCallback(() => {
     setDragShoot(null);
     setDragOverDay("");
-  };
+  }, []);
+  const startChipDrag = useCallback((event, shoot) => {
+    event.stopPropagation();
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(shoot._id));
+    setDragShoot(shoot);
+  }, []);
 
   if (compact) {
     const selected = ensureDayInRange(selectedDay, monthDays, today);
@@ -239,8 +246,9 @@ export function MonthView({ cursor, shootsByDay, conflicts, today, onOpen, onCre
                   </button>
                 )}
               </div>
-              {loading && !outside && number % 3 === 1 ? (
-                <Skeleton className="h-5 w-full" />
+              {loading && !outside ? (
+                // 0-2 placeholder chips, varied per day so the grid doesn't look uniform.
+                Array.from({ length: (number * 7) % 3 }, (_, index) => <Skeleton key={index} className="sc-skel-chip" />)
               ) : (
                 list.slice(0, 3).map((shoot) => {
                   const draggable = Boolean(onMoveShoot && canRescheduleShoot(shoot));
@@ -252,12 +260,7 @@ export function MonthView({ cursor, shootsByDay, conflicts, today, onOpen, onCre
                       conflict={conflicts.has(shoot._id)}
                       draggable={draggable}
                       isDragging={dragShoot?._id === shoot._id}
-                      onDragStart={(event) => {
-                        event.stopPropagation();
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", String(shoot._id));
-                        setDragShoot(shoot);
-                      }}
+                      onDragStart={startChipDrag}
                       onDragEnd={clearDrag}
                     />
                   );
@@ -311,7 +314,7 @@ const layoutDay = (shoots) => {
   return placed;
 };
 
-export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, nowMinutes }) {
+function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, nowMinutes }) {
   const days = useMemo(() => weekDays(cursor), [cursor]);
   const scrollRef = useRef(null);
   const [dragShoot, setDragShoot] = useState(null);
@@ -323,10 +326,16 @@ export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCrea
     return map;
   }, [shootsByDay]);
 
-  const clearDrag = () => {
+  const clearDrag = useCallback(() => {
     setDragShoot(null);
     setDropSlot(null);
-  };
+  }, []);
+  const startChipDrag = useCallback((event, shoot) => {
+    event.stopPropagation();
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(shoot._id));
+    setDragShoot(shoot);
+  }, []);
 
   const { startHour, endHour, firstStart } = useMemo(() => {
     let min = 8 * 60;
@@ -503,12 +512,7 @@ export function WeekView({ cursor, shootsByDay, conflicts, today, onOpen, onCrea
                       conflict={conflicts.has(shoot._id)}
                       draggable={draggable}
                       isDragging={dragShoot?._id === shoot._id}
-                      onDragStart={(event) => {
-                        event.stopPropagation();
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", String(shoot._id));
-                        setDragShoot(shoot);
-                      }}
+                      onDragStart={startChipDrag}
                       onDragEnd={clearDrag}
                     />
                   );
@@ -662,3 +666,6 @@ export function CalendarEmptyHint({ canCreate, onCreate, today }) {
   );
 }
 
+
+export const MonthView = memo(MonthViewBase);
+export const WeekView = memo(WeekViewBase);

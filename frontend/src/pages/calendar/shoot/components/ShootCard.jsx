@@ -76,7 +76,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
       draggable={draggable}
       className={`sc-chip ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
       style={{ "--tone": statusTone(shoot.status) }}
-      onDragStart={draggable ? onDragStart : undefined}
+      onDragStart={draggable ? (event) => onDragStart?.(event, shoot) : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
       onClick={(event) => {
         event.stopPropagation();
