@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
+import toast from "react-hot-toast";
+import { updateUser } from "../../features/users/userSlice";
 import { motion, AnimatePresence } from "framer-motion";
-import { FiArrowRight, FiSettings, FiX, FiMoon, FiSun, FiMonitor, FiLayout, FiSidebar } from "react-icons/fi";
+import { FiDroplet, FiArrowRight, FiSettings, FiX, FiMoon, FiSun, FiMonitor, FiLayout, FiSidebar } from "react-icons/fi";
 import { useTheme } from "../../context/ThemeContext";
 
 const ThemeSettingsPanel = () => {
@@ -11,6 +13,32 @@ const ThemeSettingsPanel = () => {
   const { user } = useSelector((s) => s.auth);
   const canGoToSettings = user?.role === "admin" || user?.role === "operationmanager";
   const [isOpen, setIsOpen] = useState(false);
+  const dispatch = useDispatch();
+  const [savingWater, setSavingWater] = useState(false);
+  const waterOn = user?.waterReminder?.enabled !== false;
+
+  const toggleWaterReminder = async () => {
+    if (savingWater) return;
+    const next = !waterOn;
+    const wr = user?.waterReminder || {};
+    const payload = next
+      ? {
+          enabled: true,
+          ...(wr.interval ? { interval: wr.interval } : {}),
+          ...(wr.workingHours?.start && wr.workingHours?.end ? { workingHours: wr.workingHours } : {}),
+        }
+      : { enabled: false };
+    setSavingWater(true);
+    try {
+      await dispatch(updateUser({ id: "me", userData: { waterReminder: payload } })).unwrap();
+      window.dispatchEvent(new CustomEvent("water-reminder-reset-timer"));
+      toast.success(next ? "Water reminder on" : "Water reminder off");
+    } catch (err) {
+      toast.error(typeof err === "string" ? err : "Failed to update water reminder");
+    } finally {
+      setSavingWater(false);
+    }
+  };
   const {
     theme,
     setTheme,
@@ -173,7 +201,24 @@ const ThemeSettingsPanel = () => {
 
 
 
- {/* Sidebar Layout */}
+ {/* Water Reminder quick toggle */}
+              <button
+                type="button"
+                onClick={toggleWaterReminder}
+                disabled={savingWater}
+                role="switch"
+                aria-checked={waterOn}
+                className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-slate-300 dark:hover:border-white/20 transition-all cursor-pointer disabled:opacity-60"
+              >
+                <span className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                  <FiDroplet className="w-4 h-4 text-sky-500" /> Water Reminder
+                </span>
+                <span className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${waterOn ? "bg-sky-500" : "bg-slate-300 dark:bg-white/20"}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${waterOn ? "left-4.5" : "left-0.5"}`} />
+                </span>
+              </button>
+
+              {/* Sidebar Layout */}
               <div className="space-y-3">
                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Sidebar Layout</label>
                 <div className="grid grid-cols-2 gap-2">

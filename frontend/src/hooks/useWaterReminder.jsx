@@ -16,8 +16,10 @@ export const WATER_DAILY_GOAL = 8;
 export const WATER_MAX_LOGS_PER_DAY = 20;
 
 const DEFAULT_INTERVAL = 60;
-// If no tab ticked for longer than this (device asleep, browser closed), the gap is not counted
-const MAX_TICK_GAP_SEC = 120;
+// If no tab ticked for longer than this (device asleep, browser closed), the gap is not counted.
+// Must be generous: browsers throttle/freeze timers in background tabs (once a minute, or longer),
+// and a small limit made those minutes get dropped, so reminders fired late.
+const MAX_TICK_GAP_SEC = 15 * 60;
 
 /** Only 30 / 60 / 90 are valid. Anything else (e.g. old 1-min test value) falls back to 60. */
 export const normalizeWaterInterval = (value) => {
@@ -271,14 +273,23 @@ export const useWaterReminder = () => {
         return;
       }
 
-      // Multi-tab dedupe: one shared clock, only one tab counts each second
+      // Multi-tab dedupe: one shared clock, only one tab counts each whole second.
+      // The tick marker only advances by the whole seconds counted, so the sub-second
+      // remainder is kept (no rounding drift, no double counting between tabs).
       const sharedLastTick = readInt(lastTickKey);
-      if (sharedLastTick && now - sharedLastTick < 900) return;
-      writeLS(lastTickKey, now);
-
-      let deltaSec = sharedLastTick ? Math.round((now - sharedLastTick) / 1000) : 1;
-      // Device slept / browser closed for a long time -> don't count that gap
-      if (deltaSec > MAX_TICK_GAP_SEC || deltaSec < 0) deltaSec = 0;
+      let deltaSec = 1;
+      if (sharedLastTick) {
+        deltaSec = Math.floor((now - sharedLastTick) / 1000);
+        if (deltaSec < 1) return;
+        // Clock moved backwards, or device slept / browser closed for a long time -> don't count that gap
+        if (deltaSec > MAX_TICK_GAP_SEC) {
+          writeLS(lastTickKey, now);
+          return;
+        }
+        writeLS(lastTickKey, sharedLastTick + deltaSec * 1000);
+      } else {
+        writeLS(lastTickKey, now);
+      }
 
       // Paused outside working hours
       if (deltaSec === 0 || !isWithinWorkingHours(workingHours)) return;
