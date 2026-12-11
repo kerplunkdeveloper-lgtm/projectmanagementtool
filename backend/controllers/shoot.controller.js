@@ -465,14 +465,6 @@ const checkTransition = ({ access, shoot, current, target }) => {
   if (current === 'Closed' && !access.management) {
     return { ok: false, code: 403, message: 'Only operations can reopen a closed shoot' };
   }
-  if (target === 'Shoot Completed' && !shoot.completionReport?.submittedAt) {
-    return {
-      ok: false,
-      code: 400,
-      requiresReport: true,
-      message: 'Submit the shoot completion report to mark this shoot as completed',
-    };
-  }
   if (['Post Production', 'Delivered', 'Closed'].includes(target) && from >= 0 && from < completedIndex) {
     return { ok: false, code: 400, message: 'The shoot has to be completed first' };
   }
@@ -1049,6 +1041,213 @@ exports.rescheduleShoot = async (req, res) => {
     res.status(200).json({ success: true, data: serializeShoot(populated, access), availability });
   } catch (error) {
     handleError(res, error, 'Failed to reschedule shoot');
+  }
+};
+
+const normalizeCommitmentDeliverables = (incoming = {}, existing = {}) => {
+  const existingPosts = Array.isArray(existing?.posts) ? existing.posts : [];
+  const toCount = (value) => Math.max(0, Math.min(999, Math.floor(Number(value) || 0)));
+
+  const posts = (Array.isArray(incoming.posts) ? incoming.posts : [])
+    .slice(0, 50)
+    .map((item, idx) => {
+      const postType = item?.postType === 'Carousel' ? 'Carousel' : 'Photos';
+      const done = Boolean(item?.done);
+      const prev = existingPosts[idx];
+      const doneAt = done ? (prev?.done && prev?.doneAt ? prev.doneAt : item?.doneAt ? new Date(item.doneAt) : new Date()) : null;
+      const carouselPhotos = (Array.isArray(item?.carouselPhotos) ? item.carouselPhotos : [])
+        .slice(0, 50)
+        .map((photo) => ({ label: cleanText(photo?.label, 200) }));
+      return {
+        postType,
+        count: toCount(item?.count),
+        carouselPhotos,
+        done,
+        doneAt,
+      };
+    });
+
+  const incomingReels = incoming.reels || {};
+  const reelsDone = Boolean(incomingReels.done);
+  const prevReels = existing?.reels || {};
+  const reelsDoneAt = reelsDone
+    ? (prevReels.done && prevReels.doneAt ? prevReels.doneAt : incomingReels.doneAt ? new Date(incomingReels.doneAt) : new Date())
+    : null;
+
+  return {
+    posts,
+    reels: {
+      count: toCount(incomingReels.count),
+      done: reelsDone,
+      doneAt: reelsDoneAt,
+    },
+    updatedAt: new Date(),
+  };
+};
+
+const formatPublicCommitmentShoot = (shoot) => ({
+  _id: shoot._id,
+  title: shoot.title || '',
+  shootType: shoot.shootType || '',
+  pubShoot: Boolean(shoot.pubShoot),
+  status: shoot.status,
+  schedule: shoot.schedule || {},
+  client: shoot.client || null,
+  assignedTo: shoot.assignedTo ? { _id: shoot.assignedTo._id, name: shoot.assignedTo.name } : null,
+  plannedReels: shoot.plannedReels || 0,
+  plannedPhotos: shoot.plannedPhotos || 0,
+  commitmentDeliverables: shoot.commitmentDeliverables || {
+    posts: [],
+    reels: { count: 0, done: false, doneAt: null },
+    updatedAt: null,
+  },
+});
+
+// @desc    Get commitment details for a shoot (QR / mobile form)
+// @route   GET /api/shoot-calendar/public-commitment/:id
+// @access  Public (via shoot QR/link)
+exports.getPublicCommitment = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return sendError(res, 404, 'Shoot not found');
+    }
+    const shoot = await Shoot.findById(req.params.id)
+      .select('title shootType pubShoot status schedule client assignedTo plannedReels plannedPhotos commitmentDeliverables')
+      .populate('client', 'companyName color icon')
+      .populate('assignedTo', 'name')
+      .lean();
+    if (!shoot) return sendError(res, 404, 'Shoot not found');
+    return res.json({ success: true, data: formatPublicCommitmentShoot(shoot) });
+  } catch (error) {
+    handleError(res, error, 'Failed to load commitment details');
+  }
+};
+
+// @desc    Submit commitment details for a shoot (QR / mobile form)
+// @route   PUT /api/shoot-calendar/public-commitment/:id
+// @access  Public (via shoot QR/link)
+exports.updatePublicCommitment = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return sendError(res, 404, 'Shoot not found');
+    }
+    const shoot = await Shoot.findById(req.params.id);
+    if (!shoot) return sendError(res, 404, 'Shoot not found');
+    shoot.commitmentDeliverables = normalizeCommitmentDeliverables(
+      req.body?.commitmentDeliverables || {},
+      shoot.commitmentDeliverables,
+    );
+    await shoot.save();
+    emitShootEvent(req, 'shoot_updated', shoot._id);
+    const updated = await Shoot.findById(shoot._id)
+      .select('title shootType pubShoot status schedule client assignedTo plannedReels plannedPhotos commitmentDeliverables')
+      .populate('client', 'companyName color icon')
+      .populate('assignedTo', 'name')
+      .lean();
+    return res.json({ success: true, data: formatPublicCommitmentShoot(updated) });
+  } catch (error) {
+    handleError(res, error, 'Failed to update commitment details');
+  }
+};
+
+// Keep the original completion time of items that were already done; stamp new completions with "now".
+const cleanTaskItems = (list, existing = []) => {
+  const doneBefore = new Map(existing.filter((item) => item.done && item.doneAt).map((item) => [item.text, item.doneAt]));
+  return (Array.isArray(list) ? list : [])
+    .map((item) => {
+      const text = cleanText(item?.text, 500);
+      const done = Boolean(item?.done);
+      return { text, done, doneAt: done ? doneBefore.get(text) || new Date() : null };
+    })
+    .filter((item) => item.text)
+    .slice(0, 200);
+};
+
+const formatPublicNonCommitmentShoot = (shoot) => ({
+  _id: shoot._id,
+  title: shoot.title || '',
+  shootType: shoot.shootType || '',
+  pubShoot: Boolean(shoot.pubShoot),
+  status: shoot.status,
+  schedule: shoot.schedule || {},
+  client: shoot.client || null,
+  assignedTo: shoot.assignedTo ? { _id: shoot.assignedTo._id, name: shoot.assignedTo.name } : null,
+  nonCommitmentTasks: Array.isArray(shoot.nonCommitmentTasks) ? shoot.nonCommitmentTasks : [],
+  nonCommitmentUpdatedAt: shoot.nonCommitmentUpdatedAt || null,
+});
+
+// @desc    Get non-commitment tasks for a shoot (QR / mobile form)
+// @route   GET /api/shoot-calendar/public-non-commitment/:id
+// @access  Public (via shoot QR/link)
+exports.getPublicNonCommitment = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return sendError(res, 404, 'Shoot not found');
+    }
+    const shoot = await Shoot.findById(req.params.id)
+      .select('title shootType pubShoot status schedule client assignedTo nonCommitmentTasks nonCommitmentUpdatedAt')
+      .populate('client', 'companyName color icon')
+      .populate('assignedTo', 'name')
+      .lean();
+    if (!shoot) return sendError(res, 404, 'Shoot not found');
+    return res.json({ success: true, data: formatPublicNonCommitmentShoot(shoot) });
+  } catch (error) {
+    handleError(res, error, 'Failed to load non-commitment tasks');
+  }
+};
+
+// @desc    Update non-commitment tasks for a shoot (QR / mobile form)
+// @route   PUT /api/shoot-calendar/public-non-commitment/:id
+// @access  Public (via shoot QR/link)
+exports.updatePublicNonCommitment = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return sendError(res, 404, 'Shoot not found');
+    }
+    const shoot = await Shoot.findById(req.params.id);
+    if (!shoot) return sendError(res, 404, 'Shoot not found');
+    if (req.body?.nonCommitmentTasks !== undefined) {
+      shoot.nonCommitmentTasks = cleanTaskItems(req.body.nonCommitmentTasks, shoot.nonCommitmentTasks);
+    }
+    shoot.nonCommitmentUpdatedAt = new Date();
+    await shoot.save();
+    emitShootEvent(req, 'shoot_updated', shoot._id);
+    const updated = await Shoot.findById(shoot._id)
+      .select('title shootType pubShoot status schedule client assignedTo nonCommitmentTasks nonCommitmentUpdatedAt')
+      .populate('client', 'companyName color icon')
+      .populate('assignedTo', 'name')
+      .lean();
+    return res.json({ success: true, data: formatPublicNonCommitmentShoot(updated) });
+  } catch (error) {
+    handleError(res, error, 'Failed to update non-commitment tasks');
+  }
+};
+
+// @desc    Save the manual Commitment / Non-commitment checklists of a shoot
+// @route   PUT /api/shoot-calendar/:id/task-lists
+// @access  Private (production team, SMM, managers)
+exports.updateTaskLists = async (req, res) => {
+  try {
+    const access = getShootAccess(req.user);
+    const shoot = await Shoot.findById(req.params.id);
+    if (!shoot) return sendError(res, 404, 'Shoot not found');
+    if (!canOnShoot(access, shoot, 'production')) {
+      return sendError(res, 403, 'You do not have permission to update this shoot');
+    }
+    const body = req.body || {};
+    if (body.commitmentTasks !== undefined) shoot.commitmentTasks = cleanTaskItems(body.commitmentTasks, shoot.commitmentTasks);
+    if (body.nonCommitmentTasks !== undefined) {
+      shoot.nonCommitmentTasks = cleanTaskItems(body.nonCommitmentTasks, shoot.nonCommitmentTasks);
+      shoot.nonCommitmentUpdatedAt = new Date();
+    }
+    if (body.commitmentDeliverables !== undefined) {
+      shoot.commitmentDeliverables = normalizeCommitmentDeliverables(body.commitmentDeliverables, shoot.commitmentDeliverables);
+    }
+    await shoot.save();
+    emitShootEvent(req, 'shoot_updated', shoot._id);
+    return sendShoot(res, shoot._id, access);
+  } catch (error) {
+    handleError(res, error, 'Failed to save the task list');
   }
 };
 

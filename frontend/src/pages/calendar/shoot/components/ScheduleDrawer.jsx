@@ -132,9 +132,6 @@ const validate = (form, mode) => {
   }
   if (form.mapsLink && !isHttpUrl(form.mapsLink)) errors.mapsLink = "Use a full link starting with https://";
   if (form.briefLink && !isHttpUrl(form.briefLink)) errors.briefLink = "Use a full link starting with https://";
-  ["plannedReels", "plannedPhotos"].forEach((key) => {
-    if (form[key] !== "" && !/^\d+$/.test(String(form[key]))) errors[key] = "Enter a whole number";
-  });
   return errors;
 };
 
@@ -656,35 +653,6 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
               value={form.clientConfirmation}
               onChange={(value) => set("clientConfirmation", value)}
             />
-          </Section>
-
-          <hr className="sc-divider" />
-
-          <Section icon={LuClapperboard} title="Content plan" hint="What the shoot needs to deliver. Raw clips are tracked separately in the completion report.">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Planned reels" error={errors.plannedReels}>
-                <input
-                  type="number"
-                  min="0"
-                  inputMode="numeric"
-                  className={`sc-input ${errors.plannedReels ? "is-invalid" : ""}`}
-                  value={form.plannedReels}
-                  placeholder="0"
-                  onChange={(event) => set("plannedReels", event.target.value)}
-                />
-              </Field>
-              <Field label="Planned photos" error={errors.plannedPhotos}>
-                <input
-                  type="number"
-                  min="0"
-                  inputMode="numeric"
-                  className={`sc-input ${errors.plannedPhotos ? "is-invalid" : ""}`}
-                  value={form.plannedPhotos}
-                  placeholder="0"
-                  onChange={(event) => set("plannedPhotos", event.target.value)}
-                />
-              </Field>
-            </div>
           </Section>
 
           <hr className="sc-divider" />

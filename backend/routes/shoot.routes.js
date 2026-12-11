@@ -13,10 +13,21 @@ const {
   getActivity,
   addActivityNote,
   getDeliverables,
+  updateTaskLists,
+  getPublicCommitment,
+  updatePublicCommitment,
+  getPublicNonCommitment,
+  updatePublicNonCommitment,
 } = require('../controllers/shoot.controller');
 const { protect } = require('../middleware/auth');
 
 const router = express.Router();
+
+// Public QR-code commitment & non-commitment form routes (accessible from mobile scan or direct link)
+router.get('/public-commitment/:id', getPublicCommitment);
+router.put('/public-commitment/:id', updatePublicCommitment);
+router.get('/public-non-commitment/:id', getPublicNonCommitment);
+router.put('/public-non-commitment/:id', updatePublicNonCommitment);
 
 router.use(protect);
 
@@ -31,6 +42,7 @@ router.post('/:id/completion-report', submitCompletionReport);
 router.patch('/:id/availability-response', respondAvailability);
 router.route('/:id/activity').get(getActivity).post(addActivityNote);
 router.get('/:id/deliverables', getDeliverables);
+router.put('/:id/task-lists', updateTaskLists);
 
 router.route('/:id').get(getShoot).put(updateShoot).delete(deleteShoot);
 

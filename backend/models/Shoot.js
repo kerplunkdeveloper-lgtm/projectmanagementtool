@@ -98,8 +98,59 @@ const completionReportSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const taskItemSchema = new mongoose.Schema(
+  {
+    text: { type: String, trim: true, required: true, maxlength: 500 },
+    done: { type: Boolean, default: false },
+    doneAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
+const commitmentPostItemSchema = new mongoose.Schema(
+  {
+    postType: { type: String, enum: ['Photos', 'Carousel'], default: 'Photos' },
+    count: { type: Number, min: 0, default: 1 },
+    carouselPhotos: {
+      type: [
+        new mongoose.Schema(
+          {
+            label: { type: String, trim: true, maxlength: 200, default: '' },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    done: { type: Boolean, default: false },
+    doneAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
+const commitmentDeliverablesSchema = new mongoose.Schema(
+  {
+    posts: { type: [commitmentPostItemSchema], default: [] },
+    reels: {
+      count: { type: Number, min: 0, default: 0 },
+      done: { type: Boolean, default: false },
+      doneAt: { type: Date, default: null },
+    },
+    updatedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
 const shootSchema = new mongoose.Schema(
   {
+    // Manual checklists shown in the shoot drawer (Commitment / Non-commitment tabs)
+    commitmentTasks: { type: [taskItemSchema], default: [] },
+    nonCommitmentTasks: { type: [taskItemSchema], default: [] },
+    nonCommitmentUpdatedAt: { type: Date, default: null },
+    commitmentDeliverables: {
+      type: commitmentDeliverablesSchema,
+      default: () => ({ posts: [], reels: { count: 0, done: false, doneAt: null } }),
+    },
     client: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Client',

@@ -18,7 +18,6 @@ import {
   detectConflicts,
   endOfMonthKey,
   groupByDay,
-  hasReport,
   idOf,
   isActiveUser,
   isCinematographer,
@@ -517,26 +516,12 @@ export default function ShootCalendarPage() {
       return true;
     } catch (error) {
       putShoot(shoot);
-      if (error?.response?.data?.requiresReport && shoot._can?.production) {
-        toast("Submit the completion report to complete this shoot", { icon: "📋" });
-        openPanel({ type: "report", shoot });
-        return false;
-      }
       toast.error(apiError(error, "Could not update the status"));
       return false;
     }
   };
 
   const requestStatus = (shoot, target) => {
-    if (target === "Shoot Completed" && !hasReport(shoot)) {
-      if (shoot._can?.production) {
-        toast("Submit the completion report to complete this shoot", { icon: "📋" });
-        openPanel({ type: "report", shoot });
-      } else {
-        toast.error("The completion report has to be submitted first");
-      }
-      return;
-    }
     if (target === "Cancelled" || target === "Postponed") {
       openPanel({ type: "reason", shoot, status: target });
       return;

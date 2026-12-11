@@ -8,7 +8,7 @@ import { Dot, Skeleton } from "./ui";
 
 function BoardColumn({ status, shoots, conflicts, today, onOpen, access, dragging }) {
   const blocked = Boolean(dragging) && dragging.from !== status && !dragging.allowed.has(status);
-  const needsReport = Boolean(dragging) && status === "Shoot Completed" && !dragging.hasReport && dragging.allowed.has(status);
+  const needsReport = false;
   return (
     <div className="sc-col" style={{ "--tone": statusTone(status) }}>
       <div className="sc-col-head">
@@ -120,7 +120,7 @@ export function BoardView({ shoots, conflicts, today, onOpen, onMove, access, lo
     <div className="flex flex-col gap-3">
       <p className="flex items-center gap-1.5 text-[0.75rem] sc-subtle">
         <LuInfo className="h-3.5 w-3.5 shrink-0" />
-        Drag a card to move it along the workflow. Dropping into Shoot Completed opens the completion report.
+        Drag a card to move it along the workflow.
       </p>
       <DragDropContext onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <div className="sc-board">

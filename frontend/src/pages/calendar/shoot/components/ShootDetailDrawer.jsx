@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { QRCodeSVG } from "qrcode.react";
 import {
   LuX,
   LuEllipsis,
@@ -29,15 +30,17 @@ import {
   LuSend,
   LuLink,
   LuBadgeCheck,
-  LuHourglass,
-  LuShieldCheck,
   LuCheck,
   LuBeer,
+  LuPlus,
+  LuImage,
+  LuImages,
+  LuFilm,
+  LuQrCode,
 } from "react-icons/lu";
 import {
   ACTIVITY_FALLBACK,
   ACTIVITY_META,
-  APPROVAL_TONES,
   AVAILABILITY_META,
   CONFIRMATION_TONES,
   CREW_ROLE_LABELS,
@@ -45,7 +48,6 @@ import {
   PRIMARY_STATUSES,
   RESPONSE_TONES,
   SHOOT_TYPE_ICONS,
-  TASK_STATUS_TONES,
   statusTone,
 } from "../shootConfig";
 import {
@@ -73,9 +75,6 @@ import {
   timeRange,
   todayKey,
 } from "../shootUtils";
-import postImg from "../../../../assets/post.png";
-import reelsImg from "../../../../assets/reels.png";
-import storyImg from "../../../../assets/story.png";
 import { shootApi } from "../shootApi";
 import {
   Avatar,
@@ -85,14 +84,12 @@ import {
   EmptyState,
   Menu,
   Pill,
-  Progress,
   Skeleton,
   Spinner,
   StatusPill,
   Tabs,
 } from "./ui";
 
-const REPORT_STATUSES = ["Confirmed", "Ready to Shoot", "In Progress", "Shoot Completed", "Post Production", "Reshoot Required"];
 
 /* Shared bits ------------------------------------------------------------- */
 
@@ -234,26 +231,10 @@ function OverviewTab({ shoot, today, access, onUpdate, onStatus, onEdit, onRepor
   const confirmation = shoot.clientConfirmation?.status || "Pending";
   const mapsHref =
     shoot.mapsLink || (shoot.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shoot.location)}` : "");
-  const reportDue = !report && REPORT_STATUSES.slice(0, 3).includes(shoot.status) && day <= today;
 
   return (
     <div className="flex flex-col gap-5">
       <StatusStepper shoot={shoot} access={access} onStatus={onStatus} />
-      {reportDue && (
-        <Banner
-          tone="#e11d48"
-          icon={LuClipboardCheck}
-          action={
-            can.production ? (
-              <button type="button" className="sc-btn sc-btn-sm sc-btn-primary" onClick={() => onReport(shoot)}>
-                Submit
-              </button>
-            ) : null
-          }
-        >
-          <strong>Completion report pending.</strong> The shoot can only be marked completed once the cinematographer submits it.
-        </Banner>
-      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <InfoCard icon={LuCalendarDays} label="When">
@@ -301,40 +282,6 @@ function OverviewTab({ shoot, today, access, onUpdate, onStatus, onEdit, onRepor
           )}
         </InfoCard>
       </div>
-
-      <section className="flex flex-col gap-2.5">
-        <p className="sc-section-title">Planned content</p>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <Stat label="Planned reels" value={shoot.plannedReels || 0} />
-          <Stat label="Planned photos" value={shoot.plannedPhotos || 0} />
-          <Stat
-            label="Usable reels"
-            value={report ? report.usableReelConcepts : "—"}
-            sub={report ? `${report.capturedReelConcepts} captured` : "After the shoot"}
-          />
-          <Stat label="Usable photos" value={report ? report.usablePhotos : "—"} sub={report ? `${report.totalPhotos} captured` : "After the shoot"} />
-        </div>
-        {report && (shoot.plannedReels > 0 || shoot.plannedPhotos > 0) && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1">
-            {shoot.plannedReels > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <span className="sc-subtle text-[0.6875rem] font-semibold">
-                  Reels vs plan · {Math.round((report.usableReelConcepts / shoot.plannedReels) * 100)}%
-                </span>
-                <Progress value={(report.usableReelConcepts / shoot.plannedReels) * 100} />
-              </div>
-            )}
-            {shoot.plannedPhotos > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <span className="sc-subtle text-[0.6875rem] font-semibold">
-                  Photos vs plan · {Math.round((report.usablePhotos / shoot.plannedPhotos) * 100)}%
-                </span>
-                <Progress value={(report.usablePhotos / shoot.plannedPhotos) * 100} />
-              </div>
-            )}
-          </div>
-        )}
-      </section>
 
       <section className="flex flex-col gap-2.5">
         <p className="sc-section-title">Shoot brief</p>
@@ -575,142 +522,688 @@ function TeamTab({ shoot, access, currentUserId, onRespond, onEdit, saving }) {
   );
 }
 
-/* Client commitment cards (same mascots as the Content Calendar) ----------- */
+/* Manual task lists: Commitment / Non-commitment ---------------------------- */
 
-const COMMITMENT_CARDS = [
-  { key: "posts", label: "Posts", img: postImg, card: "bg-emerald-50/70 dark:bg-[#0c1a17] border-emerald-200/80 dark:border-emerald-800/60", count: "text-emerald-600 dark:text-emerald-400" },
-  { key: "reels", label: "Reels", img: reelsImg, card: "bg-purple-50/70 dark:bg-[#150d24] border-purple-200/80 dark:border-purple-800/60", count: "text-purple-600 dark:text-purple-400" },
-  { key: "story", label: "Stories", img: storyImg, card: "bg-amber-50/70 dark:bg-[#1a140b] border-amber-200/80 dark:border-amber-800/60", count: "text-amber-600 dark:text-amber-400" },
+const TASK_TABS = [
+  { key: "commitmentTasks", label: "Commitment", placeholder: "Paste or type the commitment points — one per line" },
+  { key: "nonCommitmentTasks", label: "Non-commitment", placeholder: "Paste or type the non-commitment tasks — one per line" },
 ];
 
-function CommitmentCards({ client }) {
+const defaultPostRow = () => ({
+  postType: "Photos",
+  count: 1,
+  carouselPhotos: [{ label: "" }, { label: "" }],
+  done: false,
+  doneAt: null,
+});
+
+const normalizeCommitment = (shoot) => {
+  const raw = shoot?.commitmentDeliverables || {};
+  const rawPosts = Array.isArray(raw.posts) && raw.posts.length > 0 ? raw.posts : [defaultPostRow()];
+  const posts = rawPosts.map((p) => ({
+    postType: p?.postType === "Carousel" ? "Carousel" : "Photos",
+    count: Number.isFinite(Number(p?.count)) ? Math.max(0, Number(p.count)) : 1,
+    carouselPhotos:
+      Array.isArray(p?.carouselPhotos) && p.carouselPhotos.length > 0
+        ? p.carouselPhotos.map((ph) => ({ label: ph?.label || "" }))
+        : [{ label: "" }, { label: "" }],
+    done: Boolean(p?.done),
+    doneAt: p?.doneAt || null,
+  }));
+  const rawReels = raw.reels || {};
+  const reelsCount =
+    rawReels.count !== undefined && rawReels.count !== null
+      ? Math.max(0, Number(rawReels.count) || 0)
+      : Math.max(0, Number(shoot?.plannedReels) || 0);
+  return {
+    posts,
+    reels: {
+      count: reelsCount,
+      done: Boolean(rawReels.done),
+      doneAt: rawReels.doneAt || null,
+    },
+  };
+};
+
+function CommitmentTable({ shoot, canEdit, onSaved }) {
+  const [data, setData] = useState(() => normalizeCommitment(shoot));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setData(normalizeCommitment(shoot));
+  }, [shoot?.commitmentDeliverables]);
+
+  const commitmentUrl = typeof window !== "undefined" ? `${window.location.origin}/shoot-commitment/${shoot._id}` : `/shoot-commitment/${shoot._id}`;
+  const updatedAt = shoot?.commitmentDeliverables?.updatedAt;
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(commitmentUrl);
+      toast.success("Commitment form link copied");
+    } catch {
+      toast.error("Could not copy link");
+    }
+  };
+
+  const persist = async (next) => {
+    const previous = data;
+    setData(next);
+    setSaving(true);
+    try {
+      const updated = await shootApi.saveTaskLists(shoot._id, { commitmentDeliverables: next });
+      if (updated?.commitmentDeliverables) {
+        setData(normalizeCommitment(updated));
+      }
+      onSaved?.(updated);
+    } catch (error) {
+      setData(previous);
+      toast.error(apiError(error, "Could not save commitment deliverables"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updatePost = (idx, patch, saveNow = false) => {
+    const next = {
+      ...data,
+      posts: data.posts.map((p, i) => (i === idx ? { ...p, ...patch } : p)),
+    };
+    if (saveNow) persist(next);
+    else setData(next);
+  };
+
+  const addPostRow = () => {
+    persist({ ...data, posts: [...data.posts, defaultPostRow()] });
+  };
+
+  const removePostRow = (idx) => {
+    if (data.posts.length <= 1) return;
+    persist({ ...data, posts: data.posts.filter((_, i) => i !== idx) });
+  };
+
+  const addCarouselPhoto = (postIdx) => {
+    const post = data.posts[postIdx];
+    const nextPhotos = [...post.carouselPhotos, { label: "" }];
+    updatePost(postIdx, { carouselPhotos: nextPhotos }, true);
+  };
+
+  const updateCarouselPhotoLabel = (postIdx, photoIdx, label) => {
+    const post = data.posts[postIdx];
+    const nextPhotos = post.carouselPhotos.map((ph, i) => (i === photoIdx ? { ...ph, label } : ph));
+    updatePost(postIdx, { carouselPhotos: nextPhotos }, false);
+  };
+
+  const removeCarouselPhoto = (postIdx, photoIdx) => {
+    const post = data.posts[postIdx];
+    if (post.carouselPhotos.length <= 1) return;
+    const nextPhotos = post.carouselPhotos.filter((_, i) => i !== photoIdx);
+    updatePost(postIdx, { carouselPhotos: nextPhotos }, true);
+  };
+
+  const togglePostDone = (idx) => {
+    const post = data.posts[idx];
+    const nextDone = !post.done;
+    updatePost(idx, { done: nextDone, doneAt: nextDone ? new Date().toISOString() : null }, true);
+  };
+
+  const toggleReelsDone = () => {
+    const nextDone = !data.reels.done;
+    persist({
+      ...data,
+      reels: { ...data.reels, done: nextDone, doneAt: nextDone ? new Date().toISOString() : null },
+    });
+  };
+
+  const totalCount = data.posts.length + 1;
+  const doneCount = data.posts.filter((p) => p.done).length + (data.reels.done ? 1 : 0);
+
+  const photoPosts = data.posts.filter((p) => p.postType === "Photos");
+  const carouselPosts = data.posts.filter((p) => p.postType === "Carousel");
+  const photosTotal = photoPosts.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
+  const photosDone = photoPosts.filter((p) => p.done).reduce((sum, p) => sum + (Number(p.count) || 0), 0);
+  const carouselTotal = carouselPosts.length;
+  const carouselDone = carouselPosts.filter((p) => p.done).length;
+  const carouselPhotosTotal = carouselPosts.reduce((sum, p) => sum + (p.carouselPhotos?.length || 0), 0);
+  const carouselPhotosDone = carouselPosts.filter((p) => p.done).reduce((sum, p) => sum + (p.carouselPhotos?.length || 0), 0);
+  const reelsTotal = Number(data.reels.count) || 0;
+  const reelsDone = data.reels.done ? reelsTotal : 0;
+
   return (
-    <div className="flex flex-col gap-2">
-      <p className="sc-section-title">Client commitment</p>
-      <div className="grid grid-cols-3 gap-2.5">
-        {COMMITMENT_CARDS.map((item) => (
-          <div key={item.key} className={`group relative flex items-end justify-between gap-1 overflow-hidden rounded-3xl border p-3 min-h-[104px] ${item.card}`}>
-            <div className="min-w-0 pb-1">
-              <span className={`block text-2xl font-black leading-none ${item.count}`}>{Number(client?.[item.key]) || 0}</span>
-              <span className="mt-1 block text-xs font-semibold sc-strong">{item.label}</span>
-              <span className="block text-[0.6875rem] sc-subtle">committed</span>
-            </div>
-            <img src={item.img} alt={`${item.label} mascot`} className="h-[58px] w-auto -mr-1 -mb-1.5 shrink-0 object-contain select-none pointer-events-none drop-shadow-sm transition-transform duration-300 group-hover:scale-105" />
+    <div className="flex flex-col gap-2.5">
+    <div className="sc-panel overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[0.75rem]">
+        <div className="flex items-center gap-2">
+          <span className="sc-strong font-semibold">
+            {doneCount} of {totalCount} completed
+          </span>
+          <span className="sc-subtle">({Math.round((doneCount / totalCount) * 100)}%)</span>
+          {saving && <span className="sc-muted text-[0.6875rem]">Saving…</span>}
+        </div>
+        {canEdit && (
+          <button type="button" className="sc-btn sc-btn-soft sc-btn-sm" onClick={addPostRow} disabled={saving}>
+            <LuPlus />
+            Add Post
+          </button>
+        )}
+      </div>
+
+      <div className="overflow-x-auto border-t" style={{ borderColor: "var(--s-border)" }}>
+        <table className="w-full border-collapse text-left text-[0.8125rem]">
+          <thead>
+            <tr className="border-b text-[0.6875rem] font-semibold uppercase tracking-wider sc-subtle" style={{ borderColor: "var(--s-border)" }}>
+              <th className="px-3.5 py-2">Deliverable</th>
+              <th className="px-3.5 py-2">Details / Count</th>
+              <th className="px-3.5 py-2">Status</th>
+              {canEdit && <th className="w-10 px-2 py-2" aria-label="Actions" />}
+            </tr>
+          </thead>
+          <tbody className="divide-y" style={{ borderColor: "var(--s-border)" }}>
+            {data.posts.map((post, idx) => (
+              <tr key={idx} className="align-top" style={{ borderColor: "var(--s-border)" }}>
+                <td className="px-3.5 py-3">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="sc-strong font-semibold text-[0.8125rem]">
+                      {data.posts.length > 1 ? `Post ${idx + 1}` : "Post"}
+                    </span>
+                    <div className="sc-seg sc-seg-xs w-fit" role="group" aria-label="Post type">
+                      <button
+                        type="button"
+                        className={`sc-seg-btn ${post.postType === "Photos" ? "is-active" : ""}`}
+                        disabled={!canEdit || saving}
+                        onClick={() => post.postType !== "Photos" && updatePost(idx, { postType: "Photos" }, true)}
+                      >
+                        <LuImage />
+                        Photos
+                      </button>
+                      <button
+                        type="button"
+                        className={`sc-seg-btn ${post.postType === "Carousel" ? "is-active" : ""}`}
+                        disabled={!canEdit || saving}
+                        onClick={() => post.postType !== "Carousel" && updatePost(idx, { postType: "Carousel" }, true)}
+                      >
+                        <LuImages />
+                        Carousel
+                      </button>
+                    </div>
+                  </div>
+                </td>
+
+                <td className="px-3.5 py-3">
+                  {post.postType === "Photos" ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={999}
+                        className="sc-input sc-input-sm w-20 text-center"
+                        value={post.count}
+                        disabled={!canEdit}
+                        aria-label="Number of photos"
+                        onChange={(e) => updatePost(idx, { count: Math.max(0, Math.min(999, Number(e.target.value) || 0)) }, false)}
+                        onBlur={() => persist(data)}
+                      />
+                      <span className="sc-subtle text-[0.75rem]">photos</span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="sc-strong text-[0.75rem] font-semibold">
+                          {post.carouselPhotos.length} {post.carouselPhotos.length === 1 ? "photo" : "photos"}
+                        </span>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="sc-btn sc-btn-soft sc-btn-sm"
+                            onClick={() => addCarouselPhoto(idx)}
+                            disabled={saving}
+                          >
+                            <LuPlus />
+                            Add photo
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        {post.carouselPhotos.map((photo, pIdx) => (
+                          <div key={pIdx} className="flex items-center gap-1.5">
+                            <span className="w-14 shrink-0 text-[0.6875rem] font-semibold sc-subtle">Photo {pIdx + 1}</span>
+                            <input
+                              type="text"
+                              className="sc-input sc-input-sm min-w-0 flex-1"
+                              placeholder={`Photo ${pIdx + 1} note (optional)`}
+                              maxLength={200}
+                              value={photo.label}
+                              disabled={!canEdit}
+                              onChange={(e) => updateCarouselPhotoLabel(idx, pIdx, e.target.value)}
+                              onBlur={() => persist(data)}
+                            />
+                            {canEdit && post.carouselPhotos.length > 1 && (
+                              <button
+                                type="button"
+                                className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
+                                aria-label={`Remove photo ${pIdx + 1}`}
+                                onClick={() => removeCarouselPhoto(idx, pIdx)}
+                                disabled={saving}
+                              >
+                                <LuX />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </td>
+
+                <td className="px-3.5 py-3">
+                  <label className="inline-flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
+                      checked={post.done}
+                      disabled={!canEdit || saving}
+                      onChange={() => togglePostDone(idx)}
+                      aria-label={`Mark ${data.posts.length > 1 ? `Post ${idx + 1}` : "Post"} completed`}
+                    />
+                    {post.done ? (
+                      <span className="text-[0.75rem] font-semibold text-emerald-600 leading-tight">
+                        Completed
+                        {post.doneAt && (
+                          <span className="block text-[0.6875rem] font-medium sc-subtle">
+                            {new Date(post.doneAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-[0.75rem] sc-subtle">Pending</span>
+                    )}
+                  </label>
+                </td>
+
+                {canEdit && (
+                  <td className="px-2 py-3 text-right">
+                    {data.posts.length > 1 && (
+                      <button
+                        type="button"
+                        className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
+                        aria-label={`Remove Post ${idx + 1}`}
+                        onClick={() => removePostRow(idx)}
+                        disabled={saving}
+                      >
+                        <LuTrash2 />
+                      </button>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+
+            {/* Reels row */}
+            <tr className="align-top" style={{ borderColor: "var(--s-border)" }}>
+              <td className="px-3.5 py-3">
+                <span className="inline-flex items-center gap-1.5 sc-strong font-semibold text-[0.8125rem]">
+                  <LuFilm className="h-4 w-4 sc-subtle" />
+                  Reels
+                </span>
+              </td>
+              <td className="px-3.5 py-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={999}
+                    className="sc-input sc-input-sm w-20 text-center"
+                    value={data.reels.count}
+                    disabled={!canEdit}
+                    aria-label="Number of reels"
+                    onChange={(e) =>
+                      setData((prev) => ({
+                        ...prev,
+                        reels: { ...prev.reels, count: Math.max(0, Math.min(999, Number(e.target.value) || 0)) },
+                      }))
+                    }
+                    onBlur={() => persist(data)}
+                  />
+                  <span className="sc-subtle text-[0.75rem]">reels</span>
+                </div>
+              </td>
+              <td className="px-3.5 py-3">
+                <label className="inline-flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
+                    checked={data.reels.done}
+                    disabled={!canEdit || saving}
+                    onChange={toggleReelsDone}
+                    aria-label="Mark Reels completed"
+                  />
+                  {data.reels.done ? (
+                    <span className="text-[0.75rem] font-semibold text-emerald-600 leading-tight">
+                      Completed
+                      {data.reels.doneAt && (
+                        <span className="block text-[0.6875rem] font-medium sc-subtle">
+                          {new Date(data.reels.doneAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-[0.75rem] sc-subtle">Pending</span>
+                  )}
+                </label>
+              </td>
+              {canEdit && <td className="px-2 py-3" />}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div className="sc-panel p-3">
+      <p className="sc-eyebrow mb-2">Final Result</p>
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-lg border px-2.5 py-2" style={{ borderColor: "var(--s-border)" }}>
+          <div className="flex items-center gap-1.5 text-[0.6875rem] font-semibold sc-subtle">
+            <LuImage className="h-3.5 w-3.5" />
+            Photos
           </div>
+          <div className="mt-1 text-base font-bold sc-strong tabular-nums">
+            {photosDone} <span className="text-xs font-medium sc-subtle">/ {photosTotal}</span>
+          </div>
+          <div className="text-[0.6875rem] sc-subtle">{photosDone === photosTotal && photosTotal > 0 ? "Completed" : `${photosTotal} total`}</div>
+        </div>
+
+        <div className="rounded-lg border px-2.5 py-2" style={{ borderColor: "var(--s-border)" }}>
+          <div className="flex items-center gap-1.5 text-[0.6875rem] font-semibold sc-subtle">
+            <LuImages className="h-3.5 w-3.5" />
+            Carousel
+          </div>
+          <div className="mt-1 text-base font-bold sc-strong tabular-nums">
+            {carouselDone} <span className="text-xs font-medium sc-subtle">/ {carouselTotal}</span>
+          </div>
+          <div className="text-[0.6875rem] sc-subtle">
+            {carouselPhotosDone} / {carouselPhotosTotal} {carouselPhotosTotal === 1 ? "photo" : "photos"}
+          </div>
+        </div>
+
+        <div className="rounded-lg border px-2.5 py-2" style={{ borderColor: "var(--s-border)" }}>
+          <div className="flex items-center gap-1.5 text-[0.6875rem] font-semibold sc-subtle">
+            <LuFilm className="h-3.5 w-3.5" />
+            Reels
+          </div>
+          <div className="mt-1 text-base font-bold sc-strong tabular-nums">
+            {reelsDone} <span className="text-xs font-medium sc-subtle">/ {reelsTotal}</span>
+          </div>
+          <div className="text-[0.6875rem] sc-subtle">{reelsDone === reelsTotal && reelsTotal > 0 ? "Completed" : `${reelsTotal} total`}</div>
+        </div>
+      </div>
+      {updatedAt && (
+        <div className="mt-2.5 flex items-center gap-1.5 text-[0.6875rem] font-medium text-emerald-600 dark:text-emerald-400">
+          <LuClock className="h-3.5 w-3.5 shrink-0" />
+          <span>Last updated: {fmtDateTime(updatedAt)}</span>
+        </div>
+      )}
+    </div>
+
+    {/* QR Code / Mobile Commitment Form */}
+    <div className="sc-panel p-3 flex items-center gap-3.5">
+      <a
+        href={commitmentUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Click to open Commitment form in a new tab"
+        className="shrink-0 rounded-xl bg-white p-2 border border-slate-200 hover:ring-2 hover:ring-indigo-500/40 transition"
+      >
+        <QRCodeSVG value={commitmentUrl} size={76} level="M" />
+      </a>
+      <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold sc-strong">
+            <LuQrCode className="h-3.5 w-3.5 sc-subtle" />
+            Quick Commitment Form
+          </div>
+          {shoot.assignedTo?.name && (
+            <span className="text-[0.6875rem] font-semibold sc-subtle shrink-0">
+              Lead: {shoot.assignedTo.name}
+            </span>
+          )}
+        </div>
+        <p className="text-[0.6875rem] sc-subtle leading-snug">
+          Scan the QR code or click it to open the mobile-friendly commitment form in a new page.
+        </p>
+        <div className="flex flex-wrap items-center gap-2 mt-0.5">
+          <a
+            href={commitmentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sc-btn sc-btn-primary sc-btn-sm"
+          >
+            <LuExternalLink />
+            Open Form
+          </a>
+          <button type="button" className="sc-btn sc-btn-soft sc-btn-sm" onClick={copyLink}>
+            <LuCopy />
+            Copy Link
+          </button>
+        </div>
+      </div>
+    </div>
+    </div>
+  );
+}
+
+// "1. Do this", "2) Do that", "- item", "• item" -> plain text, blank lines dropped
+const parsePoints = (text) =>
+  String(text || "")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:\d+\s*[.)\-:]|[-*\u2022\u25CF\u25AA>]+)\s*/, "").trim())
+    .filter(Boolean)
+    .map((line) => ({ text: line.slice(0, 500), done: false }));
+
+function TaskLists({ shoot, canEdit, onSaved }) {
+  const [tab, setTab] = useState(TASK_TABS[0].key);
+  const [lists, setLists] = useState(() => ({
+    commitmentTasks: shoot.commitmentTasks || [],
+    nonCommitmentTasks: shoot.nonCommitmentTasks || [],
+  }));
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setLists({
+      commitmentTasks: shoot.commitmentTasks || [],
+      nonCommitmentTasks: shoot.nonCommitmentTasks || [],
+    });
+  }, [shoot.commitmentTasks, shoot.nonCommitmentTasks]);
+
+  const nonCommitmentUrl = typeof window !== "undefined" ? `${window.location.origin}/shoot-non-commitment/${shoot._id}` : `/shoot-non-commitment/${shoot._id}`;
+  const copyNonCommitmentLink = async () => {
+    try {
+      await navigator.clipboard.writeText(nonCommitmentUrl);
+      toast.success("Non-commitment form link copied");
+    } catch {
+      toast.error("Could not copy link");
+    }
+  };
+  const current = TASK_TABS.find((item) => item.key === tab);
+  const items = lists[tab];
+  const doneCount = items.filter((item) => item.done).length;
+
+  const persist = async (next) => {
+    const previous = lists;
+    setLists(next);
+    setSaving(true);
+    try {
+      const updated = await shootApi.saveTaskLists(shoot._id, { [tab]: next[tab] });
+      if (Array.isArray(updated?.[tab])) setLists((now) => ({ ...now, [tab]: updated[tab] }));
+      onSaved?.(updated);
+    } catch (error) {
+      setLists(previous);
+      toast.error(apiError(error, "Could not save the list"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addPoints = () => {
+    const added = parsePoints(draft);
+    if (!added.length) return;
+    persist({ ...lists, [tab]: [...items, ...added] });
+    setDraft("");
+  };
+  const toggle = (index) =>
+    persist({
+      ...lists,
+      [tab]: items.map((item, i) => (i === index ? { ...item, done: !item.done, doneAt: item.done ? null : new Date().toISOString() } : item)),
+    });
+  const remove = (index) => persist({ ...lists, [tab]: items.filter((_, i) => i !== index) });
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="sc-seg sc-seg-sm" role="tablist" aria-label="Task lists">
+        {TASK_TABS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.key}
+            className={`sc-seg-btn ${tab === item.key ? "is-active" : ""}`}
+            onClick={() => setTab(item.key)}
+          >
+            {item.key === "commitmentTasks" ? item.label : `${item.label} · ${lists[item.key].length}`}
+          </button>
         ))}
       </div>
+
+      {tab === "commitmentTasks" && <CommitmentTable shoot={shoot} canEdit={canEdit} onSaved={onSaved} />}
+
+      {tab === "nonCommitmentTasks" && (
+        <>
+      {canEdit && (
+        <div className="flex flex-col gap-2">
+          <textarea
+            className="sc-textarea"
+            rows={4}
+            value={draft}
+            placeholder={current.placeholder}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <div className="flex justify-end">
+            <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" onClick={addPoints} disabled={!draft.trim() || saving}>
+              Add points
+            </button>
+          </div>
+        </div>
+      )}
+
+      {items.length > 0 ? (
+        <div className="sc-panel">
+          <div className="flex items-center justify-between px-3.5 pt-3 pb-2 text-[0.75rem]">
+            <span className="sc-strong font-semibold">
+              {doneCount} of {items.length} completed
+            </span>
+            <span className="sc-subtle">{Math.round((doneCount / items.length) * 100)}%</span>
+          </div>
+          <ol className="sc-list border-t" style={{ borderColor: "var(--s-border)" }}>
+            {items.map((item, index) => (
+              <li key={`${index}-${item.text}`} className="sc-list-row">
+                <span className="w-6 shrink-0 text-right text-[0.75rem] font-semibold sc-subtle">{index + 1}.</span>
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
+                  checked={item.done}
+                  disabled={!canEdit || saving}
+                  onChange={() => toggle(index)}
+                  aria-label={`Mark point ${index + 1} completed`}
+                />
+                <span className={`min-w-0 flex-1 text-[0.8125rem] break-words ${item.done ? "sc-subtle line-through" : "sc-body"}`}>{item.text}</span>
+                {item.done && (
+                  <span className="shrink-0 text-right text-[0.6875rem] font-semibold text-emerald-600">
+                    Completed
+                    {item.doneAt ? (
+                      <span className="block font-medium sc-subtle">
+                        {new Date(item.doneAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                      </span>
+                    ) : null}
+                  </span>
+                )}
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
+                    aria-label={`Remove point ${index + 1}`}
+                    onClick={() => remove(index)}
+                    disabled={saving}
+                  >
+                    <LuTrash2 />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        <p className="sc-help">{canEdit ? "No points yet — paste a list above and click Add points." : "No points added yet."}</p>
+      )}
+
+      {shoot.nonCommitmentUpdatedAt && (
+        <div className="flex items-center gap-1.5 text-[0.6875rem] font-medium text-emerald-600 dark:text-emerald-400">
+          <LuClock className="h-3.5 w-3.5 shrink-0" />
+          <span>Last updated: {fmtDateTime(shoot.nonCommitmentUpdatedAt)}</span>
+        </div>
+      )}
+
+      {/* QR Code / Mobile Non-Commitment Form */}
+      <div className="sc-panel p-3 flex items-center gap-3.5">
+        <a
+          href={nonCommitmentUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Click to open Non-commitment form in a new tab"
+          className="shrink-0 rounded-xl bg-white p-2 border border-slate-200 hover:ring-2 hover:ring-indigo-500/40 transition"
+        >
+          <QRCodeSVG value={nonCommitmentUrl} size={76} level="M" />
+        </a>
+        <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold sc-strong">
+              <LuQrCode className="h-3.5 w-3.5 sc-subtle" />
+              Quick Non-Commitment Form
+            </div>
+            {shoot.assignedTo?.name && (
+              <span className="text-[0.6875rem] font-semibold sc-subtle shrink-0">
+                Lead: {shoot.assignedTo.name}
+              </span>
+            )}
+          </div>
+          <p className="text-[0.6875rem] sc-subtle leading-snug">
+            Scan the QR code or click it to add &amp; complete tasks step-by-step on mobile.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 mt-0.5">
+            <a
+              href={nonCommitmentUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sc-btn sc-btn-primary sc-btn-sm"
+            >
+              <LuExternalLink />
+              Open Form
+            </a>
+            <button type="button" className="sc-btn sc-btn-soft sc-btn-sm" onClick={copyNonCommitmentLink}>
+              <LuCopy />
+              Copy Link
+            </button>
+          </div>
+        </div>
+      </div>
+        </>
+      )}
     </div>
   );
 }
 
 /* Deliverables ------------------------------------------------------------ */
 
-function DeliverablesTab({ shoot, refreshToken }) {
-  const [state, setState] = useState({ key: "", list: [], error: "" });
-  const key = `${shoot._id}|${refreshToken}`;
-
-  useEffect(() => {
-    let active = true;
-    shootApi
-      .deliverables(shoot._id)
-      .then((list) => active && setState({ key, list: list || [], error: "" }))
-      .catch((error) => active && setState({ key, list: [], error: apiError(error, "Could not load deliverables") }));
-    return () => {
-      active = false;
-    };
-  }, [shoot._id, key]);
-
-  const loading = state.key !== key && !state.list.length;
-  const list = state.list;
-  const done = list.filter((task) => task.status === "Completed").length;
-  const overall = list.length ? Math.round(list.reduce((sum, task) => sum + (task.progress || 0), 0) / list.length) : 0;
-  const today = todayKey();
-
-  return (
-    <div className="flex flex-col gap-4">
-      <CommitmentCards client={shoot.client} />
-
-      <div className="min-w-0">
-        <p className="sc-section-title">
-          <LuListChecks />
-          Production deliverables
-        </p>
-        <p className="sc-help">Editing, QC and delivery tasks live in Sorted Tasks and update here automatically.</p>
-      </div>
-
-      {list.length > 0 && (
-        <div className="sc-panel p-3.5 flex flex-col gap-2">
-          <div className="flex items-center justify-between text-[0.75rem]">
-            <span className="sc-strong font-semibold">
-              {done} of {list.length} completed
-            </span>
-            <span className="sc-subtle">{overall}% overall</span>
-          </div>
-          <Progress value={overall} />
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex flex-col gap-2">
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className="h-16 w-full" />
-          ))}
-        </div>
-      ) : state.error ? (
-        <Banner tone="#ef4444" icon={LuTriangleAlert}>
-          {state.error}
-        </Banner>
-      ) : list.length === 0 ? (
-        <div className="sc-card">
-          <EmptyState compact icon={LuListChecks} title="No deliverables yet" text="Editing, QC and delivery tasks linked to this shoot will appear here." />
-        </div>
-      ) : (
-        <div className="sc-card sc-list overflow-hidden">
-          {list.map((task) => {
-            const due = isoToKey(task.dueDate);
-            const overdue = due && due < today && task.status !== "Completed";
-            return (
-              <div key={task._id} className="sc-list-row items-start flex-wrap sm:flex-nowrap">
-                <div className="min-w-0 flex-1 flex flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="sc-person-name">{task.title}</span>
-                    <Pill tone={TASK_STATUS_TONES[task.status] || "#94a3b8"} dot>
-                      {task.status}
-                    </Pill>
-                    <Pill tone={APPROVAL_TONES[task.approval] || "#94a3b8"} icon={task.approval === "Approved" ? LuShieldCheck : LuHourglass}>
-                      {task.approval}
-                    </Pill>
-                  </div>
-                  <div className="sc-meta-row">
-                    <span className="sc-meta">
-                      {task.assignedTo ? <Avatar user={task.assignedTo} size={1.25} /> : null}
-                      {task.assignedTo?.name || "Unassigned"}
-                    </span>
-                    <span className="sc-meta" style={overdue ? { color: "var(--s-danger)", fontWeight: 600 } : undefined}>
-                      <LuCalendarDays />
-                      {due ? `${overdue ? "Overdue · " : "Due "}${fmtDate(due)}` : "No due date"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <Progress value={task.progress} tone={task.status === "Completed" ? "#10b981" : undefined} />
-                    </div>
-                    <span className="sc-subtle text-[0.6875rem] font-semibold w-9 text-right">{task.progress}%</span>
-                  </div>
-                </div>
-                {task.assetLink && (
-                  <a className="sc-btn sc-btn-sm" href={task.assetLink} target="_blank" rel="noreferrer">
-                    <LuExternalLink />
-                    Asset
-                  </a>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+function DeliverablesTab({ shoot, onSaved }) {
+  return <TaskLists key={shoot._id} shoot={shoot} canEdit={Boolean(shoot._can?.production)} onSaved={onSaved} />;
 }
 
 /* Updates ----------------------------------------------------------------- */
@@ -950,7 +1443,6 @@ export function ShootDetailDrawer({
   const today = todayKey();
   const can = shoot._can || {};
   const targets = statusTargets(shoot, access);
-  const report = hasReport(shoot);
   const client = clientOf(shoot);
   const mine = myResponse(shoot, currentUserId);
 
@@ -1017,11 +1509,9 @@ export function ShootDetailDrawer({
   };
 
   const canReschedule = can.edit && !["Shoot Completed", "Post Production", "Delivered", "Closed", "Cancelled"].includes(shoot.status);
-  const reportAvailable = can.production && REPORT_STATUSES.includes(shoot.status) && !["Closed", "Cancelled"].includes(shoot.status);
   const menuItems = [
     can.edit && { label: "Edit details", icon: LuPencil, onClick: () => onEdit(shoot) },
     canReschedule && { label: "Reschedule", icon: LuCalendarClock, onClick: () => onReschedule(shoot) },
-    reportAvailable && { label: report ? "Update completion report" : "Submit completion report", icon: LuClipboardCheck, onClick: () => onReport(shoot) },
     access?.create && ["Reshoot Required", "Shoot Completed", "Post Production"].includes(shoot.status) && {
       label: "Schedule reshoot",
       icon: LuRepeat,
@@ -1043,13 +1533,6 @@ export function ShootDetailDrawer({
       <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" onClick={() => setTab("team")}>
         <LuUserCheck />
         Confirm availability
-      </button>
-    );
-  } else if (reportAvailable && !report && ["Ready to Shoot", "In Progress"].includes(shoot.status)) {
-    primary = (
-      <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" onClick={() => onReport(shoot)}>
-        <LuClipboardCheck />
-        Completion report
       </button>
     );
   } else if (can.edit && shoot.status === "Planning" && shoot.clientConfirmation?.status !== "Confirmed") {
@@ -1131,7 +1614,6 @@ export function ShootDetailDrawer({
                     key: target,
                     label: target,
                     tone: statusTone(target),
-                    hint: target === "Shoot Completed" && !report ? "Report" : undefined,
                     onClick: () => onStatus(shoot, target),
                   })),
                 ]}
@@ -1198,7 +1680,7 @@ export function ShootDetailDrawer({
         {tab === "team" && (
           <TeamTab shoot={shoot} access={access} currentUserId={currentUserId} onRespond={respond} onEdit={onEdit} saving={saving} />
         )}
-        {tab === "deliverables" && <DeliverablesTab shoot={shoot} refreshToken={refreshToken} />}
+        {tab === "deliverables" && <DeliverablesTab shoot={shoot} onSaved={(updated) => { setShoot(updated); onUpdated?.(updated); }} />}
         {tab === "updates" && <UpdatesTab shoot={shoot} refreshToken={refreshToken} />}
       </div>
     </Drawer>

@@ -99,6 +99,12 @@ const AllCalendar = lazyWithRetry(
 const EventCalendar = lazyWithRetry(
   () => import("../pages/calendar/EventCalendar.jsx"),
 );
+const ShootCommitmentPage = lazyWithRetry(
+  () => import("../pages/calendar/shoot/ShootCommitmentPage.jsx"),
+);
+const ShootNonCommitmentPage = lazyWithRetry(
+  () => import("../pages/calendar/shoot/ShootNonCommitmentPage.jsx"),
+);
 
 const SmTasks = lazyWithRetry(
   () => import("../pages/socialmedia/SmTasks.jsx"),
@@ -256,6 +262,10 @@ const AppRoutes = () => {
         <Route path="/candidate-apply" element={<CandidateApply />} />
         {/* PUBLIC INTERVIEW FEEDBACK (QR code target) */}
         <Route path="/interview-feedback" element={<InterviewFeedbackForm />} />
+        {/* PUBLIC SHOOT COMMITMENT FORM (QR code target) */}
+        <Route path="/shoot-commitment/:id" element={<ShootCommitmentPage />} />
+        {/* PUBLIC SHOOT NON-COMMITMENT FORM (QR code target) */}
+        <Route path="/shoot-non-commitment/:id" element={<ShootNonCommitmentPage />} />
 
         {/* SORTED ROOMS INVITE LINK (code in URL fragment) */}
         <Route path="/rooms/join" element={<JoinRoomRedirect />} />
