@@ -451,6 +451,8 @@ const computeAvailability = async ({ day, schedule, location, excludeId, userIds
     const kind = (window && compareWindows(window, otherWindow, travelBufferMinutes, sameLocation)) || 'same_day';
     const roles = memberRoleMap(other);
     roles.forEach((role, userId) => {
+      // Overlap checks are for the shoot crew only — the social media manager / executive is not a booking
+      if (role === 'Social Media Manager') return;
       if (ids.length && !ids.includes(userId)) return;
       if (!users[userId]) users[userId] = { status: 'free', conflicts: [] };
       const entry = users[userId];

@@ -439,12 +439,18 @@ export const detectConflicts = (shoots) => {
       const a = list[i];
       const windowA = shootWindow(a.schedule);
       if (!windowA) continue;
-      const teamA = new Map(teamOf(a).map((member) => [idOf(member.user), member.user?.name || "Team member"]));
+      // The social media manager is not a crew booking, so only the shoot crew can clash
+      const teamA = new Map(
+        teamOf(a)
+          .filter((member) => member.key !== "smm")
+          .map((member) => [idOf(member.user), member.user?.name || "Team member"]),
+      );
       for (let j = i + 1; j < list.length; j += 1) {
         const b = list[j];
         const windowB = shootWindow(b.schedule);
         if (!windowB || windowA.from >= windowB.to || windowB.from >= windowA.to) continue;
         const shared = teamOf(b)
+          .filter((member) => member.key !== "smm")
           .map((member) => idOf(member.user))
           .filter((id, index, all) => teamA.has(id) && all.indexOf(id) === index)
           .map((id) => teamA.get(id));
