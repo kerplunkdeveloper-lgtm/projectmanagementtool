@@ -676,8 +676,12 @@ exports.createShoot = async (req, res) => {
 
     // "Continue shoot": link this shoot to the series of an existing one as the next day
     let seriesFields = {};
+    let carriedTasks = {};
+    let carriedFromId = null;
     if (isValidId(req.body.continueOf)) {
-      const previous = await Shoot.findById(req.body.continueOf).select('seriesId dayNumber client');
+      const previous = await Shoot.findById(req.body.continueOf).select(
+        'seriesId dayNumber client commitmentTasks nonCommitmentTasks',
+      );
       if (!previous) return sendError(res, 404, 'The shoot to continue was not found');
       if (String(previous.client) !== String(clientDoc._id)) {
         return sendError(res, 400, 'A continued shoot must belong to the same client');
@@ -689,6 +693,28 @@ exports.createShoot = async (req, res) => {
       }
       const last = await Shoot.findOne({ seriesId }).sort({ dayNumber: -1 }).select('dayNumber').lean();
       seriesFields = { seriesId, dayNumber: (last?.dayNumber || 1) + 1 };
+      // Carry only the still-pending deliverables of the previous day
+      const carry = (list) =>
+        (Array.isArray(list) ? list : [])
+          .filter((item) => !item.done)
+          .map((item) => ({
+            category: item.category || '',
+            text: item.text,
+            done: false,
+            doneAt: null,
+            doneBy: '',
+            pendingReason: item.pendingReason || '',
+            extra: Boolean(item.extra),
+          }));
+      const carriedCommitment = carry(previous.commitmentTasks);
+      const carriedNonCommitment = carry(previous.nonCommitmentTasks);
+      carriedFromId = previous._id;
+      carriedTasks = {
+        commitmentTasks: carriedCommitment,
+        nonCommitmentTasks: carriedNonCommitment,
+        commitmentUpdatedAt: carriedCommitment.length ? now : null,
+        nonCommitmentUpdatedAt: carriedNonCommitment.length ? now : null,
+      };
     }
     const sourceShoot = reshootOfId
       ? await Shoot.findById(reshootOfId)
@@ -708,6 +734,7 @@ exports.createShoot = async (req, res) => {
       statusChangedAt: now,
       reshootOf: reshootOfId,
       ...seriesFields,
+      ...carriedTasks,
       ...(sourceShoot
         ? {
             commitmentTasks: Array.isArray(sourceShoot.commitmentTasks) ? sourceShoot.commitmentTasks : [],
@@ -718,6 +745,22 @@ exports.createShoot = async (req, res) => {
         : {}),
       createdBy: req.user._id,
     });
+
+    // Pending deliverables moved to the new day: remove them from the previous day
+    if (carriedFromId && (carriedTasks.commitmentTasks?.length || carriedTasks.nonCommitmentTasks?.length)) {
+      const pull = {};
+      const set = {};
+      if (carriedTasks.commitmentTasks.length) {
+        pull.commitmentTasks = { done: { $ne: true } };
+        set.commitmentUpdatedAt = now;
+      }
+      if (carriedTasks.nonCommitmentTasks.length) {
+        pull.nonCommitmentTasks = { done: { $ne: true } };
+        set.nonCommitmentUpdatedAt = now;
+      }
+      await Shoot.updateOne({ _id: carriedFromId }, { $pull: pull, $set: set });
+      emitShootEvent(req, 'shoot_updated', carriedFromId);
+    }
 
     const populated = await populateShoot(Shoot.findById(shoot._id)).lean();
     const entries = [
@@ -1240,10 +1283,10 @@ exports.updatePublicCommitment = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return sendError(res, 404, 'Shoot not found');
     }
-    const shoot = await Shoot.findById(req.params.id);
+    const shoot = await Shoot.findById(req.params.id).populate('assignedTo', 'name');
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     if (req.body?.commitmentTasks !== undefined) {
-      shoot.commitmentTasks = cleanTaskItems(req.body.commitmentTasks, shoot.commitmentTasks);
+      shoot.commitmentTasks = cleanTaskItems(req.body.commitmentTasks, shoot.commitmentTasks, shoot.assignedTo?.name);
     } else if (req.body?.commitmentDeliverables !== undefined) {
       shoot.commitmentDeliverables = normalizeCommitmentDeliverables(
         req.body.commitmentDeliverables,
@@ -1266,12 +1309,13 @@ exports.updatePublicCommitment = async (req, res) => {
 
 // Keep the original completion time of items that were already done; stamp new completions with "now".
 const TASK_CATEGORIES = ['Photos', 'Carousel', 'Reels'];
-const cleanTaskItems = (list, existing = []) => {
+const cleanTaskItems = (list, existing = [], doneByName = '') => {
   const doneBefore = new Map();
   existing.forEach((item) => {
     if (item.done && item.doneAt) {
-      doneBefore.set(`${item.category || ''}::${item.text}`, item.doneAt);
-      if (!doneBefore.has(item.text)) doneBefore.set(item.text, item.doneAt);
+      const prev = { at: item.doneAt, by: item.doneBy || '' };
+      doneBefore.set(`${item.category || ''}::${item.text}`, prev);
+      if (!doneBefore.has(item.text)) doneBefore.set(item.text, prev);
     }
   });
   return (Array.isArray(list) ? list : [])
@@ -1280,8 +1324,16 @@ const cleanTaskItems = (list, existing = []) => {
       const text = cleanText(item?.text, 500);
       const done = Boolean(item?.done);
       const pendingReason = done ? '' : cleanText(item?.pendingReason, 300);
-      const prevAt = doneBefore.get(`${category}::${text}`) || doneBefore.get(text);
-      return { category, text, done, doneAt: done ? prevAt || new Date() : null, pendingReason, extra: Boolean(item?.extra) };
+      const prev = doneBefore.get(`${category}::${text}`) || doneBefore.get(text);
+      return {
+        category,
+        text,
+        done,
+        doneAt: done ? prev?.at || new Date() : null,
+        doneBy: done ? (prev ? prev.by : cleanText(doneByName, 120)) : '',
+        pendingReason,
+        extra: Boolean(item?.extra),
+      };
     })
     .filter((item) => item.text)
     .slice(0, 200);
@@ -1331,10 +1383,10 @@ exports.updatePublicNonCommitment = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return sendError(res, 404, 'Shoot not found');
     }
-    const shoot = await Shoot.findById(req.params.id);
+    const shoot = await Shoot.findById(req.params.id).populate('assignedTo', 'name');
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     if (req.body?.nonCommitmentTasks !== undefined) {
-      shoot.nonCommitmentTasks = cleanTaskItems(req.body.nonCommitmentTasks, shoot.nonCommitmentTasks);
+      shoot.nonCommitmentTasks = cleanTaskItems(req.body.nonCommitmentTasks, shoot.nonCommitmentTasks, shoot.assignedTo?.name);
     }
     shoot.nonCommitmentUpdatedAt = new Date();
     await shoot.save();
@@ -1363,11 +1415,11 @@ exports.updateTaskLists = async (req, res) => {
     }
     const body = req.body || {};
     if (body.commitmentTasks !== undefined) {
-      shoot.commitmentTasks = cleanTaskItems(body.commitmentTasks, shoot.commitmentTasks);
+      shoot.commitmentTasks = cleanTaskItems(body.commitmentTasks, shoot.commitmentTasks, req.user?.name);
       shoot.commitmentUpdatedAt = new Date();
     }
     if (body.nonCommitmentTasks !== undefined) {
-      shoot.nonCommitmentTasks = cleanTaskItems(body.nonCommitmentTasks, shoot.nonCommitmentTasks);
+      shoot.nonCommitmentTasks = cleanTaskItems(body.nonCommitmentTasks, shoot.nonCommitmentTasks, req.user?.name);
       shoot.nonCommitmentUpdatedAt = new Date();
     }
     if (body.commitmentDeliverables !== undefined) {

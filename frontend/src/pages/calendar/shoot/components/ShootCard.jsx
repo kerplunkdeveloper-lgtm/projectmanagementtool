@@ -58,7 +58,7 @@ export function ShootFlags({ shoot, conflicts, today, compact = false }) {
       </Pill>,
     );
   }
-  if (shoot.rescheduleCount > 0) {
+  if (isRescheduledNow(shoot)) {
     flags.push(
       <Pill key="resched" tone="#ec4899" icon={LuCalendarClock} title={`Rescheduled ${shoot.rescheduleCount} time(s)`}>
         {compact ? `×${shoot.rescheduleCount}` : `Rescheduled${shoot.rescheduleCount > 1 ? ` ×${shoot.rescheduleCount}` : ""}`}
@@ -76,8 +76,20 @@ export function ShootFlags({ shoot, conflicts, today, compact = false }) {
   return <div className="flex flex-wrap items-center gap-1.5">{flags}</div>;
 }
 
+// "Rescheduled" shows only until the workflow status is changed after the last reschedule;
+// from then on the chip shows the current workflow status and its normal colour.
+export function isRescheduledNow(shoot) {
+  if (!shoot?.rescheduleCount) return false;
+  const history = Array.isArray(shoot.rescheduleHistory) ? shoot.rescheduleHistory : [];
+  const lastAt = history.length ? new Date(history[history.length - 1]?.at).getTime() : NaN;
+  const statusAt = shoot.statusChangedAt ? new Date(shoot.statusChangedAt).getTime() : NaN;
+  if (Number.isNaN(lastAt) || Number.isNaN(statusAt)) return true;
+  return statusAt <= lastAt + 1000;
+}
+
 export function rescheduleSummary(shoot) {
   if (!shoot?.rescheduleCount) return null;
+  if (!isRescheduledNow(shoot)) return null;
   const history = Array.isArray(shoot.rescheduleHistory) ? shoot.rescheduleHistory : [];
   const last = history[history.length - 1];
   const prevDate = last?.previous?.shootDate ? fmtDate(isoToKey(last.previous.shootDate), { year: false }) : "";
@@ -127,6 +139,15 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
           >
             <LuCalendarClock className="h-3 w-3 shrink-0" />
             <span>Rescheduled{resched.count > 1 ? ` ×${resched.count}` : ""}</span>
+          </span>
+        )}
+        {!resched && shoot.rescheduleCount > 0 && (
+          <span
+            className="inline-flex items-center shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold"
+            style={{ color: statusTone(shoot.status), background: `color-mix(in srgb, ${statusTone(shoot.status)} 15%, transparent)` }}
+            title={`Status: ${shoot.status}`}
+          >
+            {shoot.status}
           </span>
         )}
         {conflict && <LuTriangleAlert className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--s-warning)" }} />}

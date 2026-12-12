@@ -104,6 +104,7 @@ const taskItemSchema = new mongoose.Schema(
     text: { type: String, trim: true, required: true, maxlength: 500 },
     done: { type: Boolean, default: false },
     doneAt: { type: Date, default: null },
+    doneBy: { type: String, trim: true, maxlength: 120, default: '' },
     pendingReason: { type: String, trim: true, maxlength: 300, default: '' },
     // Added from the QR page (shown as "Extra")
     extra: { type: Boolean, default: false },

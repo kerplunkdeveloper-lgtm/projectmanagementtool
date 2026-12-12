@@ -598,7 +598,7 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                                 )}
                                 {item.done && item.doneAt && (
                                   <span className="mt-0.5 block text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                    Done · {fmtDateTime(item.doneAt)}
+                                    Done{item.doneBy ? ` by ${item.doneBy}` : ""} · {fmtDateTime(item.doneAt)}
                                   </span>
                                 )}
                               </span>

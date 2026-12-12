@@ -587,7 +587,8 @@ export default function ShootCalendarPage() {
       const comm = Array.isArray(shoot?.commitmentTasks) ? shoot.commitmentTasks : [];
       const nonComm = Array.isArray(shoot?.nonCommitmentTasks) ? shoot.nonCommitmentTasks : [];
       const hasCompleted = comm.some((t) => t.done) || nonComm.some((t) => t.done);
-      if (!hasCompleted) {
+      const hasPending = comm.some((t) => !t.done) || nonComm.some((t) => !t.done);
+      if (!hasCompleted || hasPending) {
         openPanel({ type: "completeDeliverablesRequired", shoot });
         return;
       }
@@ -915,12 +916,68 @@ export default function ShootCalendarPage() {
           />
         )}
       </Suspense>
-      <Modal
-        open={panel?.type === "completeDeliverablesRequired"}
-        onClose={() => setPanel(null)}
-        title="First do Deliverables"
-        size="sm"
-      />
+      {panel?.type === "completeDeliverablesRequired" && (() => {
+        const target = panel.shoot;
+        const buckets = [
+          { label: "Commitment", tasks: Array.isArray(target?.commitmentTasks) ? target.commitmentTasks : [] },
+          { label: "Non-commitment", tasks: Array.isArray(target?.nonCommitmentTasks) ? target.nonCommitmentTasks : [] },
+        ];
+        const all = buckets.flatMap((b) => b.tasks);
+        const doneTotal = all.filter((t) => t.done).length;
+        const pendingTotal = all.length - doneTotal;
+        const openDeliverables = () => {
+          setPanel(null);
+          if (target) setDetail({ id: String(target._id), shoot: target, tab: "deliverables" });
+        };
+        return (
+          <Modal
+            open
+            onClose={() => setPanel(null)}
+            icon={LuClipboardCheck}
+            tone="#f59e0b"
+            title="Deliverables pending"
+            subtitle={`${shootCode(target)} · ${clientName(target)} · ${shootTitle(target)}`}
+            footer={
+              <>
+                <button type="button" className="sc-btn sc-btn-primary" onClick={openDeliverables}>
+                  Open Deliverables
+                </button>
+              </>
+            }
+          >
+            {all.length === 0 ? (
+              <p className="text-sm">No deliverables added yet. Add and complete them before marking the shoot as completed.</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm">
+                  <strong>{pendingTotal}</strong> of {all.length} deliverable{all.length === 1 ? "" : "s"} still pending
+                  {doneTotal === 0 ? " — complete at least one before finishing the shoot." : "."}
+                </p>
+                {buckets.map(({ label, tasks }) => {
+                  const pending = tasks.filter((t) => !t.done);
+                  if (!pending.length) return null;
+                  return (
+                    <div key={label}>
+                      <div className="mb-1 text-[0.75rem] font-semibold uppercase tracking-wide sc-subtle">
+                        {label} · {pending.length} pending
+                      </div>
+                      <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+                        {pending.map((t, i) => (
+                          <li key={`${label}-${i}`} className="flex items-start gap-2 text-sm">
+                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+                            <span className="min-w-0 flex-1 wrap-break-word">{t.text}</span>
+                            {t.category && <span className="sc-subtle text-[0.6875rem]">{t.category}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Modal>
+        );
+      })()}
       <ConfirmDialog
         open={panel?.type === "deliverablesRequired"}
         onClose={() => setPanel(null)}

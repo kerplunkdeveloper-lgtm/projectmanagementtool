@@ -1343,7 +1343,7 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                       </div>
                       {item.done && (
                         <span className="shrink-0 text-right text-[0.6875rem] font-semibold text-emerald-600">
-                          Completed
+                          Completed{item.doneBy ? ` by ${item.doneBy}` : ""}
                           {item.doneAt ? (
                             <span className="block font-medium sc-subtle">
                               {new Date(item.doneAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
