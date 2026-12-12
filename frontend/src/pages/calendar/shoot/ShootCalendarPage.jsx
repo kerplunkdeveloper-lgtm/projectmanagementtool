@@ -25,6 +25,7 @@ import {
   monthGrid,
   monthLabel,
   personSubtitle,
+  isoToKey,
   presetRange,
   rangeLabel,
   sameMonth,
@@ -490,6 +491,57 @@ export default function ShootCalendarPage() {
       date: today,
     });
 
+  const openSeriesDay = async (day) => {
+    const inList = data.shoots.find((item) => String(item._id) === String(day._id));
+    if (inList) return openDetail(inList);
+    try {
+      openDetail(await shootApi.get(day._id));
+    } catch (error) {
+      toast.error(apiError(error, "Could not open that day"));
+    }
+  };
+
+  // Next day after the last day of the series
+  const nextDayKey = (shoot) =>
+    addDays(
+      [shootKey(shoot), ...(shoot.series || []).map((day) => isoToKey(day.schedule?.shootDate))].filter(Boolean).sort().pop() || today,
+      1,
+    );
+
+  // Create the next day straight away on the chosen date (everything copied)
+  const quickContinue = async (shoot, customDate) => {
+    const date = customDate || nextDayKey(shoot);
+    try {
+      const saved = await shootApi.create({
+        client: idOf(shoot.client),
+        title: shoot.title || "",
+        shootType: shoot.shootType,
+        pubShoot: !!shoot.pubShoot,
+        location: shoot.location || "",
+        mapsLink: shoot.mapsLink || "",
+        briefLink: shoot.briefLink || "",
+        smm: idOf(shoot.smm) || undefined,
+        assignedTo: idOf(shoot.assignedTo) || null,
+        crew: (shoot.crew || []).map((entry) => ({ user: idOf(entry.user), role: entry.role || "Supporting Crew" })),
+        clientConfirmation: "Pending",
+        schedule: {
+          shootDate: date,
+          callTime: shoot.schedule?.callTime || "",
+          startTime: shoot.schedule?.startTime,
+          endTime: shoot.schedule?.endTime || "",
+        },
+        continueOf: shoot._id,
+      });
+      putShoot(saved, { add: true });
+      toast.success(saved.dayNumber ? `Day ${saved.dayNumber} added for ${date}` : `Next day added for ${date}`);
+      setCursor(date);
+      openDetail(saved);
+      scheduleRefresh(true);
+    } catch (error) {
+      toast.error(apiError(error, "Could not add the next day"));
+    }
+  };
+
   const handleSaved = (saved, mode) => {
     setPanel(null);
     if (!saved) return;
@@ -815,6 +867,8 @@ export default function ShootCalendarPage() {
             onStatus={requestStatus}
             onDelete={(shoot) => openPanel({ type: "delete", shoot })}
             onReshoot={openReshoot}
+            onQuickContinue={quickContinue}
+            onOpenShoot={openSeriesDay}
             onUpdated={(updated) => {
               putShoot(updated);
               scheduleRefresh(true);

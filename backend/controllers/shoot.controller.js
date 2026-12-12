@@ -120,6 +120,18 @@ const loadShootList = async (filter) => {
       shoot.rescheduleHistory = shoot.rescheduleHistory.map((entry) => ({ ...entry, updatedBy: person(entry.updatedBy) }));
     }
   });
+  // Day N of M for multi-day shoots
+  const seriesIds = [...new Set(shoots.map((shoot) => shoot.seriesId && String(shoot.seriesId)).filter(Boolean))];
+  if (seriesIds.length) {
+    const totals = await Shoot.aggregate([
+      { $match: { seriesId: { $in: seriesIds.map((value) => new mongoose.Types.ObjectId(value)) } } },
+      { $group: { _id: '$seriesId', total: { $sum: 1 } } },
+    ]);
+    const totalById = new Map(totals.map((row) => [String(row._id), row.total]));
+    shoots.forEach((shoot) => {
+      if (shoot.seriesId) shoot.seriesTotal = totalById.get(String(shoot.seriesId)) || 1;
+    });
+  }
   return shoots;
 };
 
@@ -614,7 +626,15 @@ exports.getShoot = async (req, res) => {
     if (await blockedForExecutive(access, req.user, shoot)) {
       return sendError(res, 403, 'Not authorized to view this shoot');
     }
-    res.status(200).json({ success: true, data: serializeShoot(shoot, access) });
+    const data = serializeShoot(shoot, access);
+    if (shoot.seriesId) {
+      data.series = await Shoot.find({ seriesId: shoot.seriesId })
+        .select('dayNumber status schedule.shootDate title')
+        .sort({ dayNumber: 1 })
+        .lean();
+      data.seriesTotal = data.series.length;
+    }
+    res.status(200).json({ success: true, data });
   } catch (error) {
     handleError(res, error);
   }
@@ -651,6 +671,23 @@ exports.createShoot = async (req, res) => {
     const confirmation = readConfirmation(req.body.clientConfirmation) || 'Pending';
     const now = new Date();
     const reshootOfId = isValidId(req.body.reshootOf) ? req.body.reshootOf : null;
+
+    // "Continue shoot": link this shoot to the series of an existing one as the next day
+    let seriesFields = {};
+    if (isValidId(req.body.continueOf)) {
+      const previous = await Shoot.findById(req.body.continueOf).select('seriesId dayNumber client');
+      if (!previous) return sendError(res, 404, 'The shoot to continue was not found');
+      if (String(previous.client) !== String(clientDoc._id)) {
+        return sendError(res, 400, 'A continued shoot must belong to the same client');
+      }
+      let seriesId = previous.seriesId;
+      if (!seriesId) {
+        seriesId = previous._id;
+        await Shoot.updateOne({ _id: previous._id }, { $set: { seriesId, dayNumber: 1 } });
+      }
+      const last = await Shoot.findOne({ seriesId }).sort({ dayNumber: -1 }).select('dayNumber').lean();
+      seriesFields = { seriesId, dayNumber: (last?.dayNumber || 1) + 1 };
+    }
     const sourceShoot = reshootOfId
       ? await Shoot.findById(reshootOfId)
           .select('commitmentTasks nonCommitmentTasks commitmentUpdatedAt nonCommitmentUpdatedAt')
@@ -668,6 +705,7 @@ exports.createShoot = async (req, res) => {
       status: 'Planning',
       statusChangedAt: now,
       reshootOf: reshootOfId,
+      ...seriesFields,
       ...(sourceShoot
         ? {
             commitmentTasks: Array.isArray(sourceShoot.commitmentTasks) ? sourceShoot.commitmentTasks : [],

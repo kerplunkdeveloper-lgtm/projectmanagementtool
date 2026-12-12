@@ -284,6 +284,10 @@ export const smmForClient = (client, users) => {
 
 export const shootKey = (shoot) => isoToKey(shoot?.schedule?.shootDate || shoot?.date);
 
+// "Day 2/3" for multi-day shoots ("" for single-day ones)
+export const dayLabel = (shoot) =>
+  Number(shoot?.dayNumber) > 0 ? `Day ${shoot.dayNumber}${shoot.seriesTotal ? `/${shoot.seriesTotal}` : ""}` : "";
+
 export const shootCode = (shoot) => `SH-${idOf(shoot).slice(-6).toUpperCase()}`;
 
 export const shootTitle = (shoot) => String(shoot?.title || "").trim() || `${shoot?.shootType || "Client"} shoot`;

@@ -101,9 +101,11 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
     shootType: source?.shootType || "DSLR",
     pubShoot: !!source?.pubShoot,
     date: initial?.date && isKey(initial.date) ? initial.date : todayKey(),
-    callTime: "",
+    callTime: initial?.callTime ? to24(initial.callTime) : "",
     startTime: start,
-    endTime: `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`,
+    endTime: initial?.endTime
+      ? to24(initial.endTime)
+      : `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`,
     location: source?.location || "",
     mapsLink: source?.mapsLink || "",
     smm: idOf(source?.smm) || (client ? smmForClient(client, users) : ""),
@@ -326,6 +328,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
       payload.schedule = { shootDate: form.date, callTime: form.callTime, startTime: form.startTime, endTime: form.endTime };
       if (form.smm) payload.smm = form.smm;
       if (initial?.reshootOf) payload.reshootOf = initial.reshootOf;
+      if (initial?.continueOf) payload.continueOf = initial.continueOf;
     } else {
       payload.smm = form.smm || null;
     }
@@ -362,6 +365,12 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
       />
       <div className="sc-drawer-body">
         <div className="flex flex-col gap-6">
+          {initial?.continueOf && (
+            <Banner tone="#6366f1" icon={LuInfo}>
+              Adding the <strong>next day</strong> of {initial?.copyFrom ? shootCode(initial.copyFrom) : "this shoot"}. Client, team, location and
+              brief were copied over — just pick the date and time.
+            </Banner>
+          )}
           {isReshoot && (
             <Banner tone="#e11d48" icon={LuInfo}>
               This shoot is linked as a <strong>reshoot</strong> of {initial?.copyFrom ? shootCode(initial.copyFrom) : "the original shoot"}.

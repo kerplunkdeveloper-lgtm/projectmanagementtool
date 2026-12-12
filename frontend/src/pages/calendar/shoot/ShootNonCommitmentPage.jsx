@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
@@ -8,11 +8,14 @@ import {
   LuExternalLink,
   LuFileText,
   LuFilm,
+  LuHeart,
   LuImage,
   LuImages,
   LuListChecks,
   LuMapPin,
+  LuPencil,
   LuPlus,
+  LuSave,
   LuTrash2,
   LuTriangleAlert,
 } from "react-icons/lu";
@@ -85,6 +88,11 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
   const [saving, setSaving] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [openReasonIdx, setOpenReasonIdx] = useState(null);
+  const [thanksOpen, setThanksOpen] = useState(false);
+  const baseJsonRef = useRef(null); // last version known to the server
+  const [draftSavedAt, setDraftSavedAt] = useState(null);
+  const draftKey = `shoot-draft:${isCommitment ? "commitment" : "non-commitment"}:${id}`;
+  const submittedKey = `shoot-submitted:${isCommitment ? "commitment" : "non-commitment"}:${id}`;
 
   useEffect(() => {
     let active = true;
@@ -96,8 +104,31 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
         if (!active) return;
         setShoot(res);
         const list = isCommitment ? res?.commitmentTasks : res?.nonCommitmentTasks;
-        setItems(Array.isArray(list) ? list : []);
-        setLastUpdated((isCommitment ? res?.commitmentUpdatedAt : res?.nonCommitmentUpdatedAt) || null);
+        const serverUpdatedAt = (isCommitment ? res?.commitmentUpdatedAt : res?.nonCommitmentUpdatedAt) || null;
+        baseJsonRef.current = JSON.stringify(Array.isArray(list) ? list : []);
+        let restored = null;
+        try {
+          const draft = JSON.parse(localStorage.getItem(draftKey) || "null");
+          // Only use a draft that was started from the current saved version
+          if (draft && Array.isArray(draft.items) && (draft.base || null) === serverUpdatedAt) restored = draft;
+          else if (draft) localStorage.removeItem(draftKey);
+        } catch {
+          /* ignore broken draft */
+        }
+        setItems(restored ? restored.items : Array.isArray(list) ? list : []);
+        if (restored) {
+          setDraftSavedAt(restored.savedAt || null);
+          toast("Your saved draft was restored", { icon: "📝" });
+        }
+        setLastUpdated(serverUpdatedAt);
+        // Already submitted from this device (and nothing edited since): keep the thank-you screen up
+        try {
+          if (!restored && serverUpdatedAt && localStorage.getItem(submittedKey) === String(serverUpdatedAt)) {
+            setThanksOpen(true);
+          }
+        } catch {
+          /* ignore */
+        }
       })
       .catch((err) => {
         if (!active) return;
@@ -109,7 +140,7 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
     return () => {
       active = false;
     };
-  }, [id, isCommitment]);
+  }, [id, isCommitment, draftKey, submittedKey]);
 
   const addSingle = () => {
     const clean = singleTask.trim().slice(0, 500);
@@ -153,6 +184,38 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
     if (openReasonIdx === idx) setOpenReasonIdx(null);
   };
 
+  // Auto-save a draft on this device whenever the list differs from the saved version
+  useEffect(() => {
+    if (loading || !shoot || baseJsonRef.current === null) return undefined;
+    const timer = setTimeout(() => {
+      try {
+        if (JSON.stringify(items) === baseJsonRef.current) {
+          localStorage.removeItem(draftKey);
+          setDraftSavedAt(null);
+          return;
+        }
+        const savedAt = new Date().toISOString();
+        localStorage.setItem(draftKey, JSON.stringify({ items, savedAt, base: lastUpdated || null }));
+        setDraftSavedAt(savedAt);
+      } catch {
+        /* storage unavailable — manual button still reports errors */
+      }
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [items, loading, shoot, draftKey, lastUpdated]);
+
+  const saveDraft = () => {
+    if (!items.length) return;
+    const savedAt = new Date().toISOString();
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({ items, savedAt, base: lastUpdated || null }));
+      setDraftSavedAt(savedAt);
+      toast.success("Draft saved — you can continue later");
+    } catch {
+      toast.error("Could not save the draft on this device");
+    }
+  };
+
   const handleSubmit = async (e) => {
     e?.preventDefault();
     const unresolved = items.filter((item) => !item.done && !String(item.pendingReason || "").trim()).length;
@@ -165,8 +228,18 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
       setShoot(updated);
       const list = isCommitment ? updated?.commitmentTasks : updated?.nonCommitmentTasks;
       setItems(Array.isArray(list) ? list : []);
-      setLastUpdated((isCommitment ? updated?.commitmentUpdatedAt : updated?.nonCommitmentUpdatedAt) || new Date().toISOString());
-      toast.success(`${isCommitment ? "Commitment" : "Non-commitment"} tasks updated!`);
+      const submittedAt =
+        (isCommitment ? updated?.commitmentUpdatedAt : updated?.nonCommitmentUpdatedAt) || new Date().toISOString();
+      setLastUpdated(submittedAt);
+      try {
+        localStorage.setItem(submittedKey, String(submittedAt));
+        localStorage.removeItem(draftKey);
+      } catch {
+        /* ignore */
+      }
+      setDraftSavedAt(null);
+      baseJsonRef.current = JSON.stringify(Array.isArray(list) ? list : []);
+      setThanksOpen(true);
     } catch (err) {
       toast.error(apiError(err, `Failed to update ${isCommitment ? "commitment" : "non-commitment"} tasks`));
     } finally {
@@ -619,6 +692,18 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                   </p>
                 )}
                 <button
+                  type="button"
+                  onClick={saveDraft}
+                  disabled={items.length === 0 || saving}
+                  className="w-full rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-50 disabled:cursor-not-allowed py-3 text-sm font-bold text-slate-700 dark:text-slate-200 active:scale-[0.99] transition flex items-center justify-center gap-2"
+                >
+                  <LuSave className="h-4 w-4" />
+                  Save Draft
+                  {draftSavedAt && (
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">· auto-saved</span>
+                  )}
+                </button>
+                <button
                   type="submit"
                   disabled={!canSubmit || saving}
                   className="w-full rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 active:scale-[0.99] transition flex items-center justify-center gap-2"
@@ -640,6 +725,47 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
           );
         })()}
       </form>
+
+      {thanksOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="thanks-title"
+        >
+          <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 p-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/60">
+              <LuCheck className="h-8 w-8 text-emerald-600" />
+            </div>
+            <h2 id="thanks-title" className="mt-4 text-lg font-extrabold text-slate-900 dark:text-white">
+              Thank you for submitting!
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              Your {isCommitment ? "commitment" : "non-commitment"} update has been received. We truly appreciate your
+              dedication and the great work you put into every shoot.
+            </p>
+            <p className="mt-4 flex items-center justify-center gap-1.5 text-base font-bold text-indigo-600 dark:text-indigo-400">
+              Happy Journey <LuHeart className="h-4 w-4 fill-current" />
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">Stay safe and take care.</p>
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  localStorage.removeItem(submittedKey);
+                } catch {
+                  /* ignore */
+                }
+                setThanksOpen(false);
+              }}
+              className="mt-5 w-full rounded-2xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200 active:scale-[0.99] transition inline-flex items-center justify-center gap-2"
+            >
+              <LuPencil className="h-4 w-4" />
+              Edit
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

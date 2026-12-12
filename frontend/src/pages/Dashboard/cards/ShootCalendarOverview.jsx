@@ -13,13 +13,12 @@ import {
   FiX,
   FiExternalLink,
   FiRefreshCw,
-  FiList,
-  FiGrid,
 } from "react-icons/fi";
 import { format, isToday, isTomorrow, isThisWeek, parseISO } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { isCinematographerUser } from "../../../utils/userDepartment";
 import axiosInstance from "../../../services/axiosInstance";
+import { avatarUrl } from "../../calendar/shoot/shootUtils";
 import { useSocketContext } from "../../../context/SocketContext";
 
 // Status styling definitions
@@ -119,6 +118,18 @@ const getRelativeDateLabel = (date) => {
   }
 };
 
+const MiniAvatar = ({ user }) => {
+  const url = avatarUrl(user);
+  const letter = user?.name ? user.name.charAt(0).toUpperCase() : "U";
+  return url ? (
+    <img src={url} alt={user?.name || ""} className="w-5 h-5 rounded-full object-cover shrink-0" />
+  ) : (
+    <div className="w-5 h-5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold flex items-center justify-center text-[9px] shrink-0">
+      {letter}
+    </div>
+  );
+};
+
 const ShootCalendarOverview = () => {
   const navigate = useNavigate();
   const currentUser = useSelector((state) => state.auth?.user);
@@ -131,7 +142,6 @@ const ShootCalendarOverview = () => {
   const [selectedClient, setSelectedClient] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedShootForModal, setSelectedShootForModal] = useState(null);
-  const [viewMode, setViewMode] = useState("grid"); // "grid" | "table"
 
   const userRole = (currentUser?.role?.name || currentUser?.role || "")
     .toString()
@@ -334,6 +344,18 @@ const ShootCalendarOverview = () => {
     return list;
   }, [allowedShoots, activeTab, selectedClient, searchQuery]);
 
+  // Always list every shoot of today; otherwise cap at 5 rows
+  const tableLimit = useMemo(() => {
+    const todayCount = filteredShoots.filter((s) => {
+      try {
+        return s.schedule?.shootDate && isToday(parseISO(s.schedule.shootDate));
+      } catch {
+        return false;
+      }
+    }).length;
+    return Math.max(5, todayCount);
+  }, [filteredShoots]);
+
   const hasActiveFilters =
     activeTab !== "all" ||
     selectedClient !== "all" ||
@@ -384,34 +406,6 @@ const ShootCalendarOverview = () => {
 
           {/* Action & View Mode Controls */}
           <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-            {/* Table / Grid Switcher */}
-            <div className="flex items-center bg-slate-100 dark:bg-[#131d2e] p-0.5 rounded-lg border border-slate-200/80 dark:border-white/10">
-              <button
-                type="button"
-                onClick={() => setViewMode("table")}
-                title="Table View"
-                className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                  viewMode === "table"
-                    ? "bg-white dark:bg-[#1a2538] theme-text-accent shadow-2xs font-bold"
-                    : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                }`}
-              >
-                <FiList size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                title="Cards View"
-                className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                  viewMode === "grid"
-                    ? "bg-white dark:bg-[#1a2538] theme-text-accent shadow-2xs font-bold"
-                    : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                }`}
-              >
-                <FiGrid size={13} />
-              </button>
-            </div>
-
             <button
               type="button"
               onClick={fetchShoots}
@@ -568,7 +562,7 @@ const ShootCalendarOverview = () => {
               )
             )}
           </div>
-        ) : viewMode === "table" ? (
+        ) : (
           /* ─── MINIMALIST TABLE VIEW ─── */
           <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10 scrollbar-thin">
             <table className="w-full text-left border-collapse dashboard-overview-table">
@@ -578,12 +572,14 @@ const ShootCalendarOverview = () => {
                   <th className="py-2 px-3">Shoot & Client</th>
                   <th className="py-2 px-3 hidden sm:table-cell">Type</th>
                   <th className="py-2 px-3 hidden md:table-cell">Lead</th>
+                  <th className="py-2 px-3 hidden lg:table-cell">Social Media Executive</th>
+                  <th className="py-2 px-3 hidden lg:table-cell">Supporting Team</th>
                   <th className="py-2 px-3 hidden sm:table-cell">Location</th>
                   <th className="py-2 px-3 text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-xs">
-                {filteredShoots.slice(0, 5).map((shoot) => {
+                {filteredShoots.slice(0, tableLimit).map((shoot) => {
                   const statusStyle = getStatusStyles(shoot.status);
                   const isVideo = (shoot.shootType || "").toLowerCase().includes("video");
                   const relativeDate = getRelativeDateLabel(shoot.schedule?.shootDate);
@@ -643,13 +639,38 @@ const ShootCalendarOverview = () => {
                       {/* Lead */}
                       <td className="py-2 px-3 hidden md:table-cell whitespace-nowrap">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <div className="w-5 h-5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold flex items-center justify-center text-[9px] shrink-0">
-                            {shoot.assignedTo?.name ? shoot.assignedTo.name.charAt(0).toUpperCase() : "U"}
-                          </div>
+                          <MiniAvatar user={shoot.assignedTo} />
                           <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[90px]">
                             {shoot.assignedTo?.name || "Unassigned"}
                           </span>
                         </div>
+                      </td>
+
+                      {/* Social Media Executive */}
+                      <td className="py-2 px-3 hidden lg:table-cell whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <MiniAvatar user={shoot.smm} />
+                          <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[110px]">
+                            {shoot.smm?.name || "Unassigned"}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Supporting Team */}
+                      <td className="py-2 px-3 hidden lg:table-cell">
+                        {(() => {
+                          const names = (Array.isArray(shoot.crew) ? shoot.crew : [])
+                            .map((c) => c?.user?.name)
+                            .filter(Boolean);
+                          return (
+                            <div className="flex items-center gap-1.5 min-w-0" title={names.join(", ")}>
+                              <MiniAvatar user={(Array.isArray(shoot.crew) ? shoot.crew : []).map((c) => c?.user).filter((u) => u?.name)[0]} />
+                              <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[140px]">
+                                {names.length ? names.join(", ") : "Unassigned"}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Location */}
@@ -678,64 +699,13 @@ const ShootCalendarOverview = () => {
               </tbody>
             </table>
           </div>
-        ) : (
-          /* ─── GRID / CARDS VIEW ─── */
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {filteredShoots.slice(0, 4).map((shoot, index) => {
-              const statusStyle = getStatusStyles(shoot.status);
-              const formattedDate = shoot.schedule?.shootDate
-                ? format(new Date(shoot.schedule.shootDate), "EEE, MMM d")
-                : "Date TBD";
-              const isFirstActive = index === 0;
-
-              return (
-                <div
-                  key={shoot._id}
-                  onClick={() => setSelectedShootForModal(shoot)}
-                  className={`rounded-xl p-3 border border-l-4 transition-all cursor-pointer flex flex-col justify-between group hover:-translate-y-0.5 hover:shadow-md ${statusStyle.cardBg} ${
-                    isFirstActive ? "shadow-sm ring-2 ring-slate-900/5 dark:ring-white/10" : "shadow-2xs"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1 mb-2">
-                      <span className="text-[10.5px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                        <FiCalendar size={11} className="text-emerald-500" />
-                        {formattedDate}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border shadow-2xs ${statusStyle.badge}`}>
-                        {shoot.status}
-                      </span>
-                    </div>
-
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-emerald-500 transition-colors">
-                      {shoot.client?.companyName || "Internal / General"}
-                    </h4>
-                  </div>
-
-                  <div className={`flex flex-col gap-1 pt-2 border-t mt-2 text-[10px] ${statusStyle.divider}`}>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="truncate text-slate-500 dark:text-slate-400">{shoot.assignedTo?.name || "Unassigned"}</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-200 text-right">{shoot.shootType}</span>
-                    </div>
-                    <span
-                      className="flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400 min-w-0"
-                      title={shoot.location || "Location TBD"}
-                    >
-                      <FiMapPin size={11} className="text-rose-500 shrink-0" />
-                      <span className="truncate">{shoot.location || "Location TBD"}</span>
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         )}
       </div>
 
       {/* ─── Minimalist Footer ─────────────────────────────────────── */}
       <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 dark:border-white/10 text-[11px] text-slate-500 dark:text-slate-400">
         <span>
-          Showing {Math.min(filteredShoots.length, viewMode === "table" ? 5 : 4)} of {filteredShoots.length} shoots
+          Showing {Math.min(filteredShoots.length, tableLimit)} of {filteredShoots.length} shoots
         </span>
         <Link
           to={`/${currentUser?.role}/Shootcalendor`}

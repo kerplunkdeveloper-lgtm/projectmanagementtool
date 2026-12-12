@@ -259,6 +259,9 @@ const shootSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    // Multi-day shoots: every day is its own shoot; days share a seriesId ("Day 1/2/3")
+    seriesId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
+    dayNumber: { type: Number, default: 0 },
     // A reshoot points back at the shoot it replaces.
     reshootOf: {
       type: mongoose.Schema.Types.ObjectId,

@@ -33,6 +33,7 @@ import {
   LuCheck,
   LuBeer,
   LuPlus,
+  LuZap,
   LuImage,
   LuImages,
   LuFilm,
@@ -61,6 +62,7 @@ import {
   hasReport,
   idOf,
   isHttpUrl,
+  addDays,
   isoToKey,
   memberIds,
   myResponse,
@@ -74,6 +76,7 @@ import {
   timeAgo,
   timeRange,
   todayKey,
+  dayLabel,
 } from "../shootUtils";
 import { shootApi } from "../shootApi";
 import {
@@ -223,7 +226,7 @@ function StatusStepper({ shoot, access, onStatus }) {
   );
 }
 
-function OverviewTab({ shoot, today, access, onUpdate, onStatus, onEdit, onReport, saving }) {
+function OverviewTab({ shoot, today, access, onUpdate, onStatus, onEdit, onReport, onOpenShoot, saving }) {
   const can = shoot._can || {};
   const day = shootKey(shoot);
   const rel = relativeDay(day, today);
@@ -360,6 +363,38 @@ function OverviewTab({ shoot, today, access, onUpdate, onStatus, onEdit, onRepor
             </Banner>
           )}
           {report.notes && <p className="sc-body text-[0.8125rem] whitespace-pre-line">{report.notes}</p>}
+        </section>
+      )}
+
+      {Number(shoot.dayNumber) > 0 && (
+        <section className="sc-card p-3 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[0.8125rem] font-bold sc-strong">Multi-day shoot · {dayLabel(shoot)}</p>
+          </div>
+          {Array.isArray(shoot.series) && shoot.series.length > 0 && (
+            <ol className="flex flex-wrap items-center gap-1.5">
+              {shoot.series.map((day) => {
+                const current = String(day._id) === String(shoot._id);
+                return (
+                  <li key={day._id}>
+                    <button
+                      type="button"
+                      disabled={current || !onOpenShoot}
+                      aria-current={current ? "true" : undefined}
+                      onClick={() => onOpenShoot?.(day)}
+                      className={`rounded-lg border px-2.5 py-1.5 text-left text-[0.6875rem] font-semibold transition ${current ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 cursor-default" : "sc-subtle hover:border-indigo-300 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 cursor-pointer"}`}
+                      style={current ? undefined : { borderColor: "var(--s-border)" }}
+                    >
+                      Day {day.dayNumber}
+                      <span className="block font-medium opacity-80">
+                        {day.schedule?.shootDate ? fmtDate(isoToKey(day.schedule.shootDate), { weekday: true, year: false }) : "—"} · {day.status}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </section>
       )}
 
@@ -1598,6 +1633,8 @@ export function ShootDetailDrawer({
   onStatus,
   onDelete,
   onReshoot,
+  onQuickContinue,
+  onOpenShoot,
   onUpdated,
 }) {
   const [shoot, setShoot] = useState(initialShoot);
@@ -1722,6 +1759,25 @@ export function ShootDetailDrawer({
     can.delete && { label: "Delete shoot", icon: LuTrash2, danger: true, onClick: () => onDelete(shoot) },
   ].filter(Boolean);
 
+  const [quickPickOpen, setQuickPickOpen] = useState(false);
+  const [quickDate, setQuickDate] = useState("");
+  const [quickBusy, setQuickBusy] = useState(false);
+  const defaultNextDay = addDays(
+    [shootKey(shoot), ...(shoot.series || []).map((day) => isoToKey(day.schedule?.shootDate))].filter(Boolean).sort().pop() || todayKey(),
+    1,
+  );
+  const runQuick = async (date) => {
+    setQuickBusy(true);
+    try {
+      await onQuickContinue(shoot, date);
+    } finally {
+      setQuickBusy(false);
+      setQuickPickOpen(false);
+    }
+  };
+  const canContinue = Boolean(access?.create && onQuickContinue && !shoot.reshootOf && shoot.status !== "Cancelled");
+  const nextDayLabel = shoot.dayNumber > 0 ? `Add Day ${(shoot.seriesTotal || shoot.dayNumber) + 1}` : "Add Day 2";
+
   // Primary call to action depends on where the shoot is in the workflow.
   let primary = null;
   if (can.respond && mine === "Pending") {
@@ -1840,7 +1896,7 @@ export function ShootDetailDrawer({
             </Pill>
           )}
         </div>
-        {(primary || canReschedule || can.edit) && (
+        {(primary || canReschedule || can.edit || canContinue) && (
           <div className="flex w-full flex-wrap items-center gap-2">
             {primary}
             {can.edit && (
@@ -1854,6 +1910,39 @@ export function ShootDetailDrawer({
                 <LuCalendarClock />
                 Reschedule
               </button>
+            )}
+            {canContinue && (
+              <button
+                type="button"
+                className="sc-btn sc-btn-soft sc-btn-sm"
+                aria-expanded={quickPickOpen}
+                onClick={() => {
+                  setQuickDate((current) => current || defaultNextDay);
+                  setQuickPickOpen((open) => !open);
+                }}
+              >
+                <LuCalendarDays />
+                {nextDayLabel}
+              </button>
+            )}
+            {quickPickOpen && (
+              <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2" style={{ borderColor: "var(--s-border)" }}>
+                <span className="text-[0.75rem] font-semibold sc-strong">{nextDayLabel} on</span>
+                <input
+                  type="date"
+                  className="sc-input sc-input-sm"
+                  style={{ width: "auto" }}
+                  value={quickDate}
+                  onChange={(event) => setQuickDate(event.target.value)}
+                />
+                <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" disabled={!quickDate || quickBusy} onClick={() => runQuick(quickDate)}>
+                  {quickBusy ? <Spinner /> : <LuPlus />}
+                  Add day
+                </button>
+                <button type="button" className="sc-btn sc-btn-ghost sc-btn-sm" onClick={() => setQuickPickOpen(false)}>
+                  Cancel
+                </button>
+              </div>
             )}
             {saving && <Spinner className="h-4 w-4 sc-muted" />}
           </div>
@@ -1871,7 +1960,7 @@ export function ShootDetailDrawer({
           </div>
         )}
         {tab === "overview" && (
-          <OverviewTab shoot={shoot} today={today} access={access} onUpdate={applyUpdate} onStatus={onStatus} onEdit={onEdit} onReport={onReport} saving={saving} />
+          <OverviewTab shoot={shoot} today={today} access={access} onUpdate={applyUpdate} onStatus={onStatus} onEdit={onEdit} onReport={onReport} onOpenShoot={onOpenShoot} saving={saving} />
         )}
         {tab === "team" && (
           <TeamTab shoot={shoot} access={access} currentUserId={currentUserId} onRespond={respond} onEdit={onEdit} saving={saving} />

@@ -22,6 +22,7 @@ import {
   weekdayOf,
   timeRange,
   fmtTime,
+  dayLabel,
 } from "../shootUtils";
 import { ShootCard, ShootChip, ShootTypeIcon, rescheduleSummary } from "./ShootCard";
 import { Dot, EmptyState, Popover, Skeleton } from "./ui";
@@ -606,6 +607,7 @@ function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate,
                       <span className="sc-event-title flex items-center gap-1 min-w-0" style={muted ? { textDecoration: "line-through" } : undefined}>
                         <ShootTypeIcon shoot={shoot} className="shrink-0" />
                         <span className="sc-truncate flex-1">{clientName(shoot)}</span>
+                        {dayLabel(shoot) && <span className="shrink-0 rounded-full bg-indigo-500/15 px-1 text-[0.5625rem] font-bold text-indigo-600 dark:text-indigo-300">{dayLabel(shoot)}</span>}
                         {resched && (
                           <LuCalendarClock className="h-3 w-3 shrink-0 text-pink-500" title={resched.tooltip} />
                         )}

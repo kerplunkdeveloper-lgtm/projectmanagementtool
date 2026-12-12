@@ -15,6 +15,7 @@ import {
   teamOf,
   timeRange,
   relativeDay,
+  dayLabel,
 } from "../shootUtils";
 import { AvatarStack, ClientMark, StatusPill, Pill } from "./ui";
 
@@ -49,6 +50,13 @@ export function ShootFlags({ shoot, conflicts, today, compact = false }) {
         </Pill>,
       );
     }
+  }
+  if (dayLabel(shoot)) {
+    flags.push(
+      <Pill key="day" tone="#6366f1" title="Multi-day shoot">
+        {dayLabel(shoot)}
+      </Pill>,
+    );
   }
   if (shoot.rescheduleCount > 0) {
     flags.push(
@@ -111,6 +119,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
       >
         {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
         <span className="sc-chip-label sc-chip-client">{client?.companyName || shootTitle(shoot)}</span>
+        {dayLabel(shoot) && <span className="inline-flex items-center shrink-0 rounded-full bg-indigo-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-indigo-600 dark:text-indigo-300" title="Multi-day shoot">{dayLabel(shoot)}</span>}
         {resched && (
           <span
             className="inline-flex items-center gap-1 shrink-0 rounded-full bg-pink-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-pink-600 dark:text-pink-400"
@@ -141,7 +150,12 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
     >
       <span className="sc-chip-label sc-chip-label-icon">
         {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
-        {client?.companyName || shootTitle(shoot)}
+        <span className="sc-truncate">{client?.companyName || shootTitle(shoot)}</span>
+        {dayLabel(shoot) && (
+          <span className="ml-auto inline-flex items-center shrink-0 rounded-full bg-indigo-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-indigo-600 dark:text-indigo-300" title="Multi-day shoot">
+            {dayLabel(shoot)}
+          </span>
+        )}
       </span>
       <span className="sc-chip-meta">
         <ShootTypeIcon shoot={shoot} />
