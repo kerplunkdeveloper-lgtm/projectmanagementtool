@@ -274,10 +274,6 @@ function OverviewTab({ shoot, today, access, onUpdate, onStatus, onEdit, onRepor
                     className="sc-btn sc-btn-sm"
                     disabled={saving}
                     onClick={() => {
-                      if (value === "Confirmed" && shoot.status === "Planning" && !String(shoot.briefLink || "").trim()) {
-                        onStatus?.(shoot, "Confirmed");
-                        return;
-                      }
                       onUpdate({ clientConfirmation: value }, `Client confirmation set to ${value.toLowerCase()}`);
                     }}
                   >

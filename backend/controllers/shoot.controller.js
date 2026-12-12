@@ -468,8 +468,8 @@ const checkTransition = ({ access, shoot, current, target }) => {
   if (['Post Production', 'Delivered', 'Closed'].includes(target) && from >= 0 && from < completedIndex) {
     return { ok: false, code: 400, message: 'The shoot has to be completed first' };
   }
-  if (target === 'Confirmed' && !String(shoot?.briefLink || '').trim()) {
-    return { ok: false, code: 400, message: 'Please add Shoot Brief before Confirmed' };
+  if (target === 'Ready to Shoot' && !String(shoot?.briefLink || '').trim()) {
+    return { ok: false, code: 400, message: 'Please add Shoot Brief before Ready to Shoot' };
   }
   const hasDeliverables = (shoot?.commitmentTasks?.length || 0) > 0 || (shoot?.nonCommitmentTasks?.length || 0) > 0;
   if (target === 'In Progress' && !hasDeliverables) {
