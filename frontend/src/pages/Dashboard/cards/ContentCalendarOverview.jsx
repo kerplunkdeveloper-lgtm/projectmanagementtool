@@ -768,22 +768,22 @@ const ContentCalendarOverview = () => {
   }
 
   return (
-    <div className="w-full sidebar-bg rounded-3xl border border-white/70 dark:border-[#223149] shadow-[0_10px_40px_-12px_rgba(15,23,42,0.12)] p-4 sm:p-5 transition-all flex flex-col">
+    <div className="w-full sidebar-bg rounded-3xl border border-white/70 dark:border-[#223149] shadow-[0_10px_40px_-12px_rgba(15,23,42,0.12)] p-3 sm:p-3.5 transition-all flex flex-col">
       {/* ─── Top Section: Header, Metrics, Actions ─────────────────── */}
       <div className="flex-1 flex flex-col min-h-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-1 border-b border-slate-900/[0.06] dark:border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 mb-0.5 border-b border-slate-900/[0.06] dark:border-white/10">
           {/* Title & Description */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl theme-bg-accent text-white shadow-lg shadow-emerald-500/25 ring-4 ring-white/60 dark:ring-white/5 flex items-center justify-center shrink-0">
-              <FiCalendar size={18} className="stroke-[2.5]" />
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl theme-bg-accent text-white shadow-lg shadow-emerald-500/25 ring-4 ring-white/60 dark:ring-white/5 flex items-center justify-center shrink-0">
+              <FiCalendar size={14} className="stroke-[2.5]" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-[13px] sm:text-[14px] font-extrabold text-slate-900 dark:text-white tracking-tight">
+                <h2 className="text-[12px] sm:text-[12.5px] font-extrabold text-slate-900 dark:text-white tracking-tight">
                   Content Calendar Overview
                 </h2>
                 {metrics.today > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500 text-white shadow-md shadow-emerald-500/30">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500 text-white shadow-md shadow-emerald-500/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-white" />
                     {metrics.today} Today
                   </span>
@@ -803,9 +803,9 @@ const ContentCalendarOverview = () => {
                 title="Previous Month"
                 className="p-1 rounded hover:bg-white dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
               >
-                <FiChevronLeft size={13} />
+                <FiChevronLeft size={11} />
               </button>
-              <span className="text-[10px] font-bold text-slate-800 dark:text-slate-200 px-2 flex items-center gap-1 whitespace-nowrap">
+              <span className="text-[9px] font-bold text-slate-800 dark:text-slate-200 px-1.5 flex items-center gap-1 whitespace-nowrap">
                 <FiCalendar size={11} className="theme-text-accent shrink-0" />
                 {format(selectedMonthDate, "MMM yyyy")}
               </span>
@@ -815,7 +815,7 @@ const ContentCalendarOverview = () => {
                 title="Next Month"
                 className="p-1 rounded hover:bg-white dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
               >
-                <FiChevronRight size={13} />
+                <FiChevronRight size={11} />
               </button>
               {!isCurrentMonthSelected && (
                 <button
@@ -835,25 +835,25 @@ const ContentCalendarOverview = () => {
                 type="button"
                 onClick={() => setViewMode("table")}
                 title="Table View"
-                className={`p-1.5 rounded-md transition-all cursor-pointer ${
+                className={`p-1 rounded-md transition-all cursor-pointer ${
                   viewMode === "table"
                     ? "bg-white dark:bg-[#1a2538] theme-text-accent shadow-2xs font-bold"
                     : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 }`}
               >
-                <FiList size={13} />
+                <FiList size={11} />
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("grid")}
                 title="Cards View"
-                className={`p-1.5 rounded-md transition-all cursor-pointer ${
+                className={`p-1 rounded-md transition-all cursor-pointer ${
                   viewMode === "grid"
                     ? "bg-white dark:bg-[#1a2538] theme-text-accent shadow-2xs font-bold"
                     : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 }`}
               >
-                <FiGrid size={13} />
+                <FiGrid size={11} />
               </button>
             </div>
 
@@ -861,15 +861,15 @@ const ContentCalendarOverview = () => {
               type="button"
               onClick={() => fetchTasks()}
               title="Refresh Content Tasks"
-              className="p-2 rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/80 dark:bg-[#131d2e] hover:bg-white dark:hover:bg-[#1a2538] text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-sm hover:shadow"
+              className="p-1.5 rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/80 dark:bg-[#131d2e] hover:bg-white dark:hover:bg-[#1a2538] text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-sm hover:shadow"
             >
-              <FiRefreshCw size={13} className={loading || fetching ? "animate-spin" : ""} />
+              <FiRefreshCw size={11} className={loading || fetching ? "animate-spin" : ""} />
             </button>
 
             {!isReadOnly && (
               <Link
                 to={calendarPath}
-                className="flex items-center gap-1 px-3 py-2 text-[10px] font-bold rounded-xl theme-bg-accent text-white shadow-md shadow-emerald-500/20 hover:opacity-95 transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1.5 text-[9px] font-bold rounded-lg theme-bg-accent text-white shadow-md shadow-emerald-500/20 hover:opacity-95 transition-all cursor-pointer"
               >
                 <FiPlus size={12} /> Create
               </Link>
@@ -877,7 +877,7 @@ const ContentCalendarOverview = () => {
 
             <Link
               to={calendarPath}
-              className="flex items-center gap-1 px-3.5 py-2 text-[10px] font-bold rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/80 dark:bg-[#131d2e] hover:bg-white dark:hover:bg-[#1a2538] shadow-sm text-slate-700 dark:text-slate-200 transition-all cursor-pointer group"
+              className="flex items-center gap-1 px-2.5 py-1.5 text-[9px] font-bold rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/80 dark:bg-[#131d2e] hover:bg-white dark:hover:bg-[#1a2538] shadow-sm text-slate-700 dark:text-slate-200 transition-all cursor-pointer group"
             >
               <span>Full View</span>
               <FiChevronRight size={12} className="group-hover:translate-x-0.5 transition-transform theme-text-accent" />
@@ -886,13 +886,13 @@ const ContentCalendarOverview = () => {
         </div>
 
         {/* ─── Minimalist Filter Bar: Client, Type & Search ───────────── */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-3 mb-3.5">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 mt-2 mb-2.5">
           {/* Client Selector Filter */}
-          <div className="relative shrink-0 w-full sm:w-40">
+          <div className="relative shrink-0 w-full sm:w-32">
             <select
               value={selectedClient}
               onChange={(e) => setSelectedClient(e.target.value)}
-              className="w-full text-[10px]! font-semibold py-2! pl-3! pr-7! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[9px]! font-semibold py-1.5! pl-3! pr-7! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">🏢 All Clients</option>
               {clientOptions.map((cName) => (
@@ -904,11 +904,11 @@ const ContentCalendarOverview = () => {
           </div>
 
           {/* Content Type Selector Filter */}
-          <div className="relative shrink-0 w-full sm:w-36">
+          <div className="relative shrink-0 w-full sm:w-28">
             <select
               value={selectedContentType}
               onChange={(e) => setSelectedContentType(e.target.value)}
-              className="w-full text-[10px]! font-semibold py-2! pl-3! pr-7! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[9px]! font-semibold py-1.5! pl-3! pr-7! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">🎬 All Types</option>
               {contentTypeOptions.map((type) => (
@@ -920,11 +920,11 @@ const ContentCalendarOverview = () => {
           </div>
 
           {/* Social Media Executive Selector Filter */}
-          <div className="relative shrink-0 w-full sm:w-44">
+          <div className="relative shrink-0 w-full sm:w-36">
             <select
               value={selectedExecutive}
               onChange={(e) => setSelectedExecutive(e.target.value)}
-              className="w-full text-[10px]! font-semibold py-2! pl-3! pr-7! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
+              className="w-full text-[9px]! font-semibold py-1.5! pl-3! pr-7! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer truncate"
             >
               <option value="all">👤 All Executives</option>
               {socialMediaExecutiveOptions.map((exec) => (
@@ -942,7 +942,7 @@ const ContentCalendarOverview = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search post, client, creator..."
-              className="w-full pl-3.5! pr-7! py-2! text-[10px]! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+              className="w-full pl-3.5! pr-7! py-1.5! text-[9px]! bg-white/80 dark:bg-[#131d2e] border border-slate-200/70 dark:border-white/10 rounded-xl shadow-sm font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
             />
             {searchQuery && (
               <button
@@ -969,7 +969,7 @@ const ContentCalendarOverview = () => {
         {/* ─── Content Body: Table or Cards ──────────────────────────── */}
         {/* Fills the height given by the row (matches the Pending Commitments card).
             Inner box is absolute so the list never pushes the card taller. */}
-        <div ref={listAreaRef} className="relative flex-1 min-h-65 mt-0.5">
+        <div ref={listAreaRef} className="relative flex-1 min-h-48 mt-0.5">
         <div className="absolute inset-0 overflow-hidden">
         {loading ? (
           <div className="space-y-2 py-2">
@@ -1013,15 +1013,15 @@ const ContentCalendarOverview = () => {
           <div className="overflow-x-auto overflow-y-hidden rounded-2xl border border-slate-200/70 dark:border-white/10 bg-white/50 dark:bg-white/[0.02] shadow-sm scrollbar-thin">
             <table className="w-full text-left border-collapse dashboard-overview-table">
               <thead>
-                <tr className="bg-slate-50/90 dark:bg-[#111927] border-b border-slate-200/70 dark:border-white/10 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-400 select-none">
-                  <th className="py-2.5 px-3.5">Date</th>
-                  <th className="py-2.5 px-3.5">Post & Client</th>
-                  <th className="py-2.5 px-3.5 hidden sm:table-cell">Type</th>
-                  <th className="py-2.5 px-3.5 hidden md:table-cell">Creator / Assignee</th>
-                  <th className="py-2.5 px-3.5 text-right">Status</th>
+                <tr className="bg-slate-50/90 dark:bg-[#111927] border-b border-slate-200/70 dark:border-white/10 text-[9px] font-bold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-400 select-none">
+                  <th className="py-1.5 px-2.5">Date</th>
+                  <th className="py-1.5 px-2.5">Post & Client</th>
+                  <th className="py-1.5 px-2.5 hidden sm:table-cell">Type</th>
+                  <th className="py-1.5 px-2.5 hidden md:table-cell">Creator / Assignee</th>
+                  <th className="py-1.5 px-2.5 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-900/[0.05] dark:divide-white/[0.06] text-[10.5px]">
+              <tbody className="divide-y divide-slate-900/[0.05] dark:divide-white/[0.06] text-[9.5px]">
                 {pagedTasks.map((task, rowIdx) => {
                   const statusStyle = getStatusStyles(task.status);
                   const dateStr = task.publishDate || task.dueDate;
@@ -1040,55 +1040,55 @@ const ContentCalendarOverview = () => {
                       className={`${statusStyle.rowBg} transition-colors duration-150 cursor-pointer group`}
                     >
                       {/* Date */}
-                      <td className={`py-2.5 px-3.5 whitespace-nowrap ${statusStyle.bar}`}>
+                      <td className={`py-1.5 px-2.5 whitespace-nowrap ${statusStyle.bar}`}>
                         <div className="flex flex-col">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-slate-800 dark:text-slate-200 text-[10.5px]">
+                            <span className="font-bold text-slate-800 dark:text-slate-200 text-[9.5px]">
                               {formattedDate}
                             </span>
                             {relativeDate && (
                               <span
-                                className={`px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wide ${relativeDate.color}`}
+                                className={`px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wide scale-90 ${relativeDate.color}`}
                               >
                                 {relativeDate.text}
                               </span>
                             )}
                           </div>
-                          <span className="text-[9.5px] text-slate-400 dark:text-slate-500 font-medium mt-0.5">
+                          <span className="text-[8.5px] text-slate-400 dark:text-slate-500 font-medium">
                             {task.publishDate ? "Publish Date" : "Due Date"}
                           </span>
                         </div>
                       </td>
 
                       {/* Post & Client */}
-                      <td className="py-2.5 px-3.5">
+                      <td className="py-1.5 px-2.5">
                         <div className="flex flex-col min-w-0 max-w-[180px] sm:max-w-[220px]">
                           <div className="flex items-center gap-1">
-                            <span className="font-semibold text-slate-900 dark:text-white text-[11px] truncate group-hover:text-emerald-600 transition-colors">
+                            <span className="font-semibold text-slate-900 dark:text-white text-[10px] truncate group-hover:text-emerald-600 transition-colors">
                               {task.taskTitle}
                             </span>
                             {task.commitment && (
                               <FiStar size={10} className="fill-amber-500 text-amber-500 shrink-0" title="Commitment" />
                             )}
                           </div>
-                          <span className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          <span className="text-[8.5px] text-slate-500 dark:text-slate-400 truncate">
                             {clientName}
                           </span>
                         </div>
                       </td>
 
                       {/* Content Type */}
-                      <td className="py-2.5 px-3.5 hidden sm:table-cell whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[9.5px] font-semibold bg-white dark:bg-[#1a2538] text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10 shadow-sm">
+                      <td className="py-1.5 px-2.5 hidden sm:table-cell whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[8.5px] font-semibold bg-white dark:bg-[#1a2538] text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10 shadow-sm">
                           {getContentTypeIcon(task.contentType)}
                           <span>{getNormalizedContentType(task.contentType)}</span>
                         </span>
                       </td>
 
                       {/* Creator / Assignee */}
-                      <td className="py-2.5 px-3.5 hidden md:table-cell whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 hidden md:table-cell whitespace-nowrap">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <div className="relative shrink-0 w-7 h-7 rounded-full overflow-hidden ring-2 ring-white dark:ring-white/10 bg-slate-100 dark:bg-[#131d2e] shadow-sm">
+                          <div className="relative shrink-0 w-5 h-5 rounded-full overflow-hidden ring-1 ring-white dark:ring-white/10 bg-slate-100 dark:bg-[#131d2e] shadow-sm">
                             {creatorOrAssignee.avatarUrl ? (
                               <img
                                 src={creatorOrAssignee.avatarUrl}
@@ -1103,23 +1103,23 @@ const ContentCalendarOverview = () => {
                               />
                             ) : null}
                             <div
-                              className={`cal-avatar-fallback w-full h-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold flex items-center justify-center text-[10px] ${
+                              className={`cal-avatar-fallback w-full h-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold flex items-center justify-center text-[8px] ${
                                 creatorOrAssignee.avatarUrl ? "hidden" : "flex"
                               }`}
                             >
                               {creatorOrAssignee.initials}
                             </div>
                           </div>
-                          <span className="text-[10px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[110px]" title={creatorOrAssignee.name}>
+                          <span className="text-[9px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[100px]" title={creatorOrAssignee.name}>
                             {creatorOrAssignee.name}
                           </span>
                         </div>
                       </td>
 
                       {/* Status */}
-                      <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 text-right whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9.5px] font-semibold border ${statusStyle.badge}`}
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[8.5px] font-semibold border ${statusStyle.badge}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
                           <span>{task.status || "Not started"}</span>
@@ -1133,7 +1133,7 @@ const ContentCalendarOverview = () => {
           </div>
         ) : (
           /* ─── FALLBACK GRID VIEW ─── */
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {pagedTasks.map((task, cardIdx) => {
               const statusStyle = getStatusStyles(task.status);
               const dateStr = task.publishDate || task.dueDate;
@@ -1148,7 +1148,7 @@ const ContentCalendarOverview = () => {
                   key={task._id}
                   ref={cardIdx === 0 ? measureItem : undefined}
                   onClick={() => setSelectedTaskForModal(task)}
-                  className={`p-2.5 rounded-xl border ${statusStyle.cardBg || "border-slate-200/80 bg-slate-50/50 dark:bg-[#111927]/60"} hover:shadow-xs transition-all cursor-pointer group flex flex-col justify-between`}
+                  className={`p-2 rounded-lg border ${statusStyle.cardBg || "border-slate-200/80 bg-slate-50/50 dark:bg-[#111927]/60"} hover:shadow-xs transition-all cursor-pointer group flex flex-col justify-between`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400">
@@ -1209,7 +1209,7 @@ const ContentCalendarOverview = () => {
       </div>
 
       {/* ─── Bottom Footer: Count & Calendar Link ─────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-3.5 mt-3.5 border-t border-slate-900/[0.06] dark:border-white/10 text-[10px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 mt-2.5 border-t border-slate-900/[0.06] dark:border-white/10 text-[10px]">
         <span className="text-slate-400 dark:text-slate-500 font-medium">
           {filteredTasks.length > 0
             ? `Showing ${pageStart + 1}–${pageStart + pagedTasks.length} of ${filteredTasks.length} posts`
@@ -1223,10 +1223,10 @@ const ContentCalendarOverview = () => {
               type="button"
               onClick={() => goToPage(currentPage - 1)}
               disabled={currentPage === 1}
-              className="p-2 rounded-xl border border-slate-200/70 bg-white/80 shadow-sm dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-lg border border-slate-200/70 bg-white/80 shadow-sm dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               aria-label="Previous page"
             >
-              <FiChevronLeft size={13} />
+              <FiChevronLeft size={11} />
             </button>
             {Array.from({ length: totalPages }, (_, i) => i + 1)
               .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
@@ -1244,7 +1244,7 @@ const ContentCalendarOverview = () => {
                     type="button"
                     onClick={() => goToPage(p)}
                     aria-current={p === currentPage ? "page" : undefined}
-                    className={`min-w-8 h-8 px-2 rounded-xl text-[10px] font-bold transition-all ${
+                    className={`min-w-6 h-6 px-1.5 rounded-lg text-[9px] font-bold transition-all ${
                       p === currentPage
                         ? "theme-bg-accent text-white shadow-md shadow-emerald-500/25"
                         : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
@@ -1258,10 +1258,10 @@ const ContentCalendarOverview = () => {
               type="button"
               onClick={() => goToPage(currentPage + 1)}
               disabled={currentPage === totalPages}
-              className="p-2 rounded-xl border border-slate-200/70 bg-white/80 shadow-sm dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-lg border border-slate-200/70 bg-white/80 shadow-sm dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               aria-label="Next page"
             >
-              <FiChevronRight size={13} />
+              <FiChevronRight size={11} />
             </button>
           </div>
         )}
@@ -1271,7 +1271,7 @@ const ContentCalendarOverview = () => {
           className="font-bold theme-text-accent hover:underline flex items-center gap-0.5"
         >
           <span>Open Content Calendar</span>
-          <FiChevronRight size={13} />
+          <FiChevronRight size={11} />
         </Link>
       </div>
 

@@ -7,6 +7,7 @@ import {
   LuTriangleAlert,
   LuCalendarClock,
   LuBeer,
+  LuClapperboard,
   LuImage,
   LuImages,
   LuFilm,
@@ -254,9 +255,13 @@ export function TableView({ shoots, conflicts, today, onOpen, loading, compact, 
                     <span className="inline-flex items-center gap-1.5">
                       <TypeIcon className="h-3.5 w-3.5 sc-subtle" />
                       {shoot.shootType}
-                      {shoot.pubShoot && (
-                        <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ background: "#F4DEDA", color: "#A23D35" }} title="Pub shoot">
+                      {shoot.pubShoot ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ background: "#FEF3C7", color: "#B45309", borderColor: "#FCD34D" }} title="Pub shoot">
                           <LuBeer className="h-3 w-3" /> Pub
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[0.625rem] font-bold" style={{ background: "#E0F2FE", color: "#0369A1", borderColor: "#7DD3FC" }} title="Normal shoot">
+                          <LuClapperboard className="h-3 w-3" /> Normal
                         </span>
                       )}
                     </span>

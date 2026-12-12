@@ -1154,6 +1154,16 @@ const getServiceStyles = (service) => {
 };
 
 
+const BRANCH_FIXED = { pondi: 0, chennai: 1, bangalore: 2, bengaluru: 2, madurai: 3, coimbatore: 4, trichy: 5 };
+const getBranchClass = (branch = "") => {
+  const b = String(branch).toLowerCase();
+  const key = Object.keys(BRANCH_FIXED).find((k) => b.includes(k));
+  if (key !== undefined) return `branch-pill branch-c${BRANCH_FIXED[key]}`;
+  let h = 0;
+  for (let i = 0; i < b.length; i++) h = b.charCodeAt(i) + ((h << 5) - h);
+  return `branch-pill branch-c${6 + (Math.abs(h) % 2)}`;
+};
+
 // One table row. Memoized so typing in the create/edit modal (or any other
 // parent state change) doesn't re-render every row.
 const ClientRow = React.memo(function ClientRow({
@@ -1169,7 +1179,7 @@ const ClientRow = React.memo(function ClientRow({
   onStatusChange,
 }) {
   const cellClass =
-    "px-4 py-3 bg-transparent transition-colors align-middle !border-r-0 !border-l-0";
+    "px-3 py-2 bg-transparent transition-colors align-middle !border-r-0 !border-l-0";
 
   const nameColors = [
     "text-blue-900 dark:text-blue-400",
@@ -1229,21 +1239,21 @@ const ClientRow = React.memo(function ClientRow({
             );
             return (
               <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border shadow-sm transition-all duration-300"
+                className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border shadow-sm transition-all duration-300"
                 style={{
                   backgroundColor: `${clientColor}12`,
                   borderColor: `${clientColor}30`,
                   color: clientColor,
                 }}
               >
-                <ClientIcon size={14} />
+                <ClientIcon size={12} />
               </div>
             );
           })()}
-          <div className="min-w-[110px]">
+          <div className="min-w-[90px]">
             <div className="flex items-center gap-1.5 flex-wrap">
               <h2
-                className={`font-bold transition-colors text-[12.5px] text-slate-900 dark:text-white truncate max-w-[200px] ${
+                className={`font-bold transition-colors text-[12px] text-slate-900 dark:text-white truncate max-w-[170px] ${
                   hasFullAccess ||
                   (user?.department || "")
                     .toLowerCase()
@@ -1295,13 +1305,7 @@ const ClientRow = React.memo(function ClientRow({
       <td className={`${cellClass} text-center w-28 px-2`}>
         {client.branch ? (
           <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border transition-colors shadow-2xs ${
-              (client.branch || "").toLowerCase().includes("pondi")
-                ? "bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-700/80"
-                : (client.branch || "").toLowerCase().includes("chennai")
-                  ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700/80"
-                  : "bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700/80"
-            }`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border shadow-sm ${getBranchClass(client.branch)}`}
             title={`Branch: ${client.branch}`}
           >
             <FiMapPin size={9} className="shrink-0" />
@@ -1321,31 +1325,31 @@ const ClientRow = React.memo(function ClientRow({
               onChange={(e) =>
                 onStatusChange(client, e.target.value)
               }
-              className={`outline-none cursor-pointer pl-2 pr-6 py-1 rounded font-bold text-[10px] border text-center w-[95px] appearance-none relative bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_6px_center] ${
+              className={`outline-none cursor-pointer pl-2 pr-5 py-0.5 rounded-md font-bold text-[9.5px] border-[1.5px] text-center w-[78px] appearance-none relative bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_6px_center] ${
                 client.status === "Inactive"
-                  ? "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-200/50 dark:border-rose-800/30"
-                  : "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/30"
+                  ? "client-status-off bg-rose-100 text-rose-800 border-rose-400"
+                  : "client-status-on bg-emerald-100 text-emerald-800 border-emerald-400"
               }`}
             >
               <option
                 value="Active"
-                className="text-emerald-600 font-bold"
+                className="text-emerald-700 font-bold"
               >
                 Active
               </option>
               <option
                 value="Inactive"
-                className="text-rose-600 font-bold"
+                className="text-rose-700 bg-white font-bold"
               >
                 Inactive
               </option>
             </select>
           ) : (
             <div
-              className={`px-3 py-1 rounded font-bold text-[10px] border text-center w-[95px] ${
+              className={`px-2.5 py-0.5 rounded-md font-bold text-[9.5px] border-[1.5px] text-center w-[78px] ${
                 client.status === "Inactive"
-                  ? "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-200/50 dark:border-rose-800/30"
-                  : "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/30"
+                  ? "client-status-off bg-rose-100 text-rose-800 border-rose-400"
+                  : "client-status-on bg-emerald-100 text-emerald-800 border-emerald-400"
               }`}
             >
               {client.status || "Active"}
@@ -1434,7 +1438,7 @@ const ClientRow = React.memo(function ClientRow({
           })()}
 
           {/* Members - User Name & Dept Name with Dept Background Colors */}
-          <div className="flex flex-wrap items-center gap-1.5 max-w-[380px]">
+          <div className="flex flex-wrap items-center gap-1 max-w-[360px]">
             {client.assignedTo &&
             (Array.isArray(client.assignedTo)
               ? client.assignedTo.length > 0
@@ -1458,16 +1462,16 @@ const ClientRow = React.memo(function ClientRow({
                     >
                       {renderUserAvatarSmall(
                         fullUser,
-                        "w-5 h-5 text-[9px]",
+                        "w-[18px] h-[18px] text-[8.5px]",
                       )}
-                      <span className={`text-[10.5px] font-bold ${mStyle.nameColor} whitespace-nowrap`}>
+                      <span className={`text-[10px] font-bold ${mStyle.nameColor} whitespace-nowrap`}>
                         {memberName}
                       </span>
                       {formattedDept && (
                         <>
                           <span className={`w-[1px] h-2.5 ${mStyle.divider} shrink-0`}></span>
                           <span
-                            className={`text-[9px] font-extrabold ${mStyle.deptColor} whitespace-nowrap`}
+                            className={`text-[8.5px] font-extrabold ${mStyle.deptColor} whitespace-nowrap`}
                           >
                             {formattedDept}
                           </span>
@@ -1497,16 +1501,16 @@ const ClientRow = React.memo(function ClientRow({
                     >
                       {renderUserAvatarSmall(
                         fullUser,
-                        "w-5 h-5 text-[9px]",
+                        "w-[18px] h-[18px] text-[8.5px]",
                       )}
-                      <span className={`text-[10.5px] font-bold ${mStyle.nameColor} whitespace-nowrap`}>
+                      <span className={`text-[10px] font-bold ${mStyle.nameColor} whitespace-nowrap`}>
                         {memberName}
                       </span>
                       {formattedDept && (
                         <>
                           <span className={`w-[1px] h-2.5 ${mStyle.divider} shrink-0`}></span>
                           <span
-                            className={`text-[9px] font-extrabold ${mStyle.deptColor} whitespace-nowrap`}
+                            className={`text-[8.5px] font-extrabold ${mStyle.deptColor} whitespace-nowrap`}
                           >
                             {formattedDept}
                           </span>
@@ -1526,14 +1530,14 @@ const ClientRow = React.memo(function ClientRow({
         </div>
       </td>
       <td className={cellClass}>
-        <div className="flex flex-wrap items-center gap-2 max-w-[320px] py-1">
+        <div className="flex flex-wrap items-center gap-1 max-w-[300px] py-0.5">
           {client.posts > 0 && (
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 font-bold text-[10px]"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 font-bold text-[9.5px]"
               title="Posts"
             >
               <FiLayers
-                size={11}
+                size={10}
                 className="text-blue-500"
               />
               {client.posts} Posts
@@ -1541,11 +1545,11 @@ const ClientRow = React.memo(function ClientRow({
           )}
           {client.reels > 0 && (
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 font-bold text-[10px]"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 font-bold text-[9.5px]"
               title="Reels"
             >
               <FiVideo
-                size={11}
+                size={10}
                 className="text-purple-500"
               />
               {client.reels} Reels
@@ -1553,11 +1557,11 @@ const ClientRow = React.memo(function ClientRow({
           )}
           {client.story > 0 && (
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 font-bold text-[10px]"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 font-bold text-[9.5px]"
               title="Stories"
             >
               <FiVideo
-                size={11}
+                size={10}
                 className="text-rose-500"
               />
               {client.story} Stories
@@ -1566,11 +1570,11 @@ const ClientRow = React.memo(function ClientRow({
           {client.needDslr &&
             client.needDslr !== "No DSLR" && (
               <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px]"
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[9.5px]"
                 title="DSLR Requirement"
               >
                 <FiVideo
-                  size={11}
+                  size={10}
                   className="text-amber-500"
                 />
                 DSLR: {client.needDslr}
@@ -1578,11 +1582,11 @@ const ClientRow = React.memo(function ClientRow({
             )}
           {client.pages > 0 && (
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 font-bold text-[10px]"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 font-bold text-[9.5px]"
               title="Website Pages"
             >
               <FiGlobe
-                size={11}
+                size={10}
                 className="text-emerald-500"
               />
               {client.pages} Pages
@@ -1590,11 +1594,11 @@ const ClientRow = React.memo(function ClientRow({
           )}
           {client.onpage && (
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 font-bold text-[10px]"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 font-bold text-[9.5px]"
               title="SEO On-Page"
             >
               <FiSearch
-                size={11}
+                size={10}
                 className="text-orange-500"
               />
               On-Page
@@ -1602,11 +1606,11 @@ const ClientRow = React.memo(function ClientRow({
           )}
           {client.offpage && (
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 font-bold text-[10px]"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 font-bold text-[9.5px]"
               title="SEO Off-Page"
             >
               <FiSearch
-                size={11}
+                size={10}
                 className="text-orange-500"
               />
               Off-Page
@@ -1646,6 +1650,33 @@ const ClientRow = React.memo(function ClientRow({
           </div>
         </td>
       )}
+      <td className={`${cellClass} text-left w-36`}>
+        {client.locationLink ? (
+          <a
+            href={normalizeMapUrl(client.locationLink)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open location in Maps"
+            className="group relative block w-28 h-12 overflow-hidden rounded-xl border border-slate-200/80 dark:border-slate-700/60 shadow-sm hover:shadow-md hover:border-emerald-400 transition-all"
+            style={{
+              backgroundColor: "#e8f1ec",
+              backgroundImage:
+                "linear-gradient(135deg, rgba(16,185,129,0.14) 0 30%, transparent 30% 100%), linear-gradient(rgba(148,163,184,0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.35) 1px, transparent 1px)",
+              backgroundSize: "100% 100%, 14px 14px, 14px 14px",
+            }}
+          >
+            <span className="absolute left-0 right-0 top-[55%] h-[3px] -rotate-6 bg-white/90" />
+            <span className="absolute inset-0 flex items-center justify-center pb-2">
+              <FiMapPin size={20} className="text-rose-500 drop-shadow group-hover:scale-110 transition-transform" />
+            </span>
+            <span className="absolute bottom-0 inset-x-0 flex items-center justify-center gap-1 bg-slate-900/70 py-0.5 text-[9px] font-bold text-white">
+              View Map <FiExternalLink size={9} />
+            </span>
+          </a>
+        ) : (
+          <span className="text-[10.5px] italic text-slate-400">No location</span>
+        )}
+      </td>
       {user?.role === "team" && !isFinance && (
         <td className={cellClass}>
           <div className="flex items-center gap-1">
@@ -2798,7 +2829,7 @@ const Clients = () => {
       {/* MAIN CONTENT TABLE (Skeleton only on initial empty load; no loader flash on cached refresh) */}
       <div className="overflow-hidden theme-bg-card rounded-2xl border border-slate-200/80 dark:border-white/[0.05] shadow-xs">
         <div className="overflow-x-auto w-full">
-          <table className="client-page-table w-full text-left text-[11px]">
+          <table className="client-page-table w-full text-left text-[10.5px]">
             <thead>
               <tr className="text-slate-400 dark:text-slate-500 font-extrabold uppercase tracking-wider text-[9.5px] whitespace-nowrap">
                 <th className="px-3.5 py-2.5 font-extrabold bg-transparent text-left">
@@ -2831,6 +2862,13 @@ const Clients = () => {
                     </div>
                   </th>
                 )}
+
+                <th className="px-3.5 py-2.5 font-extrabold bg-transparent text-left w-36">
+                  <div className="flex items-center gap-1.5">
+                    <FiMapPin size={11} className="opacity-70" />
+                    Location
+                  </div>
+                </th>
 
                 {user?.role === "team" && !isFinance && (
                   <th className="px-3.5 py-2.5 font-extrabold bg-transparent text-center">
@@ -2896,6 +2934,9 @@ const Clients = () => {
                         </div>
                       </td>
                     )}
+                    <td className="px-3.5 py-2.5 w-36">
+                      <div className="skel h-14 w-32 rounded-xl" />
+                    </td>
                     {user?.role === "team" && !isFinance && (
                       <td className="px-3.5 py-2.5">
                         <div className="skel h-5 w-20 rounded-md mx-auto" />
@@ -2941,6 +2982,7 @@ const Clients = () => {
                           1 + // Status
                           2 + // Services & Deliverables
                           (canViewBudget ? 1 : 0) +
+                          1 + // Location
                           (user?.role === "team" && !isFinance && !isSocialMediaManager ? 1 : 0) +
                           1 // Actions
                         }
@@ -4328,38 +4370,6 @@ const Clients = () => {
                                 </span>
                               </div>
 
-                              {/* Location Link */}
-                              <div className="col-span-2 min-w-0 overflow-hidden p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
-                                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
-                                  Location Link
-                                </span>
-                                {viewClient.locationLink ? (
-                                  <a
-                                    href={
-                                      /^https?:\/\//i.test(viewClient.locationLink)
-                                        ? viewClient.locationLink
-                                        : `https://${viewClient.locationLink}`
-                                    }
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    title={viewClient.locationLink}
-                                    className="flex items-center justify-between gap-2 w-full min-w-0 font-bold text-emerald-600 dark:text-emerald-400 hover:underline text-xs"
-                                  >
-                                    <span className="flex items-center gap-1.5 min-w-0 flex-1">
-                                      <FiMapPin size={12} className="shrink-0" />
-                                      <span className="truncate">{viewClient.locationLink}</span>
-                                    </span>
-                                    <span className="inline-flex items-center gap-1 shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
-                                      Open <FiExternalLink size={10} />
-                                    </span>
-                                  </a>
-                                ) : (
-                                  <span className="font-bold text-slate-800 dark:text-slate-100 block text-xs">
-                                    -
-                                  </span>
-                                )}
-                              </div>
-                              {viewClient.locationLink && <ClientMapPreview link={viewClient.locationLink} />}
                             </div>
 
                             {/* Financial Fields (Role-Based for Admin / OM / Finance) */}
@@ -4401,6 +4411,40 @@ const Clients = () => {
                                 </div>
                               </div>
                             )}
+                            <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2.5 text-xs">
+                              {/* Location Link */}
+                              <div className="col-span-2 min-w-0 overflow-hidden p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+                                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+                                  Location Link
+                                </span>
+                                {viewClient.locationLink ? (
+                                  <a
+                                    href={
+                                      /^https?:\/\//i.test(viewClient.locationLink)
+                                        ? viewClient.locationLink
+                                        : `https://${viewClient.locationLink}`
+                                    }
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={viewClient.locationLink}
+                                    className="flex items-center justify-between gap-2 w-full min-w-0 font-bold text-emerald-600 dark:text-emerald-400 hover:underline text-xs"
+                                  >
+                                    <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                                      <FiMapPin size={12} className="shrink-0" />
+                                      <span className="truncate">{viewClient.locationLink}</span>
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                                      Open <FiExternalLink size={10} />
+                                    </span>
+                                  </a>
+                                ) : (
+                                  <span className="font-bold text-slate-800 dark:text-slate-100 block text-xs">
+                                    -
+                                  </span>
+                                )}
+                              </div>
+                              {viewClient.locationLink && <ClientMapPreview link={viewClient.locationLink} />}
+                            </div>
                           </div>
 
 

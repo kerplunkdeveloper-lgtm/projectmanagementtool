@@ -14,6 +14,7 @@ import {
   FiExternalLink,
   FiRefreshCw,
 } from "react-icons/fi";
+import { LuBeer, LuClapperboard } from "react-icons/lu";
 import { format, isToday, isTomorrow, isThisWeek, parseISO } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { isCinematographerUser } from "../../../utils/userDepartment";
@@ -127,6 +128,42 @@ const MiniAvatar = ({ user }) => {
     <div className="w-5 h-5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold flex items-center justify-center text-[9px] shrink-0">
       {letter}
     </div>
+  );
+};
+
+const DEPT_PILLS = [
+  "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40",
+  "bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/40",
+  "bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/40",
+  "bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40",
+  "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/40",
+  "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40",
+  "bg-cyan-100 text-cyan-800 border-cyan-300 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/40",
+  "bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/40",
+];
+const deptPillClass = (dept = "") => {
+  const d = String(dept).toLowerCase().trim();
+  let h = 0;
+  for (let i = 0; i < d.length; i++) h = d.charCodeAt(i) + ((h << 5) - h);
+  return DEPT_PILLS[Math.abs(h) % DEPT_PILLS.length];
+};
+
+const DeptLabel = ({ user, text }) => {
+  const dept = text ?? user?.department;
+  if (!dept) return null;
+  const items = String(dept).split(",").map((d) => d.trim()).filter(Boolean);
+  return (
+    <span className="flex flex-wrap gap-1 mt-0.5">
+      {items.map((d) => (
+        <span
+          key={d}
+          title={d}
+          className={`px-1.5 py-px rounded-full border text-[8.5px] font-bold capitalize truncate max-w-[110px] ${deptPillClass(d)}`}
+        >
+          {d}
+        </span>
+      ))}
+    </span>
   );
 };
 
@@ -575,6 +612,7 @@ const ShootCalendarOverview = () => {
                   <th className="py-2 px-3 hidden lg:table-cell">Social Media Executive</th>
                   <th className="py-2 px-3 hidden lg:table-cell">Supporting Team</th>
                   <th className="py-2 px-3 hidden sm:table-cell">Location</th>
+                  <th className="py-2 px-3 hidden lg:table-cell">Brief</th>
                   <th className="py-2 px-3 text-right">Status</th>
                 </tr>
               </thead>
@@ -634,15 +672,27 @@ const ShootCalendarOverview = () => {
                           )}
                           <span>{shoot.shootType || "Shoot"}</span>
                         </span>
+                        {shoot.pubShoot ? (
+                          <span className="ml-1 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40" title="Pub shoot">
+                            <LuBeer size={10} /> Pub
+                          </span>
+                        ) : (
+                          <span className="ml-1 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/40" title="Normal shoot">
+                            <LuClapperboard size={10} /> Normal
+                          </span>
+                        )}
                       </td>
 
                       {/* Lead */}
                       <td className="py-2 px-3 hidden md:table-cell whitespace-nowrap">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <MiniAvatar user={shoot.assignedTo} />
-                          <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[90px]">
-                            {shoot.assignedTo?.name || "Unassigned"}
-                          </span>
+                          <div className="flex flex-col min-w-0 leading-tight">
+                            <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[110px]">
+                              {shoot.assignedTo?.name || "Unassigned"}
+                            </span>
+                            <DeptLabel user={shoot.assignedTo} />
+                          </div>
                         </div>
                       </td>
 
@@ -650,9 +700,12 @@ const ShootCalendarOverview = () => {
                       <td className="py-2 px-3 hidden lg:table-cell whitespace-nowrap">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <MiniAvatar user={shoot.smm} />
-                          <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[110px]">
-                            {shoot.smm?.name || "Unassigned"}
-                          </span>
+                          <div className="flex flex-col min-w-0 leading-tight">
+                            <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[120px]">
+                              {shoot.smm?.name || "Unassigned"}
+                            </span>
+                            <DeptLabel user={shoot.smm} />
+                          </div>
                         </div>
                       </td>
 
@@ -665,23 +718,58 @@ const ShootCalendarOverview = () => {
                           return (
                             <div className="flex items-center gap-1.5 min-w-0" title={names.join(", ")}>
                               <MiniAvatar user={(Array.isArray(shoot.crew) ? shoot.crew : []).map((c) => c?.user).filter((u) => u?.name)[0]} />
-                              <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[140px]">
-                                {names.length ? names.join(", ") : "Unassigned"}
-                              </span>
+                              <div className="flex flex-col min-w-0 leading-tight">
+                                <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate max-w-[140px]">
+                                  {names.length ? names.join(", ") : "Unassigned"}
+                                </span>
+                                <DeptLabel
+                                  text={[...new Set((Array.isArray(shoot.crew) ? shoot.crew : []).map((c) => c?.user?.department).filter(Boolean))].join(", ")}
+                                />
+                              </div>
                             </div>
                           );
                         })()}
                       </td>
 
-                      {/* Location */}
+                      {/* Location (+ map link) */}
                       <td className="py-2 px-3 hidden sm:table-cell">
-                        <span
-                          className="flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 max-w-35"
-                          title={shoot.location || "Location TBD"}
-                        >
-                          <FiMapPin size={11} className="text-rose-500 shrink-0" />
-                          <span className="truncate">{shoot.location || "Location TBD"}</span>
-                        </span>
+                        <div className="flex flex-col gap-0.5 max-w-35">
+                          <span
+                            className="flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                            title={shoot.location || "Location TBD"}
+                          >
+                            <FiMapPin size={11} className="text-rose-500 shrink-0" />
+                            <span className="truncate">{shoot.location || "Location TBD"}</span>
+                          </span>
+                          {shoot.mapsLink && (
+                            <a
+                              href={/^https?:\/\//i.test(shoot.mapsLink) ? shoot.mapsLink : `https://${shoot.mapsLink}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex w-fit items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-1.5 py-px text-[9px] font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                            >
+                              Map link <FiExternalLink size={9} />
+                            </a>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Brief */}
+                      <td className="py-2 px-3 hidden lg:table-cell">
+                        {shoot.briefLink ? (
+                          <a
+                            href={/^https?:\/\//i.test(shoot.briefLink) ? shoot.briefLink : `https://${shoot.briefLink}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 rounded-full border border-indigo-300 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300"
+                          >
+                            Brief <FiExternalLink size={10} />
+                          </a>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">—</span>
+                        )}
                       </td>
 
                       {/* Status */}
