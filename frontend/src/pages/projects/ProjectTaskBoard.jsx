@@ -824,6 +824,14 @@ const SubtaskRow = ({
   );
 };
 
+// Remembers every assignee we have seen, so a task never loses its assignee name when the
+// users list is momentarily missing / filtered or a socket update carries only the user id.
+const assigneeCache = new Map();
+const rememberAssignee = (userObj) => {
+  const id = userObj && String(userObj._id || userObj.id || "");
+  if (id && userObj.name) assigneeCache.set(id, userObj);
+};
+
 const AssigneeDropdown = ({
   selectedUser,
   users = [],
@@ -925,6 +933,12 @@ const AssigneeDropdown = ({
     (selectedUser === currentUser._id || selectedUser === currentUser.id)
   ) {
     selectedUserObj = currentUser;
+  }
+
+  if (selectedUserObj && selectedUserObj.name) {
+    rememberAssignee(selectedUserObj);
+  } else if (selectedUserId) {
+    selectedUserObj = assigneeCache.get(String(selectedUserId)) || selectedUserObj;
   }
 
   const handleSelect = (user) => {
@@ -4987,9 +5001,14 @@ const ProjectTaskBoard = ({
   }, [ownerFilter]);
 
   // Assignee Filter State
+  const assigneeStorageKey = isCinematographerTasksMode
+    ? "ptb_assignee_filter_cinematographer"
+    : isDesignerTasksMode
+      ? "ptb_assignee_filter_designer"
+      : "ptb_assignee_filter";
   const [internalAssigneeFilter, setInternalAssigneeFilter] = useState(() => {
     try {
-      return localStorage.getItem("ptb_assignee_filter") || "All";
+      return localStorage.getItem(assigneeStorageKey) || "All";
     } catch (e) {
       return "All";
     }
@@ -5003,9 +5022,9 @@ const ProjectTaskBoard = ({
 
   useEffect(() => {
     try {
-      localStorage.setItem("ptb_assignee_filter", assigneeFilter);
+      localStorage.setItem(assigneeStorageKey, assigneeFilter);
     } catch (e) {}
-  }, [assigneeFilter]);
+  }, [assigneeFilter, assigneeStorageKey]);
 
   // Hidden Columns State
   const [hiddenColumns, setHiddenColumns] = useState(() => {
@@ -5607,6 +5626,18 @@ const ProjectTaskBoard = ({
 
         if (!isMatch) {
           return false;
+        }
+      }
+
+      if (assigneeFilter && assigneeFilter !== "All") {
+        const idOfUser = (u) => String(u?._id || u?.id || u || "");
+        if (assigneeFilter === "unassigned") {
+          if (idOfUser(t.assignedTo)) return false;
+        } else {
+          const wanted = String(assigneeFilter);
+          const onTask = idOfUser(t.assignedTo) === wanted;
+          const onSubtask = (t.subtasks || []).some((sub) => idOfUser(sub.assignedTo) === wanted);
+          if (!onTask && !onSubtask) return false;
         }
       }
 
@@ -7366,6 +7397,76 @@ const ProjectTaskBoard = ({
         <div className="flex items-center justify-between lg:justify-end gap-2 w-full lg:w-auto order-3 lg:order-none relative">
           <div className="flex items-center gap-2 w-full lg:w-auto justify-end flex-wrap">
             
+            {/* Assignee Filter Dropdown */}
+            {showAssigneeFilter && (
+              <div className="relative" ref={assigneeFilterDropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsAssigneeFilterOpen(!isAssigneeFilterOpen)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all duration-200 whitespace-nowrap max-w-[11rem] ${
+                    isAssigneeFilterOpen || (assigneeFilter && assigneeFilter !== "All")
+                      ? "bg-violet-50 dark:bg-violet-500/10 border-violet-200 dark:border-transparent text-violet-600 dark:text-violet-400"
+                      : "bg-white dark:bg-[#111] border-slate-200/80 dark:border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+                  }`}
+                >
+                  <FiUser className="shrink-0" size={13} />
+                  <span className="truncate">
+                    {assigneeFilter === "unassigned"
+                      ? "Unassigned"
+                      : selectedAssignee?.name || "All Assignees"}
+                  </span>
+                  <FiChevronDown className="shrink-0 text-slate-400" size={13} />
+                </button>
+
+                <AnimatePresence>
+                  {isAssigneeFilterOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#111] border border-slate-200/80 dark:border-transparent rounded-2xl shadow-2xl p-2 z-50 backdrop-blur-md"
+                    >
+                      <div className="relative mb-1.5">
+                        <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
+                        <input
+                          type="text"
+                          value={assigneeSearchTerm}
+                          onChange={(e) => setAssigneeSearchTerm(e.target.value)}
+                          placeholder="Search assignee…"
+                          className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 py-1.5 pl-7 pr-2 text-xs text-slate-700 dark:text-slate-200 outline-none"
+                        />
+                      </div>
+                      <div className="max-h-60 space-y-1 overflow-y-auto">
+                        {[
+                          { id: "All", name: "All Assignees" },
+                          { id: "unassigned", name: "Unassigned" },
+                          ...filteredAssignees.map((u) => ({ id: String(u._id || u.id), name: u.name || "Unknown" })),
+                        ].map((option) => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => {
+                              setAssigneeFilter(option.id);
+                              setIsAssigneeFilterOpen(false);
+                              setAssigneeSearchTerm("");
+                            }}
+                            className={`w-full truncate text-left px-3 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
+                              String(assigneeFilter || "All") === option.id
+                                ? "bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400"
+                                : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+                            }`}
+                          >
+                            {option.name}
+                          </button>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
             {/* Status Filter Dropdown */}
             <div className="relative" ref={statusFilterDropdownRef}>
               <button

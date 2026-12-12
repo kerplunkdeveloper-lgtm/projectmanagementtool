@@ -151,6 +151,23 @@ const useSocket = (externalSocket) => {
       if (!socketInstance) return;
 
       let taskDebounceTimer = null;
+      // A socket payload may carry a bare user id; never replace an already populated user with it.
+      const keepPopulatedUser = (current, incoming) =>
+        incoming && typeof incoming !== "object" && current && typeof current === "object" &&
+        String(current._id || current.id) === String(incoming)
+          ? current
+          : incoming;
+      const mergeIncomingTask = (current, incoming) => {
+        const merged = { ...current, ...incoming };
+        if ("assignedTo" in incoming) merged.assignedTo = keepPopulatedUser(current.assignedTo, incoming.assignedTo);
+        if (Array.isArray(incoming.subtasks) && Array.isArray(current.subtasks)) {
+          merged.subtasks = incoming.subtasks.map((sub) => {
+            const before = current.subtasks.find((item) => String(item._id) === String(sub?._id));
+            return before && sub ? { ...sub, assignedTo: keepPopulatedUser(before.assignedTo, sub.assignedTo) } : sub;
+          });
+        }
+        return merged;
+      };
       const patchCachedTasksFromSocket = (payload) => {
         if (!payload) return;
         const queries = store.getState()?.api?.queries || {};
@@ -175,7 +192,7 @@ const useSocket = (externalSocket) => {
                 const incomingId = String(incomingTask._id);
                 const idx = draft.findIndex((t) => String(t._id) === incomingId);
                 if (idx !== -1) {
-                  draft[idx] = { ...draft[idx], ...incomingTask };
+                  draft[idx] = mergeIncomingTask(draft[idx], incomingTask);
                 } else if (payload.action === "create") {
                   draft.unshift(incomingTask);
                 }
