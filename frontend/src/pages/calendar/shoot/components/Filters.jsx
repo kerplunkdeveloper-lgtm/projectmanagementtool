@@ -403,7 +403,7 @@ export function FilterBar({ filters, setFilters, options, compact, showRange, ra
 
   return (
     <div className="sc-filterbar">
-      <SearchBox value={filters.q} onChange={(value) => set("q", value)} className="w-full sm:w-64 lg:w-72" />
+      <SearchBox value={filters.q} onChange={(value) => set("q", value)} className="w-full sm:w-52 lg:w-60" />
       <div className="w-52">
         <Combobox
           value={filters.client}
