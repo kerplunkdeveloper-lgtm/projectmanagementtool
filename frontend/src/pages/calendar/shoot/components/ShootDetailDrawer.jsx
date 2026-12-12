@@ -83,6 +83,7 @@ import {
   Avatar,
   Banner,
   ClientMark,
+  ConfirmDialog,
   Drawer,
   EmptyState,
   Menu,
@@ -1112,6 +1113,44 @@ const parsePoints = (text, defaultCategory = "Photos") => {
   return result;
 };
 
+// Round green tick = "completed"
+function RoundTick({ checked, disabled, onChange, label }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      title={checked ? "Completed — click to undo" : "Mark as completed"}
+      disabled={disabled}
+      onClick={onChange}
+      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+        checked ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-transparent text-transparent hover:border-emerald-500 dark:border-slate-600"
+      }`}
+    >
+      <LuCheck className="h-3 w-3" strokeWidth={3.5} />
+    </button>
+  );
+}
+
+// Square indigo tick = "selected for delete"
+function SquareTick({ checked, onChange, label }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors ${
+        checked ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-transparent text-transparent hover:border-indigo-500 dark:border-slate-600"
+      }`}
+    >
+      <LuCheck className="h-3 w-3" strokeWidth={3.5} />
+    </button>
+  );
+}
+
 function TaskLists({ shoot, canEdit, onSaved }) {
   const [tab, setTab] = useState(TASK_TABS[0].key);
   const [lists, setLists] = useState(() => ({
@@ -1121,6 +1160,9 @@ function TaskLists({ shoot, canEdit, onSaved }) {
   const [draft, setDraft] = useState("");
   const [category, setCategory] = useState("Photos");
   const [saving, setSaving] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     setLists({
@@ -1175,6 +1217,23 @@ function TaskLists({ shoot, canEdit, onSaved }) {
       [tab]: items.map((item, i) => (i === index ? { ...item, done: !item.done, doneAt: item.done ? null : new Date().toISOString() } : item)),
     });
   const remove = (index) => persist({ ...lists, [tab]: items.filter((_, i) => i !== index) });
+  const exitSelect = () => {
+    setSelectMode(false);
+    setSelected(new Set());
+  };
+  const toggleSelected = (index) =>
+    setSelected((now) => {
+      const next = new Set(now);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  const allSelected = items.length > 0 && selected.size === items.length;
+  const removeSelected = async () => {
+    setConfirmDelete(false);
+    await persist({ ...lists, [tab]: items.filter((_, i) => !selected.has(i)) });
+    exitSelect();
+  };
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -1190,7 +1249,11 @@ function TaskLists({ shoot, canEdit, onSaved }) {
               aria-selected={active}
               className={`sc-seg-btn has-tone justify-center ${active ? "is-active" : ""}`}
               style={{ "--seg-tone": "var(--s-accent)" }}
-              onClick={() => setTab(item.key)}
+              onClick={() => {
+                setTab(item.key);
+                setSelectMode(false);
+                setSelected(new Set());
+              }}
             >
               <Icon />
               {item.label} · {lists[item.key].length}
@@ -1296,8 +1359,39 @@ function TaskLists({ shoot, canEdit, onSaved }) {
             <span className="sc-strong font-semibold">
               {doneCount} of {items.length} completed
             </span>
-            <span className="sc-subtle">{Math.round((doneCount / items.length) * 100)}%</span>
+            {canEdit && !selectMode && (
+              <button type="button" className="sc-btn sc-btn-ghost sc-btn-sm" onClick={() => setSelectMode(true)} disabled={saving}>
+                Select
+              </button>
+            )}
+            {!selectMode && <span className="sc-subtle">{Math.round((doneCount / items.length) * 100)}%</span>}
           </div>
+          {selectMode && (
+            <div className="flex flex-wrap items-center gap-2 px-3.5 pb-2.5">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-[0.75rem] font-semibold sc-strong">
+                <SquareTick
+                  checked={allSelected}
+                  onChange={() => setSelected(allSelected ? new Set() : new Set(items.map((_, i) => i)))}
+                  label="Select all"
+                />
+                Select all
+              </label>
+              <span className="text-[0.75rem] sc-subtle">{selected.size} selected</span>
+              <div className="ml-auto flex items-center gap-2">
+                <button type="button" className="sc-btn sc-btn-sm" onClick={exitSelect} disabled={saving}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="sc-btn sc-btn-danger-solid sc-btn-sm"
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={!selected.size || saving}
+                >
+                  <LuTrash2 /> Delete{selected.size ? ` (${selected.size})` : ""}
+                </button>
+              </div>
+            </div>
+          )}
           {[...NON_COMMITMENT_CATEGORIES, { key: "", label: "General", icon: LuListChecks }].map((cat) => {
             const group = items
               .map((item, index) => ({ item, index }))
@@ -1320,14 +1414,20 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                   {group.map(({ item, index }, stepIdx) => (
                     <li key={`${index}-${item.text}`} className="sc-list-row">
                       <span className="w-6 shrink-0 text-right text-[0.75rem] font-semibold sc-subtle">{stepIdx + 1}.</span>
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
-                        checked={item.done}
-                        disabled={!canEdit || saving}
-                        onChange={() => toggle(index)}
-                        aria-label={`Mark ${cat.label} step ${stepIdx + 1} completed`}
-                      />
+                      {selectMode ? (
+                        <SquareTick
+                          checked={selected.has(index)}
+                          onChange={() => toggleSelected(index)}
+                          label={`Select ${cat.label} step ${stepIdx + 1} to delete`}
+                        />
+                      ) : (
+                        <RoundTick
+                          checked={item.done}
+                          disabled={!canEdit || saving}
+                          onChange={() => toggle(index)}
+                          label={`Mark ${cat.label} step ${stepIdx + 1} completed`}
+                        />
+                      )}
                       <div className="min-w-0 flex-1">
                         <span className={`block text-[0.8125rem] break-words ${item.done ? "sc-subtle line-through" : "sc-body"}`}>{item.text}</span>
                         {item.extra && (
@@ -1351,7 +1451,7 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                           ) : null}
                         </span>
                       )}
-                      {canEdit && (
+                      {canEdit && !selectMode && (
                         <button
                           type="button"
                           className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
@@ -1372,6 +1472,17 @@ function TaskLists({ shoot, canEdit, onSaved }) {
       ) : (
         <p className="sc-help">{canEdit ? "No points yet — paste a list above and click Add points." : "No points added yet."}</p>
       )}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={removeSelected}
+        title={`Delete ${selected.size} deliverable${selected.size === 1 ? "" : "s"}?`}
+        message="The selected items will be removed from this list. This cannot be undone."
+        confirmLabel="Delete"
+        danger
+        busy={saving}
+      />
 
       {updatedAt && (
         <div className="flex items-center gap-1.5 text-[0.6875rem] font-medium text-emerald-600 dark:text-emerald-400">
