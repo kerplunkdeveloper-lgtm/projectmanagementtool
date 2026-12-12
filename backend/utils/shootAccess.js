@@ -25,6 +25,13 @@ const isSmmUser = (user) => {
   return role === 'socialmediamanager' || role === 'socialmediahead' || dept.includes('social media head');
 };
 
+// Social media executives only see shoots of the clients assigned to them.
+const isSmExecutiveUser = (user) => {
+  if (!user || isAdminUser(user) || isOpsUser(user) || isSmmUser(user)) return false;
+  const text = `${user.department || ''} ${user.designation || ''}`.toLowerCase();
+  return /social\s*media/.test(text) && /executive/.test(text);
+};
+
 // Same rule the calendar has always used for the camera team.
 const isCinematographerUser = (user) => {
   if (!user || isAdminUser(user) || isOpsUser(user) || isSmmUser(user)) return false;
@@ -43,6 +50,7 @@ const getShootAccess = (user) => {
   const ops = isOpsUser(user);
   const smm = isSmmUser(user);
   const cinematographer = isCinematographerUser(user);
+  const smExecutive = isSmExecutiveUser(user);
   const manager = admin || ops || smm;
 
   const canRead =
@@ -57,6 +65,7 @@ const getShootAccess = (user) => {
     ops,
     smm,
     cinematographer,
+    smExecutive,
     manager,
     management: admin || ops,
     readAll: manager || (!cinematographer && canRead),
@@ -114,6 +123,7 @@ module.exports = {
   isOpsUser,
   isSmmUser,
   isCinematographerUser,
+  isSmExecutiveUser,
   getShootAccess,
   shootRoles,
   canOnShoot,

@@ -70,6 +70,16 @@ const populateShoot = (query) =>
 // List loader: the generic populate above runs ~14 sub-queries per request (each
 // person field is a user query plus a nested profile query). Here every person
 // referenced by the shoots is fetched once, then attached in memory.
+// Clients assigned to / created by the user (same rule as the Clients page).
+const assignedClientIds = (userId) => Client.find({ $or: [{ assignedTo: userId }, { createdBy: userId }] }).distinct('_id');
+
+// Social media executives may only open shoots of their own clients.
+const blockedForExecutive = async (access, user, shoot) => {
+  if (!access.smExecutive) return false;
+  const clientIds = (await assignedClientIds(user._id)).map(String);
+  return !clientIds.includes(String(shoot?.client?._id || shoot?.client));
+};
+
 const loadShootList = async (filter) => {
   const shoots = await Shoot.find(filter)
     .populate('client', 'companyName color icon reels posts story')
@@ -557,7 +567,11 @@ exports.getShoots = async (req, res) => {
     if (isValidId(cinematographer)) query.assignedTo = cinematographer;
 
     const conditions = [query];
-    if (!access.readAll) conditions.push(memberShootFilter(req.user._id));
+    if (access.smExecutive) {
+      conditions.push({ client: { $in: await assignedClientIds(req.user._id) } });
+    } else if (!access.readAll) {
+      conditions.push(memberShootFilter(req.user._id));
+    }
     if (isValidId(member)) conditions.push(memberShootFilter(member));
     const finalQuery = conditions.length > 1 ? { $and: conditions } : query;
 
@@ -595,6 +609,9 @@ exports.getShoot = async (req, res) => {
     const shoot = await populateShoot(Shoot.findById(req.params.id)).lean();
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     if (!canOnShoot(access, shoot, 'view')) {
+      return sendError(res, 403, 'Not authorized to view this shoot');
+    }
+    if (await blockedForExecutive(access, req.user, shoot)) {
       return sendError(res, 403, 'Not authorized to view this shoot');
     }
     res.status(200).json({ success: true, data: serializeShoot(shoot, access) });
@@ -1617,6 +1634,7 @@ exports.getActivity = async (req, res) => {
       .lean();
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     if (!canOnShoot(access, shoot, 'view')) return sendError(res, 403, 'Not authorized to view this shoot');
+    if (await blockedForExecutive(access, req.user, shoot)) return sendError(res, 403, 'Not authorized to view this shoot');
 
     const activity = await ShootActivity.find({ shoot: shoot._id })
       .sort({ createdAt: -1 })
@@ -1651,6 +1669,7 @@ exports.addActivityNote = async (req, res) => {
     const shoot = await Shoot.findById(req.params.id).select('client assignedTo smm shootTeam crew createdBy').lean();
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     if (!canOnShoot(access, shoot, 'view')) return sendError(res, 403, 'Not authorized to update this shoot');
+    if (await blockedForExecutive(access, req.user, shoot)) return sendError(res, 403, 'Not authorized to view this shoot');
 
     const message = cleanText(req.body.message, 2000);
     const url = cleanText(req.body.link?.url ?? req.body.linkUrl, 1000);
@@ -1686,6 +1705,7 @@ exports.getDeliverables = async (req, res) => {
     const shoot = await Shoot.findById(req.params.id).select('client assignedTo smm shootTeam crew createdBy').lean();
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     if (!canOnShoot(access, shoot, 'view')) return sendError(res, 403, 'Not authorized to view this shoot');
+    if (await blockedForExecutive(access, req.user, shoot)) return sendError(res, 403, 'Not authorized to view this shoot');
 
     const tasks = await Task.find({ shoot: shoot._id })
       .select('title status dueDate assignedTo priority completedAt workType createdAt subtasks.status attachments.url attachments.filename')
