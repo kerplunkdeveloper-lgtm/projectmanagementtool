@@ -272,8 +272,24 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
 
   const onClientChange = (clientId) => {
     const client = clients.find((item) => idOf(item) === clientId);
-    setForm((current) => ({ ...current, client: clientId, smm: smmForClient(client, users) || "" }));
+    const previous = clients.find((item) => idOf(item) === form.client);
+    const clientLink = String(client?.locationLink || "").trim();
+    const previousLink = String(previous?.locationLink || "").trim();
+    setForm((current) => {
+      // Fill the Maps link from the client; never overwrite a link typed by hand.
+      const untouched = !current.mapsLink || (previousLink && current.mapsLink === previousLink);
+      return {
+        ...current,
+        client: clientId,
+        smm: smmForClient(client, users) || "",
+        mapsLink: untouched ? clientLink : current.mapsLink,
+      };
+    });
   };
+
+  const selectedClient = clients.find((item) => idOf(item) === form.client);
+  const clientMapsLink = String(selectedClient?.locationLink || "").trim();
+  const mapsFromClient = Boolean(clientMapsLink) && form.mapsLink === clientMapsLink;
 
   const addCrew = (userId) => {
     if (!userId) return;
@@ -474,8 +490,19 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
               <Field
                 label="Google Maps link"
                 error={errors.mapsLink}
+                help={
+                  mapsFromClient
+                    ? "Fetched from the client's location link"
+                    : form.client && !clientMapsLink
+                      ? "No location link saved for this client — enter it manually"
+                      : undefined
+                }
                 aside={
-                  mapsSearch && !form.mapsLink ? (
+                  form.mapsLink && isHttpUrl(form.mapsLink) ? (
+                    <a className="sc-link text-[0.6875rem] inline-flex items-center gap-1" href={form.mapsLink.trim()} target="_blank" rel="noreferrer">
+                      Open link <LuExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : mapsSearch && !form.mapsLink ? (
                     <a className="sc-link text-[0.6875rem] inline-flex items-center gap-1" href={mapsSearch} target="_blank" rel="noreferrer">
                       Find on Maps <LuExternalLink className="h-3 w-3" />
                     </a>

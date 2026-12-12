@@ -10,6 +10,7 @@ const {
   reassignClient,
   getClientSplitHistory,
   deleteClient,
+  resolveMapEmbed,
 } = require("../controllers/clientController");
 
 const {
@@ -42,6 +43,15 @@ router.get(
   protect,
   authorize("admin", "operationmanager", "team", "socialmediamanager"),
   getClientSplitHistory
+);
+
+
+// RESOLVE GOOGLE MAPS LINK FOR EMBED (must be before "/:id")
+router.get(
+  "/map-embed",
+  protect,
+  authorize("admin", "operationmanager", "team", "socialmediamanager"),
+  resolveMapEmbed
 );
 
 

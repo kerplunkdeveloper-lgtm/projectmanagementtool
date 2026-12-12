@@ -647,3 +647,84 @@ exports.deleteClient = async (req, res) => {
     });
   }
 };
+
+// ---- Google Maps link -> embeddable query (short links cannot be framed) ----
+const MAP_HOSTS = /^(maps\.app\.goo\.gl|goo\.gl|([a-z0-9-]+\.)*google\.[a-z.]+)$/i;
+
+const parseMapTarget = (href) => {
+  let decoded = href;
+  try {
+    decoded = decodeURIComponent(href);
+  } catch {
+    /* keep raw */
+  }
+  const pin = decoded.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+  if (pin) return `${pin[1]},${pin[2]}`;
+  const at = decoded.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (at) return `${at[1]},${at[2]}`;
+  try {
+    const url = new URL(href);
+    const q = url.searchParams.get("q") || url.searchParams.get("query") || url.searchParams.get("destination");
+    if (q) return q;
+    const ll = url.searchParams.get("ll");
+    if (ll) return ll;
+    const place = url.pathname.match(/\/maps\/(?:place|search)\/([^/]+)/);
+    if (place) return decodeURIComponent(place[1]).replace(/\+/g, " ");
+  } catch {
+    /* ignore */
+  }
+  return "";
+};
+
+// @route GET /api/clients/map-embed?url=
+exports.resolveMapEmbed = async (req, res) => {
+  try {
+    let current = String(req.query.url || "").trim();
+    if (current && !/^https?:\/\//i.test(current)) current = `https://${current}`;
+    let parsed;
+    try {
+      parsed = new URL(current);
+    } catch {
+      return res.status(400).json({ success: false, message: "Invalid link" });
+    }
+    for (let hop = 0; hop < 8; hop += 1) {
+      if (parsed.protocol !== "https:" || !MAP_HOSTS.test(parsed.hostname)) {
+        return res.status(400).json({ success: false, message: "Not a Google Maps link" });
+      }
+      // Consent interstitials wrap the real target in ?continue=
+      const wrapped = parsed.searchParams.get("continue");
+      if (/^consent\./i.test(parsed.hostname) && wrapped) {
+        parsed = new URL(wrapped);
+        continue;
+      }
+      const query = parseMapTarget(parsed.href);
+      if (query) return res.json({ success: true, query });
+      const response = await fetch(parsed.href, {
+        redirect: "manual",
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept-Language": "en" },
+        signal: AbortSignal.timeout(7000),
+      });
+      const next = response.headers.get("location");
+      if (next) {
+        parsed = new URL(next, parsed);
+        continue;
+      }
+      // No HTTP redirect: look for coordinates / a canonical link in the page
+      const html = (await response.text()).slice(0, 400000);
+      const meta =
+        html.match(/<meta[^>]+http-equiv=["']refresh["'][^>]+url=([^"'>]+)/i) ||
+        html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)/i);
+      if (meta) {
+        parsed = new URL(meta[1].replace(/&amp;/g, "&"), parsed);
+        continue;
+      }
+      const inPage = html.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || html.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (inPage) return res.json({ success: true, query: `${inPage[1]},${inPage[2]}` });
+      break;
+    }
+    return res.json({ success: true, query: "" });
+  } catch (error) {
+    console.error("resolveMapEmbed failed:", error.message);
+    return res.json({ success: true, query: "" });
+  }
+};
