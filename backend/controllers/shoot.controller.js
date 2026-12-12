@@ -1224,7 +1224,7 @@ const cleanTaskItems = (list, existing = []) => {
       const done = Boolean(item?.done);
       const pendingReason = done ? '' : cleanText(item?.pendingReason, 300);
       const prevAt = doneBefore.get(`${category}::${text}`) || doneBefore.get(text);
-      return { category, text, done, doneAt: done ? prevAt || new Date() : null, pendingReason };
+      return { category, text, done, doneAt: done ? prevAt || new Date() : null, pendingReason, extra: Boolean(item?.extra) };
     })
     .filter((item) => item.text)
     .slice(0, 200);

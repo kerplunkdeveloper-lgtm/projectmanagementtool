@@ -54,7 +54,7 @@ const detectHeading = (line) => {
   return null;
 };
 
-const parsePoints = (text, defaultCategory = "Photos") => {
+const parsePoints = (text, defaultCategory = "Photos", extra = false) => {
   let activeCategory = defaultCategory;
   const result = [];
   for (const rawLine of String(text || "").split(/\r?\n/)) {
@@ -66,7 +66,7 @@ const parsePoints = (text, defaultCategory = "Photos") => {
       continue;
     }
     const clean = trimmed.replace(/^\s*(?:\d+\s*[.)\-:]|[-*\u2022\u25CF\u25AA>]+)\s*/, "").trim();
-    if (clean) result.push({ category: activeCategory, text: clean.slice(0, 500), done: false, doneAt: null });
+    if (clean) result.push({ category: activeCategory, text: clean.slice(0, 500), done: false, doneAt: null, extra });
   }
   return result;
 };
@@ -114,12 +114,12 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
   const addSingle = () => {
     const clean = singleTask.trim().slice(0, 500);
     if (!clean) return;
-    setItems((prev) => [...prev, { category, text: clean, done: false, doneAt: null }]);
+    setItems((prev) => [...prev, { category, text: clean, done: false, doneAt: null, extra: isCommitment }]);
     setSingleTask("");
   };
 
   const addBulk = () => {
-    const added = parsePoints(bulkText, category);
+    const added = parsePoints(bulkText, category, isCommitment);
     if (!added.length) return;
     setItems((prev) => [...prev, ...added]);
     setBulkText("");
@@ -199,6 +199,11 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
 
   const doneCount = items.filter((item) => item.done).length;
   const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+  const clientTargets = {
+    Photos: Number(shoot.client?.posts) || 0,
+    Carousel: Number(shoot.client?.posts) || 0,
+    Reels: Number(shoot.client?.reels) || 0,
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-28 sm:pb-12">
@@ -232,114 +237,111 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
             {shoot.schedule?.shootDate && (
-              <span className="inline-flex items-center gap-1.5">
-                <LuCalendarDays className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5">
+                <LuCalendarDays className="h-3.5 w-3.5 text-indigo-500" />
                 {fmtDate(isoToKey(shoot.schedule.shootDate), { weekday: true })}
               </span>
             )}
             {(shoot.schedule?.startTime || shoot.schedule?.endTime) && (
-              <span className="inline-flex items-center gap-1.5">
-                <LuClock className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5">
+                <LuClock className="h-3.5 w-3.5 text-indigo-500" />
                 {timeRange(shoot.schedule)}
               </span>
             )}
           </div>
 
-          {/* Location & Shoot Brief */}
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div className="flex items-start gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-xs">
-              <LuMapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
-              <div className="min-w-0 flex-1">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Location</span>
-                {shoot.location ? (
-                  <span className="block font-medium text-slate-800 dark:text-slate-100 break-words">
-                    {shoot.location}
-                  </span>
-                ) : (
-                  <span className="text-slate-400">Location not set</span>
-                )}
-                {(shoot.mapsLink || shoot.location) && (
-                  <a
-                    href={shoot.mapsLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shoot.location)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                  >
-                    Open Map <LuExternalLink className="h-3 w-3" />
-                  </a>
-                )}
+          {/* Location, Brief & last updated */}
+          <div className="mt-3 flex flex-col divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800 text-xs">
+            {shoot.location || shoot.mapsLink ? (
+              <a
+                href={shoot.mapsLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shoot.location)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 py-2.5 font-medium text-slate-700 dark:text-slate-200"
+              >
+                <LuMapPin className="h-4 w-4 shrink-0 text-rose-500" />
+                <span className="min-w-0 flex-1 break-words">{shoot.location || "Open Map"}</span>
+                <LuExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              </a>
+            ) : (
+              <div className="flex items-center gap-2 py-2.5 text-slate-400">
+                <LuMapPin className="h-4 w-4 shrink-0 text-rose-400" />
+                <span>Location not set</span>
               </div>
-            </div>
-
-            <div className="flex items-start gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-xs">
-              <LuFileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-500" />
-              <div className="min-w-0 flex-1">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Shoot Brief</span>
-                {shoot.briefLink ? (
-                  <a
-                    href={shoot.briefLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-0.5 inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline break-all"
-                  >
-                    Open Shoot Brief <LuExternalLink className="h-3 w-3 shrink-0" />
-                  </a>
-                ) : (
-                  <span className="text-slate-400">No brief linked</span>
-                )}
-              </div>
-            </div>
+            )}
+            {shoot.briefLink && (
+              <a
+                href={shoot.briefLink}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 py-2.5 font-semibold text-indigo-600 dark:text-indigo-400"
+              >
+                <LuFileText className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 flex-1">Open Shoot Brief</span>
+                <LuExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
+              </a>
+            )}
           </div>
 
           {lastUpdated && (
-            <div className="mt-3 flex items-center gap-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/50 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-              <LuCheck className="h-3.5 w-3.5 shrink-0" />
-              <span>Last updated: {fmtDateTime(lastUpdated)}</span>
-            </div>
+            <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+              <LuCheck className="h-3 w-3 shrink-0" />
+              Updated {fmtDateTime(lastUpdated)}
+            </p>
           )}
         </header>
 
         {/* Category Color Summary Cards (Photos, Carousel, Reels) */}
         {(() => {
-          const clientTargets = {
-            Photos: Number(shoot.client?.posts) || 0,
-            Carousel: Number(shoot.client?.posts) || 0,
-            Reels: Number(shoot.client?.reels) || 0,
-          };
-
           return (
             <section className="grid grid-cols-3 gap-2">
               {CATEGORIES.map((cat) => {
                 const Icon = cat.icon;
                 const group = items.filter((item) => (item.category || "") === cat.key);
-                const total = group.length;
-                const done = group.filter((item) => item.done).length;
+                const extras = isCommitment ? group.filter((item) => item.extra) : [];
+                const regular = group.filter((item) => !extras.includes(item));
+                const total = regular.length;
+                const done = regular.filter((item) => item.done).length;
                 const groupPct = total ? Math.round((done / total) * 100) : 0;
+                const extraDone = extras.filter((item) => item.done).length;
+                const baseCount = total;
                 return (
-                  <div key={cat.key} className={`rounded-2xl border p-3 flex flex-col gap-1.5 shadow-sm ${cat.card}`}>
-                    <div className="flex items-center justify-between gap-1">
-                      <div className={`flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider min-w-0 ${cat.accent}`}>
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{cat.label}</span>
-                      </div>
-                      {isCommitment && (
-                        <span className={`shrink-0 rounded-full bg-black/5 dark:bg-white/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${cat.accent}`}>
-                          Client: {clientTargets[cat.key]}
-                        </span>
-                      )}
+                  <div key={cat.key} className={`rounded-2xl border p-2.5 sm:p-3 flex flex-col gap-2 shadow-sm min-w-0 ${cat.card}`}>
+                    <div className={`flex items-center gap-1.5 min-w-0 ${cat.accent}`}>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/80 dark:bg-white/10">
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="truncate text-[11px] font-bold tracking-wide">{cat.label}</span>
                     </div>
                     <div className="flex items-baseline gap-1 tabular-nums">
-                      <span className={`text-xl font-black leading-none ${cat.accent}`}>{done}</span>
+                      <span className={`text-2xl font-black leading-none ${cat.accent}`}>{done}</span>
                       <span className="text-xs font-semibold text-slate-400">/ {total}</span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
                       <div className={`h-full rounded-full transition-all duration-300 ${cat.bar}`} style={{ width: `${groupPct}%` }} />
                     </div>
-                    <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
-                      {total} entered · {done} done
-                    </div>
+                    {isCommitment ? (
+                      clientTargets[cat.key] > 0 && (
+                      <div className="flex items-center justify-between gap-1 text-[10px] font-semibold leading-tight">
+                        <span className="text-slate-500 dark:text-slate-400">Target</span>
+                        <span className={`rounded-full bg-white/80 dark:bg-white/10 px-1.5 py-0.5 tabular-nums ${cat.accent}`}>
+                          {baseCount}/{clientTargets[cat.key]}
+                        </span>
+                      </div>
+                      )
+                    ) : (
+                      <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                        {total} added
+                      </div>
+                    )}
+                    {extras.length > 0 && (
+                      <div className="flex items-center justify-between gap-1 rounded-lg bg-amber-100/80 dark:bg-amber-950/50 px-2 py-1 text-[10px] font-semibold leading-tight text-amber-800 dark:text-amber-300">
+                        <span>+ Extra</span>
+                        <span className="tabular-nums">{extraDone}/{extras.length}</span>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -366,7 +368,7 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
           </div>
 
           {/* Category Heading Selector */}
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1">
             {CATEGORIES.map((cat) => {
               const Icon = cat.icon;
               return (
@@ -374,7 +376,7 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                   key={cat.key}
                   type="button"
                   onClick={() => setCategory(cat.key)}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                  className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold transition ${
                     category === cat.key
                       ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
                       : "text-slate-600 dark:text-slate-400"
@@ -388,7 +390,7 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
           </div>
 
           {!bulkMode ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 min-[400px]:flex-row min-[400px]:items-center">
               <input
                 type="text"
                 value={singleTask}
@@ -407,7 +409,7 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                 type="button"
                 onClick={addSingle}
                 disabled={!singleTask.trim()}
-                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 px-4 text-xs font-bold text-white active:scale-95 transition"
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 px-4 text-xs font-bold text-white active:scale-95 transition"
               >
                 <LuPlus className="h-4 w-4" />
                 Add
@@ -482,35 +484,33 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                       {group.map(({ item, idx }, stepIdx) => (
                         <li
                           key={`${idx}-${item.text}`}
-                          className={`flex items-start gap-3 rounded-xl border p-3 transition ${
+                          className={`rounded-xl border transition ${
                             item.done
                               ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/20"
                               : "border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40"
                           }`}
                         >
-                          <span
-                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                              item.done
-                                ? "bg-emerald-600 text-white"
-                                : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
-                            }`}
-                          >
-                            {item.done ? <LuCheck className="h-3.5 w-3.5" /> : stepIdx + 1}
-                          </span>
-
-                          <div className="min-w-0 flex-1 flex flex-col gap-1.5">
-                            <div className="flex items-start gap-2.5">
-                              <input
-                                type="checkbox"
-                                checked={item.done}
-                                onChange={() => toggleItem(idx)}
-                                className="mt-0.5 h-5 w-5 shrink-0 rounded accent-emerald-600 cursor-pointer"
-                                aria-label={`Mark ${cat.label} step ${stepIdx + 1} completed`}
-                              />
-                              <div className="min-w-0 flex-1">
+                          <div className="flex items-stretch">
+                            {/* Big tap target: tick + text */}
+                            <button
+                              type="button"
+                              onClick={() => toggleItem(idx)}
+                              aria-pressed={item.done}
+                              aria-label={`Mark ${cat.label} step ${stepIdx + 1} ${item.done ? "not done" : "completed"}`}
+                              className="flex min-w-0 flex-1 items-start gap-3 p-3 text-left active:bg-black/5 dark:active:bg-white/5 rounded-l-xl"
+                            >
+                              <span
+                                className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                                  item.done
+                                    ? "border-emerald-600 bg-emerald-600 text-white"
+                                    : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-transparent"
+                                }`}
+                              >
+                                <LuCheck className="h-4 w-4" />
+                              </span>
+                              <span className="min-w-0 flex-1">
                                 <span
-                                  onClick={() => toggleItem(idx)}
-                                  className={`block text-sm break-words leading-snug cursor-pointer ${
+                                  className={`block text-[15px] break-words leading-snug ${
                                     item.done
                                       ? "line-through text-slate-400 dark:text-slate-500"
                                       : "font-medium text-slate-800 dark:text-slate-100"
@@ -518,67 +518,77 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                                 >
                                   {item.text}
                                 </span>
-                                {item.done ? (
-                                  <span className="mt-1 block text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                    Completed {item.doneAt ? `· ${fmtDateTime(item.doneAt)}` : ""}
+                                {isCommitment && item.extra && (
+                                  <span className="mt-1 inline-block rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                                    Extra
                                   </span>
-                                ) : (
-                                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenReasonIdx((cur) => (cur === idx ? null : idx))}
-                                      className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 hover:bg-amber-200/80 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 transition"
-                                      title="Add or edit pending reason"
-                                    >
-                                      <span>Pending</span>
-                                      <LuPlus className="h-3 w-3" />
-                                    </button>
-                                    {item.pendingReason && openReasonIdx !== idx && (
-                                      <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300 break-words">
-                                        Reason: {item.pendingReason}
-                                      </span>
-                                    )}
-                                  </div>
                                 )}
-                              </div>
-                            </div>
+                                {item.done && item.doneAt && (
+                                  <span className="mt-0.5 block text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                    Done · {fmtDateTime(item.doneAt)}
+                                  </span>
+                                )}
+                              </span>
+                            </button>
 
-                            {!item.done && openReasonIdx === idx && (
-                              <div className="flex items-center gap-1.5 pl-7">
-                                <input
-                                  type="text"
-                                  value={item.pendingReason || ""}
-                                  maxLength={300}
-                                  autoFocus
-                                  placeholder="Enter pending reason…"
-                                  onChange={(e) => updatePendingReason(idx, e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                      e.preventDefault();
-                                      setOpenReasonIdx(null);
-                                    }
-                                  }}
-                                  className="h-8 min-w-0 flex-1 rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => setOpenReasonIdx(null)}
-                                  className="h-8 shrink-0 rounded-lg bg-amber-600 hover:bg-amber-700 px-2.5 text-[11px] font-bold text-white"
-                                >
-                                  Save
-                                </button>
-                              </div>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => removeItem(idx)}
+                              aria-label={`Remove ${cat.label} step ${stepIdx + 1}`}
+                              className="flex w-12 shrink-0 items-center justify-center rounded-r-xl text-slate-400 active:bg-rose-50 hover:text-rose-600 dark:active:bg-rose-950/40"
+                            >
+                              <LuTrash2 className="h-5 w-5" />
+                            </button>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => removeItem(idx)}
-                            aria-label={`Remove ${cat.label} step ${stepIdx + 1}`}
-                            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                          >
-                            <LuTrash2 className="h-4 w-4" />
-                          </button>
+                          {!item.done && (
+                            <div className="px-3 pb-3 -mt-1">
+                              {openReasonIdx === idx ? (
+                                <div className="flex items-center gap-2 pl-10">
+                                  <input
+                                    type="text"
+                                    value={item.pendingReason || ""}
+                                    maxLength={300}
+                                    autoFocus
+                                    placeholder="Why pending?"
+                                    onChange={(e) => updatePendingReason(idx, e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        setOpenReasonIdx(null);
+                                      }
+                                    }}
+                                    className="h-10 min-w-0 flex-1 rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setOpenReasonIdx(null)}
+                                    className="h-10 shrink-0 rounded-lg bg-amber-600 active:bg-amber-700 px-3 text-xs font-bold text-white"
+                                  >
+                                    Save
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenReasonIdx(idx)}
+                                  className={`ml-10 inline-flex max-w-[calc(100%-2.5rem)] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-left ${
+                                    item.pendingReason
+                                      ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
+                                      : "border border-dashed border-amber-400 text-amber-700 dark:text-amber-300"
+                                  }`}
+                                >
+                                  {item.pendingReason ? (
+                                    <span className="break-words">Pending: {item.pendingReason}</span>
+                                  ) : (
+                                    <>
+                                      <LuPlus className="h-3.5 w-3.5 shrink-0" /> Add pending reason
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ol>

@@ -51,7 +51,10 @@ const ThemeSettingsPanel = () => {
   } = useTheme();
 
   // Hide theme builder / light & dark mode option on login page or when not logged in
-  if (location.pathname === "/" || location.pathname === "/login" || !user) {
+  const isPublicQrPage = /^\/(candidate-apply|interview-feedback|shoot-commitment|shoot-non-commitment)(\/|$)/.test(
+    location.pathname,
+  );
+  if (location.pathname === "/" || location.pathname === "/login" || !user || isPublicQrPage) {
     return null;
   }
 

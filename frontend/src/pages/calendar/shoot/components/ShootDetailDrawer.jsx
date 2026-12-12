@@ -1181,9 +1181,12 @@ function TaskLists({ shoot, canEdit, onSaved }) {
             {NON_COMMITMENT_CATEGORIES.map((cat) => {
               const Icon = cat.icon;
               const group = items.filter((item) => (item.category || "") === cat.key);
-              const total = group.length;
-              const done = group.filter((item) => item.done).length;
+              const extras = isCommitment ? group.filter((item) => item.extra) : [];
+              const regular = group.filter((item) => !extras.includes(item));
+              const total = regular.length;
+              const done = regular.filter((item) => item.done).length;
               const pct = total ? Math.round((done / total) * 100) : 0;
+              const extraDone = extras.filter((item) => item.done).length;
               return (
                 <div key={cat.key} className={`rounded-2xl border p-3 flex flex-col gap-1.5 ${cat.card}`}>
                   <div className="flex items-center justify-between gap-1">
@@ -1191,7 +1194,7 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                       <Icon className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{cat.label}</span>
                     </div>
-                    {isCommitment && (
+                    {isCommitment && clientTargets[cat.key] > 0 && (
                       <span className={`shrink-0 rounded-full bg-black/5 dark:bg-white/10 px-1.5 py-0.5 text-[0.625rem] font-bold tabular-nums ${cat.accent}`}>
                         Client: {clientTargets[cat.key]}
                       </span>
@@ -1207,6 +1210,12 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                   <div className="text-[0.6875rem] sc-subtle leading-tight">
                     {total} entered · {done} done
                   </div>
+                  {extras.length > 0 && (
+                    <div className="mt-0.5 flex items-center justify-between gap-1 rounded-lg bg-amber-100/80 dark:bg-amber-950/50 px-2 py-1 text-[0.6875rem] font-semibold leading-tight text-amber-800 dark:text-amber-300">
+                      <span>+ Extra</span>
+                      <span className="tabular-nums">{extraDone}/{extras.length} done</span>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -1290,6 +1299,11 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                       />
                       <div className="min-w-0 flex-1">
                         <span className={`block text-[0.8125rem] break-words ${item.done ? "sc-subtle line-through" : "sc-body"}`}>{item.text}</span>
+                        {item.extra && (
+                          <span className="mt-0.5 inline-block rounded-full bg-amber-100/90 dark:bg-amber-950/60 px-2 py-0.5 text-[0.625rem] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                            Extra
+                          </span>
+                        )}
                         {!item.done && item.pendingReason && (
                           <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-amber-100/90 dark:bg-amber-950/60 px-2 py-0.5 text-[0.6875rem] font-semibold text-amber-700 dark:text-amber-300">
                             Pending: {item.pendingReason}
