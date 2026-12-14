@@ -42,6 +42,12 @@ const userSchema = new mongoose.Schema({
     type: String,
   },
 
+  designation: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+
   location: {
     type: String,
     default: "",

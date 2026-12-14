@@ -321,6 +321,7 @@ app.use('/api/leads', require('./routes/leadRoutes'));
 app.use('/api/followups', require('./routes/followUpRoutes'));
 app.use('/api/quality', require('./routes/qualityRoutes'));
 app.use('/api/seo', require('./routes/seoRoutes'));
+app.use('/api/resources', require('./routes/resourceRoutes'));
 app.use('/api/rooms', require('./routes/roomRoutes'));
 
 

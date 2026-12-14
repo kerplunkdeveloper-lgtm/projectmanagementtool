@@ -34,6 +34,7 @@ import {
   LuFileText,
   LuPlug,
   LuGauge,
+  LuPackage,
 } from "react-icons/lu";
 import { TbPencilHeart } from "react-icons/tb";
 import { FiBarChart2, FiUser, FiHome, FiBell, FiSettings, FiFileText, FiKey, FiTrendingUp } from "react-icons/fi";
@@ -135,6 +136,7 @@ export const sidebarConfig = {
     { name: "Portfolio", path: "/admin/portfolio", icon: LuFolderOpen, permissionKey: "manage_portfolios" },
     // { name: "Template", path: "/admin/template-library", icon: LuLayoutTemplate, permissionKey: "manage_settings" },
     { name: "PartnerHub", path: "/admin/partnerhub", icon: LuHandshake, permissionKey: "manage_settings" },
+    { name: "Resource Management", path: "/admin/resources", icon: LuPackage },
     { name: "Profile", path: "/admin/profile", icon: FiUser },
     { name: "Settings", path: "/admin/settings", icon: FiSettings },
   ],
@@ -179,6 +181,7 @@ export const sidebarConfig = {
     { name: "Reports", path: "/operationmanager/eod-reports", icon: FiBarChart2, permissionKey: "view_reports" },
     { name: "Portfolio", path: "/operationmanager/portfolio", icon: LuFolderOpen, permissionKey: "manage_portfolios" },
     // { name: "Template Library", path: "/operationmanager/template-library", icon: LuLayoutTemplate, permissionKey: "manage_settings" },
+    { name: "Resource Management", path: "/operationmanager/resources", icon: LuPackage },
     { name: "Profile", path: "/operationmanager/profile", icon: FiUser },
     { name: "Settings", path: "/operationmanager/settings", icon: FiSettings },
   ],
@@ -222,6 +225,7 @@ export const sidebarConfig = {
     { name: "My Reports", path: "/team/eod-reports", icon: FiBarChart2, permissionKey: "view_reports" },
     { name: "Portfolio", path: "/team/portfolio", icon: LuFolderOpen, permissionKey: "manage_portfolios" },
     { name: "Users", path: "/team/users", icon: LuUsers, permissionKey: "manage_users" },
+    { name: "Resource Management", path: "/team/resources", icon: LuPackage },
     { name: "Profile", path: "/team/profile", icon: FiUser },
     { name: "Settings", path: "/team/settings", icon: FiSettings },
   ],
@@ -249,6 +253,7 @@ export const sidebarConfig = {
     { name: "SM Credentials", path: "/humanresource/social-accounts", icon: FiKey, permissionKey: "manage_clients" },
     { name: "Portfolio", path: "/humanresource/portfolio", icon: LuFolderOpen, permissionKey: "manage_portfolios" },
     { name: "Users", path: "/humanresource/users", icon: LuUsers, permissionKey: "manage_users" },
+    { name: "Resource Management", path: "/humanresource/resources", icon: LuPackage },
     { name: "Profile", path: "/humanresource/profile", icon: FiUser },
     { name: "Settings", path: "/humanresource/settings", icon: FiSettings },
   ],
@@ -286,6 +291,7 @@ export const sidebarConfig = {
     { name: "MOM / Client Calls", path: "/socialmediamanager/mom-points", icon: LuStickyNote },
     { name: "SM Credentials", path: "/socialmediamanager/social-accounts", icon: FiKey, permissionKey: "manage_clients" },
     { name: "Reports", path: "/socialmediamanager/eod-reports", icon: FiBarChart2, permissionKey: "view_reports" },
+    { name: "Resource Management", path: "/socialmediamanager/resources", icon: LuPackage },
     { name: "Profile", path: "/socialmediamanager/profile", icon: FiUser },
     { name: "Settings", path: "/socialmediamanager/settings", icon: FiSettings },
   ],

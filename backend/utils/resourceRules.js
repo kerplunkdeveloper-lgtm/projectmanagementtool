@@ -1,0 +1,73 @@
+// Pure rules of the Resource Management module: who may see or act on a request, and which
+// status each action leads to. No database access here, so it is testable offline.
+const idOf = (v) => (v ? String(v._id || v) : "");
+const norm = (v) => String(v || "").trim().toLowerCase();
+const roleOf = (u) => norm(u?.role).replace(/[\s_]+/g, "");
+
+const isAdmin = (u) => roleOf(u) === "admin";
+const isOps = (u) => roleOf(u) === "operationmanager";
+
+// HR and Finance / Accounts follow every request in the company. Viewing only: it gives no approval right.
+// Anchored so that roles such as "Key Account Manager" do not count as Accounts.
+const isHr = (u) => roleOf(u) === "humanresource" || /^(hr|human resources?)\b/.test(norm(u?.department));
+const isFinance = (u) => /^(finance|accounts?|accounting)( (department|team|& finance|and finance))?$/.test(norm(u?.department));
+const seesAll = (u) => isAdmin(u) || isOps(u) || isHr(u) || isFinance(u);
+
+// The manager of a department: an exact location mapping beats the "all locations" one
+const managerFor = (settings, department, location) => {
+  const rows = (settings?.departmentManagers || []).filter((r) => norm(r.department) === norm(department));
+  const row = rows.find((r) => r.location && norm(r.location) === norm(location)) || rows.find((r) => !r.location);
+  return row ? idOf(row.manager) : "";
+};
+
+// Mongo conditions for the requests this person manages (empty when they manage none)
+const managedConditions = (settings, userId) => {
+  const exact = (v) => new RegExp(`^\\s*${String(v).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
+  return (settings?.departmentManagers || [])
+    .filter((r) => idOf(r.manager) === idOf(userId))
+    .map((r) => {
+      if (r.location) return { department: exact(r.department), location: exact(r.location) };
+      // Locations of this department that someone else is specifically mapped to are not ours
+      const taken = settings.departmentManagers
+        .filter((o) => o.location && norm(o.department) === norm(r.department) && idOf(o.manager) !== idOf(userId))
+        .map((o) => exact(o.location));
+      return { department: exact(r.department), ...(taken.length ? { location: { $nin: taken } } : {}) };
+    });
+};
+
+const isManagerOf = (settings, user, doc) => managerFor(settings, doc.department, doc.location) === idOf(user);
+
+const canView = (settings, user, doc) =>
+  seesAll(user) || idOf(doc.requester) === idOf(user) || isManagerOf(settings, user, doc);
+
+// Department review: the mapped manager, or an admin. Never your own request unless settings allow it.
+const canReview = (settings, user, doc) => {
+  if (idOf(doc.requester) === idOf(user) && !settings?.allowSelfApproval) return false;
+  return isAdmin(user) || isManagerOf(settings, user, doc);
+};
+
+const REVIEWABLE = ["Submitted", "Under Review", "On Hold"];
+const REVIEW_ACTIONS = {
+  start: { from: ["Submitted"], to: "Under Review", decision: "Review started" },
+  approve: { from: REVIEWABLE, to: "Costing Pending", decision: "Requirement approved", approvalStatus: "Requirement Approved" },
+  reject: { from: [...REVIEWABLE, "Additional Information Required"], to: "Rejected", decision: "Rejected", approvalStatus: "Rejected", needsRemarks: true },
+  info: { from: REVIEWABLE, to: "Additional Information Required", decision: "Information requested", needsRemarks: true },
+  hold: { from: ["Submitted", "Under Review", "Additional Information Required"], to: "On Hold", decision: "Placed on hold", needsRemarks: true },
+  alternative: { from: REVIEWABLE, to: "Additional Information Required", decision: "Alternative suggested", needsRemarks: true },
+};
+
+// Cancellation is allowed until procurement begins (spec §5)
+const canCancel = (user, doc) =>
+  (idOf(doc.requester) === idOf(user) || isAdmin(user)) &&
+  doc.procurementStatus === "Not Started" &&
+  !["Rejected", "Cancelled", "Closed"].includes(doc.status);
+
+// Rupees typed by a person -> integer paise, or null when left blank
+const toPaise = (v) => {
+  if (v === undefined || v === null || String(v).trim() === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 1e9) return NaN;
+  return Math.round(n * 100);
+};
+
+module.exports = { idOf, norm, isAdmin, isOps, isHr, isFinance, seesAll, managerFor, managedConditions, isManagerOf, canView, canReview, canCancel, REVIEW_ACTIONS, toPaise };

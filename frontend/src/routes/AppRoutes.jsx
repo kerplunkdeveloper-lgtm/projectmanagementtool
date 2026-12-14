@@ -137,6 +137,7 @@ const ErrorLog = lazyWithRetry(() => import("../pages/quality/ErrorLog.jsx"));
 const ClientEscalations = lazyWithRetry(() => import("../pages/quality/ClientEscalations.jsx"));
 const QcReview = lazyWithRetry(() => import("../pages/quality/QcReview.jsx"));
 const QualityReports = lazyWithRetry(() => import("../pages/quality/QualityReports.jsx"));
+const ResourceModule = lazyWithRetry(() => import("../pages/resources/ResourceModule.jsx"));
 const SeoModule = lazyWithRetry(() => import("../pages/seo/SeoModule.jsx"));
 
 // Dictionary of route preloading functions for hover-intent preloading
@@ -487,6 +488,7 @@ const AppRoutes = () => {
 
           <Route path="chat" element={<ChatPage />} />
           <Route path="rooms" element={<Rooms />} />
+          <Route path="resources" element={<ResourceModule />} />
           <Route path="rooms/:roomId" element={<RoomDetail />} />
           <Route path="client-calls" element={<ClientCalls />} />
           <Route path="quality/error-log" element={<ErrorLog />} />
@@ -668,6 +670,7 @@ const AppRoutes = () => {
 
           <Route path="chat" element={<ChatPage />} />
           <Route path="rooms" element={<Rooms />} />
+          <Route path="resources" element={<ResourceModule />} />
           <Route path="rooms/:roomId" element={<RoomDetail />} />
           <Route path="client-calls" element={<ClientCalls />} />
           <Route path="quality/error-log" element={<ErrorLog />} />
@@ -851,6 +854,7 @@ const AppRoutes = () => {
 
           <Route path="chat" element={<ChatPage />} />
           <Route path="rooms" element={<Rooms />} />
+          <Route path="resources" element={<ResourceModule />} />
           <Route path="rooms/:roomId" element={<RoomDetail />} />
           <Route path="client-calls" element={<ClientCalls />} />
           <Route path="quality/error-log" element={<ErrorLog />} />
@@ -1032,6 +1036,7 @@ const AppRoutes = () => {
 
           <Route path="chat" element={<ChatPage />} />
           <Route path="rooms" element={<Rooms />} />
+          <Route path="resources" element={<ResourceModule />} />
           <Route path="rooms/:roomId" element={<RoomDetail />} />
           <Route path="client-calls" element={<ClientCalls />} />
           <Route path="mom-points" element={<MomPoints />} />
@@ -1165,6 +1170,7 @@ const AppRoutes = () => {
 
           <Route path="chat" element={<ChatPage />} />
           <Route path="rooms" element={<Rooms />} />
+          <Route path="resources" element={<ResourceModule />} />
           <Route path="rooms/:roomId" element={<RoomDetail />} />
           <Route path="client-calls" element={<ClientCalls />} />
           <Route path="quality/error-log" element={<ErrorLog />} />

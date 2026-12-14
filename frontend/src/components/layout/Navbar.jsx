@@ -442,6 +442,7 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
       };
     }
     switch (type) {
+      case "resource_alert":
       case "seo_alert":
         return {
           icon: FiCheckSquare,
@@ -1083,7 +1084,7 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
                                     markAsReadTrigger(n._id);
                                   }
                                   setOpenNotifications(false);
-                                  if ((n.type === "seo_alert" || n.type === "candidate_new" || n.type === "interview_feedback_new") && n.link) {
+                                  if ((n.type === "seo_alert" || n.type === "resource_alert" || n.type === "candidate_new" || n.type === "interview_feedback_new") && n.link) {
                                     navigate(`/${user?.role}/${n.link}`);
                                   } else if (n.type === "sm_task_created" || n.type === "sm_task_assigned" || n.type === "sm_task_updated" || (n.message && (n.message.toLowerCase().includes("sme task") || n.tab === "sme"))) {
                                     const taskId = n.smTaskId || (typeof n.smTask === "object" ? n.smTask?._id : n.smTask);
