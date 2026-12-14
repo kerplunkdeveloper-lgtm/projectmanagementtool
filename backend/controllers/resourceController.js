@@ -5,7 +5,7 @@ const User = require("../models/User");
 const { uploadMedia, getMediaSignedUrl, deleteMedia } = require("../config/s3");
 const cfg = require("../config/resource");
 const rules = require("../utils/resourceRules");
-const { forecast } = require("../utils/resourceFunds");
+const { forecast, monthIndex, COMMITTED } = require("../utils/resourceFunds");
 const { toCsv, parseCsv, toIsoDate, IMPORT_COLUMNS } = require("../utils/resourceCsv");
 
 const { idOf } = rules;
@@ -63,6 +63,9 @@ const present = (settings, user, doc) => ({
     edit: rules.canEdit(user, doc),
     delete: rules.canDelete(user, doc),
     cost: rules.isAdmin(user) && doc.status === "Costing Pending",
+    decide: rules.canDecideSpend(settings, user, doc)
+      ? Object.keys(rules.FINANCE_ACTIONS).filter((a) => rules.FINANCE_ACTIONS[a].from.includes(doc.status))
+      : [],
     review: rules.canReview(settings, user, doc)
       ? Object.keys(rules.REVIEW_ACTIONS).filter((a) => rules.REVIEW_ACTIONS[a].from.includes(doc.status))
       : [],
@@ -76,7 +79,7 @@ exports.getMeta = handle(async (req, res) => {
   const managerId = rules.managerFor(settings, req.user.department, req.user.location);
   const manager = managerId ? await User.findById(managerId).select("name").lean() : null;
   const isAdmin = rules.isAdmin(req.user);
-  const seeAll = rules.seesAll(req.user) || rules.managedConditions(settings, req.user._id).length > 0;
+  const seeAll = rules.seesEverything(settings, req.user) || rules.managedConditions(settings, req.user._id).length > 0;
   const departments = seeAll ? (await ResourceRequest.distinct("department")).filter(Boolean).sort() : [];
   res.json({
     success: true,
@@ -260,7 +263,7 @@ const buildQuery = async (req, res) => {
   const settings = await getSettings();
   let base;
   if (req.query.scope === "all") {
-    if (rules.seesAll(req.user)) base = {};
+    if (rules.seesEverything(settings, req.user)) base = {};
     else {
       const managed = rules.managedConditions(settings, req.user._id);
       if (!managed.length) {
@@ -370,7 +373,7 @@ exports.getOverview = handle(async (req, res) => {
   const [settings, docs] = await Promise.all([
     getSettings(),
     ResourceRequest.find({ $and: [where, { status: { $nin: cfg.CLOSED } }] })
-      .select("status priority department requiredBy expectedDeliveryDate estimatedTotal estimatedUnitPrice approvedQuantity createdAt")
+      .select("status priority department requiredBy expectedDeliveryDate estimatedTotal estimatedUnitPrice approvedQuantity approvedCost expectedPaymentDate createdAt")
       .limit(5000).lean(),
   ]);
   const waiting = docs.filter((d) => cfg.WAITING.includes(d.status));
@@ -390,25 +393,6 @@ exports.getOverview = handle(async (req, res) => {
   });
 });
 
-// "Add cost": the admin records the price and expected delivery of an approved requirement
-exports.setCost = handle(async (req, res) => {
-  const { settings, doc } = await loadVisible(req, res);
-  if (!doc) return;
-  if (!rules.isAdmin(req.user)) return fail(res, 403, "Only an admin can record the cost");
-  if (doc.status !== "Costing Pending") return fail(res, 409, "Cost is recorded after the requirement is approved");
-  const unit = rules.toPaise(req.body.unitPrice);
-  const date = new Date(req.body.deliveryDate);
-  if (unit === null || Number.isNaN(unit)) return fail(res, 400, "Enter the unit price");
-  if (!req.body.deliveryDate || Number.isNaN(date.getTime())) return fail(res, 400, "Choose the expected delivery date");
-
-  const quantity = doc.approvedQuantity || doc.quantity;
-  const updated = await transition(res, doc,
-    { estimatedUnitPrice: unit, estimatedTotal: unit * quantity, expectedDeliveryDate: date },
-    { history: historyRow(req.user, "Cost recorded", doc.status, doc.status, `${quantity} x Rs ${unit / 100}, delivery ${date.toISOString().slice(0, 10)}`) });
-  if (!updated) return;
-  res.json({ success: true, data: present(settings, req.user, updated) });
-});
-
 const loadVisible = async (req, res) => {
   const settings = await getSettings();
   const doc = await ResourceRequest.findById(req.params.id).lean();
@@ -422,7 +406,20 @@ const loadVisible = async (req, res) => {
 
 exports.getRequest = handle(async (req, res) => {
   const { settings, doc } = await loadVisible(req, res);
-  if (doc) res.json({ success: true, data: present(settings, req.user, doc) });
+  if (!doc) return;
+  const data = present(settings, req.user, doc);
+  // What the finance approver weighs it against: money already committed in the same payment month
+  if (data.can.decide.length && doc.expectedPaymentDate) {
+    const others = await ResourceRequest.find({ status: { $in: COMMITTED }, _id: { $ne: doc._id } })
+      .select("approvedCost estimatedTotal expectedPaymentDate expectedDeliveryDate requiredBy").limit(5000).lean();
+    const month = monthIndex(doc.expectedPaymentDate);
+    data.budgetContext = {
+      budget: settings.monthlyBudget ?? null,
+      committed: others.filter((o) => monthIndex(o.expectedPaymentDate || o.expectedDeliveryDate || o.requiredBy) === month)
+        .reduce((a, o) => a + (o.approvedCost ?? o.estimatedTotal ?? 0), 0),
+    };
+  }
+  res.json({ success: true, data });
 });
 
 exports.getAttachment = handle(async (req, res) => {
@@ -567,6 +564,7 @@ exports.getSettingsForAdmin = handle(async (req, res) => {
       customCategories: settings.customCategories || [],
       departmentManagers: settings.departmentManagers || [],
       allowSelfApproval: !!settings.allowSelfApproval,
+      financeApprovers: (settings.financeApprovers || []).map((a) => ({ user: a.user, limit: a.limit == null ? "" : a.limit / 100 })),
       monthlyBudget: settings.monthlyBudget == null ? "" : settings.monthlyBudget / 100,
       users,
       departments: clean(departments),
@@ -597,10 +595,21 @@ exports.saveSettings = handle(async (req, res) => {
     departmentManagers.push({ department, location, manager: row.manager });
   }
 
+  const financeApprovers = [];
+  for (const row of Array.isArray(b.financeApprovers) ? b.financeApprovers : []) {
+    const limit = rules.toPaise(row?.limit);
+    if (!row?.user || Number.isNaN(limit)) return fail(res, 400, "Every finance approver needs a person, and a valid limit or none");
+    if (financeApprovers.some((a) => a.user === row.user)) return fail(res, 400, "A finance approver is listed twice");
+    financeApprovers.push({ user: row.user, limit });
+  }
+
   await ResourceSetting.findOneAndUpdate(
     { key: "global" },
-    { $set: { customCategories, departmentManagers, monthlyBudget, allowSelfApproval: b.allowSelfApproval === true, updatedBy: req.user._id } },
+    { $set: { customCategories, departmentManagers, monthlyBudget, financeApprovers, allowSelfApproval: b.allowSelfApproval === true, updatedBy: req.user._id } },
     { upsert: true, runValidators: true }
   );
   res.json({ success: true });
 });
+
+// Used by the finance controller, so both follow the same visibility and history rules
+exports.shared = { handle, fail, getSettings, notify, present, transition, loadVisible, historyRow };

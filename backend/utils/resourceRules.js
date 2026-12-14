@@ -13,6 +13,25 @@ const isHr = (u) => roleOf(u) === "humanresource" || /^(hr|human resources?)\b/.
 const isFinance = (u) => /^(finance|accounts?|accounting)( (department|team|& finance|and finance))?$/.test(norm(u?.department));
 const seesAll = (u) => isAdmin(u) || isOps(u) || isHr(u) || isFinance(u);
 
+// Finance approvers are named in settings; admins (Managing Partner) always may, without a limit
+const approverRow = (settings, user) => (settings?.financeApprovers || []).find((a) => idOf(a.user) === idOf(user));
+const seesEverything = (settings, user) => seesAll(user) || !!approverRow(settings, user);
+
+const FINANCE_FROM = ["Awaiting Financial Approval", "Deferred"];
+const FINANCE_ACTIONS = {
+  approve: { from: FINANCE_FROM, to: "Purchase Approved", decision: "Purchase approved", approvalStatus: "Purchase Approved" },
+  reject: { from: FINANCE_FROM, to: "Rejected", decision: "Purchase rejected", approvalStatus: "Rejected", needsRemarks: true },
+  revise: { from: FINANCE_FROM, to: "Costing Pending", decision: "Revised quotation requested", approvalStatus: "Requirement Approved", needsRemarks: true },
+  defer: { from: ["Awaiting Financial Approval"], to: "Deferred", decision: "Purchase deferred", approvalStatus: "Deferred", needsRemarks: true },
+};
+
+const canDecideSpend = (settings, user, doc) => {
+  if (idOf(doc.requester) === idOf(user) && !settings?.allowSelfApproval) return false;
+  if (isAdmin(user)) return true;
+  const row = approverRow(settings, user);
+  return !!row && (row.limit === null || row.limit === undefined || row.limit >= doc.estimatedTotal);
+};
+
 // The manager of a department: an exact location mapping beats the "all locations" one
 const managerFor = (settings, department, location) => {
   const rows = (settings?.departmentManagers || []).filter((r) => norm(r.department) === norm(department));
@@ -38,7 +57,7 @@ const managedConditions = (settings, userId) => {
 const isManagerOf = (settings, user, doc) => managerFor(settings, doc.department, doc.location) === idOf(user);
 
 const canView = (settings, user, doc) =>
-  seesAll(user) || idOf(doc.requester) === idOf(user) || isManagerOf(settings, user, doc);
+  seesEverything(settings, user) || idOf(doc.requester) === idOf(user) || isManagerOf(settings, user, doc);
 
 // Department review: the mapped manager, or an admin. Never your own request unless settings allow it.
 const canReview = (settings, user, doc) => {
@@ -76,4 +95,4 @@ const toPaise = (v) => {
   return Math.round(n * 100);
 };
 
-module.exports = { idOf, norm, isAdmin, isOps, isHr, isFinance, seesAll, managerFor, managedConditions, isManagerOf, canView, canReview, canCancel, canEdit, canDelete, REVIEW_ACTIONS, toPaise };
+module.exports = { idOf, norm, isAdmin, isOps, isHr, isFinance, seesAll, managerFor, managedConditions, isManagerOf, canView, canReview, canCancel, canEdit, canDelete, REVIEW_ACTIONS, FINANCE_ACTIONS, canDecideSpend, seesEverything, toPaise };

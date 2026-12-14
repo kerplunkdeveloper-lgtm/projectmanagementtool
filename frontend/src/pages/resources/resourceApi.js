@@ -16,7 +16,10 @@ export const resourceApi = {
   exportCsv: (params) => unwrap(axiosInstance.get("/resources/requests/export", { params, responseType: "blob" })),
   importCsv: (csv, importKey) => unwrap(axiosInstance.post("/resources/requests/import", { csv, importKey })),
   overview: (params) => unwrap(axiosInstance.get("/resources/requests/overview", { params })),
-  setCost: (id, data) => unwrap(axiosInstance.post(`/resources/requests/${id}/cost`, data)),
+  addQuotation: (id, data) => unwrap(axiosInstance.post(`/resources/requests/${id}/quotations`, data)),
+  submitSpend: (id, data) => unwrap(axiosInstance.post(`/resources/requests/${id}/submit-spend`, data)),
+  decideSpend: (id, data) => unwrap(axiosInstance.post(`/resources/requests/${id}/decide-spend`, data)),
+  pending: () => unwrap(axiosInstance.get("/resources/requests/pending")),
   settings: () => unwrap(axiosInstance.get("/resources/settings")),
   saveSettings: (data) => unwrap(axiosInstance.put("/resources/settings", data)),
 };

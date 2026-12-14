@@ -24,6 +24,10 @@ const ResourceSettings = ({ onSaved }) => {
   const setRows = (next) => { setDirty(true); setData((d) => ({ ...d, departmentManagers: next })); };
   const setRow = (i, key, value) => setRows(rows.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
 
+  const approvers = data.financeApprovers;
+  const setApprovers = (next) => { setDirty(true); setData((d) => ({ ...d, financeApprovers: next })); };
+  const setApprover = (i, key, value) => setApprovers(approvers.map((a, j) => (j === i ? { ...a, [key]: value } : a)));
+
   const save = async () => {
     setSaving(true);
     try {
@@ -31,6 +35,7 @@ const ResourceSettings = ({ onSaved }) => {
         departmentManagers: rows,
         allowSelfApproval: data.allowSelfApproval,
         monthlyBudget: data.monthlyBudget,
+        financeApprovers: data.financeApprovers,
         customCategories: data.categoryText.split("\n"),
       });
       toast.success("Settings saved");
@@ -78,6 +83,22 @@ const ResourceSettings = ({ onSaved }) => {
             <PrimaryBtn className={btnCls} type="button" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</PrimaryBtn>
           </div>
         )}
+      </section>
+
+      <section className={`${cardCls} p-3 space-y-2`}>
+        <h2 className="font-bold text-slate-900 dark:text-white">Finance approvers</h2>
+        <p className="text-sm text-slate-500">Admins can approve any amount. Add others here with the most they may approve; leave the limit blank for no limit.</p>
+        {approvers.map((a, i) => (
+          <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
+            <select aria-label="Approver" className={inputCls} value={a.user} onChange={(e) => setApprover(i, "user", e.target.value)}>
+              <option value="">Person</option>
+              {data.users.map((u) => <option key={u._id} value={u._id}>{u.name}{u.department ? ` (${u.department})` : ""}</option>)}
+            </select>
+            <input aria-label="Limit in rupees" className={inputCls} type="number" min="0" placeholder="Limit (₹)" value={a.limit} onChange={(e) => setApprover(i, "limit", e.target.value)} />
+            <GhostBtn className={btnCls} type="button" aria-label="Remove approver" onClick={() => setApprovers(approvers.filter((_, j) => j !== i))}><FiTrash2 /></GhostBtn>
+          </div>
+        ))}
+        <GhostBtn className={btnCls} type="button" onClick={() => setApprovers([...approvers, { user: "", limit: "" }])}><FiPlus className="inline mr-1" />Add approver</GhostBtn>
       </section>
 
       <section className={`${cardCls} p-3 space-y-2`}>

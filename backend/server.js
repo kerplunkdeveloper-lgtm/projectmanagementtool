@@ -344,6 +344,7 @@ const io = require('socket.io')(server, {
 });
 
 app.set('io', io);
+require('./utils/resourceReminder').start(io);
 
 // Keep track of active calls in memory
 const activeCalls = {};

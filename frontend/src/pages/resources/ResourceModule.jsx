@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings, FiEdit2, FiTrash2 } from "react-icons/fi";
+import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings, FiEdit2, FiTrash2, FiCheckSquare } from "react-icons/fi";
 import { Avatar, Badge, Empty, fmtDate, cardCls, PrimaryBtn, GhostBtn, tableWrap } from "../seo/seoUi";
 import { inputCls, th, td, btnCls } from "./resourceUi";
-import { resourceApi, apiError, STATUS_TONE } from "./resourceApi";
+import { resourceApi, apiError, money, STATUS_TONE } from "./resourceApi";
 import RequestForm from "./RequestForm";
 import RequestDetail from "./RequestDetail";
 import ResourceSettings from "./ResourceSettings";
@@ -140,6 +140,32 @@ const RequestList = ({ scope, meta, version, onOpen, onRaise, onImported, onEdit
   );
 };
 
+// Everything waiting for this person's decision, soonest needed first
+const Approvals = ({ rows, onOpen }) => {
+  if (!rows) return <TableSkeleton rows={4} />;
+  if (!rows.length) return <Empty compact>Nothing is waiting for your approval.</Empty>;
+  return (
+    <div className={tableWrap}>
+      <table className="w-full">
+        <thead><tr>{["Request", "Requested by", "Required by", "Priority", "Amount", "Waiting for", ""].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r._id} className="cursor-pointer" onClick={() => onOpen(r._id)}>
+              <td className={td}><b>{r.name}</b><div className={sub}>{r.requestId}</div></td>
+              <td className={td}>{r.requesterName}<div className={sub}>{r.department}</div></td>
+              <td className={`${td} whitespace-nowrap`}>{fmtDate(r.requiredBy)}</td>
+              <td className={td}><Badge value={r.priority} /></td>
+              <td className={`${td} whitespace-nowrap`}>{money(r.estimatedTotal)}</td>
+              <td className={td}><Badge value={r.status === "Awaiting Financial Approval" || r.status === "Deferred" ? "Financial approval" : "Department approval"} tone="amber" /></td>
+              <td className={td}><button type="button" className={`font-semibold text-emerald-600`}>Review</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 // Single entry for /<role>/resources. Notifications open it with ?request=<id>.
 const ResourceModule = () => {
   const [params, setParams] = useSearchParams();
@@ -152,6 +178,8 @@ const ResourceModule = () => {
   useEffect(() => { loadMeta(); }, [loadMeta]);
 
   const openId = params.get("request");
+  const { data: pending } = useCached("pending", () => resourceApi.pending(), {}, { version });
+  const waiting = pending?.data;
   const patchParams = useCallback((patch) => setParams((p) => {
     const next = new URLSearchParams(p);
     Object.entries(patch).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
@@ -187,6 +215,7 @@ const ResourceModule = () => {
   const tabs = [
     meta.caps.seeAll && { id: "all", label: "All Requests", icon: FiUsers },
     { id: "mine", label: "My Requests", icon: FiUser },
+    (meta.caps.seeAll || waiting?.length > 0) && { id: "approvals", label: "Approvals", icon: FiCheckSquare, count: waiting?.length },
     meta.caps.admin && { id: "settings", label: "Settings", icon: FiSettings },
   ].filter(Boolean);
   const tab = tabs.some((t) => t.id === params.get("tab")) ? params.get("tab") : tabs[0].id;
@@ -206,7 +235,7 @@ const ResourceModule = () => {
 
       {tabs.length > 1 && (
         <nav className="inline-flex flex-wrap gap-1 p-0.5 rounded-xl bg-slate-100 dark:bg-white/5">
-          {tabs.map(({ id, label, icon: Icon }) => (
+          {tabs.map(({ id, label, icon: Icon, count }) => (
             <button
               key={id}
               type="button"
@@ -214,6 +243,7 @@ const ResourceModule = () => {
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab === id ? "bg-white dark:bg-[#1f1f1f] text-emerald-700 dark:text-emerald-300 shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"}`}
             >
               <Icon size={13} />{label}
+              {count > 0 && <span className="min-w-5 px-1.5 rounded-full bg-amber-500 text-white text-[10px] leading-4">{count}</span>}
             </button>
           ))}
         </nav>
@@ -221,6 +251,8 @@ const ResourceModule = () => {
 
       {tab === "settings"
         ? <ResourceSettings onSaved={loadMeta} />
+        : tab === "approvals"
+        ? <Approvals rows={waiting} onOpen={(id) => patchParams({ request: id })} />
         : tab === "all"
         ? <AllRequests meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
         : <RequestList key={tab} scope={tab} meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onRaise={() => setCreating(true)} onImported={refresh} onEdit={edit} onDelete={remove} />}

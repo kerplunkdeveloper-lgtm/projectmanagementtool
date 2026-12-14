@@ -24,12 +24,12 @@ const forecast = (docs, now = new Date(), span = 6) => {
   for (const d of docs) {
     const column = COMMITTED.includes(d.status) ? "committed" : LIKELY.includes(d.status) ? "likely" : null;
     if (!column) continue;
-    const at = Math.max(0, monthIndex(d.expectedDeliveryDate || d.requiredBy) - first);
+    const at = Math.max(0, monthIndex(d.expectedPaymentDate || d.expectedDeliveryDate || d.requiredBy) - first);
     if (at >= span) continue;
     // No price is "unknown", never zero
     if (d.estimatedTotal === null || d.estimatedTotal === undefined) { uncosted++; continue; }
-    const amount = d.approvedQuantity && d.estimatedUnitPrice !== null && d.estimatedUnitPrice !== undefined
-      ? d.estimatedUnitPrice * d.approvedQuantity : d.estimatedTotal;
+    const amount = d.approvedCost ?? (d.approvedQuantity && d.estimatedUnitPrice !== null && d.estimatedUnitPrice !== undefined
+      ? d.estimatedUnitPrice * d.approvedQuantity : d.estimatedTotal);
     months[at].requests++;
     months[at][column] += amount;
     months[at].total += amount;
@@ -46,4 +46,4 @@ const forecast = (docs, now = new Date(), span = 6) => {
   };
 };
 
-module.exports = { forecast, COMMITTED, LIKELY };
+module.exports = { monthIndex, forecast, COMMITTED, LIKELY };

@@ -4,6 +4,7 @@ import { Drawer } from "../seo/seoDrawer";
 import { Badge, Field, fmtDate, PrimaryBtn, GhostBtn } from "../seo/seoUi";
 import { inputCls, btnCls } from "./resourceUi";
 import { DetailSkeleton } from "./Skeleton";
+import FinancePanel from "./FinancePanel";
 import { resourceApi, apiError, money, STATUS_TONE } from "./resourceApi";
 
 const ACTIONS = {
@@ -57,8 +58,6 @@ const RequestDetail = ({ id, onClose, onChanged, onEdit, onDelete }) => {
   const [text, setText] = useState("");
   const [quantity, setQuantity] = useState("");
   const [busy, setBusy] = useState(false);
-  const [price, setPrice] = useState("");
-  const [delivery, setDelivery] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -68,11 +67,12 @@ const RequestDetail = ({ id, onClose, onChanged, onEdit, onDelete }) => {
     return () => { live = false; };
   }, [id, onClose]);
 
-  const run = async (call, done) => {
+  const run = async (call, done, after) => {
     setBusy(true);
     try {
-      const r = await call();
-      setDoc(r.data);
+      await call();
+      setDoc((await resourceApi.get(id)).data);
+      after?.();
       setText("");
       setQuantity("");
       toast.success(done);
@@ -179,15 +179,7 @@ const RequestDetail = ({ id, onClose, onChanged, onEdit, onDelete }) => {
         </div>
       )}
 
-      {doc.can.cost && (
-        <div className="mt-4 rounded-xl border border-slate-200 dark:border-white/10 p-3 grid grid-cols-2 gap-2">
-          <Field label="Unit price (₹)"><input className={inputCls} type="number" min="0" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
-          <Field label="Expected delivery"><input className={inputCls} type="date" value={delivery} onChange={(e) => setDelivery(e.target.value)} /></Field>
-          <div className="col-span-2">
-            <PrimaryBtn className={btnCls} type="button" disabled={busy} onClick={() => run(() => resourceApi.setCost(id, { unitPrice: price, deliveryDate: delivery }), "Cost saved")}>Save cost</PrimaryBtn>
-          </div>
-        </div>
-      )}
+      <FinancePanel doc={doc} busy={busy} run={run} />
 
       <Title>Approvals</Title>
       {doc.approvals.length === 0 && <p className="text-sm text-slate-400">No decision yet.</p>}

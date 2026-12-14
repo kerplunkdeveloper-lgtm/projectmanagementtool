@@ -17,6 +17,8 @@ const ResourceSettingSchema = new mongoose.Schema(
     ],
     // Company-wide procurement budget per month in paise; null = not set
     monthlyBudget: { type: Number, default: null },
+    // Besides admins. limit is in paise; null = any amount
+    financeApprovers: [{ _id: false, user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }, limit: { type: Number, default: null } }],
     allowSelfApproval: { type: Boolean, default: false },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },

@@ -17,6 +17,13 @@ const ApprovalSchema = new mongoose.Schema(
 
 const AttachmentSchema = new mongoose.Schema({ key: String, name: String, size: Number, mimetype: String, uploadedBy: userRef });
 
+// Append-only: a revised price is a new quotation, older ones stay (spec §9)
+const QuotationSchema = new mongoose.Schema({
+  vendorName: String, contact: String, product: String, unitPrice: Number, quantity: Number,
+  tax: Number, deliveryCharges: Number, discount: Number, total: Number, deliveryDate: Date,
+  warranty: String, paymentTerms: String, notes: String, addedBy: userRef, addedByName: String, at: Date,
+});
+
 const ResourceRequestSchema = new mongoose.Schema(
   {
     requestId: { type: String, required: true, unique: true },
@@ -57,6 +64,12 @@ const ResourceRequestSchema = new mongoose.Schema(
     expectedDeliveryDate: { type: Date, default: null },
     rejectionReason: { type: String, default: "" },
 
+    quotations: [QuotationSchema],
+    selectedQuotation: { type: mongoose.Schema.Types.ObjectId, default: null },
+    approvedCost: { type: Number, default: null },
+    expectedPaymentDate: { type: Date, default: null },
+    costedBy: { ...userRef, default: null },
+    lastRemindedAt: { type: Date, default: null },
     approvals: [ApprovalSchema],
     history: [HistorySchema],
   },
