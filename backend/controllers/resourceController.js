@@ -1,11 +1,14 @@
 const ResourceRequest = require("../models/ResourceRequest");
 const ResourceSetting = require("../models/ResourceSetting");
+const Asset = require("../models/ResourceAsset");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
 const { uploadMedia, getMediaSignedUrl, deleteMedia } = require("../config/s3");
 const cfg = require("../config/resource");
 const rules = require("../utils/resourceRules");
-const { forecast, monthIndex, COMMITTED } = require("../utils/resourceFunds");
+const { budgetFor, parseMonth } = require("../utils/resourcePlanning");
+const { forecast, monthIndex, outstanding } = require("../utils/resourceFunds");
+const subscriptions = require("../utils/resourceSubscriptions");
 const { toCsv, parseCsv, toIsoDate, IMPORT_COLUMNS } = require("../utils/resourceCsv");
 
 const { idOf } = rules;
@@ -60,6 +63,9 @@ const present = (settings, user, doc) => ({
   ...doc,
   attachments: (doc.attachments || []).map(({ _id, name, size, mimetype }) => ({ _id, name, size, mimetype })),
   can: {
+    stock: rules.isAdmin(user) && doc.status === "Costing Pending",
+    register: rules.isAdmin(user) && !doc.assetsRegistered && doc.approvedCost != null && ["Delivered", "Acknowledged", "Closed"].includes(doc.status),
+    procure: rules.procurementActions(user, doc),
     edit: rules.canEdit(user, doc),
     delete: rules.canDelete(user, doc),
     cost: rules.isAdmin(user) && doc.status === "Costing Pending",
@@ -100,6 +106,8 @@ exports.getMeta = handle(async (req, res) => {
       caps: {
         admin: isAdmin,
         seeAll,
+        funds: rules.canSeeFunds(settings, req.user),
+        reports: rules.canSeeFunds(settings, req.user) || rules.isOps(req.user),
       },
     },
   });
@@ -177,6 +185,12 @@ exports.createRequest = handle(async (req, res) => {
 
   const { fields, error } = readFields(b, categoriesOf(settings));
   if (error) return fail(res, 400, error);
+
+  // Only equipment the requester actually holds can be linked
+  if (b.linkedAsset) {
+    if (!(await Asset.exists({ _id: b.linkedAsset, assignedTo: req.user._id }))) return fail(res, 400, "That asset is not allocated to you");
+    fields.linkedAsset = b.linkedAsset;
+  }
 
   const who = await requesterFields(settings, req.user);
   const requestId = await nextRequestId();
@@ -365,6 +379,12 @@ exports.listRequests = handle(async (req, res) => {
   });
 });
 
+// Each month carries its own budget, since budgets can change from month to month
+const withMonthBudgets = (result, settings, whole) => {
+  const months = result.months.map((m) => ({ ...m, budget: whole ? budgetFor(settings, parseMonth(m.month)) : null }));
+  return { ...result, months, budget: months[0].budget };
+};
+
 // Cards, monthly fund table and team split of All Requests, over everything the user may see
 exports.getOverview = handle(async (req, res) => {
   const { department, category } = req.query;
@@ -372,14 +392,15 @@ exports.getOverview = handle(async (req, res) => {
   if (!where) return;
   const [settings, docs] = await Promise.all([
     getSettings(),
-    ResourceRequest.find({ $and: [where, { status: { $nin: cfg.CLOSED } }] })
-      .select("status priority department requiredBy expectedDeliveryDate estimatedTotal estimatedUnitPrice approvedQuantity approvedCost expectedPaymentDate createdAt")
+    ResourceRequest.find({ $and: [where, { status: { $nin: ["Rejected", "Cancelled"] } }] })
+      .select("status priority department requiredBy expectedDeliveryDate estimatedTotal estimatedUnitPrice approvedQuantity approvedCost expectedPaymentDate orderAmount invoiceAmount payments instalments createdAt")
       .limit(5000).lean(),
   ]);
   const waiting = docs.filter((d) => cfg.WAITING.includes(d.status));
   const oldest = waiting.reduce((a, d) => Math.min(a, new Date(d.createdAt).getTime()), Date.now());
   // The budget is for the whole company, so it is only compared with the unfiltered company total
   const whole = rules.seesAll(req.user) && !department && !category;
+  const renewals = rules.canSeeFunds(settings, req.user) && !category ? await subscriptions.load(department) : [];
   res.json({
     success: true,
     data: {
@@ -387,8 +408,7 @@ exports.getOverview = handle(async (req, res) => {
       urgent: waiting.filter((d) => d.priority === "Urgent").length,
       oldestDays: waiting.length ? Math.floor((Date.now() - oldest) / 86400000) : 0,
       unfixed: docs.filter((d) => d.status === "Costing Pending" && (d.estimatedTotal === null || !d.expectedDeliveryDate)).length,
-      budget: whole ? settings.monthlyBudget ?? null : null,
-      ...forecast(docs),
+      ...withMonthBudgets(forecast(renewals.length ? [...docs, ...renewals] : docs), settings, whole),
     },
   });
 });
@@ -410,13 +430,14 @@ exports.getRequest = handle(async (req, res) => {
   const data = present(settings, req.user, doc);
   // What the finance approver weighs it against: money already committed in the same payment month
   if (data.can.decide.length && doc.expectedPaymentDate) {
-    const others = await ResourceRequest.find({ status: { $in: COMMITTED }, _id: { $ne: doc._id } })
-      .select("approvedCost estimatedTotal expectedPaymentDate expectedDeliveryDate requiredBy").limit(5000).lean();
+    const others = await ResourceRequest.find({ approvedCost: { $ne: null }, status: { $nin: ["Rejected", "Cancelled"] }, _id: { $ne: doc._id } })
+      .select("status department approvedCost orderAmount invoiceAmount payments instalments estimatedTotal expectedPaymentDate expectedDeliveryDate requiredBy").limit(5000).lean();
     const month = monthIndex(doc.expectedPaymentDate);
     data.budgetContext = {
-      budget: settings.monthlyBudget ?? null,
-      committed: others.filter((o) => monthIndex(o.expectedPaymentDate || o.expectedDeliveryDate || o.requiredBy) === month)
-        .reduce((a, o) => a + (o.approvedCost ?? o.estimatedTotal ?? 0), 0),
+      budget: budgetFor(settings, month),
+      departmentBudget: budgetFor(settings, month, doc.department),
+      departmentCommitted: others.filter((o) => o.department === doc.department).flatMap(outstanding).filter((p) => monthIndex(p.date) === month).reduce((a, p) => a + p.amount, 0),
+      committed: others.flatMap(outstanding).filter((p) => monthIndex(p.date) === month).reduce((a, p) => a + p.amount, 0),
     };
   }
   res.json({ success: true, data });

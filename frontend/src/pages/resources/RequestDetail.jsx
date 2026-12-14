@@ -5,6 +5,8 @@ import { Badge, Field, fmtDate, PrimaryBtn, GhostBtn } from "../seo/seoUi";
 import { inputCls, btnCls } from "./resourceUi";
 import { DetailSkeleton } from "./Skeleton";
 import FinancePanel from "./FinancePanel";
+import StockPanel from "./StockPanel";
+import ProcurementPanel from "./ProcurementPanel";
 import { resourceApi, apiError, money, STATUS_TONE } from "./resourceApi";
 
 const ACTIONS = {
@@ -179,7 +181,9 @@ const RequestDetail = ({ id, onClose, onChanged, onEdit, onDelete }) => {
         </div>
       )}
 
+      <StockPanel doc={doc} busy={busy} run={run} />
       <FinancePanel doc={doc} busy={busy} run={run} />
+      <ProcurementPanel doc={doc} busy={busy} run={run} />
 
       <Title>Approvals</Title>
       {doc.approvals.length === 0 && <p className="text-sm text-slate-400">No decision yet.</p>}

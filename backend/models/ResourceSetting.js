@@ -19,6 +19,9 @@ const ResourceSettingSchema = new mongoose.Schema(
     monthlyBudget: { type: Number, default: null },
     // Besides admins. limit is in paise; null = any amount
     financeApprovers: [{ _id: false, user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }, limit: { type: Number, default: null } }],
+    // Budgets by department and location ("" = all). from / to are "YYYY-MM"; to "" = ongoing
+    budgets: [{ _id: false, department: String, location: String, period: { type: String, enum: ["Monthly", "Quarterly", "Annual"] }, amount: Number, from: String, to: String }],
+    lastReview: { at: Date, by: String },
     allowSelfApproval: { type: Boolean, default: false },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },

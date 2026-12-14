@@ -75,10 +75,28 @@ const REVIEW_ACTIONS = {
   alternative: { from: REVIEWABLE, to: "Additional Information Required", decision: "Alternative suggested", needsRemarks: true },
 };
 
+// Company money: management, the finance approvers and Accounts
+const canSeeFunds = (settings, user) => isAdmin(user) || isFinance(user) || !!approverRow(settings, user);
+
+// Which purchase steps this person may take now. Admin does procurement; Finance / Accounts records money.
+const procurementActions = (user, doc) => {
+  const admin = isAdmin(user);
+  const approved = doc.approvedCost !== null && doc.approvedCost !== undefined && !["Rejected", "Cancelled"].includes(doc.status);
+  return {
+    schedule: admin && ["Purchase Approved", "Purchase Scheduled"].includes(doc.status),
+    order: admin && ["Purchase Approved", "Purchase Scheduled"].includes(doc.status),
+    deliver: admin && ["Ordered", "Partially Delivered"].includes(doc.status),
+    pay: approved && (admin || isFinance(user)),
+    acknowledge: idOf(doc.requester) === idOf(user) && doc.status === "Delivered",
+    close: admin && doc.status === "Acknowledged",
+  };
+};
+
 // Cancellation is allowed until procurement begins (spec §5)
 const canCancel = (user, doc) =>
   (idOf(doc.requester) === idOf(user) || isAdmin(user)) &&
   doc.procurementStatus === "Not Started" &&
+  !(doc.payments || []).length &&
   !["Rejected", "Cancelled", "Closed"].includes(doc.status);
 
 // The requester may correct a request until a decision is made on it
@@ -95,4 +113,4 @@ const toPaise = (v) => {
   return Math.round(n * 100);
 };
 
-module.exports = { idOf, norm, isAdmin, isOps, isHr, isFinance, seesAll, managerFor, managedConditions, isManagerOf, canView, canReview, canCancel, canEdit, canDelete, REVIEW_ACTIONS, FINANCE_ACTIONS, canDecideSpend, seesEverything, toPaise };
+module.exports = { idOf, norm, isAdmin, isOps, isHr, isFinance, seesAll, managerFor, managedConditions, isManagerOf, canView, canReview, canCancel, canSeeFunds, procurementActions, canEdit, canDelete, REVIEW_ACTIONS, FINANCE_ACTIONS, canDecideSpend, seesEverything, toPaise };

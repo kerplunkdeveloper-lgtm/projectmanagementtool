@@ -60,17 +60,18 @@ const SectionTitle = ({ icon: Icon, title, note }) => (
 const MonthlyFunds = ({ data }) => {
   const { months, totals, budget, uncosted } = data;
   const top = Math.max(1, ...months.map((m) => m.total));
-  const over = budget ? months.filter((m) => m.total > budget).length : 0;
+  const over = months.filter((m) => m.budget != null && m.total > m.budget).length;
+  const hasBudget = months.some((m) => m.budget != null);
   return (
     <section className={`${cardCls} p-3 min-w-0`}>
-      <SectionTitle icon={FiBarChart2} title="Monthly fund requirement" note={`By expected delivery month, from estimates${budget ? ` · Budget ${rupees(budget)} per month` : ""}${uncosted ? ` · ${uncosted} request(s) without a price are not counted` : ""}`} />
+      <SectionTitle icon={FiBarChart2} title="Monthly fund requirement" note={`By expected delivery month, from estimates${budget ? ` · Budget this month ${rupees(budget)}` : ""}${uncosted ? ` · ${uncosted} request(s) without a price are not counted` : ""}`} />
       <div className="overflow-x-auto">
         <table className="w-full">
-          <thead><tr>{["Month", "Requests", "Committed", "Likely", "Total need", budget ? "Against budget" : "Compared with highest month"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+          <thead><tr>{["Month", "Requests", "Committed", "Likely", "Total need", hasBudget ? "Against budget" : "Compared with highest month"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
           <tbody>
             {months.map((m) => {
-              const pct = Math.round((m.total / (budget || top)) * 100);
-              const red = budget && m.total > budget;
+              const pct = Math.round((m.total / (m.budget || top)) * 100);
+              const red = m.budget != null && m.total > m.budget;
               return (
                 <tr key={m.month}>
                   <td className={`${td} font-semibold whitespace-nowrap`}>{monthName(m.month)}</td>
@@ -83,7 +84,7 @@ const MonthlyFunds = ({ data }) => {
                       <div className="flex-1 min-w-24 h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
                         <div className={`h-full rounded-full ${red ? "bg-rose-500" : "bg-blue-500"}`} style={{ width: `${Math.min(100, pct)}%` }} />
                       </div>
-                      {budget ? <span className={`w-10 text-right ${red ? "text-rose-600 font-semibold" : "text-slate-500"}`}>{pct}%</span> : null}
+                      {m.budget ? <span className={`w-10 text-right ${red ? "text-rose-600 font-semibold" : "text-slate-500"}`}>{pct}%</span> : null}
                     </div>
                   </td>
                 </tr>
@@ -95,7 +96,7 @@ const MonthlyFunds = ({ data }) => {
               <td className={td}>{rupees(totals.committed)}</td>
               <td className={td}>{rupees(totals.likely)}</td>
               <td className={td}>{rupees(totals.total)}</td>
-              <td className={`${td} ${over ? "text-rose-600" : "text-slate-500"}`}>{budget ? `${over} month(s) over budget` : "No budget to compare"}</td>
+              <td className={`${td} ${over ? "text-rose-600" : "text-slate-500"}`}>{hasBudget ? `${over} month(s) over budget` : "No budget to compare"}</td>
             </tr>
           </tbody>
         </table>

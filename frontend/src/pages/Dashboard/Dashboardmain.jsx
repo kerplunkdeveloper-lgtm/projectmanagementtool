@@ -52,6 +52,7 @@ import {
 } from "../../features/api/apiSlice";
 import toast from "react-hot-toast";
 import RocketCelebration from "./components/RocketCelebration";
+import ResourceAlerts from "../resources/ResourceAlerts";
 
 import {
   FiCalendar,
@@ -1904,6 +1905,8 @@ const Dashboardmain = () => {
       <RocketCelebration ref={celebrationRef} />
       {/* GREETING */}
       <WelcomeUser />
+
+      {user?.role === "operationmanager" && <ResourceAlerts />}
 
       {/* Goal tasks (Left) & My Projects / View Task Board (Right) */}
       <div

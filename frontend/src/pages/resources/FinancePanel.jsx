@@ -92,6 +92,9 @@ const FinancePanel = ({ doc, busy, run }) => {
         <dl className="grid grid-cols-3 gap-2 text-xs rounded-lg bg-slate-50 dark:bg-white/[0.04] p-2">
           <div><dt className="text-slate-500">This request</dt><dd className="font-bold">{money(doc.estimatedTotal)}</dd></div>
           <div><dt className="text-slate-500">Already committed that month</dt><dd className="font-bold">{money(context.committed)}</dd></div>
+          {context.departmentBudget != null && (
+            <div className="col-span-3"><dt className="text-slate-500">{doc.department} budget that month</dt><dd className={`font-bold ${context.departmentCommitted + doc.estimatedTotal > context.departmentBudget ? "text-rose-600" : ""}`}>{money(context.departmentBudget)} · committed {money(context.departmentCommitted)}</dd></div>
+          )}
           <div><dt className="text-slate-500">Monthly budget</dt><dd className={`font-bold ${context.budget != null && context.committed + doc.estimatedTotal > context.budget ? "text-rose-600" : ""}`}>{context.budget == null ? "Not set" : money(context.budget)}</dd></div>
         </dl>
       )}

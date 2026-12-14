@@ -5,6 +5,7 @@ import { Drawer } from "../seo/seoDrawer";
 import { PrimaryBtn, GhostBtn } from "../seo/seoUi";
 import { inputCls, btnCls } from "./resourceUi";
 import { resourceApi, apiError, money } from "./resourceApi";
+import { useCached } from "./useCached";
 
 const newKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
@@ -61,6 +62,9 @@ const RequestForm = ({ meta, initial, onClose, onCreated }) => {
   const [form, setForm] = useState(() => (initial ? fromRequest(initial) : blank()));
   const [saving, setSaving] = useState(false);
   const [clientKey] = useState(newKey);
+  const [linkedAsset, setLinkedAsset] = useState("");
+  const aboutAsset = !initial && ["Replacement", "Repair", "Upgrade"].includes(form.requestType);
+  const { data: mine } = useCached("mine-assets", () => resourceApi.assets({ mine: 1 }), {});
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const total = form.estimatedUnitPrice === "" ? null : Math.round(Number(form.estimatedUnitPrice) * 100) * Number(form.quantity || 0);
 
@@ -68,7 +72,7 @@ const RequestForm = ({ meta, initial, onClose, onCreated }) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const r = initial ? await resourceApi.update(initial._id, form) : await resourceApi.create({ ...form, clientKey });
+      const r = initial ? await resourceApi.update(initial._id, form) : await resourceApi.create({ ...form, clientKey, linkedAsset: aboutAsset ? linkedAsset : "" });
       toast.success(`${r.data.requestId} ${initial ? "updated" : "submitted"}`);
       onCreated();
     } catch (err) {
@@ -125,6 +129,14 @@ const RequestForm = ({ meta, initial, onClose, onCreated }) => {
             </select>
           </Item>
           <Item label="Request type" span={3}>{select("requestType", meta.requestTypes)}</Item>
+          {aboutAsset && mine?.data.length > 0 && (
+            <Item label="Which of your assets is this about?" optional>
+              <select className={inputCls} value={linkedAsset} onChange={(e) => setLinkedAsset(e.target.value)}>
+                <option value="">Not linked</option>
+                {mine.data.map((a) => <option key={a._id} value={a._id}>{a.assetId} · {a.name}</option>)}
+              </select>
+            </Item>
+          )}
           <Item label="Product or resource name" required>
             <input className={inputCls} value={form.name} onChange={set("name")} required maxLength={200} placeholder="e.g. 2 TB external SSD" />
           </Item>

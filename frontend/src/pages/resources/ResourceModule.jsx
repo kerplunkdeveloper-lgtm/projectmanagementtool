@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings, FiEdit2, FiTrash2, FiCheckSquare } from "react-icons/fi";
+import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings, FiEdit2, FiTrash2, FiCheckSquare, FiTrendingUp, FiRepeat, FiBarChart2 } from "react-icons/fi";
 import { Avatar, Badge, Empty, fmtDate, cardCls, PrimaryBtn, GhostBtn, tableWrap } from "../seo/seoUi";
 import { inputCls, th, td, btnCls } from "./resourceUi";
 import { resourceApi, apiError, money, STATUS_TONE } from "./resourceApi";
@@ -10,6 +10,10 @@ import RequestDetail from "./RequestDetail";
 import ResourceSettings from "./ResourceSettings";
 import ImportExport from "./ImportExport";
 import AllRequests from "./AllRequests";
+import FundPlanning from "./FundPlanning";
+import AssetRegister from "./AssetRegister";
+import Subscriptions from "./Subscriptions";
+import Reports from "./Reports";
 import MonthFilter from "./MonthFilter";
 import { useCached } from "./useCached";
 import { Bone, TableSkeleton, PageSkeleton } from "./Skeleton";
@@ -216,6 +220,10 @@ const ResourceModule = () => {
     meta.caps.seeAll && { id: "all", label: "All Requests", icon: FiUsers },
     { id: "mine", label: "My Requests", icon: FiUser },
     (meta.caps.seeAll || waiting?.length > 0) && { id: "approvals", label: "Approvals", icon: FiCheckSquare, count: waiting?.length },
+    meta.caps.funds && { id: "funds", label: "Fund Planning", icon: FiTrendingUp },
+    { id: "assets", label: meta.caps.seeAll ? "Asset Register" : "My Assets", icon: FiPackage },
+    meta.caps.funds && { id: "subscriptions", label: "Subscriptions", icon: FiRepeat },
+    meta.caps.reports && { id: "reports", label: "Reports", icon: FiBarChart2 },
     meta.caps.admin && { id: "settings", label: "Settings", icon: FiSettings },
   ].filter(Boolean);
   const tab = tabs.some((t) => t.id === params.get("tab")) ? params.get("tab") : tabs[0].id;
@@ -251,6 +259,14 @@ const ResourceModule = () => {
 
       {tab === "settings"
         ? <ResourceSettings onSaved={loadMeta} />
+        : tab === "funds"
+        ? <FundPlanning version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
+        : tab === "assets"
+        ? <AssetRegister meta={meta} openId={params.get("asset")} onOpen={(id) => patchParams({ asset: id })} onClose={() => patchParams({ asset: "" })} />
+        : tab === "subscriptions"
+        ? <Subscriptions />
+        : tab === "reports"
+        ? <Reports />
         : tab === "approvals"
         ? <Approvals rows={waiting} onOpen={(id) => patchParams({ request: id })} />
         : tab === "all"

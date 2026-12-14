@@ -2,6 +2,9 @@
 const ResourceRequest = require("../models/ResourceRequest");
 const User = require("../models/User");
 const rules = require("../utils/resourceRules");
+const { budgetFor } = require("../utils/resourcePlanning");
+const { monthIndex, outstanding } = require("../utils/resourceFunds");
+const subscriptions = require("../utils/resourceSubscriptions");
 const { handle, fail, getSettings, notify, present, transition, loadVisible, historyRow } = require("./resourceController").shared;
 
 const { idOf } = rules;
@@ -101,8 +104,29 @@ exports.decideSpend = handle(async (req, res) => {
   if (!updated) return;
   await notify(req, [doc.requester, doc.costedBy], doc,
     `${doc.requestId} (${doc.name}): ${rule.decision.toLowerCase()} by ${req.user.name}${remarks ? ` - ${remarks}` : ""}.`);
+  if (action === "approve") await warnIfOverBudget(req, settings, updated);
   res.json({ success: true, data: present(settings, req.user, updated) });
 });
+
+// Tells the admins when an approval takes the month past the company or department budget
+const warnIfOverBudget = async (req, settings, doc) => {
+  const month = monthIndex(doc.expectedPaymentDate || doc.requiredBy);
+  const scopes = [["", "company"], ...(doc.department ? [[doc.department, `${doc.department} department`]] : [])]
+    .map(([department, label]) => ({ department, label, budget: budgetFor(settings, month, department) }))
+    .filter((s) => s.budget !== null);
+  if (!scopes.length) return;
+  const docs = await ResourceRequest.find({ approvedCost: { $ne: null }, status: { $nin: ["Rejected", "Cancelled"] } })
+    .select("department approvedCost orderAmount invoiceAmount payments instalments expectedPaymentDate expectedDeliveryDate requiredBy").limit(10000).lean();
+  docs.push(...(await subscriptions.load()));
+  const over = scopes.filter(({ department, budget }) => {
+    const list = docs.filter((d) => !department || d.department === department);
+    const paid = list.flatMap((d) => d.payments || []).filter((p) => monthIndex(p.date) === month);
+    return [...paid, ...list.flatMap(outstanding).filter((p) => monthIndex(p.date) === month)].reduce((a, p) => a + p.amount, 0) > budget;
+  });
+  if (!over.length) return;
+  const admins = await User.find({ role: "admin", accountStatus: "active" }).select("_id").lean();
+  await notify(req, admins.map((a) => a._id), doc, `Budget exceeded: approving ${doc.requestId} takes the ${over.map((s) => s.label).join(" and ")} budget over for that month.`);
+};
 
 // Requests waiting for this person's decision, for the Approvals tab and its count
 exports.pendingForMe = handle(async (req, res) => {
