@@ -167,7 +167,7 @@ const ResourceModule = () => {
         <div className="flex items-center gap-3 min-w-0">
           <span className="shrink-0 h-9 w-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center"><FiPackage size={17} /></span>
           <div>
-            <h1 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Resource Management</h1>
+            <h1 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Assets Request</h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">{meta.caps.seeAll ? "Track and review equipment, software and supply requests." : "Request the equipment, software and supplies you need, and track them here."}</p>
           </div>
         </div>
