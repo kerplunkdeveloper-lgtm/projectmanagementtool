@@ -62,6 +62,12 @@ const canCancel = (user, doc) =>
   doc.procurementStatus === "Not Started" &&
   !["Rejected", "Cancelled", "Closed"].includes(doc.status);
 
+// The requester may correct a request until a decision is made on it
+const EDITABLE = ["Submitted", "Additional Information Required"];
+const canEdit = (user, doc) => idOf(doc.requester) === idOf(user) && EDITABLE.includes(doc.status);
+// Deleting is only for a request nobody has acted on; anything later is cancelled, keeping its history
+const canDelete = (user, doc) => idOf(doc.requester) === idOf(user) && doc.status === "Submitted";
+
 // Rupees typed by a person -> integer paise, or null when left blank
 const toPaise = (v) => {
   if (v === undefined || v === null || String(v).trim() === "") return null;
@@ -70,4 +76,4 @@ const toPaise = (v) => {
   return Math.round(n * 100);
 };
 
-module.exports = { idOf, norm, isAdmin, isOps, isHr, isFinance, seesAll, managerFor, managedConditions, isManagerOf, canView, canReview, canCancel, REVIEW_ACTIONS, toPaise };
+module.exports = { idOf, norm, isAdmin, isOps, isHr, isFinance, seesAll, managerFor, managedConditions, isManagerOf, canView, canReview, canCancel, canEdit, canDelete, REVIEW_ACTIONS, toPaise };

@@ -16,7 +16,7 @@ router.route("/requests").get(c.listRequests).post(upload.single("attachment"), 
 router.get("/requests/export", c.exportRequests);
 router.get("/requests/overview", c.getOverview);
 router.post("/requests/import", c.importRequests);
-router.get("/requests/:id", c.getRequest);
+router.route("/requests/:id").get(c.getRequest).put(c.updateRequest).delete(c.deleteRequest);
 router.get("/requests/:id/attachments/:attachmentId", c.getAttachment);
 router.post("/requests/:id/review", c.reviewRequest);
 router.post("/requests/:id/cost", c.setCost);

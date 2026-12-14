@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings } from "react-icons/fi";
+import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings, FiEdit2, FiTrash2 } from "react-icons/fi";
 import { Avatar, Badge, Empty, fmtDate, cardCls, PrimaryBtn, GhostBtn, tableWrap } from "../seo/seoUi";
 import { inputCls, th, td, btnCls } from "./resourceUi";
 import { resourceApi, apiError, STATUS_TONE } from "./resourceApi";
@@ -28,7 +28,7 @@ const CLOSED = ["Delivered", "Acknowledged", "Closed", "Rejected", "Cancelled"];
 const isOverdue = (r) => !CLOSED.includes(r.status) && new Date(r.requiredBy) < new Date(new Date().toDateString());
 const sub = "text-[11px] text-slate-400";
 
-const RequestList = ({ scope, meta, version, onOpen, onRaise, onImported }) => {
+const RequestList = ({ scope, meta, version, onOpen, onRaise, onImported, onEdit, onDelete }) => {
   const [filters, setFilters] = useState({ group: "", search: "", status: "", priority: "", category: "", department: "", month: "", dateField: "createdAt", page: 1 });
   const [typing, setTyping] = useState(false);
   const set = (patch) => { setTyping("search" in patch); setFilters((f) => ({ ...f, page: 1, ...patch })); };
@@ -36,7 +36,7 @@ const RequestList = ({ scope, meta, version, onOpen, onRaise, onImported }) => {
 
   const all = scope === "all";
   const filtered = ["group", "search", "status", "priority", "category", "department", "month"].some((k) => filters[k]);
-  const columns = ["Request", all && "Requested by", "Qty", "Required by", "Priority", "Status", "Expected delivery", "Last updated"].filter(Boolean);
+  const columns = ["Request", all && "Requested by", "Qty", "Required by", "Priority", "Status", "Expected delivery", "Last updated", !all && "Actions"].filter(Boolean);
 
   const pick = (key, label, options) => (
     <select aria-label={label} className={`${inputCls} !w-auto`} value={filters[key]} onChange={(e) => set({ [key]: e.target.value, ...(key === "status" ? { group: "" } : {}) })}>
@@ -115,6 +115,13 @@ const RequestList = ({ scope, meta, version, onOpen, onRaise, onImported }) => {
                   <td className={td}><Badge value={r.status} tone={STATUS_TONE[r.status]} /></td>
                   <td className={`${td} whitespace-nowrap`}>{fmtDate(r.expectedDeliveryDate)}</td>
                   <td className={`${td} whitespace-nowrap`}>{fmtDate(r.updatedAt)}</td>
+                  {!all && (
+                    <td className={`${td} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
+                      {r.can.edit && <button type="button" aria-label={`Edit ${r.requestId}`} title="Edit" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10" onClick={() => onEdit(r)}><FiEdit2 size={14} /></button>}
+                      {r.can.delete && <button type="button" aria-label={`Delete ${r.requestId}`} title="Delete" className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10" onClick={() => onDelete(r)}><FiTrash2 size={14} /></button>}
+                      {!r.can.edit && !r.can.delete && <span className="text-slate-300">—</span>}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -138,6 +145,7 @@ const ResourceModule = () => {
   const [params, setParams] = useSearchParams();
   const [meta, setMeta] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [version, setVersion] = useState(0);
 
   const loadMeta = useCallback(() => resourceApi.meta().then((r) => setMeta(r.data)).catch((e) => toast.error(apiError(e))), []);
@@ -151,6 +159,28 @@ const ResourceModule = () => {
   }, { replace: true }), [setParams]);
   const close = useCallback(() => patchParams({ request: "" }), [patchParams]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+
+  // The list row has only some fields, so the full request is read before editing
+  const edit = async (r) => {
+    try {
+      const full = await resourceApi.get(r._id);
+      close();
+      setEditing(full.data);
+    } catch (e) {
+      toast.error(apiError(e));
+    }
+  };
+  const remove = async (r) => {
+    if (!window.confirm(`Delete ${r.requestId} (${r.name})? This cannot be undone.`)) return;
+    try {
+      await resourceApi.remove(r._id);
+      toast.success(`${r.requestId} deleted`);
+      close();
+      refresh();
+    } catch (e) {
+      toast.error(apiError(e));
+    }
+  };
 
   if (!meta) return <PageSkeleton />;
 
@@ -193,10 +223,11 @@ const ResourceModule = () => {
         ? <ResourceSettings onSaved={loadMeta} />
         : tab === "all"
         ? <AllRequests meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
-        : <RequestList key={tab} scope={tab} meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onRaise={() => setCreating(true)} onImported={refresh} />}
+        : <RequestList key={tab} scope={tab} meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onRaise={() => setCreating(true)} onImported={refresh} onEdit={edit} onDelete={remove} />}
 
       {creating && <RequestForm meta={meta} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); refresh(); }} />}
-      {openId && <RequestDetail key={openId} id={openId} onClose={close} onChanged={refresh} />}
+      {editing && <RequestForm key={editing._id} meta={meta} initial={editing} onClose={() => setEditing(null)} onCreated={() => { setEditing(null); refresh(); }} />}
+      {openId && <RequestDetail key={openId} id={openId} onClose={close} onChanged={refresh} onEdit={edit} onDelete={remove} />}
     </div>
   );
 };

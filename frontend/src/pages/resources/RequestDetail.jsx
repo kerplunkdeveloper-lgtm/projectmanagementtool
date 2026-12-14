@@ -52,7 +52,7 @@ const Progress = ({ status }) => {
 
 const Title = ({ children }) => <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-4 mb-1.5">{children}</h3>;
 
-const RequestDetail = ({ id, onClose, onChanged }) => {
+const RequestDetail = ({ id, onClose, onChanged, onEdit, onDelete }) => {
   const [doc, setDoc] = useState(null);
   const [text, setText] = useState("");
   const [quantity, setQuantity] = useState("");
@@ -114,6 +114,13 @@ const RequestDetail = ({ id, onClose, onChanged }) => {
 
       {doc.rejectionReason && <p className="mb-4 text-sm rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 p-3">Rejected: {doc.rejectionReason}</p>}
       {doc.alternativeSuggestion && <p className="mb-4 text-sm rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 p-3">Suggested alternative: {doc.alternativeSuggestion}</p>}
+
+      {(doc.can.edit || doc.can.delete) && (
+        <div className="flex gap-2 mb-3">
+          {doc.can.edit && <GhostBtn className={btnCls} type="button" onClick={() => onEdit(doc)}>Edit request</GhostBtn>}
+          {doc.can.delete && <GhostBtn className={`${btnCls} !text-rose-600`} type="button" onClick={() => onDelete(doc)}>Delete</GhostBtn>}
+        </div>
+      )}
 
       <dl className="grid grid-cols-2 gap-2.5">
         <Row label="Category">{doc.category}</Row>

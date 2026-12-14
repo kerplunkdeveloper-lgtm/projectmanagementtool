@@ -10,6 +10,7 @@ import { resourceApi, apiError } from "./resourceApi";
 const ResourceSettings = ({ onSaved }) => {
   const [data, setData] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
     resourceApi.settings()
@@ -20,7 +21,7 @@ const ResourceSettings = ({ onSaved }) => {
   if (!data) return <TableSkeleton rows={4} />;
 
   const rows = data.departmentManagers;
-  const setRows = (next) => setData((d) => ({ ...d, departmentManagers: next }));
+  const setRows = (next) => { setDirty(true); setData((d) => ({ ...d, departmentManagers: next })); };
   const setRow = (i, key, value) => setRows(rows.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
 
   const save = async () => {
@@ -33,6 +34,7 @@ const ResourceSettings = ({ onSaved }) => {
         customCategories: data.categoryText.split("\n"),
       });
       toast.success("Settings saved");
+      setDirty(false);
       onSaved();
     } catch (e) {
       toast.error(apiError(e));
@@ -67,9 +69,15 @@ const ResourceSettings = ({ onSaved }) => {
           <FiPlus className="inline mr-1" />Add manager
         </GhostBtn>
         <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-          <input type="checkbox" checked={data.allowSelfApproval} onChange={(e) => setData((d) => ({ ...d, allowSelfApproval: e.target.checked }))} />
+          <input type="checkbox" checked={data.allowSelfApproval} onChange={(e) => { setDirty(true); setData((d) => ({ ...d, allowSelfApproval: e.target.checked })); }} />
           Allow managers to approve their own requests
         </label>
+        {dirty && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 dark:bg-amber-500/10 p-2">
+            <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 mr-auto">Changes are not saved yet.</span>
+            <PrimaryBtn className={btnCls} type="button" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</PrimaryBtn>
+          </div>
+        )}
       </section>
 
       <section className={`${cardCls} p-3 space-y-2`}>

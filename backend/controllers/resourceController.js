@@ -60,6 +60,8 @@ const present = (settings, user, doc) => ({
   ...doc,
   attachments: (doc.attachments || []).map(({ _id, name, size, mimetype }) => ({ _id, name, size, mimetype })),
   can: {
+    edit: rules.canEdit(user, doc),
+    delete: rules.canDelete(user, doc),
     cost: rules.isAdmin(user) && doc.status === "Costing Pending",
     review: rules.canReview(settings, user, doc)
       ? Object.keys(rules.REVIEW_ACTIONS).filter((a) => rules.REVIEW_ACTIONS[a].from.includes(doc.status))
@@ -349,6 +351,8 @@ exports.listRequests = handle(async (req, res) => {
       can: {
         approve: rules.canReview(settings, req.user, r) && rules.REVIEW_ACTIONS.approve.from.includes(r.status),
         cost: rules.isAdmin(req.user) && r.status === "Costing Pending",
+        edit: rules.canEdit(req.user, r),
+        delete: rules.canDelete(req.user, r),
       },
     })),
     page,
@@ -519,6 +523,33 @@ exports.cancelRequest = handle(async (req, res) => {
   const others = [...(await reviewerIds(settings, doc)), doc.requester];
   await notify(req, others, doc, `${doc.requestId} (${doc.name}) was cancelled by ${req.user.name}.`);
   res.json({ success: true, data: present(settings, req.user, updated) });
+});
+
+exports.updateRequest = handle(async (req, res) => {
+  const { settings, doc } = await loadVisible(req, res);
+  if (!doc) return;
+  if (!rules.canEdit(req.user, doc)) return fail(res, 403, "This request can no longer be edited");
+  // A category removed from settings since submission stays valid for this request
+  const { fields, error } = readFields(req.body || {}, [...categoriesOf(settings), doc.category]);
+  if (error) return fail(res, 400, error);
+
+  const updated = await transition(res, doc, fields,
+    { history: historyRow(req.user, "Edited", doc.status, doc.status, `${doc.quantity} x ${doc.name} -> ${fields.quantity} x ${fields.name}`) });
+  if (!updated) return;
+  await notify(req, await reviewerIds(settings, doc), doc, `${req.user.name} edited ${doc.requestId} (${fields.name}).`);
+  res.json({ success: true, data: present(settings, req.user, updated) });
+});
+
+exports.deleteRequest = handle(async (req, res) => {
+  const { doc } = await loadVisible(req, res);
+  if (!doc) return;
+  if (!rules.canDelete(req.user, doc)) return fail(res, 403, "Only a request that nobody has acted on can be deleted. Cancel it instead.");
+  // The status is checked again in the delete itself, in case a review started meanwhile
+  const gone = await ResourceRequest.findOneAndDelete({ _id: doc._id, status: "Submitted" }).lean();
+  if (!gone) return fail(res, 409, "This request was just updated by someone else. Reload and try again.");
+  await Promise.all((gone.attachments || []).map((a) => deleteMedia(a.key)));
+  await Notification.deleteMany({ type: "resource_alert", link: `resources?request=${doc._id}` });
+  res.json({ success: true });
 });
 
 exports.getSettingsForAdmin = handle(async (req, res) => {

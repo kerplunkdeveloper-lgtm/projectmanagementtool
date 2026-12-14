@@ -14,8 +14,15 @@ const blank = () => ({
 });
 
 // "Raise a Request" (spec §4). Mounted only while open, so it always starts clean.
-const RequestForm = ({ meta, onClose, onCreated }) => {
-  const [form, setForm] = useState(blank);
+const fromRequest = (r) => ({
+  ...Object.fromEntries(Object.keys(blank()).map((k) => [k, r[k] ?? ""])),
+  requiredBy: String(r.requiredBy).slice(0, 10),
+  estimatedUnitPrice: r.estimatedUnitPrice == null ? "" : r.estimatedUnitPrice / 100,
+});
+
+// With `initial` it edits that request; the attachment stays as it is
+const RequestForm = ({ meta, initial, onClose, onCreated }) => {
+  const [form, setForm] = useState(() => (initial ? fromRequest(initial) : blank()));
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [clientKey] = useState(newKey);
@@ -29,8 +36,8 @@ const RequestForm = ({ meta, onClose, onCreated }) => {
     if (file) data.append("attachment", file);
     setSaving(true);
     try {
-      const r = await resourceApi.create(data);
-      toast.success(`${r.data.requestId} submitted`);
+      const r = initial ? await resourceApi.update(initial._id, form) : await resourceApi.create(data);
+      toast.success(`${r.data.requestId} ${initial ? "updated" : "submitted"}`);
       onCreated();
     } catch (err) {
       toast.error(apiError(err));
@@ -50,12 +57,12 @@ const RequestForm = ({ meta, onClose, onCreated }) => {
       open
       onClose={onClose}
       width="max-w-2xl"
-      title="Raise a Request"
+      title={initial ? `Edit ${initial.requestId}` : "Raise a Request"}
       subtitle={[me.name, me.designation, me.department, me.location, me.manager && `Manager: ${me.manager}`].filter(Boolean).join(" · ")}
       footer={
         <>
           <GhostBtn className={btnCls} type="button" onClick={onClose}>Cancel</GhostBtn>
-          <PrimaryBtn className={btnCls} type="submit" form="resource-request-form" disabled={saving}>{saving ? "Submitting…" : "Submit request"}</PrimaryBtn>
+          <PrimaryBtn className={btnCls} type="submit" form="resource-request-form" disabled={saving}>{saving ? "Saving…" : initial ? "Save changes" : "Submit request"}</PrimaryBtn>
         </>
       }
     >
@@ -93,9 +100,11 @@ const RequestForm = ({ meta, onClose, onCreated }) => {
         <Field label="Product reference link" full>
           <input className={inputCls} type="url" placeholder="https://" value={form.referenceLink} onChange={set("referenceLink")} />
         </Field>
-        <Field label="Image or attachment" full>
-          <input className={inputCls} type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        </Field>
+        {!initial && (
+          <Field label="Image or attachment" full>
+            <input className={inputCls} type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          </Field>
+        )}
         <Field label="Additional remarks" full>
           <textarea className={inputCls} rows={2} value={form.remarks} onChange={set("remarks")} maxLength={2000} />
         </Field>
