@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { FiArchive, FiCamera, FiCheckCircle, FiGrid, FiList, FiMic, FiMonitor, FiPackage, FiShield, FiSmartphone, FiSun, FiTool, FiUser, FiWifi, FiCreditCard } from "react-icons/fi";
 import { QRCodeCanvas } from "qrcode.react";
 import toast from "react-hot-toast";
 import { Drawer } from "../seo/seoDrawer";
@@ -9,6 +10,67 @@ import { useCached } from "./useCached";
 import { TableSkeleton, DetailSkeleton } from "./Skeleton";
 
 const TONE = { Available: "green", Assigned: "blue", "In Storage": "slate", "Under Repair": "amber", Damaged: "red", Returned: "violet", Retired: "slate", Disposed: "slate" };
+// Status colours and icons for the card view
+const STATUS_UI = {
+  Available: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300", Assigned: "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300",
+  "In Storage": "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300", "Under Repair": "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
+  Damaged: "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300", Returned: "bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300",
+};
+const CAT_ICON = [[/computer|storage/i, FiMonitor, "bg-indigo-500"], [/photo|cinema/i, FiCamera, "bg-rose-500"], [/audio/i, FiMic, "bg-violet-500"], [/light/i, FiSun, "bg-amber-500"],
+  [/mobile/i, FiSmartphone, "bg-sky-500"], [/network/i, FiWifi, "bg-teal-500"], [/furniture/i, FiArchive, "bg-orange-500"], [/repair/i, FiTool, "bg-slate-500"]];
+const catOf = (c) => CAT_ICON.find(([rx]) => rx.test(c || "")) || [null, FiPackage, "bg-emerald-500"];
+const DAY = 86400000;
+const warrantyOf = (d) => {
+  if (!d) return ["No warranty date", "text-slate-400"];
+  const days = Math.ceil((new Date(d) - Date.now()) / DAY);
+  if (days < 0) return [`Warranty ended ${fmtDate(d)}`, "text-rose-600"];
+  if (days <= 30) return [`Warranty ends in ${days} day${days === 1 ? "" : "s"}`, "text-amber-600"];
+  return [`Warranty until ${fmtDate(d)}`, "text-emerald-600"];
+};
+const initials = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
+const Stat = ({ icon: Icon, color, label, value, note, onClick, active }) => (
+  <button type="button" onClick={onClick} aria-pressed={!!active} disabled={!onClick}
+    className={`text-left rounded-2xl border p-3 bg-white dark:bg-[#161616] transition ${onClick ? "hover:shadow-md" : ""} ${active ? "border-emerald-500 ring-2 ring-emerald-500/20" : "border-slate-200/80 dark:border-white/10"}`}>
+    <span className={`h-8 w-8 rounded-xl text-white flex items-center justify-center ${color}`}><Icon size={15} /></span>
+    <p className="mt-2 text-xl font-extrabold tabular-nums text-slate-900 dark:text-white">{value}</p>
+    <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">{label}</p>
+    {note && <p className="text-[10px] text-slate-500">{note}</p>}
+  </button>
+);
+
+const AssetCard = ({ a, onOpen }) => {
+  const [, Icon, tint] = catOf(a.category);
+  const [wText, wTone] = warrantyOf(a.warrantyExpiry);
+  return (
+    <button type="button" onClick={() => onOpen(a._id)} className="group text-left rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161616] p-3.5 space-y-3 hover:shadow-lg hover:-translate-y-0.5 transition">
+      <div className="flex items-start gap-3">
+        <span className={`h-11 w-11 shrink-0 rounded-xl text-white flex items-center justify-center ${tint}`}><Icon size={20} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">{a.name}</p>
+          <p className="text-[11px] font-semibold text-emerald-600">{a.assetId} <span className="text-slate-400 font-normal">&middot; {a.category}</span></p>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${STATUS_UI[a.status] || STATUS_UI["In Storage"]}`}>{a.status}</span>
+      </div>
+      <div className="flex items-center gap-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] px-2.5 py-2">
+        {a.assignedName ? (
+          <>
+            <span className="h-7 w-7 shrink-0 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white text-[10px] font-bold flex items-center justify-center">{initials(a.assignedName)}</span>
+            <span className="min-w-0"><span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{a.assignedName}</span>
+              <span className="block text-[10px] text-slate-500">{a.awaitingAcknowledgement ? "Waiting to acknowledge" : a.department || "Holder"}</span></span>
+          </>
+        ) : (
+          <><span className="h-7 w-7 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 flex items-center justify-center"><FiUser size={13} /></span><span className="text-xs text-slate-500">Not assigned</span></>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className={`flex items-center gap-1 font-semibold ${wTone}`}><FiShield size={11} />{wText}</span>
+        <span className="text-slate-500">{a.condition}{a.location ? ` \u00b7 ${a.location}` : ""}</span>
+      </div>
+    </button>
+  );
+};
+
 const iso = (d) => (d ? String(d).slice(0, 10) : "");
 
 const DETAILS = [
@@ -189,6 +251,7 @@ const AssetRegister = ({ meta, openId, onOpen, onClose }) => {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
+  const [view, setView] = useState("cards");
   const set = (patch) => setFilters((f) => ({ ...f, page: 1, ...patch }));
   const { data, loading } = useCached("assets", () => resourceApi.assets(filters), filters, { version });
   const changed = () => setVersion((v) => v + 1);
@@ -207,8 +270,20 @@ const AssetRegister = ({ meta, openId, onOpen, onClose }) => {
     }
   };
 
+  const sum = data?.summary;
+  const pick = (status) => set({ status: filters.status === status ? "" : status });
   return (
     <div className="space-y-3">
+      {sum && meta.caps.seeAll && (
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5">
+          <Stat icon={FiPackage} color="bg-emerald-500" label="Total assets" value={sum.count} note={sum.value === null ? undefined : `Worth ${money(sum.value)}`} onClick={() => set({ status: "" })} active={!filters.status} />
+          <Stat icon={FiUser} color="bg-blue-500" label="In use" value={sum.assigned} note="Assigned to people" onClick={() => pick("Assigned")} active={filters.status === "Assigned"} />
+          <Stat icon={FiCheckCircle} color="bg-teal-500" label="Free" value={sum.available} note="Available or in storage" onClick={() => pick("Available")} active={filters.status === "Available"} />
+          <Stat icon={FiTool} color="bg-amber-500" label="Repair / damaged" value={sum.repair} note="Needs attention" onClick={() => pick("Under Repair")} active={filters.status === "Under Repair"} />
+          <Stat icon={FiShield} color="bg-orange-500" label="Warranty ending" value={sum.warrantySoon} note="Within 30 days" />
+          <Stat icon={FiCreditCard} color="bg-rose-500" label="Warranty ended" value={sum.warrantyEnded} note="No cover now" />
+        </div>
+      )}
       <div className={`${cardCls} p-2 flex flex-wrap items-center gap-2`}>
         <input aria-label="Search assets" className={`${inputCls} !w-64`} placeholder="Search ID, name, serial, person" value={filters.search} onChange={(e) => set({ search: e.target.value })} />
         <select aria-label="Status" className={`${inputCls} !w-auto`} value={filters.status} onChange={(e) => set({ status: e.target.value })}>
@@ -219,10 +294,20 @@ const AssetRegister = ({ meta, openId, onOpen, onClose }) => {
           <option value="">All categories</option>
           {meta.categories.map((c) => <option key={c}>{c}</option>)}
         </select>
-        {data?.canManage && <PrimaryBtn className={`${btnCls} ml-auto`} type="button" onClick={() => setAdding(true)}>+ Add asset</PrimaryBtn>}
+        <div className="ml-auto flex rounded-lg border border-slate-200 dark:border-white/10 overflow-hidden" role="group" aria-label="View">
+          {[["cards", FiGrid, "Cards"], ["table", FiList, "Table"]].map(([k, I, t]) => (
+            <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold ${view === k ? "bg-emerald-600 text-white" : "text-slate-600 dark:text-slate-300"}`}><I size={12} />{t}</button>
+          ))}
+        </div>
+        {data?.canManage && <PrimaryBtn className={btnCls} type="button" onClick={() => setAdding(true)}>+ Add asset</PrimaryBtn>}
       </div>
 
       {!data ? <TableSkeleton /> : data.data.length === 0 ? <Empty compact>{meta.caps.seeAll ? "No assets in the register yet." : "No assets are allocated to you."}</Empty> : (
+        view === "cards" ? (
+          <div aria-busy={loading} className={`grid sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 ${loading ? "opacity-60" : ""}`}>
+            {data.data.map((a) => <AssetCard key={a._id} a={a} onOpen={onOpen} />)}
+          </div>
+        ) : (
         <div aria-busy={loading} className={`${tableWrap} ${loading ? "opacity-60" : ""}`}>
           <table className="w-full">
             <thead><tr>{["Asset", "Category", "Serial", "Assigned to", "Location", "Condition", "Warranty", "Status"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
@@ -242,6 +327,7 @@ const AssetRegister = ({ meta, openId, onOpen, onClose }) => {
             </tbody>
           </table>
         </div>
+        )
       )}
 
       {data && data.pages > 1 && (

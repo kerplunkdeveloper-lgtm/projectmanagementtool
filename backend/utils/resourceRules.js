@@ -85,6 +85,7 @@ const procurementActions = (user, doc) => {
   return {
     schedule: admin && ["Purchase Approved", "Purchase Scheduled"].includes(doc.status),
     order: admin && ["Purchase Approved", "Purchase Scheduled"].includes(doc.status),
+    estimate: admin && (doc.approvedCost === null || doc.approvedCost === undefined) && ["Submitted", "Under Review", "Additional Information Required", "Requirement Approved", "Costing Pending", "Awaiting Financial Approval", "On Hold", "Deferred"].includes(doc.status),
     deliveryDate: admin && ["Purchase Approved", "Purchase Scheduled", "Ordered", "Partially Delivered"].includes(doc.status),
     deliver: admin && ["Ordered", "Partially Delivered"].includes(doc.status),
     pay: approved && (admin || isFinance(user)),

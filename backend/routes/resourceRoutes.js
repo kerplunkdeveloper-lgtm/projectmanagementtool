@@ -34,7 +34,7 @@ router.post("/requests/:id/decide-spend", f.decideSpend);
 router.post("/requests/:id/respond", c.respondRequest);
 router.post("/requests/:id/cancel", c.cancelRequest);
 
-for (const name of ["schedule", "order", "deliver", "invoice", "pay", "acknowledge", "close", "deliveryDate"]) {
+for (const name of ["schedule", "order", "deliver", "invoice", "pay", "acknowledge", "close", "deliveryDate", "estimate"]) {
   router.post(`/requests/:id/${name}`, p[name]);
 }
 

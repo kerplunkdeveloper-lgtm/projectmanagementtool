@@ -183,6 +183,20 @@ exports.deliveryDate = step("deliveryDate", async (req, res, { doc, b, done }) =
   );
 });
 
+// Admin can correct the estimated cost until the purchase is approved (the approved cost is then fixed)
+exports.estimate = step("estimate", async (req, res, { doc, b, done }) => {
+  const unit = rules.toPaise(b.unitPrice);
+  if (!unit || unit < 0) return fail(res, 400, "Enter the estimated unit price");
+  const quantity = doc.approvedQuantity || doc.quantity;
+  const total = unit * quantity;
+  const was = doc.estimatedTotal == null ? "not set" : money(doc.estimatedTotal);
+  await done(
+    { estimatedUnitPrice: unit, estimatedTotal: total },
+    { history: historyRow(req.user, "Estimated cost edited", doc.status, doc.status, `${was} to ${money(total)}`) },
+    () => notify(req, [doc.requester], doc, `${doc.requestId} (${doc.name}): estimated cost is now ${money(total)}.`)
+  );
+});
+
 exports.close = step("close", async (req, res, { doc, done }) => {
   await done(
     { status: "Closed" },

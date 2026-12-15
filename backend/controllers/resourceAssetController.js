@@ -92,9 +92,25 @@ exports.list = handle(async (req, res) => {
     Asset.find(where).select("-history -repairs").sort({ createdAt: -1 }).skip((page - 1) * 20).limit(20).lean(),
     Asset.countDocuments(where),
   ]);
+  // Totals over everything this person may see, whatever the filters on screen
+  const soon = new Date(Date.now() + 30 * 86400000);
+  const [sum] = await Asset.aggregate([
+    { $match: scope },
+    { $group: {
+      _id: null, count: { $sum: 1 }, value: { $sum: { $ifNull: ["$purchaseValue", 0] } },
+      assigned: { $sum: { $cond: [{ $eq: ["$status", "Assigned"] }, 1, 0] } },
+      available: { $sum: { $cond: [{ $in: ["$status", ["Available", "In Storage", "Returned"]] }, 1, 0] } },
+      repair: { $sum: { $cond: [{ $in: ["$status", ["Under Repair", "Damaged"]] }, 1, 0] } },
+      warrantySoon: { $sum: { $cond: [{ $and: [{ $gte: ["$warrantyExpiry", new Date()] }, { $lte: ["$warrantyExpiry", soon] }, { $not: [{ $in: ["$status", GONE] }] }] }, 1, 0] } },
+      warrantyEnded: { $sum: { $cond: [{ $and: [{ $lt: ["$warrantyExpiry", new Date()] }, { $not: [{ $in: ["$status", GONE] }] }] }, 1, 0] } },
+    } },
+  ]);
+  const summary = { count: 0, value: 0, assigned: 0, available: 0, repair: 0, warrantySoon: 0, warrantyEnded: 0, ...(sum || {}) };
+  delete summary._id;
+  if (!rules.canSeeFunds(settings, req.user)) summary.value = null;
   const admin = rules.isAdmin(req.user);
   const people = admin ? await User.find({ accountStatus: "active", employmentStatus: { $ne: "relieved" } }).select("name department location").sort({ name: 1 }).lean() : [];
-  res.json({ success: true, data: rows, page, pages: Math.max(1, Math.ceil(total / 20)), total, canManage: admin, people, statuses: STATUSES, conditions: CONDITIONS });
+  res.json({ success: true, data: rows, page, pages: Math.max(1, Math.ceil(total / 20)), total, summary, canManage: admin, people, statuses: STATUSES, conditions: CONDITIONS });
 });
 
 exports.get = handle(async (req, res) => {

@@ -8,6 +8,7 @@ import ImportExport from "./ImportExport";
 import { useCached } from "./useCached";
 import { CardsSkeleton, TableSkeleton, ChartsSkeleton } from "./Skeleton";
 import MonthFilter from "./MonthFilter";
+import PipelineBoard from "./PipelineBoard";
 
 const rupees = (paise) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
 const shortDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "–");
@@ -21,12 +22,6 @@ const label = (r) => {
   return r.status;
 };
 
-const BOARD = [
-  ["To review", ["Submitted", "Under Review", "Additional Information Required", "On Hold"]],
-  ["Approved", ["Requirement Approved", "Costing Pending", "Awaiting Financial Approval", "Deferred"]],
-  ["Purchase", ["Purchase Approved", "Purchase Scheduled", "Ordered", "Partially Delivered"]],
-  ["Done", ["Delivered", "Acknowledged", "Closed", "Rejected", "Cancelled"]],
-];
 
 const CARD_TONES = {
   violet: ["bg-indigo-50/80 border-indigo-100 dark:bg-indigo-500/10 dark:border-indigo-500/20", "bg-indigo-100 text-indigo-600 dark:bg-indigo-500/20"],
@@ -258,24 +253,7 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
         </div>
 
         {!result ? <TableSkeleton /> : <div aria-busy={loading} className={`transition-opacity ${loading ? "opacity-60" : ""}`}>{rows.length === 0 ? <Empty compact>No requests to show.</Empty> : view === "board" ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2">
-            {BOARD.map(([title, statuses]) => {
-              const cards = rows.filter((r) => statuses.includes(r.status));
-              return (
-                <div key={title} className="rounded-xl bg-slate-50 dark:bg-white/[0.03] p-2 space-y-2">
-                  <h3 className="text-xs font-bold text-slate-600 dark:text-slate-300">{title} · {cards.length}</h3>
-                  {cards.map((r) => (
-                    <button key={r._id} type="button" onClick={() => onOpen(r._id)} className="block w-full text-left rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161616] p-2 hover:shadow-md">
-                      <span className="block text-xs font-semibold text-slate-900 dark:text-white">{r.name}</span>
-                      <span className="block text-[11px] text-slate-500">{r.requestId} · {r.requesterName} · {shortDate(r.requiredBy)}</span>
-                      <span className="mt-1 flex gap-1"><Badge value={r.priority} /><Badge value={label(r)} tone={STATUS_TONE[r.status]} /></span>
-                      {r.next && <span className={`mt-1 block text-[10px] font-semibold ${r.next.mine ? "text-emerald-600" : "text-slate-400"}`}>{r.next.mine ? "Your turn: " : ""}{r.next.label}</span>}
-                    </button>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
+          <PipelineBoard rows={rows} label={label} onOpen={onOpen} onChanged={onChanged} />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10">
             <table className="w-full">
