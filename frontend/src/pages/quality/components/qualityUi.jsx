@@ -114,8 +114,8 @@ export const toInputDate = (d) => {
 // Two-line cell: primary text + muted secondary
 export const Stack = ({ primary, secondary }) => (
   <div className="min-w-0">
-    <div className="font-medium text-slate-800 dark:text-slate-100 truncate max-w-[260px]">{primary || "—"}</div>
-    {secondary && <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[260px]">{secondary}</div>}
+    <div className="font-medium text-slate-800 dark:text-slate-100 truncate max-w-[200px]">{primary || "—"}</div>
+    {secondary && <div className="text-[9.5px] leading-tight text-slate-500 dark:text-slate-400 truncate max-w-[200px]">{secondary}</div>}
   </div>
 );
 

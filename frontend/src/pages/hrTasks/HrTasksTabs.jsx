@@ -222,7 +222,7 @@ const HrTasksTabs = () => {
               <div
                 role="tablist"
                 aria-label="HR task views"
-                className="max-w-full inline-flex items-center p-1 bg-slate-100/90 dark:bg-[#111927] rounded-xl border border-slate-200/80 dark:border-white/10 gap-1 shadow-2xs overflow-x-auto"
+                className="max-w-full inline-flex items-center p-0.5 bg-slate-100/90 dark:bg-[#111927] rounded-lg border border-slate-200/80 dark:border-white/10 gap-0.5 shadow-2xs overflow-x-auto"
                 style={{ scrollbarWidth: "none" }}
               >
                 {tabs.map(({ id, label, icon: Icon, preload }) => {
@@ -236,7 +236,7 @@ const HrTasksTabs = () => {
                       onClick={() => selectTab(id)}
                       onPointerEnter={preload}
                       onFocus={preload}
-                      className={`group relative shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-xs font-bold tracking-tight cursor-pointer transition-colors duration-200 active:scale-[0.97] ${
+                      className={`group relative shrink-0 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-transparent text-[11px] font-bold tracking-tight cursor-pointer transition-colors duration-200 active:scale-[0.97] ${
                         isActive
                           ? "text-indigo-800 dark:text-indigo-300"
                           : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/5"

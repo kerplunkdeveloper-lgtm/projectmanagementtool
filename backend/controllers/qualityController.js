@@ -199,6 +199,18 @@ const resolveRefs = async (data) => {
       data.employee = null;
     }
   }
+  // Multi-select "Responsible Team Members": first one is mirrored into employee / employeeName
+  if ("employees" in data) {
+    const ids = [...new Set((Array.isArray(data.employees) ? data.employees : []).filter(isValidId).map(String))];
+    const users = ids.length ? await User.find({ _id: { $in: ids } }).select("name department").lean() : [];
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
+    data.employees = ordered.map((u) => u._id);
+    data.employeeNames = ordered.map((u) => u.name || "");
+    data.employee = ordered[0]?._id || null;
+    data.employeeName = ordered[0]?.name || "";
+    data.department = [...new Set(ordered.map((u) => u.department).filter(Boolean))].join(", ");
+  }
   return data;
 };
 
@@ -240,7 +252,10 @@ const makeCrud = (Model, { type, searchFields }) => ({
       const ownerAllowed = isValidId(owner) && (!ownerIds || ownerIds.some((id) => String(id) === String(owner)));
       if (ownerAllowed) baseFilter.createdBy = toId(owner);
       if (isValidId(client)) baseFilter.client = toId(client);
-      if (isValidId(employee)) baseFilter.employee = toId(employee);
+      if (isValidId(employee)) {
+        if (Model.schema.path("employees")) and.push({ $or: [{ employee: toId(employee) }, { employees: toId(employee) }] });
+        else baseFilter.employee = toId(employee);
+      }
       if (search.trim()) {
         const regex = new RegExp(escapeRegex(search.trim()), "i");
         and.push({ $or: searchFields.map((f) => ({ [f]: regex })) });
@@ -349,7 +364,7 @@ const makeCrud = (Model, { type, searchFields }) => ({
 
 exports.errorLog = makeCrud(QualityErrorLog, {
   type: "errors",
-  searchFields: ["title", "deliverable", "clientName", "employeeName", "description"],
+  searchFields: ["title", "deliverable", "clientName", "employeeName", "employeeNames", "description"],
 });
 
 exports.escalations = makeCrud(ClientEscalation, {

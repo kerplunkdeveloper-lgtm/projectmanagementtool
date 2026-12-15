@@ -153,7 +153,7 @@ const buildQuery = (q) => {
   return f;
 };
 
-const SORTABLE = ["fullName", "designation", "experienceYears", "expectedSalary", "interviewDate", "status", "followUpDate", "updatedAt", "createdAt", "interviewRating"];
+const SORTABLE = ["currentSalary", "location", "fullName", "designation", "experienceYears", "expectedSalary", "interviewDate", "status", "followUpDate", "updatedAt", "createdAt", "interviewRating"];
 
 // ---------- list / summary ----------
 exports.getCandidates = async (req, res) => {

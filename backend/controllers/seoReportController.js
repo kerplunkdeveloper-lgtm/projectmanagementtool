@@ -501,7 +501,7 @@ const computeKpi = async (monthKey, users, conf) => {
       .select("assignedTo status dueDate completedAt seo.plannedQty seo.actualQty seo.commitment seo.exemption seo.review seo.completion.submittedAt").lean(),
     SeoIssue.find({ assignedTo: { $in: ids }, detectedAt: { $lte: end } }).select("assignedTo detectedAt isOpen status history verifiedAt").lean(),
     SeoGoal.find({ owner: { $in: ids }, countsForKpi: true, status: { $in: ["Active", "Achieved", "Missed"] }, actualValue: { $ne: null } }).select("owner periodKey baselineValue targetValue actualValue").lean(),
-    QualityErrorLog.find({ employee: { $in: ids }, date: { $gte: start, $lte: end } }).select("employee").lean(),
+    QualityErrorLog.find({ $or: [{ employee: { $in: ids } }, { employees: { $in: ids } }], date: { $gte: start, $lte: end } }).select("employee employees").lean(),
     SeoDailyChecklist.find({ user: { $in: ids }, date: { $gte: win.start, $lte: today < win.end ? today : win.end } }).select("user items.done").lean(),
     SeoReport.find({ periodKey: metrics.previousPeriodKey(monthKey) }).select("project status submittedAt").lean(),
     SeoProject.find({ primarySpecialist: { $in: ids }, status: { $in: ["Active", "Onboarding", "Completed"] }, executionCycle: { $ne: "None" } }).select("primarySpecialist startDate endDate").lean(),
@@ -514,7 +514,12 @@ const computeKpi = async (monthKey, users, conf) => {
   const tasksBy = by(tasks, "assignedTo");
   const issuesBy = by(issues, "assignedTo");
   const goalsBy = by(goals, "owner");
-  const errBy = by(errorLogs, "employee");
+  // One entry per responsible member (a log can name several people)
+  const errBy = {};
+  errorLogs.forEach((e) => {
+    const who = new Set([e.employee, ...(e.employees || [])].filter(Boolean).map(String));
+    who.forEach((k) => (errBy[k] ||= []).push(e));
+  });
   const listBy = by(checklists, "user");
   const projBy = by(projects, "primarySpecialist");
   const reportByProject = new Map(reports.map((r) => [String(r.project), r]));

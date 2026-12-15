@@ -5,7 +5,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import {
   FiUsers, FiCalendar, FiUserCheck, FiAward, FiX, FiSearch, FiEye, FiPlus, FiUpload,
   FiDownload, FiChevronLeft, FiChevronRight, FiChevronDown, FiPhone, FiMail, FiEdit2, FiTrash2,
-  FiFileText, FiColumns, FiGrid, FiBookmark, FiPauseCircle, FiXCircle, FiCheckCircle, FiShield, FiFilter, FiMoreVertical,
+  FiFileText, FiColumns, FiGrid, FiBookmark, FiPauseCircle, FiXCircle, FiCheckCircle, FiShield, FiFilter, FiMoreVertical, FiMapPin,
 } from "react-icons/fi";
 import { LuShieldCheck } from "react-icons/lu";
 import * as api from "../../services/candidateService";
@@ -17,6 +17,18 @@ const STATUSES = [
   "Not Interested", "No Show", "Offer Released", "Offer Accepted", "Offer Declined", "Joined", "Did Not Join",
 ];
 const REASON_STATUSES = ["Rejected", "On Hold"];
+const SOURCE_TONE = {
+  "QR Scan": "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
+  Manual: "bg-zinc-100 text-zinc-700 dark:bg-white/10 dark:text-zinc-300",
+  "Walk-in": "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+  Referral: "bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300",
+  Naukri: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  LinkedIn: "bg-cyan-100 text-cyan-800 dark:bg-cyan-500/15 dark:text-cyan-300",
+  Indeed: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300",
+  Instagram: "bg-pink-100 text-pink-800 dark:bg-pink-500/15 dark:text-pink-300",
+  Website: "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300",
+  Other: "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300",
+};
 const SOURCES = ["QR Scan", "Manual", "Walk-in", "Referral", "Naukri", "LinkedIn", "Indeed", "Instagram", "Website", "Other"];
 
 // Status system: soft tinted pill with a dot
@@ -39,14 +51,14 @@ const STATUS_TONE = {
 const tone = (st) => STATUS_TONE[st] || STATUS_TONE.Applied;
 
 const CARDS = [
-  { label: "Total Candidates", key: null, icon: FiUsers, bg: "bg-emerald-50 border-emerald-100 dark:bg-emerald-500/[0.08] dark:border-emerald-400/15", iconCls: "bg-white/80 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
-  { label: "Interview Scheduled", key: "Interview Scheduled", icon: FiCalendar, bg: "bg-sky-50 border-sky-100 dark:bg-sky-500/[0.08] dark:border-sky-400/15", iconCls: "bg-white/80 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" },
-  { label: "Interview Attended", key: "Interview Attended", icon: FiUserCheck, bg: "bg-violet-50 border-violet-100 dark:bg-violet-500/[0.08] dark:border-violet-400/15", iconCls: "bg-white/80 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" },
-  { label: "Shortlisted", key: "Shortlisted", icon: FiShield, bg: "bg-green-50 border-green-100 dark:bg-green-500/[0.08] dark:border-green-400/15", iconCls: "bg-white/80 text-green-700 dark:bg-green-500/15 dark:text-green-300" },
-  { label: "Selected", key: "Selected", icon: FiAward, bg: "bg-blue-50 border-blue-100 dark:bg-blue-500/[0.08] dark:border-blue-400/15", iconCls: "bg-white/80 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" },
-  { label: "On Hold", key: "On Hold", icon: FiPauseCircle, bg: "bg-amber-50 border-amber-100 dark:bg-amber-500/[0.08] dark:border-amber-400/15", iconCls: "bg-white/80 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
-  { label: "Rejected", key: "Rejected", icon: FiXCircle, bg: "bg-rose-50 border-rose-100 dark:bg-rose-500/[0.08] dark:border-rose-400/15", iconCls: "bg-white/80 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" },
-  { label: "Joined", key: "Joined", icon: FiCheckCircle, bg: "bg-emerald-50 border-emerald-100 dark:bg-emerald-500/[0.08] dark:border-emerald-400/15", iconCls: "bg-white/80 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  { label: "Total Candidates", key: null, icon: FiUsers, bg: "bg-emerald-100 border-emerald-300 dark:bg-emerald-500/[0.08] dark:border-emerald-400/15", iconCls: "bg-white text-emerald-700 shadow-sm dark:bg-emerald-500/15 dark:text-emerald-300" },
+  { label: "Interview Scheduled", key: "Interview Scheduled", icon: FiCalendar, bg: "bg-sky-100 border-sky-300 dark:bg-sky-500/[0.08] dark:border-sky-400/15", iconCls: "bg-white text-sky-700 shadow-sm dark:bg-sky-500/15 dark:text-sky-300" },
+  { label: "Interview Attended", key: "Interview Attended", icon: FiUserCheck, bg: "bg-violet-100 border-violet-300 dark:bg-violet-500/[0.08] dark:border-violet-400/15", iconCls: "bg-white text-violet-700 shadow-sm dark:bg-violet-500/15 dark:text-violet-300" },
+  { label: "Shortlisted", key: "Shortlisted", icon: FiShield, bg: "bg-green-100 border-green-300 dark:bg-green-500/[0.08] dark:border-green-400/15", iconCls: "bg-white text-green-700 shadow-sm dark:bg-green-500/15 dark:text-green-300" },
+  { label: "Selected", key: "Selected", icon: FiAward, bg: "bg-blue-100 border-blue-300 dark:bg-blue-500/[0.08] dark:border-blue-400/15", iconCls: "bg-white text-blue-700 shadow-sm dark:bg-blue-500/15 dark:text-blue-300" },
+  { label: "On Hold", key: "On Hold", icon: FiPauseCircle, bg: "bg-amber-100 border-amber-300 dark:bg-amber-500/[0.08] dark:border-amber-400/15", iconCls: "bg-white text-amber-700 shadow-sm dark:bg-amber-500/15 dark:text-amber-300" },
+  { label: "Rejected", key: "Rejected", icon: FiXCircle, bg: "bg-rose-100 border-rose-300 dark:bg-rose-500/[0.08] dark:border-rose-400/15", iconCls: "bg-white text-rose-700 shadow-sm dark:bg-rose-500/15 dark:text-rose-300" },
+  { label: "Joined", key: "Joined", icon: FiCheckCircle, bg: "bg-emerald-100 border-emerald-300 dark:bg-emerald-500/[0.08] dark:border-emerald-400/15", iconCls: "bg-white text-emerald-700 shadow-sm dark:bg-emerald-500/15 dark:text-emerald-300" },
 ];
 
 const QUICK_TABS = [
@@ -68,7 +80,10 @@ const QUICK_FILTERS = [
 const ALL_COLUMNS = [
   { id: "candidate", label: "Candidate", sort: "fullName", always: true },
   { id: "designation", label: "Designation", sort: "designation" },
+  { id: "location", label: "Location", sort: "location" },
   { id: "source", label: "Source" },
+  { id: "currentSalary", label: "Current Salary", sort: "currentSalary" },
+  { id: "noticePeriod", label: "Notice Period" },
   { id: "experience", label: "Experience", sort: "experienceYears" },
   { id: "salary", label: "Expected Salary", sort: "expectedSalary" },
   { id: "interviewDate", label: "Interview Date", sort: "interviewDate" },
@@ -78,8 +93,8 @@ const ALL_COLUMNS = [
   { id: "assignedHr", label: "Assigned HR" },
   { id: "updated", label: "Last Updated", sort: "updatedAt" },
 ];
-const DEFAULT_COLS = ["candidate", "designation", "source", "experience", "salary", "interviewDate", "status", "followUp"];
-const COL_KEY = "candidate_db_columns_v2";
+const DEFAULT_COLS = ["candidate", "designation", "location", "source", "experience", "currentSalary", "salary", "noticePeriod", "interviewDate", "status", "followUp"];
+const COL_KEY = "candidate_db_columns_v4";
 
 // ---------- helpers ----------
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "–");
@@ -125,7 +140,7 @@ const useDebounced = (value, ms = 350) => {
 };
 
 const inputCls =
-  "w-full rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] px-2.5 py-1.5 text-[12.5px] text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 outline-none transition-colors hover:border-zinc-300 dark:hover:border-white/20 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10";
+  "cdb-f w-full rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] px-2.5 py-1.5 text-[12.5px] text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 outline-none transition-colors hover:border-zinc-300 dark:hover:border-white/20 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10";
 const btnPrimary =
   "inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-semibold px-3.5 py-1.5 shadow-sm transition-colors active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer";
 const btnGhost =
@@ -915,7 +930,7 @@ const CandidateDatabase = () => {
   const allOnPage = rows.length > 0 && rows.every((r) => selected.includes(r._id));
   const toggleAll = () => setSelected(allOnPage ? [] : rows.map((r) => r._id));
   const toggleOne = (id) => setSelected((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
-  const sel = "h-8 rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] pl-2.5 pr-7 text-[12px] text-zinc-800 dark:text-zinc-100 outline-none hover:border-zinc-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 cursor-pointer";
+  const sel = "cdb-f cdb-sel h-8 rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] pl-2.5 pr-7 text-[12px] text-zinc-800 dark:text-zinc-100 outline-none hover:border-zinc-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 cursor-pointer";
 
   return (
     <div className="min-h-screen bg-[#f6f8f7] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100 antialiased">
@@ -960,7 +975,7 @@ const CandidateDatabase = () => {
               <span className={`w-6 h-6 shrink-0 rounded-md flex items-center justify-center ${c.iconCls}`}><c.icon size={12} /></span>
               <span className="min-w-0">
                 <span className="block text-[15px] leading-none font-bold tabular-nums text-zinc-900 dark:text-white">{cardValue(c)}</span>
-                <span className="mt-0.5 block truncate text-[10px] leading-tight text-zinc-500 dark:text-zinc-400">{c.label}</span>
+                <span className="mt-0.5 block truncate text-[10px] font-medium leading-tight text-zinc-700 dark:text-zinc-400">{c.label}</span>
               </span>
             </button>
           );
@@ -986,7 +1001,7 @@ const CandidateDatabase = () => {
       <div className="mt-2 flex flex-wrap lg:flex-nowrap items-center gap-2">
         <div className="relative flex-1 min-w-[180px]">
           <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" size={13} />
-          <input className="h-8 w-full rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] pl-8 pr-2.5 text-[12px] outline-none placeholder:text-zinc-400 hover:border-zinc-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+          <input className="cdb-f cdb-search h-8 w-full rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] pl-8 pr-2.5 text-[12px] outline-none placeholder:text-zinc-400 hover:border-zinc-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
             placeholder="Search name, mobile, designation…" value={filters.search} onChange={(e) => setFilter({ search: e.target.value })} />
         </div>
         <select className={`${sel} w-[120px] shrink-0`} value={filters.source} onChange={(e) => setFilter({ source: e.target.value })} aria-label="Source">
@@ -1033,16 +1048,16 @@ const CandidateDatabase = () => {
 
       {/* Table */}
       <div className="mt-2 rounded-lg border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-white/[0.02] shadow-sm overflow-auto max-h-[calc(100vh-250px)] min-h-[280px]">
-        <table className="w-full text-[12px]">
+        <table className="w-full text-[11px]">
           <thead>
             <tr className="sticky top-0 z-10 bg-zinc-50 dark:bg-[#101013] text-left text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-white/10">
               <th className="pl-3 pr-1 py-2 w-8"><input type="checkbox" className="accent-emerald-700 w-3 h-3 cursor-pointer" checked={allOnPage} onChange={toggleAll} aria-label="Select all" /></th>
               {visible.map((c) => (
-                <th key={c.id} onClick={() => doSort(c)} className={`px-2.5 py-2 whitespace-nowrap ${c.sort ? "cursor-pointer select-none hover:text-zinc-900 dark:hover:text-white" : ""}`}>
+                <th key={c.id} onClick={() => doSort(c)} className={`px-2 py-1.5 whitespace-nowrap ${c.sort ? "cursor-pointer select-none hover:text-zinc-900 dark:hover:text-white" : ""}`}>
                   {c.label}{sort.sortBy === c.sort ? (sort.order === "asc" ? " ↑" : " ↓") : ""}
                 </th>
               ))}
-              <th className="px-2.5 py-2 text-right">Actions</th>
+              <th className="px-2 py-1.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.05]">
@@ -1060,50 +1075,52 @@ const CandidateDatabase = () => {
             )}
             {rows.map((r) => (
               <tr key={r._id} onClick={() => setProfileId(r._id)} className={`group cursor-pointer transition-colors hover:bg-emerald-50/50 dark:hover:bg-white/[0.03] ${freshIds.includes(r._id) ? "bg-emerald-100/70 dark:bg-emerald-500/15 animate-pulse" : selected.includes(r._id) ? "bg-emerald-50/60 dark:bg-emerald-500/[0.06]" : ""} ${loading ? "opacity-60" : ""}`}>
-                <td className="pl-3 pr-1 py-1.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="accent-emerald-700 w-3 h-3 cursor-pointer" checked={selected.includes(r._id)} onChange={() => toggleOne(r._id)} aria-label={`Select ${r.fullName}`} /></td>
+                <td className="pl-3 pr-1 py-1" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="accent-emerald-700 w-3 h-3 cursor-pointer" checked={selected.includes(r._id)} onChange={() => toggleOne(r._id)} aria-label={`Select ${r.fullName}`} /></td>
                 {visible.map((c) => {
                   switch (c.id) {
                     case "candidate": return (
-                      <td key={c.id} className="px-2.5 py-1.5">
+                      <td key={c.id} className="px-2 py-1">
                         <div className="flex items-center gap-2">
-                          <span className={`w-7 h-7 shrink-0 rounded-full ${avatarTone(r.fullName)} text-[10px] font-bold flex items-center justify-center`}>{initials(r.fullName)}</span>
-                          <div className="min-w-0"><div className="font-semibold text-zinc-900 dark:text-white truncate">{r.fullName}{freshIds.includes(r._id) && <span className="ml-1.5 rounded bg-emerald-600 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide text-white align-middle">New</span>}</div><div className="text-[10.5px] leading-tight text-zinc-500 tabular-nums">{r.mobile}</div></div>
+                          <span className={`w-6 h-6 shrink-0 rounded-full ${avatarTone(r.fullName)} text-[9px] font-bold flex items-center justify-center`}>{initials(r.fullName)}</span>
+                          <div className="min-w-0"><div className="font-semibold text-zinc-900 dark:text-white truncate">{r.fullName}{freshIds.includes(r._id) && <span className="ml-1.5 rounded bg-emerald-600 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide text-white align-middle">New</span>}</div><div className="text-[10px] leading-tight text-zinc-500 tabular-nums">{r.mobile}</div></div>
                         </div>
                       </td>);
-                    case "designation": return <td key={c.id} className="px-2.5 py-1.5 text-zinc-700 dark:text-zinc-300">{r.designation || <span className="text-zinc-400">–</span>}</td>;
+                    case "designation": return <td key={c.id} className="px-2 py-1 text-zinc-700 dark:text-zinc-300">{r.designation || <span className="text-zinc-400">–</span>}</td>;
+                    case "location": return <td key={c.id} className="px-2 py-1 max-w-[160px] text-zinc-700 dark:text-zinc-300" title={r.location}>{r.location ? <span className="inline-flex items-center gap-1 max-w-full"><FiMapPin size={11} className="shrink-0 text-rose-500" /><span className="truncate">{r.location}</span></span> : <span className="text-zinc-400">–</span>}</td>;
                     case "source": return (
-                      <td key={c.id} className="px-2.5 py-1.5" onClick={(e) => e.stopPropagation()}>
-                        <select value={SOURCES.includes(r.source) ? r.source : ""} onChange={(e) => changeSource(r, e.target.value)}
-                          className="-ml-1.5 rounded-md border border-transparent hover:border-zinc-200 dark:hover:border-white/10 bg-transparent px-1 py-0.5 text-[11.5px] text-zinc-700 dark:text-zinc-300 outline-none focus:border-emerald-600 cursor-pointer">
+                      <td key={c.id} className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                        <span className={`inline-block rounded-full ${SOURCE_TONE[r.source] || SOURCE_TONE.Other}`}><select value={SOURCES.includes(r.source) ? r.source : ""} onChange={(e) => changeSource(r, e.target.value)} className="cdb-pill rounded-full outline-none">
                           {!SOURCES.includes(r.source) && <option value="">{r.source || "Select"}</option>}
                           {SOURCES.map((x) => <option key={x} value={x} className="text-zinc-900 bg-white">{x}</option>)}
-                        </select>
+                        </select></span>
                       </td>);
-                    case "experience": return <td key={c.id} className="px-2.5 py-1.5 whitespace-nowrap text-zinc-700 dark:text-zinc-300">{r.experienceYears ? `${r.experienceYears} year${r.experienceYears === 1 ? "" : "s"}` : r.experienceType === "Fresher" ? "Fresher" : <span className="text-zinc-400">–</span>}</td>;
-                    case "salary": return <td key={c.id} className="px-2.5 py-1.5 whitespace-nowrap tabular-nums text-zinc-700 dark:text-zinc-300">{r.expectedSalary ? money(r.expectedSalary) : <span className="text-zinc-400">–</span>}</td>;
-                    case "interviewDate": return <td key={c.id} className="px-2.5 py-1.5 whitespace-nowrap text-zinc-700 dark:text-zinc-300">{fmtDate(r.interviewDate)}</td>;
-                    case "rating": return <td key={c.id} className="px-2.5 py-1.5 tabular-nums text-zinc-700 dark:text-zinc-300">{r.interviewRating != null ? <>{r.interviewRating}<span className="text-zinc-400">/10</span></> : <span className="text-zinc-400">–</span>}</td>;
+                    case "experience": return <td key={c.id} className="px-2 py-1 whitespace-nowrap text-zinc-700 dark:text-zinc-300">{r.experienceYears ? `${r.experienceYears} year${r.experienceYears === 1 ? "" : "s"}` : r.experienceType === "Fresher" ? "Fresher" : <span className="text-zinc-400">–</span>}</td>;
+                    case "currentSalary": return <td key={c.id} className="px-2 py-1 whitespace-nowrap tabular-nums text-zinc-700 dark:text-zinc-300">{r.currentSalary ? money(r.currentSalary) : <span className="text-zinc-400">–</span>}</td>;
+                    case "noticePeriod": return <td key={c.id} className="px-2 py-1 whitespace-nowrap text-zinc-700 dark:text-zinc-300">{r.noticePeriod || <span className="text-zinc-400">–</span>}</td>;
+                    case "salary": return <td key={c.id} className="px-2 py-1 whitespace-nowrap tabular-nums text-zinc-700 dark:text-zinc-300">{r.expectedSalary ? money(r.expectedSalary) : <span className="text-zinc-400">–</span>}</td>;
+                    case "interviewDate": return <td key={c.id} className="px-2 py-1 whitespace-nowrap text-zinc-700 dark:text-zinc-300">{fmtDate(r.interviewDate)}</td>;
+                    case "rating": return <td key={c.id} className="px-2 py-1 tabular-nums text-zinc-700 dark:text-zinc-300">{r.interviewRating != null ? <>{r.interviewRating}<span className="text-zinc-400">/10</span></> : <span className="text-zinc-400">–</span>}</td>;
                     case "status": return (
-                      <td key={c.id} className="px-2.5 py-1.5" onClick={(e) => e.stopPropagation()}>
-                        <select value={r.status} onChange={(e) => request(r, e.target.value)}
-                          className={`appearance-none rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold outline-none cursor-pointer text-center ${tone(r.status)[1]}`}>
+                      <td key={c.id} className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                        <span className={`inline-block rounded-full ring-1 ring-inset ${tone(r.status)[1]}`}><select value={r.status} onChange={(e) => request(r, e.target.value)}
+                          className="cdb-pill appearance-none rounded-full outline-none text-center">
                           {STATUSES.map((st) => <option key={st} value={st} className="text-zinc-900 bg-white">{st}</option>)}
-                        </select>
+                        </select></span>
                       </td>);
-                    case "followUp": { const fl = ["Joined", "Rejected", "Not Interested", "Did Not Join"].includes(r.status) ? null : followLabel(r.followUpDate); return <td key={c.id} className="px-2.5 py-1.5 whitespace-nowrap">{fl ? <span className={fl.cls}>{fl.text}</span> : <span className="text-zinc-500">{r.followUpDate ? fmtDate(r.followUpDate) : "–"}</span>}</td>; }
-                    case "assignedHr": return <td key={c.id} className="px-2.5 py-1.5 text-zinc-700 dark:text-zinc-300">{r.assignedHr?.name || <span className="text-zinc-400">–</span>}</td>;
-                    case "updated": return <td key={c.id} className="px-2.5 py-1.5 whitespace-nowrap text-zinc-500">{fmtDate(r.updatedAt)}</td>;
+                    case "followUp": { const fl = ["Joined", "Rejected", "Not Interested", "Did Not Join"].includes(r.status) ? null : followLabel(r.followUpDate); return <td key={c.id} className="px-2 py-1 whitespace-nowrap">{fl ? <span className={fl.cls}>{fl.text}</span> : <span className="text-zinc-500">{r.followUpDate ? fmtDate(r.followUpDate) : "–"}</span>}</td>; }
+                    case "assignedHr": return <td key={c.id} className="px-2 py-1 text-zinc-700 dark:text-zinc-300">{r.assignedHr?.name || <span className="text-zinc-400">–</span>}</td>;
+                    case "updated": return <td key={c.id} className="px-2 py-1 whitespace-nowrap text-zinc-500">{fmtDate(r.updatedAt)}</td>;
                     default: return null;
                   }
                 })}
-                <td className="px-2.5 py-1.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                <td className="px-2 py-1 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                   <button className="p-1 rounded-md text-zinc-500 hover:text-emerald-700 hover:bg-zinc-100 dark:hover:bg-white/10 cursor-pointer" title="View" onClick={() => setProfileId(r._id)}><FiEye size={14} /></button>
                   <span className="relative inline-block">
                     <button className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/10 cursor-pointer" title="More" onClick={() => setRowMenu((m) => (m === r._id ? null : r._id))}><FiMoreVertical size={14} /></button>
                     {rowMenu === r._id && (
                       <div className="absolute right-0 z-20 mt-1 w-36 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#131316] shadow-xl p-1 text-left">
-                        <button className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] hover:bg-zinc-50 dark:hover:bg-white/5 cursor-pointer" onClick={() => { setRowMenu(null); setProfileId(r._id); }}><FiEye size={13} /> Open profile</button>
-                        <button className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] hover:bg-zinc-50 dark:hover:bg-white/5 cursor-pointer" onClick={() => { setRowMenu(null); setEditing(r); setFormOpen(true); }}><FiEdit2 size={13} /> Edit details</button>
+                        <button className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-[12.5px] hover:bg-zinc-50 dark:hover:bg-white/5 cursor-pointer" onClick={() => { setRowMenu(null); setProfileId(r._id); }}><FiEye size={13} /> Open profile</button>
+                        <button className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-[12.5px] hover:bg-zinc-50 dark:hover:bg-white/5 cursor-pointer" onClick={() => { setRowMenu(null); setEditing(r); setFormOpen(true); }}><FiEdit2 size={13} /> Edit details</button>
                       </div>
                     )}
                   </span>

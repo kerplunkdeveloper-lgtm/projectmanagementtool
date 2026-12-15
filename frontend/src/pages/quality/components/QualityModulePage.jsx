@@ -22,6 +22,8 @@ import {
   FiCheckCircle,
   FiMessageSquare,
   FiLayers,
+  FiChevronDown,
+  FiCheck,
 } from "react-icons/fi";
 import useQualitySync from "./useQualitySync";
 import SearchInput from "./SearchInput";
@@ -55,6 +57,85 @@ const SECTION_ICONS = {
 };
 
 const ownerName = (row) => row.createdBy?.name || "—";
+
+const SPAN_CLS = {
+  3: "sm:col-span-3", 4: "sm:col-span-4", 5: "sm:col-span-5", 6: "sm:col-span-6",
+  7: "sm:col-span-7", 8: "sm:col-span-8", 12: "sm:col-span-12",
+};
+
+// Multi-select people picker: selected members as removable chips + a searchable checklist
+const MemberPicker = ({ members, value, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef(null);
+  const selected = Array.isArray(value) ? value.map(String) : [];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  const toggle = (id) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const byId = new Map(members.map((m) => [String(m._id), m]));
+  const term = q.trim().toLowerCase();
+  const list = members.filter((m) => !term || `${m.name} ${m.department || ""}`.toLowerCase().includes(term));
+
+  return (
+    <div ref={ref} className="space-y-1.5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`${inputCls} flex items-center justify-between gap-2 text-left cursor-pointer`}
+      >
+        <span className={`truncate ${selected.length ? "" : "q-muted"}`}>
+          {selected.length ? `${selected.length} member${selected.length > 1 ? "s" : ""} selected` : "— Select team members —"}
+        </span>
+        <FiChevronDown className={`w-3.5 h-3.5 shrink-0 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {selected.map((id) => (
+            <span key={id} className="q-chip inline-flex items-center gap-1 h-6 pl-2 pr-0.5 rounded-md text-[11px] font-medium">
+              {byId.get(id)?.name || "Unknown"}
+              <button type="button" onClick={() => toggle(id)} className="q-chip-x w-5 h-5 inline-flex items-center justify-center rounded cursor-pointer" title="Remove">
+                <FiX className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {open && (
+        <div className="q-section rounded-xl p-1.5 space-y-1">
+          <input type="text" autoFocus className={inputCls} placeholder="Search team member…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="max-h-40 overflow-y-auto">
+            {list.length === 0 && <p className="px-2 py-2 text-[11px] q-muted">No members found</p>}
+            {list.map((m) => {
+              const on = selected.includes(String(m._id));
+              return (
+                <button
+                  key={m._id}
+                  type="button"
+                  onClick={() => toggle(String(m._id))}
+                  className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-left cursor-pointer ${on ? "q-btn-active" : "hover:bg-slate-100 dark:hover:bg-white/5"}`}
+                >
+                  <span className={`w-4 h-4 shrink-0 rounded border inline-flex items-center justify-center ${on ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-300 dark:border-white/20"}`}>
+                    {on && <FiCheck className="w-3 h-3" />}
+                  </span>
+                  <span className="truncate font-medium">{m.name}</span>
+                  {m.department && <span className="ml-auto truncate q-muted text-[10.5px]">{m.department}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 /**
  * Config-driven list + form page used by Error Log, Client Escalations and QC Review.
@@ -194,6 +275,9 @@ const QualityModulePage = ({ config }) => {
       if (row[k] !== undefined && row[k] !== null) next[k] = row[k];
     });
     next.date = toInputDate(row.date);
+    if ("employees" in config.emptyForm) {
+      next.employees = (row.employees?.length ? row.employees : row.employee ? [row.employee] : []).map(String);
+    }
     if (row.scores) next.scores = { ...config.emptyForm.scores, ...row.scores };
     setEditingId(row._id);
     setForm(next);
@@ -300,7 +384,7 @@ const QualityModulePage = ({ config }) => {
         return (
           <textarea
             rows={3}
-            className={inputCls + " q-textarea resize-y"}
+            className={inputCls + " q-textarea resize-none"}
             value={value}
             placeholder={field.placeholder}
             onChange={(e) => setField(field.name, e.target.value)}
@@ -313,7 +397,7 @@ const QualityModulePage = ({ config }) => {
         // Short option lists render as a segmented pill picker
         if (field.pills && opts.length <= 5) {
           return (
-            <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(opts.length, 4)}, minmax(0, 1fr))` }}>
+            <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.min(opts.length, 4)}, minmax(0, 1fr))` }}>
               {opts.map((o) => {
                 const active = value === o;
                 return (
@@ -321,10 +405,10 @@ const QualityModulePage = ({ config }) => {
                     key={o}
                     type="button"
                     onClick={() => setField(field.name, o)}
-                    className={`q-pill h-9 px-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${active ? "is-active" : ""}`}
+                    className={`q-pill h-7 px-1.5 rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${active ? "is-active" : ""}`}
                     style={{ "--q-tone": toneOf(o).hex }}
                   >
-                    <span className="q-pill-dot w-1.5 h-1.5 rounded-full shrink-0" />
+                    <span className="q-pill-dot w-1 h-1 rounded-full shrink-0" />
                     <span className="truncate">{o}</span>
                   </button>
                 );
@@ -365,6 +449,8 @@ const QualityModulePage = ({ config }) => {
             ))}
           </select>
         );
+      case "employees":
+        return <MemberPicker members={meta.members || []} value={form.employees} onChange={(ids) => setField("employees", ids)} />;
       case "scores": {
         const scores = form.scores || {};
         const criteria = options.criteria || Object.keys(scores);
@@ -504,6 +590,20 @@ const QualityModulePage = ({ config }) => {
         ) : (
           "—"
         );
+      case "employees": {
+        const names = row.employeeNames?.length ? row.employeeNames : row.employeeName ? [row.employeeName] : [];
+        if (!names.length) return "—";
+        return (
+          <span className="flex flex-wrap gap-1.5">
+            {names.map((n) => (
+              <span key={n} className="inline-flex items-center gap-1.5">
+                <Avatar name={n} size="w-6 h-6 text-[9px]" />
+                {n}
+              </span>
+            ))}
+          </span>
+        );
+      }
       case "date":
         return formatDate(row[field.name]);
       case "select":
@@ -544,7 +644,7 @@ const QualityModulePage = ({ config }) => {
     }
   };
 
-  const iconBtn = "w-8 h-8 inline-flex items-center justify-center rounded-lg q-muted transition cursor-pointer";
+  const iconBtn = "w-6 h-6 inline-flex items-center justify-center rounded-lg q-muted transition cursor-pointer";
   const headers = [
     ...tableColumns.map((c) => ({ key: c.key, label: c.label })),
     { key: "_owner", label: "Owner" },
@@ -557,33 +657,33 @@ const QualityModulePage = ({ config }) => {
       {/* Header */}
       <section className={`${cardCls} q-hero relative overflow-hidden`}>
         <div className="pointer-events-none absolute -top-28 -right-20 w-80 h-80 rounded-full blur-3xl q-glow" style={{ background: accent.hex }} />
-        <div className="relative p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+        <div className="relative px-3.5 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             {HeaderIcon && (
               <span
-                className="w-9 h-9 shrink-0 rounded-2xl flex items-center justify-center text-white"
-                style={{ background: `linear-gradient(135deg, ${accent.hex}, ${accent.hex}bb)`, boxShadow: `0 12px 24px -12px ${accent.hex}` }}
+                className="w-8 h-8 shrink-0 rounded-xl flex items-center justify-center text-white"
+                style={{ background: `linear-gradient(135deg, ${accent.hex}, ${accent.hex}bb)`, boxShadow: `0 8px 16px -10px ${accent.hex}` }}
               >
-                <HeaderIcon className="w-6 h-6" />
+                <HeaderIcon className="w-4 h-4" />
               </span>
             )}
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold q-muted flex items-center gap-1">
+              <p className="text-[10px] font-semibold q-muted flex items-center gap-1">
                 Quality <FiChevronRight className="w-3 h-3" /> <span className={accent.text}>{config.title}</span>
               </p>
-              <h1 className="text-base sm:text-lg font-extrabold q-strong tracking-tight">{config.title}</h1>
-              <p className="text-xs sm:text-xs q-subtle mt-0.5">{config.subtitle}</p>
+              <h1 className="text-sm sm:text-base font-extrabold q-strong tracking-tight leading-tight">{config.title}</h1>
+              <p className="text-[11px] q-subtle">{config.subtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button type="button" onClick={exportCsv} className="q-btn-ghost inline-flex items-center gap-2 h-8 px-3.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+            <button type="button" onClick={exportCsv} className="q-btn-ghost inline-flex items-center gap-2 h-7 px-3 rounded-lg text-[11px] font-semibold transition cursor-pointer">
               <FiDownload className="w-4 h-4" />
               <span className="hidden sm:inline">Export</span>
             </button>
             <button
               type="button"
               onClick={openAdd}
-              className="inline-flex items-center gap-2 h-8 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white text-xs font-semibold shadow-lg shadow-emerald-600/25 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-7 px-3 rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white text-[11px] font-semibold shadow-md shadow-emerald-600/25 transition cursor-pointer"
             >
               <FiPlus className="w-4 h-4" />
               {config.addLabel}
@@ -592,8 +692,8 @@ const QualityModulePage = ({ config }) => {
         </div>
 
         {/* Status overview strip */}
-        <div className="relative q-divider border-t px-4 sm:px-4 pt-3 pb-3">
-          <div className="flex h-2 rounded-full overflow-hidden q-track mb-2.5">
+        <div className="relative q-divider border-t px-3.5 pt-2 pb-2.5">
+          <div className="flex h-1 rounded-full overflow-hidden q-track mb-2">
             {(options.statuses || []).map((s) => {
               const share = counts.all ? (statusCountOf(s) / counts.all) * 100 : 0;
               return share > 0 ? (
@@ -601,7 +701,7 @@ const QualityModulePage = ({ config }) => {
               ) : null;
             })}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {statusTabs.map((s) => {
               const tone = toneOf(s);
               const isActive = activeStatus === s;
@@ -612,18 +712,18 @@ const QualityModulePage = ({ config }) => {
                   key={s}
                   type="button"
                   onClick={() => setActiveStatus(s)}
-                  className={`q-stat text-left rounded-2xl px-4 py-2 cursor-pointer ${isActive ? "is-active" : ""}`}
+                  className={`q-stat text-left rounded-xl px-3 py-1.5 cursor-pointer ${isActive ? "is-active" : ""}`}
                   style={{ "--q-tone": tone.hex }}
                 >
                   <span className="flex items-center justify-between gap-2">
-                    <span className="q-stat-label flex items-center gap-2 text-xs font-semibold">
-                      <span className="q-stat-dot w-2 h-2 rounded-full" />
+                    <span className="q-stat-label flex items-center gap-1.5 text-[11px] font-semibold">
+                      <span className="q-stat-dot w-1.5 h-1.5 rounded-full" />
                       {s === "All" ? `All ${config.pluralLabel || ""}`.trim() : s}
                     </span>
-                    <span className="q-stat-share text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md">{s === "All" ? "100" : share}%</span>
+                    <span className="q-stat-share text-[9px] font-bold tabular-nums px-1 rounded">{s === "All" ? "100" : share}%</span>
                   </span>
-                  <span className="q-stat-count block mt-1.5 text-[19px] leading-none font-extrabold tabular-nums">{count}</span>
-                  <span className="q-stat-bar block mt-3 h-1 rounded-full overflow-hidden">
+                  <span className="q-stat-count block mt-1 text-[15px] leading-none font-extrabold tabular-nums">{count}</span>
+                  <span className="q-stat-bar block mt-1.5 h-0.5 rounded-full overflow-hidden">
                     <span className="block h-full rounded-full" style={{ width: `${s === "All" ? 100 : share}%` }} />
                   </span>
                 </button>
@@ -763,11 +863,11 @@ const QualityModulePage = ({ config }) => {
           </div>
         ) : (
           <div className="overflow-x-auto max-h-[calc(100vh-260px)] overflow-y-auto">
-            <table className="q-table w-full text-xs border-separate border-spacing-0">
+            <table className="q-table w-full text-[10.5px] border-separate border-spacing-0">
               <thead className="sticky top-0 z-10">
-                <tr className="text-left text-[11px] uppercase tracking-wider">
+                <tr className="text-left text-[9.5px] uppercase tracking-wider">
                   {headers.map((h, i) => (
-                    <th key={h.key} className={`px-4 py-2 font-semibold whitespace-nowrap ${i === 0 ? "pl-6" : ""} ${h.key === "_actions" ? "w-24" : ""}`}>
+                    <th key={h.key} className={`px-2.5 py-1 font-semibold whitespace-nowrap ${i === 0 ? "pl-5" : ""} ${h.key === "_actions" ? "w-24" : ""}`}>
                       {h.label}
                     </th>
                   ))}
@@ -779,14 +879,14 @@ const QualityModulePage = ({ config }) => {
                   return (
                     <tr key={row._id} onClick={() => setDetailId(row._id)} className={`group cursor-pointer transition-colors ${detailId === row._id ? "q-row-active" : ""}`}>
                       {tableColumns.map((c, i) => (
-                        <td key={c.key} className={`relative px-4 py-2 align-middle ${i === 0 ? "pl-6" : ""}`}>
+                        <td key={c.key} className={`relative px-2.5 py-1 align-middle ${i === 0 ? "pl-5" : ""}`}>
                           {i === 0 && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full" style={{ background: tone.hex }} />}
                           {c.render ? c.render(row) : row[c.key] || <span className="q-muted">—</span>}
                         </td>
                       ))}
-                      <td className="px-4 py-2 align-middle">
-                        <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                          <Avatar name={ownerName(row)} size="w-7 h-7 text-[10px]" />
+                      <td className="px-2.5 py-1 align-middle">
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                          <Avatar name={ownerName(row)} size="w-5 h-5 text-[8px]" />
                           <span className="min-w-0">
                             <span className="block font-medium">{ownerName(row)}</span>
                             {row._canEdit === false && (
@@ -797,8 +897,8 @@ const QualityModulePage = ({ config }) => {
                           </span>
                         </span>
                       </td>
-                      <td className="px-4 py-2 align-middle">{renderStatus(row)}</td>
-                      <td className="px-4 py-2 align-middle">
+                      <td className="px-2.5 py-1 align-middle">{renderStatus(row)}</td>
+                      <td className="px-2.5 py-1 align-middle">
                         <div className="flex items-center gap-0.5 justify-end opacity-60 group-hover:opacity-100 transition-opacity">
                           {row._canEdit !== false && (
                           <>
@@ -811,7 +911,7 @@ const QualityModulePage = ({ config }) => {
                             className={`${iconBtn} hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10`}
                             title="Edit"
                           >
-                            <FiEdit2 className="w-4 h-4" />
+                            <FiEdit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
@@ -954,7 +1054,7 @@ const QualityModulePage = ({ config }) => {
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="q-modal w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
+            className="q-modal w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
             style={{ "--q-accent": accent.hex }}
           >
             {/* Header */}
@@ -981,12 +1081,12 @@ const QualityModulePage = ({ config }) => {
             </div>
 
             {/* Body: one card per section, fields on a 2-column grid */}
-            <div className="q-modal-body flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+            <div className="q-modal-body flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
               {formSections.map((sec, idx) => {
                 const SecIcon = SECTION_ICONS[sec.name] || FiLayers;
                 return (
                   <section key={sec.name} className="q-section rounded-xl">
-                    <header className="q-section-head flex items-center gap-2 px-4 py-2.5">
+                    <header className="q-section-head flex items-center gap-2 px-3.5 py-2">
                       <span className="q-section-icon w-6 h-6 rounded-md inline-flex items-center justify-center">
                         <SecIcon className="w-3.5 h-3.5" />
                       </span>
@@ -995,10 +1095,10 @@ const QualityModulePage = ({ config }) => {
                         {idx + 1}/{formSections.length}
                       </span>
                     </header>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3.5 p-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-x-3 gap-y-2.5 p-3.5">
                       {sec.fields.map((field) => (
-                        <div key={field.name} className={`min-w-0 ${field.full ? "sm:col-span-2" : ""}`}>
-                          <label className="q-label block text-[11px] font-semibold mb-1.5">
+                        <div key={field.name} className={`min-w-0 ${SPAN_CLS[field.span || (field.full ? 12 : 6)]}`}>
+                          <label className="q-label block text-[11px] font-semibold mb-1">
                             {field.label}
                             {field.required && <span className="text-rose-500"> *</span>}
                           </label>

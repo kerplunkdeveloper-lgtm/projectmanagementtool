@@ -4345,3 +4345,45 @@ select.client-status-off, select.client-status-off:focus, div.client-status-off,
 .branch-pill.branch-c5, .dark .branch-pill.branch-c5{background-color:#fef9c3 !important;color:#854d0e !important;border-color:#fde047 !important;}
 .branch-pill.branch-c6, .dark .branch-pill.branch-c6{background-color:#e0e7ff !important;color:#3730a3 !important;border-color:#a5b4fc !important;}
 .branch-pill.branch-c7, .dark .branch-pill.branch-c7{background-color:#d9f99d !important;color:#3f6212 !important;border-color:#bef264 !important;}
+
+/* Candidate DB inline pills: neutralise global select styling */
+select.cdb-pill {
+  background-color: transparent !important;
+  padding: 1px 6px !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  color: inherit !important;
+  cursor: pointer;
+}
+select.cdb-pill option { color: #1e293b; background: #fff; }
+
+/* Candidate DB fields: override global input/select styling */
+input.cdb-f, select.cdb-f, textarea.cdb-f {
+  background-color: #fff !important;
+  border: 1px solid #e4e4e7 !important;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.65rem !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: #18181b;
+  width: 100%;
+}
+input.cdb-f::placeholder, textarea.cdb-f::placeholder { color: #a1a1aa; font-weight: 400; }
+input.cdb-f:hover, select.cdb-f:hover, textarea.cdb-f:hover { border-color: #d4d4d8 !important; }
+input.cdb-f:focus, select.cdb-f:focus, textarea.cdb-f:focus {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12) !important;
+  background-color: #fff !important;
+}
+input.cdb-f:disabled, select.cdb-f:disabled { opacity: .6; cursor: not-allowed; }
+/* compact toolbar variant */
+input.cdb-f.cdb-sel, select.cdb-f.cdb-sel { height: 2rem; padding: 0 1.75rem 0 0.65rem !important; font-size: 12px !important; border-radius: 0.375rem; width: auto; }
+input.cdb-f.cdb-sel { padding-right: 0.65rem !important; }
+input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
+.dark input.cdb-f, .dark select.cdb-f, .dark textarea.cdb-f {
+  background-color: rgba(255,255,255,0.04) !important;
+  border-color: rgba(255,255,255,0.12) !important;
+  color: #f4f4f5;
+}
+.dark input.cdb-f:focus, .dark select.cdb-f:focus, .dark textarea.cdb-f:focus { background-color: rgba(255,255,255,0.06) !important; }
+.dark select.cdb-f option { background: #131316; color: #f4f4f5; }

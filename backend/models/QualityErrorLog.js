@@ -24,6 +24,9 @@ const qualityErrorLogSchema = new mongoose.Schema(
     clientName: { type: String, trim: true, default: "" },
     employee: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     employeeName: { type: String, trim: true, default: "" },
+    // Multiple responsible members. `employee` / `employeeName` mirror the first one (back-compat for reports)
+    employees: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    employeeNames: [{ type: String, trim: true }],
     department: { type: String, trim: true, default: "" },
     category: { type: String, enum: ERROR_CATEGORIES, default: "Other" },
     severity: { type: String, enum: ERROR_SEVERITIES, default: "Medium" },
@@ -40,6 +43,7 @@ const qualityErrorLogSchema = new mongoose.Schema(
 
 qualityErrorLogSchema.index({ status: 1, date: -1 });
 qualityErrorLogSchema.index({ employee: 1, date: -1 });
+qualityErrorLogSchema.index({ employees: 1, date: -1 });
 qualityErrorLogSchema.index({ client: 1, date: -1 });
 qualityErrorLogSchema.index({ createdBy: 1, date: -1 });
 

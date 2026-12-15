@@ -50,12 +50,12 @@
 .quality-ui select.q-status-select {
   -webkit-appearance: none;
   appearance: none;
-  height: 26px !important;
-  padding: 0 24px 0 10px !important;
+  height: 20px !important;
+  padding: 0 22px 0 8px !important;
   border-radius: 999px !important;
-  font-size: 11px !important;
+  font-size: 9.5px !important;
   font-weight: 700;
-  line-height: 24px;
+  line-height: 18px;
   color: var(--q-tone) !important;
   background-color: color-mix(in srgb, var(--q-tone) 12%, transparent) !important;
   border: 1px solid color-mix(in srgb, var(--q-tone) 30%, transparent) !important;
@@ -117,7 +117,7 @@
   color: #ffffff;
   border-color: transparent;
   background: linear-gradient(135deg, var(--q-tone), color-mix(in srgb, var(--q-tone) 75%, #000));
-  box-shadow: 0 6px 14px -8px var(--q-tone);
+  box-shadow: 0 3px 8px -5px var(--q-tone);
 }
 .quality-ui .q-pill.is-active .q-pill-dot { background: #ffffff; }
 

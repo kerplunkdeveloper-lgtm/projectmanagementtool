@@ -265,3 +265,8 @@
   background: color-mix(in srgb, var(--q-tone) 12%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--q-tone) 20%, transparent);
 }
+
+/* Compact table cells: badges, avatars, selects */
+.quality-ui .q-table td .rounded-full.border { font-size: 9.5px; padding: 0 6px; gap: 4px; line-height: 16px; }
+.quality-ui .q-table td .rounded-full.border > span { width: 5px; height: 5px; }
+.quality-ui .q-table td .truncate { line-height: 1.25; }
