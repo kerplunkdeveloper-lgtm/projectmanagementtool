@@ -105,6 +105,29 @@ const canEdit = (user, doc) => idOf(doc.requester) === idOf(user) && EDITABLE.in
 // Deleting is only for a request nobody has acted on; anything later is cancelled, keeping its history
 const canDelete = (user, doc) => idOf(doc.requester) === idOf(user) && doc.status === "Submitted";
 
+// What happens next to a request, and whether this person is the one who has to do it.
+// The status itself is never picked by hand: each step's own button moves it on.
+const nextStep = (settings, user, doc) => {
+  const admin = isAdmin(user);
+  const mine = (label) => ({ label, mine: true });
+  const wait = (label) => ({ label, mine: false });
+  switch (doc.status) {
+    case "Submitted": case "Under Review": case "On Hold":
+      return canReview(settings, user, doc) ? mine("Review request") : wait("Waiting for manager");
+    case "Additional Information Required":
+      return idOf(doc.requester) === idOf(user) ? mine("Reply to the question") : wait("Waiting for requester");
+    case "Costing Pending": return admin ? mine("Add quotation") : wait("Waiting for price");
+    case "Awaiting Financial Approval": case "Deferred":
+      return canDecideSpend(settings, user, doc) ? mine("Approve spending") : wait("Waiting for spending approval");
+    case "Purchase Approved": return admin ? mine("Schedule or place order") : wait("Waiting for purchase");
+    case "Purchase Scheduled": return admin ? mine("Place order") : wait("Waiting for order");
+    case "Ordered": case "Partially Delivered": return admin ? mine("Record delivery") : wait("Waiting for delivery");
+    case "Delivered": return idOf(doc.requester) === idOf(user) ? mine("Confirm you received it") : wait("Waiting for the employee to confirm");
+    case "Acknowledged": return admin ? mine("Close request") : wait("Ready to close");
+    default: return null;
+  }
+};
+
 // Rupees typed by a person -> integer paise, or null when left blank
 const toPaise = (v) => {
   if (v === undefined || v === null || String(v).trim() === "") return null;
@@ -113,4 +136,4 @@ const toPaise = (v) => {
   return Math.round(n * 100);
 };
 
-module.exports = { idOf, norm, isAdmin, isOps, isHr, isFinance, seesAll, managerFor, managedConditions, isManagerOf, canView, canReview, canCancel, canSeeFunds, procurementActions, canEdit, canDelete, REVIEW_ACTIONS, FINANCE_ACTIONS, canDecideSpend, seesEverything, toPaise };
+module.exports = { nextStep, idOf, norm, isAdmin, isOps, isHr, isFinance, seesAll, managerFor, managedConditions, isManagerOf, canView, canReview, canCancel, canSeeFunds, procurementActions, canEdit, canDelete, REVIEW_ACTIONS, FINANCE_ACTIONS, canDecideSpend, seesEverything, toPaise };

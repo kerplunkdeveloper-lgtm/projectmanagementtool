@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import toast from "react-hot-toast";
-import { FiDownload } from "react-icons/fi";
+import { FiAlertTriangle, FiCheckCircle, FiClock, FiCreditCard, FiDownload, FiFileText, FiPieChart, FiTrendingUp, FiUserCheck } from "react-icons/fi";
 import { Empty, Field, fmtDate, cardCls, PrimaryBtn, GhostBtn } from "../seo/seoUi";
 import { inputCls, btnCls, th, td } from "./resourceUi";
 import { resourceApi, apiError } from "./resourceApi";
@@ -17,6 +17,19 @@ const addMonths = (n) => {
 const PERIODS = [["0:0", "Current month"], ["1:1", "Next month"], ["0:2", "Next 3 months"], ["0:5", "Next 6 months"], ["0:11", "Next 12 months"], ["custom", "Custom range"]];
 
 // Text that Excel would run as a formula is kept as plain text
+// Full class names so Tailwind keeps them. Same colours as the Dashboard for the same meaning.
+const CARD_TONE = {
+  indigo: ["from-indigo-50 border-indigo-200 dark:from-indigo-500/10 dark:border-indigo-500/25", "bg-indigo-500"],
+  green: ["from-emerald-50 border-emerald-200 dark:from-emerald-500/10 dark:border-emerald-500/25", "bg-emerald-500"],
+  amber: ["from-amber-50 border-amber-200 dark:from-amber-500/10 dark:border-amber-500/25", "bg-amber-500"],
+  sky: ["from-sky-50 border-sky-200 dark:from-sky-500/10 dark:border-sky-500/25", "bg-sky-500"],
+  blue: ["from-blue-50 border-blue-200 dark:from-blue-500/10 dark:border-blue-500/25", "bg-blue-500"],
+  orange: ["from-orange-50 border-orange-200 dark:from-orange-500/10 dark:border-orange-500/25", "bg-orange-500"],
+  teal: ["from-teal-50 border-teal-200 dark:from-teal-500/10 dark:border-teal-500/25", "bg-teal-500"],
+  violet: ["from-violet-50 border-violet-200 dark:from-violet-500/10 dark:border-violet-500/25", "bg-violet-500"],
+  rose: ["from-rose-50 border-rose-300 dark:from-rose-500/15 dark:border-rose-500/40", "bg-rose-500"],
+};
+
 const cell = (v) => {
   const s = /^[=+\-@]/.test(String(v ?? "")) ? `'${v}` : String(v ?? "");
   return `"${s.replace(/"/g, '""')}"`;
@@ -64,6 +77,9 @@ const Chart = ({ months }) => {
             {m.budget !== null && <span aria-hidden="true" className="absolute -inset-y-0.5 w-0.5 bg-slate-700 dark:bg-white" style={{ left: `calc(${pct(m.budget)} - 1px)` }} />}
           </div>
           <span className={`w-24 shrink-0 text-right font-bold tabular-nums ${m.shortfall > 0 ? "text-rose-600" : "text-slate-800 dark:text-slate-100"}`}>{rupees(m.requirement)}</span>
+          <span className="hidden md:block w-56 shrink-0 text-[11px] text-slate-500" title="Available = budget minus what is already paid that month">
+            {m.budget === null ? "No budget set" : <>Budget {rupees(m.budget)} · <b className={m.available - m.requirement < 0 ? "text-rose-600" : "text-emerald-600"}>{m.available - m.requirement < 0 ? `${rupees(m.requirement - m.available)} short` : `${rupees(m.available - m.requirement)} left`}</b></>}
+          </span>
         </div>
       ))}
     </section>
@@ -80,7 +96,14 @@ const MoneyTable = ({ first, rows }) => (
           const used = r.budget ? Math.round(((r.paid + r.requirement) / r.budget) * 100) : null;
           return (
             <tr key={r.label}>
-              <td className={`${td} font-semibold whitespace-nowrap`}>{r.label}</td>
+              <td className={`${td} font-semibold`}>
+                <span className="whitespace-nowrap">{r.label}</span>
+                {r.people?.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1 font-normal">
+                    {r.people.map((p) => <span key={p.name} className="rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] text-slate-600 dark:text-slate-300">{p.name} · {rupees(p.amount)}</span>)}
+                  </div>
+                )}
+              </td>
               {[r.approved, r.committed, r.likely, r.requirement, r.paid].map((v, i) => <td key={i} className={`${td} tabular-nums`}>{rupees(v)}</td>)}
               <td className={`${td} tabular-nums`}>{rupees(r.budget)}</td>
               <td className={`${td} tabular-nums font-bold ${left < 0 ? "text-rose-600" : ""}`}>{left === null ? "—" : left < 0 ? `${rupees(-left)} short` : rupees(left)}</td>
@@ -190,13 +213,23 @@ const Budgets = ({ data, onSaved }) => {
       {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
     </select>
   );
+  // A person's budget is for that person only, so department and office are locked
+  const pickScope = (i, key, label, options) => (
+    <select aria-label={label} className={inputCls} disabled={!!rows[i].user} value={rows[i].user ? "" : rows[i][key]} onChange={(e) => set(i, key, e.target.value)}>
+      {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+    </select>
+  );
   return (
     <section className={`${cardCls} p-3 space-y-2`}>
-      <Title note="Quarterly and annual amounts are spread evenly over the months. Leave 'until' blank to keep the budget running. A newer row replaces an older one from its start month.">Department and location budgets</Title>
+      <Title note="Choose who a budget is for: the whole company (common), a department or office, or one person. Quarterly and annual amounts are spread evenly over the months. Leave 'until' blank to keep it running. A newer row replaces an older one from its start month.">Budgets: company, department, office and person</Title>
+      <div className="hidden lg:grid grid-cols-[1.2fr_1.4fr_1.2fr_1fr_1fr_1fr_1fr_auto] gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+        <span>Person</span><span>Department</span><span>Office</span><span>Period</span><span>Amount</span><span>From</span><span>Until</span><span />
+      </div>
       {rows.map((r, i) => (
-        <div key={i} className="grid grid-cols-2 lg:grid-cols-[1.4fr_1.2fr_1fr_1fr_1fr_1fr_auto] gap-2">
-          {pick(i, "department", "Department", [["", "Whole company"], ...data.departmentNames.map((d) => [d, d])])}
-          {pick(i, "location", "Location", [["", "All locations"], ...data.locationNames.map((d) => [d, d])])}
+        <div key={i} className="grid grid-cols-2 lg:grid-cols-[1.2fr_1.4fr_1.2fr_1fr_1fr_1fr_1fr_auto] gap-2">
+          {pick(i, "user", "Person", [["", "Everyone (common)"], ...data.people.map((p) => [p._id, p.name])])}
+          {pickScope(i, "department", "Department", [["", "Whole company"], ...data.departmentNames.map((d) => [d, d])])}
+          {pickScope(i, "location", "Location", [["", "All locations"], ...data.locationNames.map((d) => [d, d])])}
           {pick(i, "period", "Period", [["Monthly", "Monthly"], ["Quarterly", "Quarterly"], ["Annual", "Annual"]])}
           <input aria-label="Amount in rupees" className={inputCls} type="number" min="0" placeholder="Amount (₹)" value={r.amount} onChange={(e) => set(i, "amount", e.target.value)} />
           <input aria-label="From month" title="From" className={inputCls} type="month" value={r.from} onChange={(e) => set(i, "from", e.target.value)} />
@@ -205,7 +238,7 @@ const Budgets = ({ data, onSaved }) => {
         </div>
       ))}
       <div className="flex gap-2">
-        <GhostBtn className={btnCls} type="button" onClick={() => setRows([...rows, { department: "", location: "", period: "Monthly", amount: "", from: addMonths(0), to: "" }])}>+ Add budget</GhostBtn>
+        <GhostBtn className={btnCls} type="button" onClick={() => setRows([...rows, { department: "", location: "", user: "", period: "Monthly", amount: "", from: addMonths(0), to: "" }])}>+ Add budget</GhostBtn>
         <PrimaryBtn className={btnCls} type="button" disabled={busy} onClick={save}>Save budgets</PrimaryBtn>
       </div>
     </section>
@@ -223,11 +256,15 @@ const FundPlanning = ({ version, onOpen, onChanged }) => {
   const data = result?.data;
 
   const cards = data && [
-    ["Approved purchase amount", data.totals.approved], ["Committed unpaid", data.totals.committed],
-    ["Estimated pending approval", data.totals.likely], ["Actual purchase expenses", data.totals.actual],
-    ["Amount already paid", data.totals.paid], ["Outstanding payments (all dates)", data.totals.outstanding],
-    ["Available budget", data.totals.available], ["Expected fund requirement", data.totals.requirement],
-    ["Budget shortfall", data.totals.shortfall, data.totals.shortfall > 0],
+    ["Approved purchase amount", data.totals.approved, "indigo", FiUserCheck, "Purchases approved by management"],
+    ["Committed unpaid", data.totals.committed, "green", FiClock, "Approved, not yet paid"],
+    ["Estimated pending approval", data.totals.likely, "amber", FiFileText, "Requests still waiting for approval"],
+    ["Actual purchase expenses", data.totals.actual, "sky", FiCheckCircle, "As per invoices received"],
+    ["Amount already paid", data.totals.paid, "blue", FiCreditCard, "Payments made so far"],
+    ["Outstanding payments (all dates)", data.totals.outstanding, "orange", FiClock, "Still to pay, in any month"],
+    ["Available budget", data.totals.available, "teal", FiPieChart, "Budget minus amount already paid"],
+    ["Expected fund requirement", data.totals.requirement, "violet", FiTrendingUp, "Committed unpaid + pending approval"],
+    ["Budget shortfall", data.totals.shortfall, data.totals.shortfall > 0 ? "rose" : "green", data.totals.shortfall > 0 ? FiAlertTriangle : FiCheckCircle, data.totals.shortfall > 0 ? "Money needed beyond the budget" : "Budget covers the requirement"],
   ];
   const select = (label, value, onChange, options) => (
     <select aria-label={label} className={`${inputCls} !w-auto`} value={value} onChange={(e) => onChange(e.target.value)}>
@@ -249,11 +286,18 @@ const FundPlanning = ({ version, onOpen, onChanged }) => {
 
       {!data ? <><CardsSkeleton /><TableSkeleton rows={6} /></> : (
         <div aria-busy={loading} className={`space-y-3 transition-opacity ${loading ? "opacity-60" : ""}`}>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
-            {cards.map(([label, value, bad]) => (
-              <div key={label} className={`rounded-xl border px-3 py-2 ${bad ? "border-rose-200 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30" : "border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161616]"}`}>
-                <div className="text-[11px] font-semibold text-slate-500">{label}</div>
-                <div className={`text-lg font-extrabold tabular-nums ${bad ? "text-rose-600" : "text-slate-900 dark:text-white"}`}>{rupees(value)}</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {cards.map(([label, value, tone, Icon, help]) => (
+              <div key={label} className={`relative overflow-hidden rounded-xl border bg-gradient-to-br to-white dark:to-[#161616] px-3.5 py-3 ${CARD_TONE[tone][0]}`}>
+                <span className={`absolute left-0 top-0 h-full w-1 ${CARD_TONE[tone][1]}`} aria-hidden="true" />
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{label}</div>
+                    <div className={`mt-0.5 text-xl font-extrabold tabular-nums ${tone === "rose" ? "text-rose-600" : "text-slate-900 dark:text-white"}`}>{rupees(value)}</div>
+                  </div>
+                  <span className={`shrink-0 h-8 w-8 rounded-lg text-white flex items-center justify-center ${CARD_TONE[tone][1]}`}><Icon size={15} /></span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{help}</p>
               </div>
             ))}
           </div>
@@ -280,6 +324,13 @@ const FundPlanning = ({ version, onOpen, onChanged }) => {
           ))}
 
           <Defer rows={data.movable} canEdit={data.canEdit} onOpen={onOpen} onMoved={onChanged} />
+          {data.users.length > 0 && (
+            <section className={`${cardCls} p-3 space-y-2`}>
+              <Title note="People who have a personal budget, for the selected period">Person-wise budget</Title>
+              <MoneyTable first="Person" rows={data.users.map((u) => ({ ...u, label: u.name }))} />
+            </section>
+          )}
+
           {data.canEdit && <Budgets key={JSON.stringify(data.budgets)} data={data} onSaved={onChanged} />}
         </div>
       )}

@@ -33,7 +33,8 @@ exports.getPlan = handle(async (req, res) => {
       departmentNames: clean(departments),
       locationNames: clean(locations),
       canEdit: admin,
-      budgets: admin ? (settings.budgets || []).map((b) => ({ ...b, amount: b.amount / 100 })) : [],
+      budgets: admin ? (settings.budgets || []).map((b) => ({ ...b, user: String(b.user || ""), amount: b.amount / 100 })) : [],
+      people: admin ? (await User.find({ accountStatus: "active", employmentStatus: { $ne: "relieved" } }).select("name department").sort({ name: 1 }).lean()) : [],
     },
   });
 });
@@ -48,8 +49,15 @@ exports.saveBudgets = handle(async (req, res) => {
     if (amount === null || Number.isNaN(amount) || from === null) return fail(res, 400, "Every budget needs an amount and a start month");
     if (row.to && (to === null || to < from)) return fail(res, 400, "A budget cannot end before it starts");
     if (!planning.PERIODS[row.period]) return fail(res, 400, "Choose monthly, quarterly or annual");
+    // A budget for one person is not also for a department or office
+    let person = null;
+    if (row.user) {
+      person = await User.findById(row.user).select("name").lean();
+      if (!person) return fail(res, 400, "Choose an existing person");
+    }
     budgets.push({
-      department: String(row.department || "").trim(), location: String(row.location || "").trim(),
+      department: person ? "" : String(row.department || "").trim(), location: person ? "" : String(row.location || "").trim(),
+      user: person ? person._id : null, userName: person ? person.name : "",
       period: row.period, amount, from: row.from, to: row.to || "",
     });
   }

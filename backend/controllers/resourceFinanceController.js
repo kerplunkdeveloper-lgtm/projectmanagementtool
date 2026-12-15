@@ -38,7 +38,7 @@ exports.addQuotation = handle(async (req, res) => {
 
   if (!text("vendorName")) return fail(res, 400, "Enter the vendor name");
   if (unitPrice === null || [unitPrice, tax, charges, discount].some(Number.isNaN)) return fail(res, 400, "Enter valid amounts");
-  if (deliveryDate === undefined) return fail(res, 400, "The delivery date is not valid");
+  if (!deliveryDate) return fail(res, 400, "Enter the delivery date the vendor promised");
   const total = unitPrice * quantity + tax + charges - discount;
   if (total < 0) return fail(res, 400, "The discount is larger than the cost");
   if ((doc.quotations || []).length >= 20) return fail(res, 400, "A request can hold up to 20 quotations");
@@ -111,15 +111,16 @@ exports.decideSpend = handle(async (req, res) => {
 // Tells the admins when an approval takes the month past the company or department budget
 const warnIfOverBudget = async (req, settings, doc) => {
   const month = monthIndex(doc.expectedPaymentDate || doc.requiredBy);
-  const scopes = [["", "company"], ...(doc.department ? [[doc.department, `${doc.department} department`]] : [])]
-    .map(([department, label]) => ({ department, label, budget: budgetFor(settings, month, department) }))
+  const user = idOf(doc.requester);
+  const scopes = [["", "", "company"], ...(doc.department ? [[doc.department, "", `${doc.department} department`]] : []), ["", user, `${doc.requesterName}'s personal`]]
+    .map(([department, person, label]) => ({ department, person, label, budget: budgetFor(settings, month, department, "", person) }))
     .filter((s) => s.budget !== null);
   if (!scopes.length) return;
   const docs = await ResourceRequest.find({ approvedCost: { $ne: null }, status: { $nin: ["Rejected", "Cancelled"] } })
-    .select("department approvedCost orderAmount invoiceAmount payments instalments expectedPaymentDate expectedDeliveryDate requiredBy").limit(10000).lean();
+    .select("requester department approvedCost orderAmount invoiceAmount payments instalments expectedPaymentDate expectedDeliveryDate requiredBy").limit(10000).lean();
   docs.push(...(await subscriptions.load()));
-  const over = scopes.filter(({ department, budget }) => {
-    const list = docs.filter((d) => !department || d.department === department);
+  const over = scopes.filter(({ department, person, budget }) => {
+    const list = docs.filter((d) => (!department || d.department === department) && (!person || idOf(d.requester) === person));
     const paid = list.flatMap((d) => d.payments || []).filter((p) => monthIndex(p.date) === month);
     return [...paid, ...list.flatMap(outstanding).filter((p) => monthIndex(p.date) === month)].reduce((a, p) => a + p.amount, 0) > budget;
   });

@@ -62,6 +62,7 @@ const historyRow = (user, action, from, to, remarks = "") => ({ by: user._id, by
 const present = (settings, user, doc) => ({
   ...doc,
   attachments: (doc.attachments || []).map(({ _id, name, size, mimetype }) => ({ _id, name, size, mimetype })),
+  next: rules.nextStep(settings, user, doc),
   can: {
     stock: rules.isAdmin(user) && doc.status === "Costing Pending",
     register: rules.isAdmin(user) && !doc.assetsRegistered && doc.approvedCost != null && ["Delivered", "Acknowledged", "Closed"].includes(doc.status),
@@ -365,6 +366,7 @@ exports.listRequests = handle(async (req, res) => {
       ...r,
       requester: idOf(r.requester),
       photo: r.requester?.profile?.profileImage?.url || "",
+      next: rules.nextStep(settings, req.user, { ...r, requester: idOf(r.requester) }),
       can: {
         approve: rules.canReview(settings, req.user, r) && rules.REVIEW_ACTIONS.approve.from.includes(r.status),
         cost: rules.isAdmin(req.user) && r.status === "Costing Pending",
@@ -431,11 +433,13 @@ exports.getRequest = handle(async (req, res) => {
   // What the finance approver weighs it against: money already committed in the same payment month
   if (data.can.decide.length && doc.expectedPaymentDate) {
     const others = await ResourceRequest.find({ approvedCost: { $ne: null }, status: { $nin: ["Rejected", "Cancelled"] }, _id: { $ne: doc._id } })
-      .select("status department approvedCost orderAmount invoiceAmount payments instalments estimatedTotal expectedPaymentDate expectedDeliveryDate requiredBy").limit(5000).lean();
+      .select("status department requester approvedCost orderAmount invoiceAmount payments instalments estimatedTotal expectedPaymentDate expectedDeliveryDate requiredBy").limit(5000).lean();
     const month = monthIndex(doc.expectedPaymentDate);
     data.budgetContext = {
       budget: budgetFor(settings, month),
       departmentBudget: budgetFor(settings, month, doc.department),
+      userBudget: budgetFor(settings, month, "", "", idOf(doc.requester)),
+      userCommitted: others.filter((o) => idOf(o.requester) === idOf(doc.requester)).flatMap(outstanding).filter((p) => monthIndex(p.date) === month).reduce((a, p) => a + p.amount, 0),
       departmentCommitted: others.filter((o) => o.department === doc.department).flatMap(outstanding).filter((p) => monthIndex(p.date) === month).reduce((a, p) => a + p.amount, 0),
       committed: others.flatMap(outstanding).filter((p) => monthIndex(p.date) === month).reduce((a, p) => a + p.amount, 0),
     };

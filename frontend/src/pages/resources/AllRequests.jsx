@@ -185,6 +185,26 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
     return <span className="text-slate-400">{r.approvalStatus === "Pending Manager Review" ? "With manager" : r.approvalStatus}</span>;
   };
 
+  // One click closes; every other step needs details, so it opens the request at that step
+  const close = async (r) => {
+    setBusy(r._id);
+    try {
+      await resourceApi.step(r._id, "close", {});
+      toast.success(`${r.requestId} closed`);
+      onChanged();
+    } catch (e) {
+      toast.error(apiError(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  const nextCell = (r) => {
+    if (!r.next) return <span className="text-slate-300">\u2014</span>;
+    if (!r.next.mine) return <span className="text-slate-400">{r.next.label}</span>;
+    const action = r.status === "Acknowledged" ? () => close(r) : () => onOpen(r._id);
+    return <PrimaryBtn className={btnCls} type="button" disabled={busy === r._id} onClick={stop(action)}>{r.next.label} \u2192</PrimaryBtn>;
+  };
+
   const rows = result?.data || [];
   const month = data?.months[0];
   const overBy = data?.budget != null && month ? month.total - data.budget : null;
@@ -249,6 +269,7 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
                       <span className="block text-xs font-semibold text-slate-900 dark:text-white">{r.name}</span>
                       <span className="block text-[11px] text-slate-500">{r.requestId} · {r.requesterName} · {shortDate(r.requiredBy)}</span>
                       <span className="mt-1 flex gap-1"><Badge value={r.priority} /><Badge value={label(r)} tone={STATUS_TONE[r.status]} /></span>
+                      {r.next && <span className={`mt-1 block text-[10px] font-semibold ${r.next.mine ? "text-emerald-600" : "text-slate-400"}`}>{r.next.mine ? "Your turn: " : ""}{r.next.label}</span>}
                     </button>
                   ))}
                 </div>
@@ -258,7 +279,7 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10">
             <table className="w-full">
-              <thead><tr>{["Request", "Requested by", "Qty", "Required by", "Priority", "Est. cost", "Delivery date", "Approval", "Status"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <thead><tr>{["Request", "Requested by", "Qty", "Required by", "Priority", "Est. cost", "Delivery date", "Approval", "Status", "Next step"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r._id} className="cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-white/[0.04]" onClick={() => onOpen(r._id)}>
@@ -281,6 +302,7 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
                     <td className={`${td} whitespace-nowrap`}>{shortDate(r.expectedDeliveryDate)}</td>
                     <td className={`${td} whitespace-nowrap`}>{approvalCell(r)}</td>
                     <td className={`${td} whitespace-nowrap`}><Badge value={label(r)} tone={STATUS_TONE[r.status]} /></td>
+                    <td className={`${td} whitespace-nowrap`}>{nextCell(r)}</td>
                   </tr>
                 ))}
               </tbody>

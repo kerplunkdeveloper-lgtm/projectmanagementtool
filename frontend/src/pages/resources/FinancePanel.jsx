@@ -9,7 +9,7 @@ const DECISIONS = { approve: "Approve purchase", revise: "Ask revised quotation"
 const FIELDS = [
   ["vendorName", "Vendor name *"], ["contact", "Contact (phone / email)"], ["product", "Product / model"],
   ["unitPrice", "Unit price (₹) *", "number"], ["tax", "Tax (₹)", "number"], ["deliveryCharges", "Delivery charges (₹)", "number"],
-  ["discount", "Discount (₹)", "number"], ["deliveryDate", "Delivery date", "date"], ["warranty", "Warranty"], ["paymentTerms", "Payment terms"],
+  ["discount", "Discount (₹)", "number"], ["deliveryDate", "Delivery date *", "date"], ["warranty", "Warranty"], ["paymentTerms", "Payment terms"],
 ];
 
 // Quotations side by side, then the step this person can take
@@ -63,7 +63,7 @@ const FinancePanel = ({ doc, busy, run }) => {
           {FIELDS.map(([key, label, type = "text"]) => (
             <Field key={key} label={label}>
               <input className={inputCls} type={type} min={type === "number" ? "0" : undefined} step={type === "number" ? "0.01" : undefined}
-                required={key === "vendorName" || key === "unitPrice"} value={quote[key]} onChange={(e) => setQuote((q) => ({ ...q, [key]: e.target.value }))} />
+                required={key === "vendorName" || key === "unitPrice" || key === "deliveryDate"} value={quote[key]} onChange={(e) => setQuote((q) => ({ ...q, [key]: e.target.value }))} />
             </Field>
           ))}
           <div className="col-span-2 flex gap-2">
@@ -94,6 +94,9 @@ const FinancePanel = ({ doc, busy, run }) => {
           <div><dt className="text-slate-500">Already committed that month</dt><dd className="font-bold">{money(context.committed)}</dd></div>
           {context.departmentBudget != null && (
             <div className="col-span-3"><dt className="text-slate-500">{doc.department} budget that month</dt><dd className={`font-bold ${context.departmentCommitted + doc.estimatedTotal > context.departmentBudget ? "text-rose-600" : ""}`}>{money(context.departmentBudget)} · committed {money(context.departmentCommitted)}</dd></div>
+          )}
+          {context.userBudget != null && (
+            <div className="col-span-3"><dt className="text-slate-500">{doc.requesterName}'s personal budget that month</dt><dd className={`font-bold ${context.userCommitted + doc.estimatedTotal > context.userBudget ? "text-rose-600" : ""}`}>{money(context.userBudget)} · committed {money(context.userCommitted)}</dd></div>
           )}
           <div><dt className="text-slate-500">Monthly budget</dt><dd className={`font-bold ${context.budget != null && context.committed + doc.estimatedTotal > context.budget ? "text-rose-600" : ""}`}>{context.budget == null ? "Not set" : money(context.budget)}</dd></div>
         </dl>

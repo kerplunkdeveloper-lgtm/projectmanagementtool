@@ -109,22 +109,37 @@ exports.getDashboard = handle(async (req, res) => {
   const settings = await getSettings();
   if (!rules.canSeeFunds(settings, req.user)) return fail(res, 403, "The dashboard is for management and accounts");
   const now = new Date();
-  const month = monthIndex(now);
+  // Whole dashboard follows one date range; this month when none is given
+  const first = planning.dayStart(now);
+  const [fy, fm] = [new Date(first.getTime() + 5.5 * 3600000).getUTCFullYear(), new Date(first.getTime() + 5.5 * 3600000).getUTCMonth()];
+  const pad = (n) => String(n).padStart(2, "0");
+  const defaults = [`${fy}-${pad(fm + 1)}-01`, `${fy}-${pad(fm + 1)}-${pad(new Date(Date.UTC(fy, fm + 1, 0)).getUTCDate())}`];
+  const from = istStart(req.query.from || defaults[0]);
+  const last = istStart(req.query.to || defaults[1]);
+  if (!from || !last || last < from || last - from > 366 * DAY) return fail(res, 400, "Choose a valid date range of up to a year");
+  const to = new Date(last.getTime() + DAY);
+  const within = (d) => d && new Date(d) >= from && new Date(d) < to;
+
   const [docs, subs, stock, held] = await Promise.all([activeDocs(), Subscription.find({}).limit(2000).lean(), Stock.find({}).select("name quantity minimum unit").lean(), leavers()]);
   const all = [...docs, ...subscriptions.toDocs(subs, now)];
-  const money = planning.plan(all, settings, { from: month, to: month, now });
-  // Three past months and two coming ones for the chart
-  const trend = planning.plan(all, settings, { from: month - 3, to: month + 2, now }).months;
+  const money = planning.windowPlan(all, settings, { from, to, now });
+  // The chart shows the chosen months, or a 6-month window around a short range
+  const start = monthIndex(from);
+  const end = monthIndex(last);
+  const span = end - start >= 2 ? [start, Math.min(end, start + 11)] : [start - 3, start + 2];
+  const trend = planning.plan(all, settings, { from: span[0], to: span[1], now }).months;
   const open = docs.filter((d) => !["Rejected", "Cancelled"].includes(d.status));
-  const approvals = open.filter((d) => d.status === "Awaiting Financial Approval");
+  const raised = open.filter((d) => within(d.createdAt));
+  const approvals = raised.filter((d) => d.status === "Awaiting Financial Approval");
   const due = open.filter((d) => d.approvedCost !== null && d.approvedCost !== undefined)
-    .flatMap((d) => outstanding(d).filter((p) => new Date(p.date).getTime() <= now.getTime() + 7 * DAY)
+    .flatMap((d) => outstanding(d).filter((p) => within(p.date))
       .map((p) => ({ id: d._id, label: `${d.requestId} ${d.name}`, amount: p.amount, date: p.date })))
     .sort((a, b) => new Date(a.date) - new Date(b.date));
   res.json({
     success: true,
     data: {
-      month: money.months[0],
+      range: { from: req.query.from || defaults[0], to: req.query.to || defaults[1] },
+      month: money,
       trend: trend.map((m) => ({ month: m.month, paid: m.paid, committed: m.committed, likely: m.likely, budget: m.budget })),
       pipeline: [
         ["Waiting for review", ["Submitted", "Under Review", "Additional Information Required", "On Hold"]],
@@ -133,17 +148,47 @@ exports.getDashboard = handle(async (req, res) => {
         ["Buying", ["Purchase Approved", "Purchase Scheduled"]],
         ["On the way", ["Ordered", "Partially Delivered"]],
         ["Delivered", ["Delivered", "Acknowledged", "Closed"]],
-      ].map(([stage, statuses]) => ({ stage, count: open.filter((d) => statuses.includes(d.status)).length })),
+      ].map(([stage, statuses]) => ({ stage, count: raised.filter((d) => statuses.includes(d.status)).length })),
       pendingApprovals: { count: approvals.length, amount: approvals.reduce((a, d) => a + (d.estimatedTotal || 0), 0) },
+      raisedCount: raised.length,
       dueSoon: due.slice(0, 10),
+      dueCount: due.length,
       late: open.filter((d) => late(d, now)).slice(0, 10).map((d) => ({ id: d._id, label: `${d.requestId} ${d.name}`, note: d.vendorName || "", date: d.expectedDeliveryDate })),
-      departments: money.departments.filter((d) => d.paid || d.requirement).slice(0, 6),
-      renewals: subs.filter((s) => s.status === "Active" && new Date(s.nextRenewal).getTime() <= now.getTime() + 30 * DAY)
+      renewals: subs.filter((s) => s.status === "Active" && within(s.nextRenewal))
         .sort((a, b) => a.nextRenewal - b.nextRenewal).map((s) => ({ name: s.name, amount: s.amount, date: s.nextRenewal })),
       lowStock: stock.filter((s) => s.quantity <= s.minimum),
       leavers: held,
     },
   });
+});
+
+// ---------- spending by department, with who asked and when ----------
+const istStart = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s)) ? new Date(`${s}T00:00:00+05:30`) : null);
+
+exports.getSpending = handle(async (req, res) => {
+  if (!(await mayMoney(req.user))) return fail(res, 403, "Spending is for management and accounts");
+  const from = istStart(req.query.from);
+  const to = istStart(req.query.to);
+  if (!from || !to || to < from || to - from > 366 * DAY) return fail(res, 400, "Choose a valid date range of up to a year");
+  const docs = await ResourceRequest.find({ createdAt: { $gte: from, $lt: new Date(to.getTime() + DAY) }, status: { $nin: ["Rejected", "Cancelled"] } })
+    .select("requestId name requesterName department status createdAt estimatedTotal approvedCost orderAmount invoiceAmount payments deliveries")
+    .sort({ createdAt: -1 }).limit(5000).lean();
+  const groups = new Map();
+  for (const d of docs) {
+    const amount = d.invoiceAmount ?? d.orderAmount ?? d.approvedCost ?? d.estimatedTotal ?? null;
+    const paid = (d.payments || []).reduce((a, p) => a + p.amount, 0);
+    const name = String(d.department || "").trim() || "No department";
+    const g = groups.get(name) || { name, amount: 0, paid: 0, unpriced: 0, items: [] };
+    g.amount += amount || 0;
+    g.paid += paid;
+    if (amount === null) g.unpriced++;
+    g.items.push({
+      id: d._id, requestId: d.requestId, name: d.name, person: d.requesterName, status: d.status, at: d.createdAt, amount, paid,
+      received: (d.deliveries || []).length ? d.deliveries[d.deliveries.length - 1].date : null,
+    });
+    groups.set(name, g);
+  }
+  res.json({ success: true, data: [...groups.values()].sort((a, b) => b.amount - a.amount) });
 });
 
 // ---------- duplicate warning ----------

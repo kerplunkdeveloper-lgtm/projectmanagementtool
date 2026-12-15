@@ -11,13 +11,13 @@ const parseMonth = (s) => {
 
 // One month's budget for a scope ("" = whole company or every location), or null when none is set.
 // A quarterly or annual amount is spread evenly; the row that started latest wins.
-const budgetFor = (settings, month, department = "", location = "") => {
+const budgetFor = (settings, month, department = "", location = "", user = "") => {
   const row = (settings?.budgets || [])
-    .filter((b) => norm(b.department) === norm(department) && norm(b.location) === norm(location))
+    .filter((b) => norm(b.department) === norm(department) && norm(b.location) === norm(location) && String(b.user || "") === String(user || ""))
     .filter((b) => parseMonth(b.from) <= month && (!b.to || parseMonth(b.to) >= month))
     .sort((a, b) => parseMonth(b.from) - parseMonth(a.from))[0];
   if (row) return Math.round(row.amount / PERIODS[row.period]);
-  return !department && !location ? settings?.monthlyBudget ?? null : null;
+  return !department && !location && !user ? settings?.monthlyBudget ?? null : null;
 };
 
 const dead = (d) => ["Rejected", "Cancelled"].includes(d.status);
@@ -26,17 +26,24 @@ const owedOf = (d) => d.invoiceAmount ?? d.orderAmount ?? d.approvedCost;
 const dueOf = (d) => d.expectedPaymentDate || d.expectedDeliveryDate || d.requiredBy;
 
 // Money per request, tagged with its month. Unpaid amounts that are late count in the current month.
-const entries = (docs, current) => {
+const DAY_MS = 86400000;
+const IST_MS = 5.5 * 60 * 60 * 1000;
+// Midnight (India) that starts the day of this moment
+const dayStart = (date) => new Date(Math.floor((new Date(date).getTime() + IST_MS) / DAY_MS) * DAY_MS - IST_MS);
+
+const entries = (docs, current, now = new Date()) => {
   const out = [];
+  // Unpaid money that is already late is still needed, so it counts from today
+  const from = (date) => new Date(Math.max(new Date(date).getTime(), dayStart(now).getTime()));
   for (const d of docs) {
-    for (const p of d.payments || []) out.push({ d, kind: "paid", month: monthIndex(p.date), amount: p.amount });
+    for (const p of d.payments || []) out.push({ d, kind: "paid", date: new Date(p.date), month: monthIndex(p.date), amount: p.amount });
     if (dead(d)) continue;
     if (isApproved(d)) {
-      out.push({ d, kind: "approved", month: monthIndex(dueOf(d)), amount: owedOf(d) });
-      if (d.invoiceAmount !== null && d.invoiceAmount !== undefined) out.push({ d, kind: "actual", month: monthIndex(dueOf(d)), amount: d.invoiceAmount });
-      for (const p of outstanding(d)) out.push({ d, kind: "committed", month: Math.max(current, monthIndex(p.date)), amount: p.amount });
+      out.push({ d, kind: "approved", date: new Date(dueOf(d)), month: monthIndex(dueOf(d)), amount: owedOf(d) });
+      if (d.invoiceAmount !== null && d.invoiceAmount !== undefined) out.push({ d, kind: "actual", date: new Date(dueOf(d)), month: monthIndex(dueOf(d)), amount: d.invoiceAmount });
+      for (const p of outstanding(d)) out.push({ d, kind: "committed", date: from(p.date), month: Math.max(current, monthIndex(p.date)), amount: p.amount });
     } else if (d.estimatedTotal !== null && d.estimatedTotal !== undefined && (LIKELY.includes(d.status) || COMMITTED.includes(d.status))) {
-      out.push({ d, kind: COMMITTED.includes(d.status) ? "committed" : "likely", month: Math.max(current, monthIndex(dueOf(d))), amount: d.estimatedTotal });
+      out.push({ d, kind: COMMITTED.includes(d.status) ? "committed" : "likely", date: from(dueOf(d)), month: Math.max(current, monthIndex(dueOf(d))), amount: d.estimatedTotal });
     }
   }
   return out;
@@ -44,6 +51,7 @@ const entries = (docs, current) => {
 
 const KINDS = ["approved", "committed", "likely", "actual", "paid"];
 const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]));
+const totalsOf = (list) => list.reduce((a, e) => { a[e.kind] += e.amount; return a; }, zero());
 const sumBudgets = (list) => (list.length && list.every((b) => b !== null) ? list.reduce((a, b) => a + b, 0) : null);
 
 // budget - paid = available; what is still needed beyond that is the shortfall
@@ -51,6 +59,22 @@ const withBudget = (totals, budget) => {
   const requirement = totals.committed + totals.likely;
   const available = budget === null ? null : budget - totals.paid;
   return { ...totals, requirement, budget, available, shortfall: available === null ? null : Math.max(0, requirement - available) };
+};
+
+// Totals for exact dates (end excluded). The monthly budget counts for the days of each month inside the range.
+const windowPlan = (docs, settings, { from, to, now = new Date() }) => {
+  const list = entries(docs, monthIndex(now), now).filter((e) => e.date >= from && e.date < to);
+  const totals = totalsOf(list);
+  const budgets = [];
+  for (let m = monthIndex(from); m <= monthIndex(new Date(to.getTime() - 1)); m++) {
+    const start = new Date(Date.UTC(Math.floor(m / 12), m % 12, 1) - IST_MS);
+    const end = new Date(Date.UTC(Math.floor(m / 12), (m % 12) + 1, 1) - IST_MS);
+    const days = Math.round((Math.min(end, to) - Math.max(start, from)) / DAY_MS);
+    const whole = Math.round((end - start) / DAY_MS);
+    const budget = budgetFor(settings, m);
+    budgets.push(budget === null ? null : Math.round((budget * days) / whole));
+  }
+  return withBudget(totals, sumBudgets(budgets));
 };
 
 const plan = (docs, settings, { from, to, now = new Date(), department = "", location = "" }) => {
@@ -71,7 +95,6 @@ const plan = (docs, settings, { from, to, now = new Date(), department = "", loc
     return { month: monthName(m), requests: ids.size, ...withBudget(totals, budgetFor(settings, m, department, location)) };
   });
 
-  const totalsOf = (list) => list.reduce((a, e) => { a[e.kind] += e.amount; return a; }, zero());
   const totals = withBudget(totalsOf(inRange), sumBudgets(range.map((m) => budgetFor(settings, m, department, location))));
   // Everything still unpaid on approved purchases, whatever month it falls in
   totals.outstanding = scoped.filter((d) => !dead(d) && isApproved(d)).flatMap(outstanding).reduce((a, p) => a + p.amount, 0);
@@ -84,12 +107,27 @@ const plan = (docs, settings, { from, to, now = new Date(), department = "", loc
     .filter((n) => !department || norm(n) === norm(department))
     .map((name) => ({
       name: name || "No department",
+      // Who the money is for: each person's paid plus still-needed amount
+      people: [...inRange.filter((e) => norm(e.d.department) === norm(name) && e.kind !== "approved" && e.kind !== "actual")
+        .reduce((m, e) => m.set(e.d.requesterName || "Unknown", (m.get(e.d.requesterName || "Unknown") || 0) + e.amount), new Map())]
+        .map(([person, amount]) => ({ name: person, amount })).sort((a, b) => b.amount - a.amount),
       ...withBudget(
         totalsOf(inRange.filter((e) => norm(e.d.department) === norm(name))),
         name ? sumBudgets(range.map((m) => budgetFor(settings, m, name, location))) : null
       ),
     }))
     .sort((a, b) => b.requirement - a.requirement);
+
+  // Budgets set for a single person
+  const people = new Map();
+  for (const b of settings?.budgets || []) if (b.user) people.set(String(b.user), b.userName || "");
+  const users = [...people].map(([id, savedName]) => {
+    const list = inRange.filter((e) => String(e.d.requester || "") === id);
+    return {
+      id, name: savedName || list[0]?.d.requesterName || "Unknown",
+      ...withBudget(totalsOf(list), sumBudgets(range.map((m) => budgetFor(settings, m, "", "", id)))),
+    };
+  }).sort((a, b) => b.requirement - a.requirement);
 
   const brief = (d) => ({
     _id: d._id, requestId: d.requestId, name: d.name, requesterName: d.requesterName, department: d.department,
@@ -102,6 +140,7 @@ const plan = (docs, settings, { from, to, now = new Date(), department = "", loc
     months,
     totals,
     departments,
+    users,
     uncosted: open.filter((d) => !isApproved(d) && (d.estimatedTotal === null || d.estimatedTotal === undefined)).map(brief),
     unscheduled: open.filter((d) => !d.expectedPaymentDate && (isApproved(d) || (d.estimatedTotal ?? null) !== null)).map(brief),
     movable: scoped.filter(canDefer).map(brief),
@@ -125,4 +164,4 @@ const deferred = (d, paymentDate) => {
   };
 };
 
-module.exports = { PERIODS, parseMonth, monthName, budgetFor, plan, canDefer, deferred };
+module.exports = { dayStart, windowPlan, PERIODS, parseMonth, monthName, budgetFor, plan, canDefer, deferred };

@@ -114,6 +114,13 @@ const RequestDetail = ({ id, onClose, onChanged, onEdit, onDelete }) => {
 
       <Progress status={doc.status} />
 
+      {doc.next && (
+        <div className={`mb-4 rounded-xl border px-3 py-2 text-xs ${doc.next.mine ? "border-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200" : "border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300"}`}>
+          <b>{doc.next.mine ? "Your turn: " : "Next: "}{doc.next.label}.</b>{" "}
+          {doc.next.mine ? "Use the box below. The status changes by itself when you finish." : "Nothing for you to do now."}
+        </div>
+      )}
+
       {doc.rejectionReason && <p className="mb-4 text-sm rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 p-3">Rejected: {doc.rejectionReason}</p>}
       {doc.alternativeSuggestion && <p className="mb-4 text-sm rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 p-3">Suggested alternative: {doc.alternativeSuggestion}</p>}
 

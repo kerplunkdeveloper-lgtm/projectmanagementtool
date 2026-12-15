@@ -64,6 +64,7 @@ router.route("/stock").get(x.listStock).post(x.saveStock);
 router.put("/stock/:id", x.saveStock);
 router.post("/stock/:id/adjust", x.adjustStock);
 router.get("/dashboard", x.getDashboard);
+router.get("/dashboard/spending", x.getSpending);
 router.post("/requests/:id/invoice-file", upload.single("attachment"), x.uploadInvoice);
 router.post("/assets/:id/verify", x.verifyAsset);
 
