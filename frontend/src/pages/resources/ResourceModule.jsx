@@ -15,6 +15,8 @@ import AssetRegister from "./AssetRegister";
 import Subscriptions from "./Subscriptions";
 import Reports from "./Reports";
 import MonthFilter from "./MonthFilter";
+import { GuideButton } from "../seo/SeoGuide";
+import { resourceGuide } from "./resourceGuide";
 import { useCached } from "./useCached";
 import { Bone, TableSkeleton, PageSkeleton } from "./Skeleton";
 
@@ -62,13 +64,13 @@ const RequestList = ({ scope, meta, version, onOpen, onRaise, onImported, onEdit
             type="button"
             onClick={() => set({ group, status: "" })}
             aria-pressed={filters.group === group}
-            className={`flex items-start justify-between gap-2 text-left rounded-xl border px-2.5 py-2 transition hover:shadow-md ${tone} ${filters.group === group ? "border-emerald-500 ring-2 ring-emerald-500/20" : "border-slate-200/80 dark:border-white/10"}`}
+            className={`flex items-center justify-between gap-1.5 text-left rounded-lg border px-2 py-1.5 transition hover:shadow-md ${tone} ${filters.group === group ? "border-emerald-500 ring-2 ring-emerald-500/20" : "border-slate-200/80 dark:border-white/10"}`}
           >
             <span className="min-w-0">
-              <span className="block text-[11px] font-semibold leading-tight min-h-7 text-slate-600 dark:text-slate-300">{label}</span>
-              <span className="block text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">{result ? result.summary[key] : <Bone className="h-5 w-8 mt-1" />}</span>
+              <span className="block text-[10px] font-semibold leading-tight min-h-6 text-slate-600 dark:text-slate-300">{label}</span>
+              <span className="block text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">{result ? result.summary[key] : <Bone className="h-5 w-8 mt-1" />}</span>
             </span>
-            <span className={`shrink-0 h-7 w-7 rounded-lg border bg-white dark:bg-white/5 flex items-center justify-center ${chip}`}><Icon size={13} /></span>
+            <span className={`shrink-0 h-6 w-6 rounded-md border bg-white dark:bg-white/5 flex items-center justify-center ${chip}`}><Icon size={11} /></span>
           </button>
         ))}
       </div>
@@ -229,28 +231,28 @@ const ResourceModule = () => {
   const tab = tabs.some((t) => t.id === params.get("tab")) ? params.get("tab") : tabs[0].id;
 
   return (
-    <div className="p-3 md:p-4 space-y-3 max-w-[1680px] mx-auto">
-      <header className={`${cardCls} flex flex-wrap items-center justify-between gap-3 px-3 py-2.5`}>
+    <div className="p-2 md:p-3 !pb-20 space-y-2 max-w-[1680px] mx-auto">
+      <header className={`${cardCls} flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5`}>
         <div className="flex items-center gap-3 min-w-0">
-          <span className="shrink-0 h-9 w-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center"><FiPackage size={17} /></span>
+          <span className="shrink-0 h-7 w-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center"><FiPackage size={14} /></span>
           <div>
-            <h1 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Assets Request</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{meta.caps.seeAll ? "Track and review equipment, software and supply requests." : "Request the equipment, software and supplies you need, and track them here."}</p>
+            <h1 className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">Assets Request</h1>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">{meta.caps.seeAll ? "Track and review equipment, software and supply requests." : "Request the equipment, software and supplies you need, and track them here."}</p>
           </div>
         </div>
         <PrimaryBtn className={btnCls} type="button" onClick={() => setCreating(true)}><FiPlus className="inline mr-1" />Raise a Request</PrimaryBtn>
       </header>
 
       {tabs.length > 1 && (
-        <nav className="inline-flex flex-wrap gap-1 p-0.5 rounded-xl bg-slate-100 dark:bg-white/5">
+        <nav className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-white/10">
           {tabs.map(({ id, label, icon: Icon, count }) => (
             <button
               key={id}
               type="button"
               onClick={() => patchParams({ tab: id })}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab === id ? "bg-white dark:bg-[#1f1f1f] text-emerald-700 dark:text-emerald-300 shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"}`}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 -mb-px border-b-2 text-[11px] font-semibold transition ${tab === id ? "border-emerald-600 text-emerald-700 dark:text-emerald-300" : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"}`}
             >
-              <Icon size={13} />{label}
+              <Icon size={12} />{label}
               {count > 0 && <span className="min-w-5 px-1.5 rounded-full bg-amber-500 text-white text-[10px] leading-4">{count}</span>}
             </button>
           ))}
@@ -272,6 +274,8 @@ const ResourceModule = () => {
         : tab === "all"
         ? <AllRequests meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
         : <RequestList key={tab} scope={tab} meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onRaise={() => setCreating(true)} onImported={refresh} onEdit={edit} onDelete={remove} />}
+
+      <GuideButton content={resourceGuide(meta.caps)} className="fixed bottom-24 right-6 z-40 !rounded-full !shadow-lg" />
 
       {creating && <RequestForm meta={meta} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); refresh(); }} />}
       {editing && <RequestForm key={editing._id} meta={meta} initial={editing} onClose={() => setEditing(null)} onCreated={() => { setEditing(null); refresh(); }} />}

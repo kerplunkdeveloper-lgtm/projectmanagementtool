@@ -30,10 +30,11 @@ const SectionLabel = ({ icon: Icon, children }) => (
   </h3>
 );
 
-export const GuideButton = ({ guide, className = "" }) => {
+// `content` lets another module show its own guide in the same design
+export const GuideButton = ({ guide, content, className = "" }) => {
   const [open, setOpen] = useState(false);
-  if (!hasGuide(guide)) return null;
-  const g = GUIDES[guide];
+  if (!content && !hasGuide(guide)) return null;
+  const g = content || GUIDES[guide];
   const Icon = ICONS[g.icon] || FiBookOpen;
 
   return (

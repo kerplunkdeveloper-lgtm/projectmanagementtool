@@ -36,22 +36,22 @@ const CARD_TONES = {
 };
 
 const SummaryCard = ({ tone, icon: Icon, title, value, note, warn, onClick }) => (
-  <button type="button" onClick={onClick} className={`flex items-start gap-3 text-left rounded-2xl border p-3 transition hover:shadow-md ${CARD_TONES[tone][0]}`}>
-    <span className={`shrink-0 h-9 w-9 rounded-xl flex items-center justify-center ${CARD_TONES[tone][1]}`}><Icon size={17} /></span>
+  <button type="button" onClick={onClick} className={`flex items-center gap-2 text-left rounded-xl border px-2.5 py-2 transition hover:shadow-md ${CARD_TONES[tone][0]}`}>
+    <span className={`shrink-0 h-7 w-7 rounded-lg flex items-center justify-center ${CARD_TONES[tone][1]}`}><Icon size={13} /></span>
     <span className="min-w-0 flex-1">
-      <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">{title}</span>
-      <span className="block text-xl font-extrabold tabular-nums text-slate-900 dark:text-white">{value}</span>
-      <span className={`block text-[11px] ${warn ? "text-rose-600 font-semibold" : "text-slate-500 dark:text-slate-400"}`}>{note}</span>
+      <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-300">{title}</span>
+      <span className="block text-base leading-tight font-extrabold tabular-nums text-slate-900 dark:text-white">{value}</span>
+      <span className={`block truncate text-[10px] ${warn ? "text-rose-600 font-semibold" : "text-slate-500 dark:text-slate-400"}`}>{note}</span>
     </span>
-    <FiChevronRight className="text-slate-400 shrink-0" />
+    <FiChevronRight size={12} className="text-slate-400 shrink-0" />
   </button>
 );
 
 const SectionTitle = ({ icon: Icon, title, note }) => (
-  <div className="flex items-center gap-2.5 mb-3">
-    <span className="h-8 w-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 flex items-center justify-center"><Icon size={15} /></span>
+  <div className="flex items-center gap-2 mb-2">
+    <span className="h-6 w-6 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 flex items-center justify-center"><Icon size={12} /></span>
     <div>
-      <h2 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h2>
+      <h2 className="text-xs font-bold text-slate-900 dark:text-white">{title}</h2>
       {note && <p className="text-[11px] text-slate-500">{note}</p>}
     </div>
   </div>
@@ -116,9 +116,9 @@ const TeamSplit = ({ teams, total }) => {
       <SectionTitle icon={FiUsers} title="Need by team – 6 months" />
       {!total ? <Empty compact>No costed requests yet.</Empty> : (
         <div className="flex flex-wrap items-center justify-center gap-4">
-          <div className="relative h-40 w-40 shrink-0 rounded-full" style={{ background: `conic-gradient(${stops.join(", ")})` }} aria-hidden="true">
-            <div className="absolute inset-6 rounded-full bg-white dark:bg-[#161616] flex flex-col items-center justify-center">
-              <span className="text-sm font-extrabold text-slate-900 dark:text-white">{rupees(total)}</span>
+          <div className="relative h-28 w-28 shrink-0 rounded-full" style={{ background: `conic-gradient(${stops.join(", ")})` }} aria-hidden="true">
+            <div className="absolute inset-4 rounded-full bg-white dark:bg-[#161616] flex flex-col items-center justify-center">
+              <span className="text-[11px] font-extrabold text-slate-900 dark:text-white">{rupees(total)}</span>
               <span className="text-[11px] text-slate-500">Total need</span>
             </div>
           </div>
@@ -191,12 +191,7 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">All requests</h2>
-          <p className="text-xs text-slate-500">Every requirement raised by the team, from submission to delivery</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
           {select("department", "Team", [["", "All teams"], ...meta.departments.map((d) => [d, d])])}
           {select("category", "Category", [["", "All categories"], ...meta.categories.map((c) => [c, c])])}
           <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-white/5">
@@ -207,7 +202,6 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
             ))}
           </div>
           <ImportExport params={{ scope: "all", ...filters }} onImported={onChanged} />
-        </div>
       </div>
 
       {!data ? <CardsSkeleton /> : (
@@ -264,17 +258,18 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10">
             <table className="w-full">
-              <thead><tr>{["Req. ID", "Entry date", "Requested by", "Particulars", "Qty", "Required by", "Priority", "Est. cost", "Delivery date", "Approval", "Status"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <thead><tr>{["Request", "Requested by", "Qty", "Required by", "Priority", "Est. cost", "Delivery date", "Approval", "Status"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r._id} className="cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-white/[0.04]" onClick={() => onOpen(r._id)}>
-                    <td className={`${td} whitespace-nowrap`}><button type="button" className="font-semibold text-emerald-700 dark:text-emerald-300 underline">{r.requestId}</button></td>
-                    <td className={`${td} whitespace-nowrap`}>{shortDate(r.createdAt)}</td>
-                    <td className={`${td} whitespace-nowrap`}>
-                      <Avatar user={{ name: r.requesterName, profile: { profileImage: r.photo } }} size={24} />
-                      <div className="text-[11px] text-slate-400 pl-8">{r.department || "—"}</div>
+                    <td className={`${td} min-w-48`}>
+                      <button type="button" className="block text-left font-semibold text-slate-900 dark:text-white">{r.name}</button>
+                      <span className="text-[10px] text-slate-400"><b className="text-emerald-600">{r.requestId}</b> · {shortDate(r.createdAt)}</span>
                     </td>
-                    <td className={`${td} min-w-40`}>{r.name}</td>
+                    <td className={`${td} whitespace-nowrap`}>
+                      <Avatar user={{ name: r.requesterName, profile: { profileImage: r.photo } }} size={20} />
+                      <div className="text-[10px] text-slate-400 pl-7">{r.department || "—"}</div>
+                    </td>
                     <td className={td}>{r.approvedQuantity || r.quantity}</td>
                     <td className={`${td} whitespace-nowrap`}>{shortDate(r.requiredBy)}</td>
                     <td className={td}><Badge value={r.priority} /></td>
