@@ -1240,6 +1240,7 @@ textarea.dws-field:focus {
   background-color: #ffffff !important;
 }
 
+input.dws-field.dws-field-error,
 textarea.dws-field.dws-field-error {
   border-color: #f43f5e !important;
   background-color: #fff1f2 !important;
@@ -1264,6 +1265,7 @@ textarea.dws-field.dws-field-error:focus {
   box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2) !important;
 }
 
+.dark input.dws-field.dws-field-error,
 .dark textarea.dws-field.dws-field-error {
   border-color: #fb7185 !important;
   background-color: rgba(244, 63, 94, 0.08) !important;

@@ -11,9 +11,11 @@ import { isHrLeadership, isHrMember } from "./dailyTask/hrDailyConfig";
 
 // Lazy tabs keep their loader so the chunk can be fetched before the tab is opened
 const loadDailyTask = () => import("./HrDailyTask");
-const loadDailyReport = () => import("./HrDailyReport");
+const loadDailyReport = () => import("./HrReportHub"); // daily + monthly/quarterly reports
+const loadPeriodTask = () => import("./HrPeriodTask");
 const HrDailyTask = lazy(loadDailyTask);
 const HrDailyReport = lazy(loadDailyReport);
+const HrPeriodTask = lazy(loadPeriodTask);
 const loadCandidates = () => import("./CandidateDatabase");
 const CandidateDatabase = lazy(loadCandidates);
 const loadFeedback = () => import("./InterviewFeedback");
@@ -86,14 +88,6 @@ const HrWeeklyTask = () => (
   />
 );
 
-const HrMonthlyTask = () => (
-  <ComingSoon
-    icon={LuCalendarRange}
-    title="HR Monthly Task"
-    description="Monthly HR tasks will be planned and tracked here."
-  />
-);
-
 // The tab lives in ?tab= so a refresh keeps it. "manual" is the default and has no ?tab=,
 // so notification links like /hr-tasks?id=<task> still land on the manual task list.
 // hrTeam: only Admin / Operation Manager and HR members (the HR daily schedule API allows only them)
@@ -109,7 +103,15 @@ const TABS = [
     hrTeam: true,
   },
   { id: "weekly-task", label: "HR Weekly Task", icon: LuCalendarDays, Component: HrWeeklyTask, hrTeam: true },
-  { id: "monthly-task", label: "HR Monthly Task", icon: LuCalendarRange, Component: HrMonthlyTask, hrTeam: true },
+  {
+    id: "monthly-task",
+    label: "HR Monthly Task",
+    icon: LuCalendarRange,
+    Component: HrPeriodTask,
+    preload: loadPeriodTask,
+    fallback: DailyReportSkeleton,
+    hrTeam: true,
+  },
   {
     id: "daily-report",
     label: "HR Daily Report",

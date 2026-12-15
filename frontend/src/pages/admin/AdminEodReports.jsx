@@ -18,9 +18,11 @@ import {
   FiChevronRight,
   FiX,
   FiEye,
-  FiChevronDown,
   FiTrash2,
   FiUsers,
+  FiClock,
+  FiCopy,
+  FiChevronDown,
   FiCheckCircle,
   FiActivity,
   FiAlertCircle,
@@ -996,401 +998,313 @@ const AdminEodReports = () => {
       setDeleting(false);
     }
   };
+  // Team members who have not submitted an EOD for the selected date (manager view)
+  const [showPending, setShowPending] = useState(true);
+  const pendingEod = useMemo(() => {
+    if (!selectedDate || selectedDate === "all" || !Array.isArray(allUsers)) return null;
+    const [y, m, d] = selectedDate.split("-").map(Number);
+    if (new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0) return { holiday: true, missing: [], total: 0 };
+    const todayStr = getLocalDateStr();
+    if (selectedDate > todayStr) return null;
+
+    const submittedIds = new Set();
+    const submittedNames = new Set();
+    (groupedDepartments[activeTab] || []).forEach((r) => {
+      if (r._dateStr !== selectedDate) return;
+      submittedIds.add(r._userId);
+      submittedNames.add(r._userNameLower);
+    });
+    const team = allUsers.filter(
+      (u) =>
+        u.name &&
+        u.employmentStatus !== "relieved" &&
+        (activeTab === "Cinematographer" ? isCinematographerUser(u) : isGraphicDesignerUser(u)),
+    );
+    const missing = team
+      .filter(
+        (u) =>
+          !submittedIds.has((u._id || u.id || "").toString()) &&
+          !submittedNames.has(u.name.toLowerCase()),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { holiday: false, missing, total: team.length, isToday: selectedDate === todayStr };
+  }, [allUsers, groupedDepartments, activeTab, selectedDate]);
+
+  const copyPendingNames = () => {
+    if (!pendingEod?.missing.length) return;
+    const text = `EOD pending (${selectedDate}):\n${pendingEod.missing.map((u, i) => `${i + 1}. ${u.name}`).join("\n")}`;
+    navigator.clipboard?.writeText(text).then(
+      () => toast.success("Pending list copied"),
+      () => toast.error("Could not copy"),
+    );
+  };
+
   const loading =
     (designerLoading || generalLoading) &&
     (!eodReports || eodReports.length === 0) &&
     (!designerEodReports || designerEodReports.length === 0);
-  const totalColumnsCount = 13;
+  const totalColumnsCount = 10;
+  const eodSelectCls =
+    "pl-3 pr-8 h-8 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-[11.5px] font-medium text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 cursor-pointer min-w-[130px] max-w-[190px]";
 
   return (
-    <div className="min-h-screen py-6 transition-colors duration-300">
+    <div className="min-h-screen py-2 transition-colors duration-300">
       <div className="max-w-8xl mx-auto">
         
-        {/* HEADER SECTION (Tabs & Date Navigation) */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-6">
-          {/* Left: Department Tabs (Graphic Designer & Cinematographer) */}
-          <div className="flex items-center">
-            <div className="flex items-center bg-slate-100/80 dark:bg-[#0b1220] p-1 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-xs">
-              {tabs.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                const count = departmentCounts[tab.id] || 0;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      setClientFilter("All");
-                      setUserFilter("All");
-                    }}
-                    className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer select-none h-[38px] ${
-                      isActive
-                        ? "bg-white dark:bg-[#1e293b] text-blue-600 dark:text-blue-400 shadow-sm font-extrabold"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-white/5"
-                    }`}
-                  >
-                    <Icon
-                      size={14}
-                      className={
-                        isActive
-                          ? "text-blue-600 dark:text-blue-400"
-                          : "text-slate-400 dark:text-slate-500"
-                      }
-                    />
-                    <span>{tab.label}</span>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold transition-colors ${
-                        isActive
-                          ? "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
-                          : "bg-slate-200/70 text-slate-600 dark:bg-white/10 dark:text-slate-300"
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+        {/* HEADER: department tabs + date navigation */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 mb-2">
+          <div className="inline-flex items-center bg-slate-100/80 dark:bg-[#0b1220] p-0.5 rounded-xl border border-slate-200/60 dark:border-white/10 self-start">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              const count = departmentCounts[tab.id] || 0;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setClientFilter("All");
+                    setUserFilter("All");
+                  }}
+                  className={`flex items-center gap-1.5 px-3 h-7 rounded-[10px] text-[10.5px] font-bold transition-all cursor-pointer select-none ${
+                    isActive
+                      ? "bg-white dark:bg-[#1e293b] text-blue-600 dark:text-blue-400 shadow-sm"
+                      : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <Icon size={13} />
+                  <span>{tab.label}</span>
+                  <span className={`text-[10px] px-1.5 rounded-full font-bold tabular-nums ${isActive ? "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" : "bg-slate-200/70 text-slate-500 dark:bg-white/10 dark:text-slate-300"}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-
-          {/* Right: Date Navigation Filter (Reference Image Style) */}
-          <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-[#0b1220] p-1.5 rounded-2xl border border-slate-200/50 dark:border-white/10 w-full sm:w-auto">
-            {/* Today Button */}
-            <button
-              type="button"
-              onClick={handleSetToday}
-              className={`px-3.5 py-2 text-xs font-black rounded-xl transition-all cursor-pointer h-[38px] ${
-                selectedDate === getLocalDateStr()
-                  ? "bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white shadow-xs"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              Today
-            </button>
-
-            {/* Yesterday Button */}
-            <button
-              type="button"
-              onClick={handleSetYesterday}
-              className={`px-3.5 py-2 text-xs font-black rounded-xl transition-all cursor-pointer h-[38px] ${
-                selectedDate === getYesterdayDateStr()
-                  ? "bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white shadow-xs"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              Yesterday
-            </button>
-
-            {/* All Date Button */}
-            <button
-              type="button"
-              onClick={handleSetAllDate}
-              className={`px-3.5 py-2 text-xs font-black rounded-xl transition-all cursor-pointer h-[38px] ${
-                !selectedDate || selectedDate === "all"
-                  ? "bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white shadow-xs"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              All Date
-            </button>
-
-            {/* Date Picker Button */}
-            <div className="relative">
-              <button 
-                type="button"
-                className="px-4 py-2 bg-white dark:bg-[#1e293b] border border-slate-200/80 dark:border-white/10 rounded-xl flex items-center gap-2 text-xs font-black text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#273449] shadow-xs cursor-pointer h-[38px]"
-              >
-                <FiCalendar className="text-emerald-500 dark:text-emerald-400" size={14} />
-                <span>
-                  {selectedDate && selectedDate !== "all"
-                    ? new Date(selectedDate).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })
-                    : "Select Date"}
-                </span>
-                <FiChevronDown className="text-slate-400 dark:text-slate-500" size={12} />
-              </button>
-              <input
-                type="date"
-                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                value={selectedDate && selectedDate !== "all" ? selectedDate : ""}
-                onChange={(e) => {
-                  if (e.target.value) setSelectedDate(e.target.value);
-                }}
-              />
+          <div className="inline-flex flex-wrap items-center gap-1.5 self-start lg:self-auto">
+            <div className="inline-flex items-center bg-slate-100/80 dark:bg-[#0b1220] p-0.5 rounded-xl border border-slate-200/60 dark:border-white/10">
+              {[
+                ["Today", handleSetToday, selectedDate === getLocalDateStr()],
+                ["Yesterday", handleSetYesterday, selectedDate === getYesterdayDateStr()],
+                ["All", handleSetAllDate, !selectedDate || selectedDate === "all"],
+              ].map(([label, onClick, active]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={onClick}
+                  className={`px-3 h-7 rounded-[10px] text-[10.5px] font-bold transition-all cursor-pointer ${
+                    active ? "bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white shadow-sm" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            {/* Prev / Next buttons group */}
-            <div className="flex items-center bg-white dark:bg-[#1e293b] border border-slate-200/80 dark:border-white/10 rounded-xl overflow-hidden divide-x divide-slate-200 dark:divide-white/10 shadow-xs h-[38px]">
-              <button
-                type="button"
-                onClick={handlePrevDay}
-                className="px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-[#273449] text-slate-600 dark:text-slate-355 cursor-pointer transition-all active:scale-95"
-              >
+            <div className="inline-flex items-center rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0b1220] h-9 overflow-hidden">
+              <button type="button" onClick={handlePrevDay} aria-label="Previous day" className="px-2.5 h-full hover:bg-slate-50 dark:hover:bg-white/5 text-slate-500 cursor-pointer">
                 <FiChevronLeft size={14} />
               </button>
-              <button
-                type="button"
-                onClick={handleNextDay}
-                className="px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-[#273449] text-slate-600 dark:text-slate-355 cursor-pointer transition-all active:scale-95"
-              >
+              <div className="relative h-full border-x border-slate-200/80 dark:border-white/10">
+                <span className="flex items-center gap-1.5 px-3 h-full text-[10.5px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                  <FiCalendar className="text-emerald-500" size={12} />
+                  {selectedDate && selectedDate !== "all"
+                    ? new Date(selectedDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                    : "Pick a date"}
+                </span>
+                <input
+                  type="date"
+                  aria-label="Pick a date"
+                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                  value={selectedDate && selectedDate !== "all" ? selectedDate : ""}
+                  onChange={(e) => {
+                    if (e.target.value) setSelectedDate(e.target.value);
+                  }}
+                />
+              </div>
+              <button type="button" onClick={handleNextDay} aria-label="Next day" className="px-2.5 h-full hover:bg-slate-50 dark:hover:bg-white/5 text-slate-500 cursor-pointer">
                 <FiChevronRight size={14} />
               </button>
             </div>
           </div>
         </div>
 
-        {/* METRICS CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-5">
-          {/* Card 1: Registered Users */}
-          <div
-            onClick={() => setUserFilter("All")}
-            className={`p-3.5 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-600 text-white flex flex-col justify-between shadow-md shadow-indigo-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer ${
-              userFilter !== "All" ? "ring-2 ring-indigo-300 ring-offset-2 dark:ring-offset-slate-900" : ""
-            }`}
-            title={`Click to show all ${totalUsersLabel.toLowerCase()}`}
-          >
-            <div className="flex justify-between items-center gap-2">
-              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
-                {totalUsersLabel}
+        {/* SUMMARY STRIP */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 mb-2">
+          {[
+            { label: totalUsersLabel, value: totalUsersCount, icon: FiUsers, tone: "from-indigo-600 via-violet-600 to-purple-600 shadow-indigo-500/20", onClick: () => setUserFilter("All"), active: userFilter !== "All" },
+            { label: "Total Reports", value: filteredReports.length, icon: FiFile, tone: "from-cyan-600 via-sky-600 to-blue-600 shadow-cyan-500/20" },
+            { label: "Completed", value: filteredReports.filter((r) => r.overallStatus === "Completed").length, icon: FiCheckCircle, tone: "from-emerald-500 via-emerald-600 to-teal-600 shadow-emerald-500/20" },
+            { label: "Active / On Track", value: filteredReports.filter((r) => r.overallStatus === "On Track" || r.overallStatus === "In Progress").length, icon: FiActivity, tone: "from-amber-400 via-amber-500 to-orange-500 shadow-amber-500/20" },
+            { label: "Delayed / Blocked", value: filteredReports.filter((r) => r.overallStatus === "Delayed" || r.overallStatus === "Blocked").length, icon: FiAlertCircle, tone: "from-rose-500 via-red-500 to-orange-500 shadow-rose-500/20" },
+            { label: "Not Submitted", value: pendingEod && !pendingEod.holiday ? pendingEod.missing.length : "—", icon: FiClock, tone: "from-orange-500 via-orange-600 to-red-500 shadow-orange-500/20", onClick: pendingEod && !pendingEod.holiday ? () => setShowPending((v) => !v) : undefined, active: pendingEod && !pendingEod.holiday && pendingEod.missing.length > 0 },
+          ].map(({ label, value, icon: Icon, tone, onClick, active }) => (
+            <div
+              key={label}
+              onClick={onClick}
+              title={onClick ? (label === "Not Submitted" ? "Show / hide the pending list" : `Click to show all ${label.toLowerCase()}`) : undefined}
+              className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-br shadow-md text-white transition-all duration-200 ${tone} ${onClick ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-lg" : ""} ${active ? "ring-2 ring-offset-1 ring-white/70 dark:ring-offset-slate-900" : ""}`}
+            >
+              <span className="w-8 h-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+                <Icon size={15} />
               </span>
-              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
-                <FiUsers size={14} />
+              <div className="min-w-0">
+                <p className="text-base font-black leading-none tabular-nums">{value}</p>
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/85 truncate mt-1">{label}</p>
               </div>
             </div>
-            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
-              {totalUsersCount}
-            </span>
-          </div>
-
-          {/* Card 2: Total Reports */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-cyan-600 via-sky-600 to-blue-600 text-white flex flex-col justify-between shadow-md shadow-cyan-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
-            <div className="flex justify-between items-center gap-2">
-              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
-                Total Reports
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
-                <FiFile size={14} />
-              </div>
-            </div>
-            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
-              {filteredReports.length}
-            </span>
-          </div>
-
-          {/* Card 3: Completed */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-600 text-white flex flex-col justify-between shadow-md shadow-emerald-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
-            <div className="flex justify-between items-center gap-2">
-              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
-                Completed
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
-                <FiCheckCircle size={14} />
-              </div>
-            </div>
-            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
-              {
-                filteredReports.filter((r) => r.overallStatus === "Completed")
-                  .length
-              }
-            </span>
-          </div>
-
-          {/* Card 4: Active / On Track */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-500 text-white flex flex-col justify-between shadow-md shadow-blue-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
-            <div className="flex justify-between items-center gap-2">
-              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
-                Active / On Track
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
-                <FiActivity size={14} />
-              </div>
-            </div>
-            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
-              {
-                filteredReports.filter(
-                  (r) =>
-                    r.overallStatus === "On Track" ||
-                    r.overallStatus === "In Progress",
-                ).length
-              }
-            </span>
-          </div>
-
-          {/* Card 5: Delayed / Blocked */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-rose-500 via-red-500 to-orange-500 text-white flex flex-col justify-between shadow-md shadow-rose-500/20 relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
-            <div className="flex justify-between items-center gap-2">
-              <span className="text-[10px] font-extrabold text-white/85 uppercase tracking-wider text-left">
-                Delayed / Blocked
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
-                <FiAlertCircle size={14} />
-              </div>
-            </div>
-            <span className="text-2xl font-black text-white text-left mt-2 tabular-nums">
-              {
-                filteredReports.filter(
-                  (r) =>
-                    r.overallStatus === "Delayed" ||
-                    r.overallStatus === "Blocked",
-                ).length
-              }
-            </span>
-          </div>
+          ))}
         </div>
 
-        {/* FILTER BAR */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-4 mb-6 flex flex-col xl:flex-row gap-4 justify-between items-center transition-colors border border-slate-100 dark:border-slate-700/40">
-          {/* SEARCH */}
-          <div className="relative w-full xl:max-w-md">
-            <input
-              type="text"
-              placeholder="Search by teammate, client, project, or task..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all"
-            />
+        {/* PENDING EOD PANEL (manager view) */}
+        {pendingEod && !pendingEod.holiday && pendingEod.total > 0 && (() => {
+          const missingCount = pendingEod.missing.length;
+          const submittedCount = pendingEod.total - missingCount;
+          const pct = Math.round((submittedCount / pendingEod.total) * 100);
+          const allIn = missingCount === 0;
+          return (
+            <div className={`mb-2 rounded-xl border overflow-hidden ${allIn ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/20" : "border-orange-200 dark:border-orange-900/50 bg-orange-50/60 dark:bg-orange-950/20"}`}>
+              <div className="flex items-center gap-3 px-3 py-1.5 flex-wrap">
+                <span className={`w-8 h-7 rounded-lg flex items-center justify-center shrink-0 ${allIn ? "bg-emerald-500 text-white" : "bg-orange-500 text-white"}`}>
+                  {allIn ? <FiCheckCircle size={15} /> : <FiAlertCircle size={15} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11.5px] font-extrabold text-slate-900 dark:text-white">
+                    {allIn
+                      ? `All ${pendingEod.total} ${activeTab === "Cinematographer" ? "cinematographers" : "designers"} have submitted`
+                      : `${missingCount} of ${pendingEod.total} ${pendingEod.isToday ? "haven't submitted yet" : "did not submit"}`}
+                    <span className="ml-1.5 font-semibold text-slate-400">
+                      · {new Date(selectedDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </span>
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="h-1.5 w-40 rounded-full bg-white/80 dark:bg-white/10 overflow-hidden">
+                      <div className={`h-full rounded-full ${allIn ? "bg-emerald-500" : "bg-orange-500"}`} style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="text-[10.5px] font-bold text-slate-500 tabular-nums">{submittedCount}/{pendingEod.total} submitted · {pct}%</span>
+                  </div>
+                </div>
+                {!allIn && (
+                  <div className="flex items-center gap-1.5">
+                    <button type="button" onClick={copyPendingNames} className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-900/50 text-[10px] font-bold text-orange-700 dark:text-orange-300 hover:bg-orange-50 cursor-pointer">
+                      <FiCopy size={12} /> Copy names
+                    </button>
+                    <button type="button" onClick={() => setShowPending((v) => !v)} aria-label="Toggle pending list" className="w-8 h-7 rounded-lg hover:bg-white/70 dark:hover:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer">
+                      <FiChevronDown size={15} className={`transition-transform ${showPending ? "rotate-180" : ""}`} />
+                    </button>
+                  </div>
+                )}
+              </div>
+              {!allIn && showPending && (
+                <div className="px-3.5 pb-3 flex flex-wrap gap-1.5">
+                  {pendingEod.missing.map((u) => (
+                    <span key={u._id || u.id || u.name} className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-white dark:bg-[#111827] border border-orange-200 dark:border-orange-900/50 text-[10.5px] font-semibold text-slate-700 dark:text-slate-200" title={u.email || u.name}>
+                      <span className="w-5 h-5 rounded-full bg-gradient-to-br from-orange-400 to-rose-500 flex items-center justify-center text-white text-[9px] font-bold overflow-hidden shrink-0">
+                        {u.profile?.profileImage?.url ? (
+                          <img src={u.profile.profileImage.url} alt="" loading="lazy" className="w-full h-full object-cover" />
+                        ) : (
+                          u.name.charAt(0).toUpperCase()
+                        )}
+                      </span>
+                      {u.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* TABLE CARD (toolbar + table + pagination) */}
+        <div className="bg-white dark:bg-[#111827] shadow-xs overflow-hidden transition-colors rounded-xl border border-slate-200/80 dark:border-slate-800">
+          {/* TOOLBAR */}
+          <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="relative flex-1 min-w-[200px]">
+              <input
+                type="text"
+                placeholder="Search teammate, client, project or task…"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="w-full px-3 h-7 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-medium text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all"
+              />
+            </div>
+
+            <select value={userFilter} onChange={(e) => setUserFilter(e.target.value)} className={eodSelectCls} aria-label="Team member">
+              <option value="All">{userFilterLabel}</option>
+              {uniqueDepartmentUsers.map((u) => (
+                <option key={u.id} value={u.id}>{u.name}</option>
+              ))}
+            </select>
+
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={eodSelectCls} aria-label="Status">
+              <option value="All">All Statuses</option>
+              <option value="On Track">On Track</option>
+              <option value="Completed">Completed</option>
+              <option value="Delayed">Delayed</option>
+            </select>
+
+            <select value={clientFilter} onChange={(e) => setClientFilter(e.target.value)} className={eodSelectCls} aria-label="Client">
+              <option value="All">All Clients</option>
+              {uniqueClients.map((client) => (
+                <option key={client} value={client}>{client}</option>
+              ))}
+            </select>
+
+            {selectedIds.length > 0 && (
+              <span className="px-2 h-7 inline-flex items-center rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
+                {selectedIds.length} selected
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setImportPreviewData([]);
+                setImportFileName("");
+                setOpenImportModal(true);
+              }}
+              className="px-3 h-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[10.5px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+              title="Import Reports from Excel / CSV"
+            >
+              <FiUpload className="text-blue-500" size={12} /> Import
+            </button>
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="px-3 h-7 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              title="Export filtered reports to Excel / CSV"
+            >
+              <FiDownload size={12} /> Export
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto justify-end">
-            {/* TEAM MEMBER / DESIGNER FILTER */}
-            <div className="relative w-full sm:w-auto">
-              <select
-                value={userFilter}
-                onChange={(e) => setUserFilter(e.target.value)}
-                className="w-full pl-4 pr-10 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer appearance-none min-w-[160px] bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23475569%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-no-repeat bg-[position:right_0.75rem_center] bg-[length:0.85em_0.85em]"
-              >
-                <option value="All">{userFilterLabel}</option>
-                {uniqueDepartmentUsers.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* STATUS FILTER */}
-            <div className="relative w-full sm:w-auto">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full pl-4 pr-10 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer appearance-none min-w-[150px] bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23475569%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-no-repeat bg-[position:right_0.75rem_center] bg-[length:0.85em_0.85em]"
-              >
-                <option value="All">All Statuses</option>
-                <option value="On Track">On Track</option>
-                <option value="Completed">Completed</option>
-                <option value="Delayed">Delayed</option>
-              </select>
-            </div>
-
-            {/* CLIENT FILTER */}
-            <div className="relative w-full sm:w-auto">
-              <select
-                value={clientFilter}
-                onChange={(e) => setClientFilter(e.target.value)}
-                className="w-full pl-4 pr-10 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer appearance-none min-w-[150px] bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23475569%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-no-repeat bg-[position:right_0.75rem_center] bg-[length:0.85em_0.85em]"
-              >
-                <option value="All">All Clients</option>
-                {uniqueClients.map((client) => (
-                  <option key={client} value={client}>
-                    {client}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* EXCEL IMPORT / EXPORT BUTTONS */}
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  setImportPreviewData([]);
-                  setImportFileName("");
-                  setOpenImportModal(true);
-                }}
-                className="px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95 flex-1 sm:flex-initial h-[38px]"
-                title="Import Reports from Excel / CSV"
-              >
-                <FiUpload className="text-blue-500 dark:text-blue-400" size={13} />
-                <span>Import Excel</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95 flex-1 sm:flex-initial h-[38px]"
-                title="Export filtered reports to Excel / CSV"
-              >
-                <FiDownload size={13} />
-                <span>Export Excel</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* TABLE SECTION */}
-        <div className="bg-white dark:bg-[#111827] shadow-sm overflow-hidden transition-colors rounded-xl border border-slate-200/80 dark:border-slate-800">
-          <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-290px)] custom-scrollbar">
-            <table className="w-full text-left border-collapse border border-slate-200 dark:border-white/10 [&_th]:border [&_th]:border-slate-200 [&_th]:dark:border-white/10 [&_td]:border [&_td]:border-slate-200 [&_td]:dark:border-white/10 text-[11px]">
+          <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-235px)] custom-scrollbar">
+            <table className="w-full text-left border-collapse text-[9.5px]">
               <thead className="sticky top-0 z-10">
-                <tr className="bg-slate-50 dark:bg-[#0f172a] shadow-2xs">
-                  <th className="px-2.5 py-2 text-center w-10 min-w-[40px]">
+                <tr className="bg-slate-50 dark:bg-[#0f172a] border-b border-slate-200 dark:border-white/10 [&>th]:px-2 [&>th]:py-1.5 [&>th]:text-[9.5px] [&>th]:font-bold [&>th]:text-slate-500 [&>th]:dark:text-slate-400 [&>th]:uppercase [&>th]:tracking-wider [&>th]:whitespace-nowrap">
+                  <th className="text-center w-9 min-w-[36px]">
                     <input
                       type="checkbox"
-                      checked={
-                        currentReports.length > 0 &&
-                        currentReports.every((r) => selectedIds.includes(r._id))
-                      }
+                      checked={currentReports.length > 0 && currentReports.every((r) => selectedIds.includes(r._id))}
                       onChange={(e) => {
-                        if (e.target.checked) {
-                          const pageIds = currentReports.map((r) => r._id);
-                          setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
-                        } else {
-                          const pageIds = currentReports.map((r) => r._id);
-                          setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
-                        }
+                        const pageIds = currentReports.map((r) => r._id);
+                        if (e.target.checked) setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+                        else setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
                       }}
-                      className="rounded border-slate-350 dark:border-slate-700 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer transition-all"
+                      className="rounded border-slate-350 dark:border-slate-700 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer"
                     />
                   </th>
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[92px]">
-                    Date
-                  </th>
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[130px]">
-                    Team Member
-                  </th>
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[310px]">
-                    Task Details (Task • Status • Client • Assigned By)
-                  </th>
-
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    {activeTab === "Cinematographer" ? "Completed" : "Completed"}
-                  </th>
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[140px]">
-                    Pending Tasks
-                  </th>
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    Reason
-                  </th>
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[180px]">
-                    Tomorrow Plan
-                  </th>
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    Time Spent
-                  </th>
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    Status
-                  </th>
-                  <th className="px-3 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    Submitted
-                  </th>
-                  <th className="px-2.5 py-2 text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center whitespace-nowrap">
-                    Actions
-                  </th>
+                  <th className="min-w-[96px]">Date</th>
+                  <th className="min-w-[150px]">Team Member</th>
+                  <th className="min-w-[360px]">Task · Type · Client · Created by</th>
+                  <th>Done</th>
+                  <th className="min-w-[170px]">Pending &amp; Reason</th>
+                  <th className="min-w-[160px]">Tomorrow Plan</th>
+                  <th>Time</th>
+                  <th>Status</th>
+                  <th className="text-center">Actions</th>
                 </tr>
               </thead>
 
@@ -1398,398 +1312,222 @@ const AdminEodReports = () => {
                 {loading ? (
                   Array.from({ length: 8 }).map((_, idx) => (
                     <tr key={`eod-skel-${idx}`}>
-                      <td className="px-4 py-3 text-center w-12">
-                        <div className="skel w-3.5 h-3.5 rounded mx-auto" />
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="skel h-3 w-20 rounded" />
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3 min-w-[160px]">
-                          <div className="skel w-7 h-7 rounded-full shrink-0" />
-                          <div className="space-y-1.5 flex-1">
-                            <div className="skel h-3 w-24 rounded" />
-                            <div className="skel h-2 w-16 rounded" />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3 min-w-[380px]">
-                        <div className="space-y-1.5">
-                          <div className="skel h-8 w-full rounded-lg" />
-                          <div className="skel h-8 w-full rounded-lg" />
-                        </div>
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="skel h-3 w-10 rounded" />
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="skel h-3 w-28 rounded" />
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="skel h-3 w-20 rounded" />
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="skel h-3 w-40 rounded" />
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="skel h-6 w-14 rounded-lg" />
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="skel h-5 w-20 rounded" />
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="space-y-1">
+                      <td className="px-3 py-3"><div className="skel w-3.5 h-3.5 rounded mx-auto" /></td>
+                      <td className="px-3 py-3"><div className="skel h-3 w-16 rounded" /></td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="skel w-6 h-6 rounded-full shrink-0" />
                           <div className="skel h-3 w-20 rounded" />
-                          <div className="skel h-2.5 w-14 rounded" />
                         </div>
                       </td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <div className="skel w-7 h-7 rounded-lg" />
-                          <div className="skel w-7 h-7 rounded-lg" />
-                        </div>
-                      </td>
+                      <td className="px-3 py-3"><div className="skel h-7 w-full rounded-lg" /></td>
+                      <td className="px-3 py-3"><div className="skel h-3 w-8 rounded" /></td>
+                      <td className="px-3 py-3"><div className="skel h-3 w-24 rounded" /></td>
+                      <td className="px-3 py-3"><div className="skel h-3 w-24 rounded" /></td>
+                      <td className="px-3 py-3"><div className="skel h-5 w-12 rounded" /></td>
+                      <td className="px-3 py-3"><div className="skel h-5 w-16 rounded" /></td>
+                      <td className="px-3 py-3"><div className="skel h-6 w-14 rounded-lg mx-auto" /></td>
                     </tr>
                   ))
                 ) : currentReports.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={totalColumnsCount}
-                      className="text-center py-16"
-                    >
-                      <div className="flex flex-col items-center gap-2">
+                    <td colSpan={totalColumnsCount} className="text-center py-14">
+                      <div className="flex flex-col items-center gap-1.5">
                         <div className="w-10 h-10 rounded-full bg-slate-50 dark:bg-slate-800/50 flex items-center justify-center border border-slate-100 dark:border-slate-800">
-                          <FiFile
-                            className="text-slate-400 dark:text-slate-500"
-                            size={16}
-                          />
+                          <FiFile className="text-slate-400" size={16} />
                         </div>
-                        <p className="text-slate-600 dark:text-slate-400 font-medium text-xs mt-2">
-                          No reports found.
-                        </p>
+                        <p className="text-slate-600 dark:text-slate-300 font-semibold text-xs mt-1.5">No reports found</p>
+                        <p className="text-slate-400 text-[9.5px]">Try another date or clear the filters.</p>
                       </div>
                     </td>
                   </tr>
                 ) : (
-                  currentReports.map((report) => (
-                    <tr
-                      key={report._id}
-                      className={`transition-colors group no-hover-row ${
-                        report.overallStatus?.trim() === "On Track"
-                          ? "bg-yellow-300 dark:bg-[rgba(234,179,8,0.10)]"
-                          : report.overallStatus?.trim() === "Completed"
-                            ? "bg-emerald-200 dark:bg-[rgba(16,185,129,0.10)]"
-                            : report.overallStatus?.trim() === "Delayed"
-                              ? "bg-rose-200 dark:bg-[rgba(244,63,94,0.10)]"
-                              : ""
-                      }`}
-                    >
-                      {/* CHECKBOX */}
-                      <td className="px-2.5 py-2 text-center w-10 min-w-[40px]">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.includes(report._id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedIds((prev) => [...prev, report._id]);
-                            } else {
-                              setSelectedIds((prev) => prev.filter((id) => id !== report._id));
-                            }
-                          }}
-                          className="rounded border-slate-350 dark:border-slate-700 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer transition-all"
-                        />
-                      </td>
+                  currentReports.map((report) => {
+                    const overall = report.overallStatus?.trim();
+                    const rowTone =
+                      overall === "Completed" ? "bg-emerald-200 hover:bg-emerald-300/80 dark:bg-emerald-500/20 dark:hover:bg-emerald-500/25"
+                      : overall === "Delayed" || overall === "Blocked" ? "bg-rose-200 hover:bg-rose-300/80 dark:bg-rose-500/20 dark:hover:bg-rose-500/25"
+                      : overall === "On Track" || overall === "In Progress" ? "bg-yellow-200 hover:bg-yellow-300/80 dark:bg-yellow-500/20 dark:hover:bg-yellow-500/25"
+                      : "hover:bg-slate-50/70 dark:hover:bg-white/[0.03]";
+                    const bar =
+                      overall === "Completed" ? "shadow-[inset_3px_0_0_0_#10b981]"
+                      : overall === "Delayed" || overall === "Blocked" ? "shadow-[inset_3px_0_0_0_#f43f5e]"
+                      : overall === "On Track" || overall === "In Progress" ? "shadow-[inset_3px_0_0_0_#eab308]"
+                      : "";
+                    const pendingTasks = report.tasks ? report.tasks.filter((t) => !isTaskCompleted(t)) : [];
+                    const pendingText = report.tasks ? pendingTasks.map((t) => t.title).join(", ") : report.pendingTasks || "";
+                    const reasonText = report.tasks
+                      ? report.tasks.filter((t) => t.reason).map((t) => `${t.title}: ${t.reason}`).join(" | ")
+                      : report.reasonForPending || "";
+                    const submittedAt = report.updatedAt || report.createdAt;
+                    return (
+                      <tr key={report._id} className={`align-top transition-colors no-hover-row ${rowTone}`}>
+                        <td className={`px-2.5 py-2 text-center ${bar}`}>
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(report._id)}
+                            onChange={(e) => {
+                              if (e.target.checked) setSelectedIds((prev) => [...prev, report._id]);
+                              else setSelectedIds((prev) => prev.filter((id) => id !== report._id));
+                            }}
+                            className="rounded border-slate-350 dark:border-slate-700 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer mt-1"
+                          />
+                        </td>
 
-                      {/* DATE */}
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                          {new Date(report.date).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "2-digit",
-                            year: "numeric",
-                          })}
-                        </p>
-                      </td>
-
-                      {/* TEAM MEMBER */}
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-2 min-w-[130px]">
-                          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-650 flex items-center justify-center text-white text-[9.5px] font-bold shadow-sm shrink-0 overflow-hidden">
-                            {report.user?.profile?.profileImage?.url ? (
-                              <img
-                                src={report.user.profile.profileImage.url}
-                                alt={report.user?.name || "User"}
-                                loading="lazy"
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              report.user?.name?.charAt(0) || "U"
-                            )}
-                          </div>
-                          <div className="min-w-0 flex flex-col">
-                            <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate text-left">
-                              {report.user?.name || "Anonymous"}
+                        {/* DATE + submitted time */}
+                        <td className="px-2 py-1 whitespace-nowrap">
+                          <p className="text-[9.5px] font-bold text-slate-700 dark:text-slate-200 tabular-nums">
+                            {new Date(report.date).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}
+                          </p>
+                          {submittedAt && (
+                            <p className="text-[9.5px] text-slate-400 mt-0.5 tabular-nums" title="Last submitted">
+                              {new Date(submittedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}
                             </p>
-                            <p className="text-[8.5px] text-slate-450 dark:text-slate-500 uppercase tracking-wider font-bold truncate mt-0.5 text-left">
-                              {report.user?.department ||
-                                report.user?.role ||
-                                "Team"}
-                            </p>
+                          )}
+                        </td>
+
+                        {/* TEAM MEMBER */}
+                        <td className="px-2 py-1">
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-5 h-5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-[8.5px] font-bold shrink-0 overflow-hidden">
+                              {report.user?.profile?.profileImage?.url ? (
+                                <img src={report.user.profile.profileImage.url} alt={report.user?.name || "User"} loading="lazy" className="w-full h-full object-cover" />
+                              ) : (
+                                report.user?.name?.charAt(0) || "U"
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold text-slate-800 dark:text-slate-200 leading-tight break-words">{report.user?.name || "Anonymous"}</p>
+                              <p className="text-[8px] text-slate-400 uppercase tracking-wider font-bold leading-tight break-words">
+                                {report.user?.department || report.user?.role || "Team"}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* TASK DETAILS: TASK NAME + CONTENT TYPE + STATUS + CLIENT + SM EXECUTIVE */}
-                      <td className="px-3 py-2 text-left min-w-[310px] max-w-[420px]">
-                        {report.tasks && Array.isArray(report.tasks) && report.tasks.length > 0 ? (
-                          <div className="flex flex-col gap-1.5">
-                            {report.tasks.map((t, idx) => {
-                              const clientObj = getClientObject(t.client);
-                              const reviewer =
-                                t.reviewedBy ||
-                                report.tasks.find((x) => x.reviewedBy)?.reviewedBy;
-                              const taskStatus = t.statusAtEod || t.status;
-                              const statusMeta = getTaskStatusMeta(taskStatus);
-
-                              return (
-                                <div
-                                  key={idx}
-                                  className="group flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg bg-slate-50/70 hover:bg-slate-100/90 dark:bg-[#111c2e] dark:hover:bg-[#182742] border border-slate-200/60 dark:border-white/10 transition-all shadow-2xs"
-                                >
-                                  {/* Left: Task Name + CF + Content Type */}
-                                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                    <span
-                                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate"
-                                      title={t.title}
-                                    >
+                        {/* TASKS */}
+                        <td className="px-2 py-1 max-w-[420px]">
+                          {report.tasks && Array.isArray(report.tasks) && report.tasks.length > 0 ? (
+                            <div className="flex flex-col gap-0.5">
+                              {report.tasks.map((t, idx) => {
+                                const clientObj = getClientObject(t.client);
+                                const reviewer = t.reviewedBy || report.tasks.find((x) => x.reviewedBy)?.reviewedBy;
+                                const taskStatus = t.statusAtEod || t.status;
+                                const statusMeta = getTaskStatusMeta(taskStatus);
+                                return (
+                                  <div key={idx} className="flex items-center gap-2 px-1 py-px rounded-md bg-white/70 dark:bg-black/25 border border-black/5 dark:border-white/10">
+                                    {taskStatus && (
+                                      <span className={`w-2 h-2 rounded-full shrink-0 ${statusMeta.dot}`} title={`Status: ${statusMeta.label}`} />
+                                    )}
+                                    <span className="text-[9.5px] font-semibold text-slate-800 dark:text-slate-200 truncate flex-1 min-w-0" title={`${t.title || "-"}${taskStatus ? ` · ${statusMeta.label}` : ""}`}>
                                       {t.title || "-"}
                                     </span>
                                     {isCarryForwardTask(t, report.date) && (
-                                      <span
-                                        className="px-1 py-[1px] border border-amber-300 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 rounded text-[9px] font-bold shrink-0"
-                                        title="Carry Forward"
-                                      >
-                                        CF
-                                      </span>
+                                      <span className="px-1 border border-amber-300 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 rounded text-[8.5px] font-bold shrink-0" title="Carry Forward">CF</span>
                                     )}
                                     {t.contentType && (
-                                      <span
-                                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider shrink-0 ${getContentTypeStyle(t.contentType)}`}
-                                      >
-                                        {t.contentType}
-                                      </span>
+                                      <span className={`px-1.5 py-px rounded text-[8px] font-black uppercase tracking-wider shrink-0 ${getContentTypeStyle(t.contentType)}`}>{t.contentType}</span>
                                     )}
-                                  </div>
-
-                                  {/* Task Status Pill */}
-                                  {taskStatus && (
-                                    <span
-                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border whitespace-nowrap shrink-0 ${statusMeta.badge}`}
-                                      title={`Status: ${statusMeta.label}`}
-                                    >
-                                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusMeta.dot}`} />
-                                      <span>{statusMeta.label}</span>
+                                    <span className="shrink-0">
+                                      {clientObj ? (
+                                        <ClientBadge client={clientObj} size="sm" />
+                                      ) : t.client ? (
+                                        <span className="px-1.5 py-px rounded text-[9px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/15">{t.client}</span>
+                                      ) : null}
                                     </span>
-                                  )}
-
-                                  {/* Middle: Client Name Badge */}
-                                  <div className="shrink-0">
-                                    {clientObj ? (
-                                      <ClientBadge client={clientObj} size="sm" />
-                                    ) : t.client ? (
-                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/15">
-                                        {t.client}
-                                      </span>
-                                    ) : (
-                                      <span className="text-xs text-slate-400">—</span>
-                                    )}
-                                  </div>
-
-                                  {/* Right: Social Media Executive */}
-                                  <div className="shrink-0 flex items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-white/15">
                                     {reviewer ? (
-                                      <div
-                                        className="flex items-center gap-1.5"
-                                        title={`Social Media Executive: ${reviewer.name || "Assigned"}`}
+                                      <span
+                                        className="inline-flex items-center gap-1 pl-1.5 ml-0.5 border-l border-slate-200 dark:border-white/15 shrink-0"
+                                        title={`Created by: ${reviewer.name || "Assigned"}`}
                                       >
-                                        <div className="w-5 h-5 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-white text-[8px] font-bold shadow-2xs shrink-0 overflow-hidden">
+                                        <span className="w-4 h-4 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-white text-[8px] font-bold shrink-0 overflow-hidden">
                                           {reviewer.profile?.profileImage?.url ? (
-                                            <img
-                                              src={reviewer.profile.profileImage.url}
-                                              alt={reviewer.name || "User"}
-                                              loading="lazy"
-                                              className="w-full h-full object-cover"
-                                            />
+                                            <img src={reviewer.profile.profileImage.url} alt={reviewer.name || "User"} loading="lazy" className="w-full h-full object-cover" />
                                           ) : (
                                             (reviewer.name || "U").charAt(0).toUpperCase()
                                           )}
-                                        </div>
-                                        <span className="text-[11px] font-medium text-slate-700 dark:text-slate-300 truncate max-w-[85px]">
-                                          {reviewer.name}
                                         </span>
-                                      </div>
+                                        <span className="text-[9.5px] font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">{reviewer.name}</span>
+                                      </span>
                                     ) : (
-                                      <span className="text-[10px] text-slate-400 italic">No SM</span>
+                                      <span className="pl-1.5 ml-0.5 border-l border-slate-200 dark:border-white/15 text-[9px] italic text-slate-400 shrink-0">No creator</span>
                                     )}
                                   </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : report.projectsWorkedOn || report.clientName ? (
-                          <div className="flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg bg-slate-50/70 dark:bg-[#111c2e] border border-slate-200/60 dark:border-white/10">
-                            <span
-                              className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate flex-1"
-                              title={report.projectsWorkedOn}
-                            >
-                              {report.projectsWorkedOn || "-"}
-                            </span>
-                            {report.clientName && (
-                              <div className="shrink-0">
-                                {getClientObject(report.clientName) ? (
+                                );
+                              })}
+                            </div>
+                          ) : report.projectsWorkedOn || report.clientName ? (
+                            <div className="flex items-center justify-between gap-2 px-1 py-px rounded-md bg-white/70 dark:bg-black/25 border border-black/5 dark:border-white/10">
+                              <span className="text-[9.5px] font-semibold text-slate-800 dark:text-slate-200 truncate flex-1" title={report.projectsWorkedOn}>{report.projectsWorkedOn || "-"}</span>
+                              {report.clientName &&
+                                (getClientObject(report.clientName) ? (
                                   <ClientBadge client={getClientObject(report.clientName)} size="sm" />
                                 ) : (
-                                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                    {report.clientName}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-400">—</span>
-                        )}
-                      </td>
+                                  <span className="text-[9.5px] font-semibold text-slate-600 dark:text-slate-300">{report.clientName}</span>
+                                ))}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
 
-                      {/* COMPLETED DESIGNS / TASKS */}
-                      <td className="px-3 py-2 text-left whitespace-nowrap">
-                        <span className="text-slate-655 dark:text-slate-400 text-[11px] font-semibold tabular-nums">
-                          {report.tasks
-                            ? `${report.tasks.filter(isTaskCompleted).length} / ${report.tasks.length}`
-                            : report.designCount || "-"}
-                        </span>
-                      </td>
-
-                      {/* PENDING TASKS */}
-                      <td
-                        className="px-3 py-2 min-w-[140px] max-w-[180px] truncate text-left text-[11px] text-slate-700 dark:text-slate-355"
-                        title={
-                          report.tasks
-                            ? report.tasks
-                                .filter((t) => !isTaskCompleted(t))
-                                .map((t) => t.title)
-                                .join(", ")
-                            : report.pendingTasks
-                        }
-                      >
-                        {report.tasks
-                          ? report.tasks
-                              .filter((t) => !isTaskCompleted(t))
-                              .map((t) => t.title)
-                              .join(", ") || "None"
-                          : report.pendingTasks || "-"}
-                      </td>
-
-                      {/* REASON FOR PENDING */}
-                      <td
-                        className="px-3 py-2 max-w-[130px] truncate text-left text-[11px] text-slate-500 dark:text-slate-400"
-                        title={
-                          report.tasks
-                            ? report.tasks
-                                .filter((t) => t.reason)
-                                .map((t) => `${t.title}: ${t.reason}`)
-                                .join(" | ")
-                            : report.reasonForPending
-                        }
-                      >
-                        {report.tasks
-                          ? report.tasks
-                              .filter((t) => t.reason)
-                              .map((t) => `${t.title}: ${t.reason}`)
-                              .join(" | ") || "None"
-                          : report.reasonForPending || "-"}
-                      </td>
-
-                      {/* TOMORROW PLAN */}
-                      <td
-                        className="px-3 py-2 min-w-[180px] max-w-[230px] truncate text-left text-[11px] text-slate-500 dark:text-slate-400"
-                        title={report.tomorrowPlan}
-                      >
-                        {report.tomorrowPlan || "-"}
-                      </td>
-
-                      {/* TOTAL TIME SPENT */}
-                      <td className="px-3 py-2 text-left whitespace-nowrap">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black bg-violet-50 text-violet-700 border border-violet-200/50 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/20 tabular-nums">
-                          {calculateTotalLoggedTime(report)}
-                        </span>
-                      </td>
-
-                      {/* OVERALL STATUS */}
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {report.overallStatus ? (
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded text-[9.5px] font-bold ${getStatusBadgeStyle(report.overallStatus)}`}
-                          >
-                            <span
-                              className={`w-1 h-1 rounded-full mr-1 ${getStatusDotStyle(report.overallStatus)}`}
-                            ></span>
-                            {report.overallStatus}
+                        {/* DONE */}
+                        <td className="px-2 py-1 whitespace-nowrap">
+                          <span className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 tabular-nums">
+                            {report.tasks ? `${report.tasks.filter(isTaskCompleted).length}/${report.tasks.length}` : report.designCount || "-"}
                           </span>
-                        ) : (
-                          <span className="text-xs text-slate-400 dark:text-slate-500">
-                            —
-                          </span>
-                        )}
-                      </td>
+                        </td>
 
-                      {/* LAST SUBMITTED */}
-                      <td className="px-3 py-2 whitespace-nowrap tabular-nums">
-                        <p className="text-[11px] font-semibold text-slate-605 dark:text-slate-350">
-                          {report.updatedAt || report.createdAt ? (
+                        {/* PENDING + REASON */}
+                        <td className="px-2 py-1 max-w-[220px]">
+                          {pendingText ? (
                             <>
-                              <span className="block">
-                                {new Date(report.updatedAt || report.createdAt).toLocaleDateString("en-US", {
-                                  month: "short",
-                                  day: "2-digit",
-                                  year: "numeric",
-                                })}
-                              </span>
-                              <span className="block text-[9.5px] text-slate-400 dark:text-slate-500 mt-0.5 font-normal">
-                                {new Date(report.updatedAt || report.createdAt).toLocaleTimeString("en-US", {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                  hour12: true,
-                                })}
-                              </span>
+                              <p className="text-[9.5px] font-semibold text-slate-700 dark:text-slate-200 line-clamp-2" title={pendingText}>{pendingText}</p>
+                              {reasonText && <p className="text-[9.5px] italic text-slate-400 line-clamp-2 mt-0.5" title={reasonText}>{reasonText}</p>}
                             </>
                           ) : (
-                            "-"
+                            <span className="text-slate-400">None</span>
                           )}
-                        </p>
-                      </td>
+                        </td>
 
-                      {/* ACTIONS */}
-                      <td className="px-2.5 py-2 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => handleView(report)}
-                            title="View Details"
-                            className="w-7 h-7 rounded-lg bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center transition-all cursor-pointer"
-                          >
-                            <FiEye size={13} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(report)}
-                            title="Delete Report"
-                            className="w-7 h-7 rounded-lg bg-transparent hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-400 hover:text-rose-600 dark:hover:text-rose-450 flex items-center justify-center transition-all cursor-pointer"
-                          >
-                            <FiTrash2 size={13} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                        {/* TOMORROW PLAN */}
+                        <td className="px-2 py-1 max-w-[220px]">
+                          <p className="text-[9.5px] text-slate-500 dark:text-slate-400 line-clamp-2" title={report.tomorrowPlan}>{report.tomorrowPlan || "-"}</p>
+                        </td>
+
+                        {/* TIME */}
+                        <td className="px-2 py-1 whitespace-nowrap">
+                          <span className="inline-flex px-1 py-px rounded-md text-[9.5px] font-black bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300 tabular-nums">
+                            {calculateTotalLoggedTime(report)}
+                          </span>
+                        </td>
+
+                        {/* STATUS */}
+                        <td className="px-2 py-1 whitespace-nowrap">
+                          {report.overallStatus ? (
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9.5px] font-bold ${getStatusBadgeStyle(report.overallStatus)}`}>
+                              <span className={`w-1 h-1 rounded-full mr-1 ${getStatusDotStyle(report.overallStatus)}`} />
+                              {report.overallStatus}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+
+                        {/* ACTIONS */}
+                        <td className="px-2 py-2 text-center">
+                          <div className="flex items-center justify-center gap-0.5">
+                            <button onClick={() => handleView(report)} title="View Details" className="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer">
+                              <FiEye size={13} />
+                            </button>
+                            <button onClick={() => handleDelete(report)} title="Delete Report" className="w-7 h-7 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-400 hover:text-rose-600 flex items-center justify-center cursor-pointer">
+                              <FiTrash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -1798,7 +1536,7 @@ const AdminEodReports = () => {
           {/* PAGINATION */}
           {!loading && filteredReports.length > itemsPerPage && (
             <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-[#111827] flex flex-col sm:flex-row items-center justify-between gap-4">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                 Showing{" "}
                 <span className="font-semibold text-slate-700 dark:text-slate-300">
                   {(currentPage - 1) * itemsPerPage + 1}
@@ -1835,7 +1573,7 @@ const AdminEodReports = () => {
                         <button
                           key={page}
                           onClick={() => setCurrentPage(page)}
-                          className={`min-w-[24px] h-6 px-1.5 rounded text-[11px] font-bold transition-colors cursor-pointer ${
+                          className={`min-w-[24px] h-6 px-1.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
                             currentPage === page
                               ? "bg-blue-650 text-white"
                               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -1851,7 +1589,7 @@ const AdminEodReports = () => {
                       return (
                         <span
                           key={page}
-                          className="px-1 text-[11px] text-slate-400"
+                          className="px-1 text-[10px] text-slate-400"
                         >
                           ...
                         </span>

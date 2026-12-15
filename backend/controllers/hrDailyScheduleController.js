@@ -651,3 +651,5 @@ exports.getReport = async (req, res) => {
 };
 
 exports.authorize = authorize;
+// Shared with the Monthly & Quarterly checklist controller so both modules use one HR access rule
+exports._internal = { isLeadershipUser, isHrUser, HR_USER_FILTER };
