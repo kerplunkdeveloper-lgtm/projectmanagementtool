@@ -52,19 +52,36 @@ const entries = (docs, current, now = new Date()) => {
 const KINDS = ["approved", "committed", "likely", "actual", "paid"];
 const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]));
 const totalsOf = (list) => list.reduce((a, e) => { a[e.kind] += e.amount; return a; }, zero());
-const sumBudgets = (list) => (list.length && list.every((b) => b !== null) ? list.reduce((a, b) => a + b, 0) : null);
 
 // budget - paid = available; what is still needed beyond that is the shortfall
 const withBudget = (totals, budget) => {
   const requirement = totals.committed + totals.likely;
   const available = budget === null ? null : budget - totals.paid;
-  return { ...totals, requirement, budget, available, shortfall: available === null ? null : Math.max(0, requirement - available) };
+  return {
+    ...totals, requirement, budget, available, shortfall: available === null ? null : Math.max(0, requirement - available),
+    counted: totals.paid + requirement, remaining: budget === null ? null : budget - totals.paid - requirement,
+  };
+};
+
+// Several months with a budget set for only some of them: compare each budget with the same months' spending,
+// so months without a budget are neither "not set" for the whole period nor counted against it.
+const rollup = (list, range, budgets) => {
+  const totals = totalsOf(list);
+  const set = range.filter((m, i) => budgets[i] !== null);
+  if (!set.length) return { ...withBudget(totals, null), budgetMonths: 0, months: range.length };
+  const same = totalsOf(list.filter((e) => set.includes(e.month)));
+  const budget = budgets.reduce((a, b) => a + (b || 0), 0);
+  const requirement = totals.committed + totals.likely;
+  const counted = same.paid + same.committed + same.likely;
+  return {
+    ...totals, requirement, budget, available: budget - same.paid, shortfall: Math.max(0, counted - same.paid - (budget - same.paid)),
+    counted, remaining: budget - counted, budgetMonths: set.length, months: range.length,
+  };
 };
 
 // Totals for exact dates (end excluded). The monthly budget counts for the days of each month inside the range.
 const windowPlan = (docs, settings, { from, to, now = new Date() }) => {
   const list = entries(docs, monthIndex(now), now).filter((e) => e.date >= from && e.date < to);
-  const totals = totalsOf(list);
   const budgets = [];
   for (let m = monthIndex(from); m <= monthIndex(new Date(to.getTime() - 1)); m++) {
     const start = new Date(Date.UTC(Math.floor(m / 12), m % 12, 1) - IST_MS);
@@ -74,7 +91,7 @@ const windowPlan = (docs, settings, { from, to, now = new Date() }) => {
     const budget = budgetFor(settings, m);
     budgets.push(budget === null ? null : Math.round((budget * days) / whole));
   }
-  return withBudget(totals, sumBudgets(budgets));
+  return rollup(list, Array.from({ length: budgets.length }, (_, i) => monthIndex(from) + i), budgets);
 };
 
 const plan = (docs, settings, { from, to, now = new Date(), department = "", location = "" }) => {
@@ -95,7 +112,7 @@ const plan = (docs, settings, { from, to, now = new Date(), department = "", loc
     return { month: monthName(m), requests: ids.size, ...withBudget(totals, budgetFor(settings, m, department, location)) };
   });
 
-  const totals = withBudget(totalsOf(inRange), sumBudgets(range.map((m) => budgetFor(settings, m, department, location))));
+  const totals = rollup(inRange, range, range.map((m) => budgetFor(settings, m, department, location)));
   // Everything still unpaid on approved purchases, whatever month it falls in
   totals.outstanding = scoped.filter((d) => !dead(d) && isApproved(d)).flatMap(outstanding).reduce((a, p) => a + p.amount, 0);
 
@@ -111,10 +128,7 @@ const plan = (docs, settings, { from, to, now = new Date(), department = "", loc
       people: [...inRange.filter((e) => norm(e.d.department) === norm(name) && e.kind !== "approved" && e.kind !== "actual")
         .reduce((m, e) => m.set(e.d.requesterName || "Unknown", (m.get(e.d.requesterName || "Unknown") || 0) + e.amount), new Map())]
         .map(([person, amount]) => ({ name: person, amount })).sort((a, b) => b.amount - a.amount),
-      ...withBudget(
-        totalsOf(inRange.filter((e) => norm(e.d.department) === norm(name))),
-        name ? sumBudgets(range.map((m) => budgetFor(settings, m, name, location))) : null
-      ),
+      ...rollup(inRange.filter((e) => norm(e.d.department) === norm(name)), range, range.map((m) => (name ? budgetFor(settings, m, name, location) : null))),
     }))
     .sort((a, b) => b.requirement - a.requirement);
 
@@ -125,7 +139,7 @@ const plan = (docs, settings, { from, to, now = new Date(), department = "", loc
     const list = inRange.filter((e) => String(e.d.requester || "") === id);
     return {
       id, name: savedName || list[0]?.d.requesterName || "Unknown",
-      ...withBudget(totalsOf(list), sumBudgets(range.map((m) => budgetFor(settings, m, "", "", id)))),
+      ...rollup(list, range, range.map((m) => budgetFor(settings, m, "", "", id))),
     };
   }).sort((a, b) => b.requirement - a.requirement);
 

@@ -4,6 +4,7 @@ const ResourceSetting = require("../models/ResourceSetting");
 const Asset = require("../models/ResourceAsset");
 const Subscription = require("../models/ResourceSubscription");
 const User = require("../models/User");
+const Notification = require("../models/Notification");
 const rules = require("../utils/resourceRules");
 const { REPORTS, late } = require("../utils/resourceReports");
 const { toDocs } = require("../utils/resourceSubscriptions");
@@ -72,5 +73,22 @@ exports.getAlerts = handle(async (req, res) => {
 exports.markReviewed = handle(async (req, res) => {
   if (!rules.isAdmin(req.user) && !rules.isOps(req.user)) return fail(res, 403, "Not available");
   await ResourceSetting.findOneAndUpdate({ key: "global" }, { $set: { lastReview: { at: new Date(), by: req.user.name } } }, { upsert: true });
+  res.json({ success: true });
+});
+
+// The signed-in person's own Assets Request alerts (the bell in the page header)
+exports.myAlerts = handle(async (req, res) => {
+  const [rows, unread] = await Promise.all([
+    Notification.find({ recipient: req.user._id, type: "resource_alert" }).sort({ createdAt: -1 }).limit(80).select("message link isRead createdAt").lean(),
+    Notification.countDocuments({ recipient: req.user._id, type: "resource_alert", isRead: false }),
+  ]);
+  res.json({ success: true, data: { unread, items: rows.map((n) => ({ id: n._id, message: n.message, link: n.link || "", read: !!n.isRead, at: n.createdAt })) } });
+});
+
+exports.readAlerts = handle(async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((i) => /^[a-f0-9]{24}$/i.test(String(i))) : null;
+  const filter = { recipient: req.user._id, type: "resource_alert", isRead: false };
+  if (ids) filter._id = { $in: ids };
+  await Notification.updateMany(filter, { $set: { isRead: true } });
   res.json({ success: true });
 });

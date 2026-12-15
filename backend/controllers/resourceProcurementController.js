@@ -172,6 +172,17 @@ exports.acknowledge = step("acknowledge", async (req, res, { doc, b, done }) => 
   );
 });
 
+// One place to change the promised delivery date at any point before delivery
+exports.deliveryDate = step("deliveryDate", async (req, res, { doc, b, done }) => {
+  const delivery = dateOf(b.deliveryDate);
+  if (!delivery) return fail(res, 400, "Choose the new delivery date");
+  await done(
+    { expectedDeliveryDate: delivery },
+    { history: historyRow(req.user, "Delivery date changed", doc.status, doc.status, `${day(doc.expectedDeliveryDate)} to ${day(delivery)}`) },
+    () => notify(req, [doc.requester], doc, `${doc.requestId} (${doc.name}): expected delivery is now ${day(delivery)}.`)
+  );
+});
+
 exports.close = step("close", async (req, res, { doc, done }) => {
   await done(
     { status: "Closed" },

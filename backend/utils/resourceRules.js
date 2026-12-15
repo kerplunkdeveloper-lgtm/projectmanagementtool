@@ -85,6 +85,7 @@ const procurementActions = (user, doc) => {
   return {
     schedule: admin && ["Purchase Approved", "Purchase Scheduled"].includes(doc.status),
     order: admin && ["Purchase Approved", "Purchase Scheduled"].includes(doc.status),
+    deliveryDate: admin && ["Purchase Approved", "Purchase Scheduled", "Ordered", "Partially Delivered"].includes(doc.status),
     deliver: admin && ["Ordered", "Partially Delivered"].includes(doc.status),
     pay: approved && (admin || isFinance(user)),
     acknowledge: idOf(doc.requester) === idOf(user) && doc.status === "Delivered",

@@ -34,7 +34,7 @@ router.post("/requests/:id/decide-spend", f.decideSpend);
 router.post("/requests/:id/respond", c.respondRequest);
 router.post("/requests/:id/cancel", c.cancelRequest);
 
-for (const name of ["schedule", "order", "deliver", "invoice", "pay", "acknowledge", "close"]) {
+for (const name of ["schedule", "order", "deliver", "invoice", "pay", "acknowledge", "close", "deliveryDate"]) {
   router.post(`/requests/:id/${name}`, p[name]);
 }
 
@@ -55,6 +55,8 @@ router.route("/subscriptions").get(s.list).post(s.create);
 router.put("/subscriptions/:id", s.update);
 router.post("/subscriptions/:id/renew", s.renew);
 router.get("/reports", reports.getReport);
+router.get("/alerts/mine", reports.myAlerts);
+router.post("/alerts/read", reports.readAlerts);
 router.get("/alerts", reports.getAlerts);
 router.post("/alerts/reviewed", reports.markReviewed);
 

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings, FiEdit2, FiTrash2, FiCheckSquare, FiTrendingUp, FiRepeat, FiBarChart2, FiGrid, FiCreditCard, FiTruck, FiLayers } from "react-icons/fi";
+import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings, FiEdit2, FiTrash2, FiCheckSquare, FiTrendingUp, FiRepeat, FiBarChart2, FiGrid, FiCreditCard, FiTruck, FiLayers, FiHelpCircle } from "react-icons/fi";
 import { Avatar, Badge, Empty, fmtDate, cardCls, PrimaryBtn, GhostBtn, tableWrap } from "../seo/seoUi";
 import { inputCls, th, td, btnCls } from "./resourceUi";
 import { resourceApi, apiError, money, STATUS_TONE } from "./resourceApi";
@@ -20,6 +20,8 @@ import Vendors from "./Vendors";
 import Stock from "./Stock";
 import MonthFilter from "./MonthFilter";
 import TabGuide from "./TabGuide";
+import Help from "./Help";
+import AlertCenter from "./AlertCenter";
 import { useCached } from "./useCached";
 import { Bone, TableSkeleton, PageSkeleton } from "./Skeleton";
 
@@ -234,6 +236,7 @@ const ResourceModule = () => {
     meta.caps.funds && { id: "subscriptions", label: "Subscriptions", icon: FiRepeat },
     meta.caps.reports && { id: "reports", label: "Reports", icon: FiBarChart2 },
     meta.caps.admin && { id: "settings", label: "Settings", icon: FiSettings },
+    { id: "help", label: "Help", icon: FiHelpCircle },
   ].filter(Boolean);
   const tab = tabs.some((t) => t.id === params.get("tab")) ? params.get("tab") : tabs[0].id;
 
@@ -247,7 +250,10 @@ const ResourceModule = () => {
             <p className="text-[11px] text-slate-500 dark:text-slate-400">{meta.caps.seeAll ? "Track and review equipment, software and supply requests." : "Request the equipment, software and supplies you need, and track them here."}</p>
           </div>
         </div>
-        <PrimaryBtn className={btnCls} type="button" onClick={() => setCreating(true)}><FiPlus className="inline mr-1" />Raise a Request</PrimaryBtn>
+        <div className="flex items-center gap-2">
+          <AlertCenter onOpenLink={(t) => patchParams(t)} />
+          <PrimaryBtn className={btnCls} type="button" onClick={() => setCreating(true)}><FiPlus className="inline mr-1" />Raise a Request</PrimaryBtn>
+        </div>
       </header>
 
       {tabs.length > 1 && (
@@ -266,7 +272,9 @@ const ResourceModule = () => {
         </nav>
       )}
 
-      {tab === "settings"
+      {tab === "help"
+        ? <Help tabs={tabs} />
+        : tab === "settings"
         ? <ResourceSettings onSaved={loadMeta} />
         : tab === "funds"
         ? <FundPlanning version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />

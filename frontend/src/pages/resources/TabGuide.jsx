@@ -2,23 +2,8 @@ import React, { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { FiBookOpen, FiChevronRight, FiInfo } from "react-icons/fi";
 import { Drawer } from "../seo/seoDrawer";
-import { GUIDES } from "./resourceGuide";
+import { GUIDES, COLORS } from "./resourceGuide";
 
-// Full class names, so Tailwind can find them
-const COLORS = {
-  violet: { hero: "from-violet-500 to-purple-600", soft: "bg-violet-50 dark:bg-violet-500/10 border-violet-200 dark:border-violet-500/25", icon: "bg-violet-500" },
-  blue: { hero: "from-blue-500 to-indigo-600", soft: "bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/25", icon: "bg-blue-500" },
-  emerald: { hero: "from-emerald-500 to-teal-600", soft: "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25", icon: "bg-emerald-500" },
-  amber: { hero: "from-amber-500 to-orange-600", soft: "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/25", icon: "bg-amber-500" },
-  teal: { hero: "from-teal-500 to-cyan-600", soft: "bg-teal-50 dark:bg-teal-500/10 border-teal-200 dark:border-teal-500/25", icon: "bg-teal-500" },
-  indigo: { hero: "from-indigo-500 to-blue-600", soft: "bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/25", icon: "bg-indigo-500" },
-  rose: { hero: "from-rose-500 to-pink-600", soft: "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/25", icon: "bg-rose-500" },
-  orange: { hero: "from-orange-500 to-red-500", soft: "bg-orange-50 dark:bg-orange-500/10 border-orange-200 dark:border-orange-500/25", icon: "bg-orange-500" },
-  lime: { hero: "from-lime-600 to-green-600", soft: "bg-lime-50 dark:bg-lime-500/10 border-lime-200 dark:border-lime-500/25", icon: "bg-lime-600" },
-  fuchsia: { hero: "from-fuchsia-500 to-purple-600", soft: "bg-fuchsia-50 dark:bg-fuchsia-500/10 border-fuchsia-200 dark:border-fuchsia-500/25", icon: "bg-fuchsia-500" },
-  sky: { hero: "from-sky-500 to-blue-600", soft: "bg-sky-50 dark:bg-sky-500/10 border-sky-200 dark:border-sky-500/25", icon: "bg-sky-500" },
-  slate: { hero: "from-slate-600 to-slate-800", soft: "bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10", icon: "bg-slate-600" },
-};
 // Features take turns through these, so a page is colourful and still calm
 const CYCLE = ["blue", "emerald", "amber", "violet"];
 

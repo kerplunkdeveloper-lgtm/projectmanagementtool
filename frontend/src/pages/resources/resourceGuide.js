@@ -1,10 +1,28 @@
 // One guide per tab of Assets Request. Names in the text are the exact tab and button names on screen.
 // flow: the picture at the top. features: what is on the tab. steps: how to do the main job.
 import {
-  FiAlertTriangle, FiBarChart2, FiBell, FiCalendar, FiCheckCircle, FiCheckSquare, FiClock, FiCreditCard, FiDownload, FiEdit3,
+  FiAlertTriangle, FiBookOpen, FiHelpCircle, FiBarChart2, FiBell, FiCalendar, FiCheckCircle, FiCheckSquare, FiClock, FiCreditCard, FiDownload, FiEdit3,
   FiFileText, FiFilter, FiGrid, FiLayers, FiList, FiPackage, FiPaperclip, FiPieChart, FiPlusCircle, FiPrinter, FiRepeat,
   FiSearch, FiSend, FiSettings, FiShoppingCart, FiTool, FiTrendingUp, FiTruck, FiUser, FiUserCheck, FiUsers,
 } from "react-icons/fi";
+
+// Full class names, so Tailwind can find them
+export const COLORS = {
+  violet: { hero: "from-violet-500 to-purple-600", soft: "bg-violet-50 dark:bg-violet-500/10 border-violet-200 dark:border-violet-500/25", icon: "bg-violet-500" },
+  blue: { hero: "from-blue-500 to-indigo-600", soft: "bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/25", icon: "bg-blue-500" },
+  emerald: { hero: "from-emerald-500 to-teal-600", soft: "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25", icon: "bg-emerald-500" },
+  amber: { hero: "from-amber-500 to-orange-600", soft: "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/25", icon: "bg-amber-500" },
+  teal: { hero: "from-teal-500 to-cyan-600", soft: "bg-teal-50 dark:bg-teal-500/10 border-teal-200 dark:border-teal-500/25", icon: "bg-teal-500" },
+  indigo: { hero: "from-indigo-500 to-blue-600", soft: "bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/25", icon: "bg-indigo-500" },
+  rose: { hero: "from-rose-500 to-pink-600", soft: "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/25", icon: "bg-rose-500" },
+  orange: { hero: "from-orange-500 to-red-500", soft: "bg-orange-50 dark:bg-orange-500/10 border-orange-200 dark:border-orange-500/25", icon: "bg-orange-500" },
+  lime: { hero: "from-lime-600 to-green-600", soft: "bg-lime-50 dark:bg-lime-500/10 border-lime-200 dark:border-lime-500/25", icon: "bg-lime-600" },
+  fuchsia: { hero: "from-fuchsia-500 to-purple-600", soft: "bg-fuchsia-50 dark:bg-fuchsia-500/10 border-fuchsia-200 dark:border-fuchsia-500/25", icon: "bg-fuchsia-500" },
+  sky: { hero: "from-sky-500 to-blue-600", soft: "bg-sky-50 dark:bg-sky-500/10 border-sky-200 dark:border-sky-500/25", icon: "bg-sky-500" },
+  cyan: { hero: "from-cyan-500 to-sky-600", soft: "bg-cyan-50 dark:bg-cyan-500/10 border-cyan-200 dark:border-cyan-500/25", icon: "bg-cyan-500" },
+  green: { hero: "from-green-500 to-emerald-600", soft: "bg-green-50 dark:bg-green-500/10 border-green-200 dark:border-green-500/25", icon: "bg-green-500" },
+  slate: { hero: "from-slate-600 to-slate-800", soft: "bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10", icon: "bg-slate-600" },
+};
 
 export const GUIDES = {
   dashboard: {
@@ -145,6 +163,19 @@ export const GUIDES = {
     ],
     steps: ["Choose a report", "Pick From and To months (blank means last 6)", "Press Excel (CSV)"],
     tips: ["Money reports are only for management and accounts."],
+  },
+  help: {
+    title: "Help", icon: FiHelpCircle, color: "emerald",
+    summary: "Plain-language steps for every status and tab.",
+    flow: [[FiSearch, "Find"], [FiBookOpen, "Read"], [FiCheckCircle, "Do"]],
+    features: [
+      [FiList, "Status steps", "Every status in order: what it means, who moves it, which button."],
+      [FiTruck, "Purchase and delivery", "Where dates and payments are set."],
+      [FiUsers, "What can I do", "Steps for employee, manager, finance and admin."],
+      [FiBookOpen, "Every tab", "Open any tab to see its features and how to use it."],
+    ],
+    steps: ["Pick a section at the top", "Open the tab you want to learn", "Follow the numbered steps"],
+    tips: ["Names in the help are the exact names on screen."],
   },
   settings: {
     title: "Settings", icon: FiSettings, color: "slate",

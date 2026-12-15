@@ -99,6 +99,12 @@ const ProcurementPanel = ({ doc, busy, run }) => {
           <div key={k}><dt className="text-slate-500">{k}</dt><dd className="font-bold text-slate-800 dark:text-slate-100">{v}</dd></div>
         ))}
       </dl>
+      {can.deliveryDate && (
+        <form className="flex flex-wrap items-end gap-2 rounded-lg bg-sky-50 dark:bg-sky-500/10 p-2" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get("deliveryDate"); if (v) post("deliveryDate", { deliveryDate: v }, "Delivery date updated"); }}>
+          <Field label="Promised delivery date"><input name="deliveryDate" type="date" required className={inputCls} defaultValue={iso(doc.expectedDeliveryDate)} key={iso(doc.expectedDeliveryDate)} /></Field>
+          <PrimaryBtn className={btnCls} type="submit" disabled={busy}>Update date</PrimaryBtn>
+        </form>
+      )}
       {doc.expectedDeliveryDate && new Date(doc.expectedDeliveryDate) > new Date(doc.requiredBy) && !["Acknowledged", "Closed"].includes(doc.status) && (
         <p className="text-xs font-semibold text-rose-600">Delivery is later than the required-by date ({fmtDate(doc.requiredBy)}).</p>
       )}

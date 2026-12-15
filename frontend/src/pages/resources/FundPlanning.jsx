@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { FiAlertTriangle, FiCheckCircle, FiClock, FiCreditCard, FiDownload, FiFileText, FiPieChart, FiTrendingUp, FiUserCheck } from "react-icons/fi";
 import { Empty, Field, fmtDate, cardCls, PrimaryBtn, GhostBtn } from "../seo/seoUi";
@@ -86,14 +86,75 @@ const Chart = ({ months }) => {
   );
 };
 
+const STATE = {
+  none: ["No budget set", "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300", "bg-slate-300"],
+  ok: ["On track", "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300", "bg-emerald-500"],
+  near: ["Near the limit", "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300", "bg-amber-500"],
+  over: ["Over budget", "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300", "bg-rose-500"],
+};
+
+// One card per department or person: how much of the budget is used, and by what
+const BudgetCards = ({ rows, canEdit, onSet, empty }) => {
+  if (!rows.length) return <Empty compact>{empty}</Empty>;
+  return (
+    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+      {rows.map((r) => {
+        const pct = r.budget ? Math.round((r.counted / r.budget) * 100) : null;
+        const state = pct === null ? "none" : pct > 100 ? "over" : pct >= 80 ? "near" : "ok";
+        const scale = Math.max(r.budget || 0, r.counted, 1);
+        const segs = [["paid", r.paid, "bg-blue-500", "Paid"], ["committed", r.committed, "bg-emerald-500", "Committed"], ["likely", r.likely, "bg-amber-400", "Likely"]];
+        return (
+          <article key={r.id || r.name} className={`rounded-2xl border p-3.5 space-y-3 bg-white dark:bg-[#161616] ${state === "over" ? "border-rose-300 dark:border-rose-500/40" : "border-slate-200/80 dark:border-white/10"}`}>
+            <header className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h4 className="truncate text-sm font-extrabold text-slate-900 dark:text-white">{r.name}</h4>
+                <p className="text-[11px] text-slate-500">{r.budget === null ? "Spending without a budget" : r.budgetMonths < r.months ? `Budget set for ${r.budgetMonths} of ${r.months} months` : "Budget for this period"}</p>
+              </div>
+              <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${STATE[state][1]}`}>{STATE[state][0]}</span>
+            </header>
+
+            <div>
+              <div className="flex items-end justify-between">
+                <span className="text-xl font-extrabold tabular-nums text-slate-900 dark:text-white">{r.budget === null ? rupees(r.counted) : rupees(r.budget)}</span>
+                <span className="text-[11px] font-semibold text-slate-500">{pct === null ? "used so far" : `${pct}% used`}</span>
+              </div>
+              <div className="relative mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`Paid ${rupees(r.paid)}, committed ${rupees(r.committed)}, likely ${rupees(r.likely)}`}>
+                {segs.map(([k, v, color]) => <div key={k} className={`h-full ${color}`} style={{ width: `${(v / scale) * 100}%` }} />)}
+                {r.budget !== null && r.counted > r.budget && <span aria-hidden="true" className="absolute inset-y-0 w-0.5 bg-slate-800 dark:bg-white" style={{ left: `${(r.budget / scale) * 100}%` }} />}
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-500">
+                {segs.map(([k, v, , label], i) => <span key={k} className="flex items-center gap-1"><i className={`inline-block h-2 w-2 rounded-full ${["bg-blue-500", "bg-emerald-500", "bg-amber-400"][i]}`} />{label} <b className="text-slate-700 dark:text-slate-200">{rupees(v)}</b></span>)}
+              </div>
+            </div>
+
+            {r.budget === null ? (
+              canEdit && onSet && r.name !== "No department" && <GhostBtn className={btnCls} type="button" onClick={() => onSet(r)}>Set a budget</GhostBtn>
+            ) : (
+              <p className={`rounded-xl px-3 py-1.5 text-xs font-bold ${r.remaining < 0 ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"}`}>
+                {r.remaining < 0 ? `${rupees(-r.remaining)} over budget` : `${rupees(r.remaining)} left to spend`}
+              </p>
+            )}
+
+            {r.people?.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {r.people.map((p) => <span key={p.name} className="rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] text-slate-600 dark:text-slate-300">{p.name} \u00b7 {rupees(p.amount)}</span>)}
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+};
+
 const MoneyTable = ({ first, rows }) => (
   <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10">
     <table className="w-full">
       <thead><tr>{[first, "Approved", "Committed unpaid", "Likely", "Requirement", "Paid", "Budget", "Remaining / shortfall", "Used"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
       <tbody>
         {rows.map((r) => {
-          const left = r.available === null ? null : r.available - r.requirement;
-          const used = r.budget ? Math.round(((r.paid + r.requirement) / r.budget) * 100) : null;
+          const left = r.remaining ?? null;
+          const used = r.budget ? Math.round((r.counted / r.budget) * 100) : null;
           return (
             <tr key={r.label}>
               <td className={`${td} font-semibold`}>
@@ -192,8 +253,12 @@ const Defer = ({ rows, canEdit, onOpen, onMoved }) => {
   );
 };
 
-const Budgets = ({ data, onSaved }) => {
-  const [rows, setRows] = useState(data.budgets);
+const Budgets = ({ data, onSaved, draft }) => {
+  // "Set a budget" on a card remounts this editor with one more row for that department or person
+  const [rows, setRows] = useState(() => (draft ? [...data.budgets, { department: draft.department, location: "", user: draft.user, period: "Monthly", amount: "", from: addMonths(0), to: "" }] : data.budgets));
+  useEffect(() => {
+    if (draft) document.getElementById("budget-editor")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [draft]);
   const [busy, setBusy] = useState(false);
   const set = (i, k, v) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const save = async () => {
@@ -213,14 +278,21 @@ const Budgets = ({ data, onSaved }) => {
       {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
     </select>
   );
-  // A person's budget is for that person only, so department and office are locked
-  const pickScope = (i, key, label, options) => (
-    <select aria-label={label} className={inputCls} disabled={!!rows[i].user} value={rows[i].user ? "" : rows[i][key]} onChange={(e) => set(i, key, e.target.value)}>
-      {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-    </select>
-  );
+  // For a person's budget, department and office are filled in from their profile (read-only)
+  const pickScope = (i, key, label, options) => {
+    const person = rows[i].user ? data.people.find((p) => p._id === rows[i].user) : null;
+    if (person) {
+      const v = person[key] || "";
+      return <div aria-label={label} className={`${inputCls} flex items-center bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-200`} title="Taken from the person's profile">{v || <span className="text-slate-400">Not in profile</span>}</div>;
+    }
+    return (
+      <select aria-label={label} className={inputCls} value={rows[i][key]} onChange={(e) => set(i, key, e.target.value)}>
+        {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+      </select>
+    );
+  };
   return (
-    <section className={`${cardCls} p-3 space-y-2`}>
+    <section id="budget-editor" className={`${cardCls} p-3 space-y-2`}>
       <Title note="Choose who a budget is for: the whole company (common), a department or office, or one person. Quarterly and annual amounts are spread evenly over the months. Leave 'until' blank to keep it running. A newer row replaces an older one from its start month.">Budgets: company, department, office and person</Title>
       <div className="hidden lg:grid grid-cols-[1.2fr_1.4fr_1.2fr_1fr_1fr_1fr_1fr_auto] gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
         <span>Person</span><span>Department</span><span>Office</span><span>Period</span><span>Amount</span><span>From</span><span>Until</span><span />
@@ -249,6 +321,7 @@ const FundPlanning = ({ version, onOpen, onChanged }) => {
   const [period, setPeriod] = useState("0:5");
   const [custom, setCustom] = useState({ from: addMonths(0), to: addMonths(5) });
   const [scope, setScope] = useState({ department: "", location: "" });
+  const [draft, setDraft] = useState(null);
   const [start, end] = period.split(":").map(Number);
   const range = period === "custom" ? custom : { from: addMonths(start), to: addMonths(end) };
   const params = { ...range, ...scope };
@@ -305,9 +378,9 @@ const FundPlanning = ({ version, onOpen, onChanged }) => {
           <Chart months={data.months} />
           <MoneyTable first="Month" rows={data.months.map((m) => ({ ...m, label: `${monthLabel(m.month)} · ${m.requests}` }))} />
 
-          <section className={`${cardCls} p-3 space-y-2`}>
-            <Title note="For the selected period">Department-wise budget</Title>
-            {data.departments.length ? <MoneyTable first="Department" rows={data.departments.map((d) => ({ ...d, label: d.name }))} /> : <Empty compact>No spending or budget in this period.</Empty>}
+          <section className="space-y-2">
+            <Title note="Each department against its budget, for the selected period">Department-wise budget</Title>
+            <BudgetCards rows={data.departments} canEdit={data.canEdit} empty="No spending or budget in this period." onSet={(r) => setDraft({ token: Date.now(), department: r.name, user: "" })} />
           </section>
 
           {[["Uncosted requirements", "No price yet, so they are not in the totals.", data.uncosted], ["Unscheduled requirements", "No payment date yet; placed by delivery or required-by date.", data.unscheduled]].map(([title, note, list]) => list.length > 0 && (
@@ -325,13 +398,13 @@ const FundPlanning = ({ version, onOpen, onChanged }) => {
 
           <Defer rows={data.movable} canEdit={data.canEdit} onOpen={onOpen} onMoved={onChanged} />
           {data.users.length > 0 && (
-            <section className={`${cardCls} p-3 space-y-2`}>
-              <Title note="People who have a personal budget, for the selected period">Person-wise budget</Title>
-              <MoneyTable first="Person" rows={data.users.map((u) => ({ ...u, label: u.name }))} />
+            <section className="space-y-2">
+              <Title note="People who have a personal budget">Person-wise budget</Title>
+              <BudgetCards rows={data.users} />
             </section>
           )}
 
-          {data.canEdit && <Budgets key={JSON.stringify(data.budgets)} data={data} onSaved={onChanged} />}
+          {data.canEdit && <Budgets key={JSON.stringify(data.budgets) + (draft?.token || "")} data={data} draft={draft} onSaved={onChanged} />}
         </div>
       )}
     </div>

@@ -34,7 +34,7 @@ exports.getPlan = handle(async (req, res) => {
       locationNames: clean(locations),
       canEdit: admin,
       budgets: admin ? (settings.budgets || []).map((b) => ({ ...b, user: String(b.user || ""), amount: b.amount / 100 })) : [],
-      people: admin ? (await User.find({ accountStatus: "active", employmentStatus: { $ne: "relieved" } }).select("name department").sort({ name: 1 }).lean()) : [],
+      people: admin ? (await User.find({ accountStatus: "active", employmentStatus: { $ne: "relieved" } }).select("name department location").sort({ name: 1 }).lean()) : [],
     },
   });
 });
