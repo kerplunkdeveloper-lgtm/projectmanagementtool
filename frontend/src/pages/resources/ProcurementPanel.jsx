@@ -109,7 +109,7 @@ const ProcurementPanel = ({ doc, busy, run }) => {
         <p key={i} className="text-xs text-slate-600 dark:text-slate-300">📦 {d.quantity} received {fmtDate(d.date)} by {d.receivedBy} · {d.condition}{d.serialNumbers ? ` · S/N ${d.serialNumbers}` : ""}{d.warranty ? ` · Warranty ${d.warranty}` : ""}</p>
       ))}
       {payments.map((p, i) => (
-        <p key={i} className="text-xs text-slate-600 dark:text-slate-300">₹ {money(p.amount)} paid {fmtDate(p.date)}{p.reference ? ` · ${p.reference}` : ""} · {p.byName}</p>
+        <p key={i} className="text-xs text-slate-600 dark:text-slate-300">₹ {money(p.amount)} paid {fmtDate(p.date)}{p.mode ? ` · ${p.mode}` : ""}{p.reference ? ` · ${p.reference}` : ""} · {p.byName}</p>
       ))}
 
       {can.schedule && <Schedule key={doc.status} doc={doc} busy={busy} run={run} />}
@@ -141,8 +141,19 @@ const ProcurementPanel = ({ doc, busy, run }) => {
         <Box title="Record a payment">
           <Form key={payments.length} busy={busy} submit="Save payment"
             initial={{ date: today(), amount: rupee(owed - paid) }}
-            fields={[["amount", "Amount (₹)", "number", true], ["date", "Payment date", "date", true], ["reference", "Reference (UTR / cheque no.)"]]}
+            fields={[["amount", "Amount (₹)", "number", true], ["date", "Payment date", "date", true], ["mode", "Mode (bank, UPI, cheque, cash)"], ["reference", "Reference (UTR / cheque no.)"]]}
             onSubmit={(v) => post("pay", { ...v, paymentCount: payments.length }, "Payment saved")} />
+        </Box>
+      )}
+      {can.pay && (
+        <Box title="Invoice file and check">
+          <input
+            type="file" aria-label="Attach invoice file" className="text-[11px]" disabled={busy}
+            onChange={(e) => { const file = e.target.files[0]; if (file) run(() => resourceApi.uploadInvoice(doc._id, file), "Invoice attached"); e.target.value = ""; }}
+          />
+          {doc.invoiceVerified?.at
+            ? <p className="text-xs font-semibold text-emerald-600">Invoice verified by {doc.invoiceVerified.byName} on {fmtDate(doc.invoiceVerified.at)}</p>
+            : doc.invoiceAmount != null && <GhostBtn className={btnCls} type="button" disabled={busy} onClick={() => post("verify-invoice", {}, "Invoice verified")}>Mark invoice verified</GhostBtn>}
         </Box>
       )}
       {can.acknowledge && <Acknowledge doc={doc} busy={busy} run={run} />}

@@ -27,7 +27,7 @@ exports.getReport = handle(async (req, res) => {
   if (to < from || to - from > 35) return fail(res, 400, "Choose a range of up to 36 months");
 
   const [docs, assets, subscriptions, people] = await Promise.all([
-    ResourceRequest.find({}).select("-history -quotations -attachments -justification -specifications").limit(10000).lean(),
+    ResourceRequest.find({}).select("-history -attachments -justification -specifications").limit(10000).lean(),
     Asset.find({}).select("-history").limit(10000).lean(),
     Subscription.find({}).limit(2000).lean(),
     User.find({}).select("name").sort({ name: 1 }).lean(),

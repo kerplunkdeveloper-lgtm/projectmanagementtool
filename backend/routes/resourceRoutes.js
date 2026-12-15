@@ -7,6 +7,7 @@ const funds = require("../controllers/resourceFundController");
 const a = require("../controllers/resourceAssetController");
 const s = require("../controllers/resourceSubscriptionController");
 const reports = require("../controllers/resourceReportController");
+const x = require("../controllers/resourceExtrasController");
 const upload = require("../middleware/seoUpload"); // same safe file types and size limit
 
 const router = express.Router();
@@ -20,6 +21,7 @@ router.route("/settings").get(c.getSettingsForAdmin).put(c.saveSettings);
 router.route("/requests").get(c.listRequests).post(upload.single("attachment"), c.createRequest);
 // Before "/requests/:id" so these words are not read as ids
 router.get("/requests/export", c.exportRequests);
+router.get("/requests/similar", x.similar);
 router.get("/requests/overview", c.getOverview);
 router.get("/requests/pending", f.pendingForMe);
 router.post("/requests/import", c.importRequests);
@@ -55,5 +57,17 @@ router.post("/subscriptions/:id/renew", s.renew);
 router.get("/reports", reports.getReport);
 router.get("/alerts", reports.getAlerts);
 router.post("/alerts/reviewed", reports.markReviewed);
+
+router.route("/vendors").get(x.listVendors).post(x.saveVendor);
+router.put("/vendors/:id", x.saveVendor);
+router.route("/stock").get(x.listStock).post(x.saveStock);
+router.put("/stock/:id", x.saveStock);
+router.post("/stock/:id/adjust", x.adjustStock);
+router.get("/dashboard", x.getDashboard);
+router.post("/requests/:id/invoice-file", upload.single("attachment"), x.uploadInvoice);
+router.post("/assets/:id/verify", x.verifyAsset);
+
+router.get("/finance", x.getFinance);
+router.post("/requests/:id/verify-invoice", x.verifyInvoice);
 
 module.exports = router;

@@ -18,6 +18,10 @@ const ResourceAssetSchema = new mongoose.Schema(
     invoiceRef: String,
     warrantyExpiry: Date,
     warrantyNotified: { type: Boolean, default: false },
+    // Physical stock check, and the leaver it was last reported for
+    lastVerifiedAt: Date,
+    lastVerifiedBy: String,
+    exitNotified: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     location: { type: String, default: "" },
     department: { type: String, default: "" },
     assignedTo: { ...userRef, default: null },

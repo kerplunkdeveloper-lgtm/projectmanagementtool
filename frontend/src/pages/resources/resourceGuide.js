@@ -1,100 +1,162 @@
-// Help for the Assets Request page. Each person sees the steps their own access allows.
-// `where` is the exact tab or button name on screen.
+// One guide per tab of Assets Request. Names in the text are the exact tab and button names on screen.
+// flow: the picture at the top. features: what is on the tab. steps: how to do the main job.
+import {
+  FiAlertTriangle, FiBarChart2, FiBell, FiCalendar, FiCheckCircle, FiCheckSquare, FiClock, FiCreditCard, FiDownload, FiEdit3,
+  FiFileText, FiFilter, FiGrid, FiLayers, FiList, FiPackage, FiPaperclip, FiPieChart, FiPlusCircle, FiPrinter, FiRepeat,
+  FiSearch, FiSend, FiSettings, FiShoppingCart, FiTool, FiTrendingUp, FiTruck, FiUser, FiUserCheck, FiUsers,
+} from "react-icons/fi";
 
-const WHO = [
-  ["Employee", "Raises requests, follows their progress, confirms delivery and reports problems with their own assets."],
-  ["Department Manager", "Also reviews the team's requests: approve, reject or ask for more information."],
-  ["Operations Manager", "Follows every request and watches for delays from the home page. Cannot approve spending unless named as a finance approver."],
-  ["HR", "Can view all requests and the Asset Register. No approval rights."],
-  ["Finance / Accounts", "Views all requests, records invoices and payments, and uses Fund Planning, Subscriptions and Reports."],
-  ["Admin (Managing Partner)", "Does everything: quotations, spending approval, purchase, assets, budgets and settings."],
-];
-
-const everyone = [
-  {
-    title: "Raise a request", where: "Raise a Request (top right)",
-    text: "Fill in the form and submit. One request is for one item.",
-    points: ["Choose the category and type (new, replacement, repair, upgrade)", "Give the item name, quantity and the date you need it by", "Pick a priority and explain why you need it", "Add an estimated price or a product link if you know it"],
-    tip: "For a replacement, repair or upgrade, you can pick the asset you already have.",
+export const GUIDES = {
+  dashboard: {
+    title: "Dashboard", icon: FiGrid, color: "violet",
+    summary: "The whole month on one screen: money, waiting work and risks.",
+    flow: [[FiCreditCard, "Money"], [FiClock, "Waiting"], [FiAlertTriangle, "Risks"], [FiCheckCircle, "Act"]],
+    features: [
+      [FiCreditCard, "Summary cards", "Paid, still to pay, likely and purchases waiting for approval."],
+      [FiPieChart, "Budget circle", "How much of this month's budget is used. Green is safe, orange is close, red is over."],
+      [FiBarChart2, "Month chart", "Past and coming months. Hover a bar for amounts, or open Show as table."],
+      [FiAlertTriangle, "Attention lists", "Payments due, late deliveries, renewals, low stock and items to recover."],
+    ],
+    steps: ["Read the “In short” line at the top", "Check the budget circle colour", "Click any line in the lists to open that request or asset"],
+    tips: ["Set a monthly budget in Settings, otherwise the circle stays empty."],
   },
-  {
-    title: "Follow its progress", where: "My Requests",
-    text: "Open a request to see the progress bar: Submitted → Manager review → Costing & approval → Purchase → Delivery → Closed. The Activity list shows who did what and when.",
+  all: {
+    title: "All Requests", icon: FiUsers, color: "blue",
+    summary: "Every request your access lets you see, from submission to delivery.",
+    flow: [[FiEdit3, "Submitted"], [FiUserCheck, "Review"], [FiCreditCard, "Approval"], [FiShoppingCart, "Purchase"], [FiTruck, "Delivery"]],
+    features: [
+      [FiGrid, "Count cards", "Click a card to show only those requests."],
+      [FiList, "Table or Board", "The same requests as rows, or as columns by stage."],
+      [FiFilter, "Filters", "Team, category, status, month and sort order."],
+      [FiDownload, "Import / Export", "Download the list, or raise many requests from a file."],
+    ],
+    steps: ["Pick a card or filter", "Click a request to open it", "Act from the panel: approve, add a quotation or update the purchase"],
+    tips: ["Reject always asks for a reason."],
   },
-  {
-    title: "Answer, edit or cancel", where: "Open the request",
-    text: "What you can change depends on how far the request has gone.",
-    points: ["Delete: only while the status is Submitted", "Edit: while Submitted or Additional Information Required", "Send reply: when someone asks for more information", "Cancel request: until purchasing starts"],
+  mine: {
+    title: "My Requests", icon: FiUser, color: "emerald",
+    summary: "Ask for what you need and follow it until it reaches you.",
+    flow: [[FiPlusCircle, "Raise"], [FiUserCheck, "Manager"], [FiCreditCard, "Approval"], [FiTruck, "Delivery"], [FiCheckCircle, "Confirm"]],
+    features: [
+      [FiPlusCircle, "Raise a Request", "Item, quantity, date needed, priority and reason. A yellow note warns about duplicates."],
+      [FiClock, "Progress bar", "Open a request to see which step it is at and who acted."],
+      [FiEdit3, "Edit and delete", "Delete only while Submitted. Edit while Submitted or Additional Information Required."],
+      [FiSend, "Reply", "Press Send reply when someone asks for more information."],
+    ],
+    steps: ["Press Raise a Request (top right)", "Fill the form and submit", "Watch the status here", "When it arrives, open it and press Acknowledge receipt"],
+    tips: ["You can cancel a request until purchasing starts."],
   },
-  {
-    title: "Confirm delivery", where: "Open the request → Confirm what you received",
-    text: "When the item reaches you, tick what you checked and press Acknowledge receipt. If it does not match what you asked for, write it in the comments.",
+  approvals: {
+    title: "Approvals", icon: FiCheckSquare, color: "amber",
+    summary: "Only what is waiting for your decision.",
+    flow: [[FiList, "Open"], [FiSearch, "Check"], [FiCheckCircle, "Decide"], [FiBell, "They are told"]],
+    features: [
+      [FiUserCheck, "Department approval", "Approve requirement, Reject, Request information, Place on hold or Suggest alternative."],
+      [FiCreditCard, "Financial approval", "Approve purchase, Ask revised quotation, Defer or Reject. Budget figures are shown."],
+      [FiBell, "Reminders", "A reminder comes if a request waits more than 2 days."],
+    ],
+    steps: ["Press Review on a row", "Read the reason, price and quotations", "Write a comment if needed", "Choose your decision"],
+    tips: ["You cannot approve your own request unless settings allow it."],
   },
-];
-
-const manager = {
-  title: "Review your team's requests (department managers)", where: "Approvals",
-  text: "The Approvals tab appears when something is waiting for you. Open a request and choose one action.",
-  points: ["Approve requirement (you can lower the quantity, with a reason)", "Reject, Request information, Place on hold or Suggest alternative"],
-  tip: "You get a reminder if a request waits more than 2 days. You cannot approve your own request unless settings allow it.",
+  funds: {
+    title: "Fund Planning", icon: FiTrendingUp, color: "teal",
+    summary: "How much money is needed in each month, compared with budgets.",
+    flow: [[FiCalendar, "Months"], [FiCreditCard, "Need"], [FiPieChart, "Budget"], [FiRepeat, "Move"]],
+    features: [
+      [FiCalendar, "Period and filters", "Choose months, department and office."],
+      [FiPieChart, "Budgets", "Admin sets monthly, quarterly or annual budgets."],
+      [FiRepeat, "Defer purchases", "Move a purchase to a later month. Preview the effect first."],
+      [FiDownload, "Export to Excel", "Download the figures."],
+    ],
+    steps: ["Choose the period", "Look for months with a shortfall", "Tick purchases to move, pick a date and Preview effect", "Give a reason and confirm"],
+    tips: ["Committed means approved and not yet paid. Likely means not yet approved."],
+  },
+  assets: {
+    title: "Asset Register", icon: FiPackage, color: "indigo",
+    summary: "Company equipment: who has it, its condition and its history.",
+    flow: [[FiPlusCircle, "Add"], [FiUserCheck, "Allocate"], [FiCheckCircle, "Acknowledge"], [FiTool, "Repair"], [FiRepeat, "Return"]],
+    features: [
+      [FiSearch, "Search and filters", "Find by ID, name, serial number or person."],
+      [FiUserCheck, "Allocate and transfer", "Give, move, return or retire an asset. History is kept."],
+      [FiTool, "Repairs", "Report a problem, then record provider, cost and outcome."],
+      [FiPrinter, "QR label and audit", "Print a label, and press I have seen this asset during a stock check."],
+    ],
+    steps: ["Click an asset to open it", "Employees: press I have received this asset", "Something broken: type it and press Report issue", "Admin: record the repair and complete it"],
+    tips: ["Warranty alerts arrive 30 days before it ends."],
+  },
+  finance: {
+    title: "Finance Desk", icon: FiCreditCard, color: "rose",
+    summary: "The daily work of Accounts: what to pay and which invoices to check.",
+    flow: [[FiFileText, "Invoice"], [FiPaperclip, "Attach"], [FiCheckSquare, "Match"], [FiCreditCard, "Pay"]],
+    features: [
+      [FiClock, "Age cards", "Not due, 1-30, 31-60 and over 60 days late."],
+      [FiCreditCard, "To pay", "Each outstanding amount with its due date."],
+      [FiAlertTriangle, "Invoice checks", "Amount differs, file missing, delivered without invoice and so on."],
+      [FiCheckCircle, "Mark verified", "Confirm the invoice matches the order and delivery."],
+    ],
+    steps: ["Open the request", "Save the invoice and attach the file", "Press Mark verified", "Save the payment with mode and reference"],
+    tips: ["Never type card numbers. Payment register and ledger are in Reports."],
+  },
+  vendors: {
+    title: "Vendors", icon: FiTruck, color: "orange",
+    summary: "Who you buy from, and how they perform.",
+    flow: [[FiPlusCircle, "Add"], [FiFileText, "Quote"], [FiShoppingCart, "Order"], [FiBarChart2, "Compare"]],
+    features: [
+      [FiUsers, "Contact details", "Person, phone, email, GST and payment terms."],
+      [FiBarChart2, "History", "Quotations, orders, amount paid, amount due and late deliveries."],
+      [FiEdit3, "Add details", "Names typed on quotations appear here. Save their details once."],
+    ],
+    steps: ["Press + Add vendor or Add details", "Use the same spelling on quotations and orders", "Check the Late column before ordering again"],
+    tips: ["History is matched by vendor name."],
+  },
+  stock: {
+    title: "Consumables", icon: FiLayers, color: "lime",
+    summary: "Small items counted by quantity: cables, mouse, stationery.",
+    flow: [[FiPlusCircle, "Add stock"], [FiSend, "Give out"], [FiBell, "Low alert"], [FiShoppingCart, "Refill"]],
+    features: [
+      [FiList, "Stock list", "Current count and the minimum for each item. Red means low."],
+      [FiPlusCircle, "Add and Give out", "Admin records every change with a note."],
+      [FiBell, "Low-stock alert", "Admin is notified when the count reaches the minimum."],
+    ],
+    steps: ["Press + Add item with the opening count", "Use Give out when someone takes one", "Use Add when new stock arrives"],
+    tips: ["The count can never go below zero."],
+  },
+  subscriptions: {
+    title: "Subscriptions", icon: FiRepeat, color: "fuchsia",
+    summary: "Software renewals, their cost and who pays them.",
+    flow: [[FiPlusCircle, "Add"], [FiBell, "Reminder"], [FiCreditCard, "Pay"], [FiCalendar, "Next date"]],
+    features: [
+      [FiList, "All software", "Licences, billing cycle, amount, next renewal and payment owner."],
+      [FiBell, "Renewal reminder", "Sent 7 days before the date."],
+      [FiCreditCard, "Record payment", "Saves the payment and moves to the next renewal."],
+      [FiAlertTriangle, "Flags", "Possible duplicates, and licences held by people who left."],
+    ],
+    steps: ["Press + Add subscription", "Set the next renewal date", "When paid, press Record payment"],
+    tips: ["Do not store passwords or card details anywhere."],
+  },
+  reports: {
+    title: "Reports", icon: FiBarChart2, color: "sky",
+    summary: "Ready-made tables from real records, to download.",
+    flow: [[FiList, "Choose"], [FiCalendar, "Months"], [FiSearch, "Read"], [FiDownload, "Download"]],
+    features: [
+      [FiCreditCard, "Money reports", "Expenditure, payments, ageing, vendor ledger, tax and variance."],
+      [FiPackage, "Work reports", "Pending purchases, delays, assets, audit and performance measures."],
+      [FiDownload, "Excel (CSV)", "Opens directly in Excel."],
+    ],
+    steps: ["Choose a report", "Pick From and To months (blank means last 6)", "Press Excel (CSV)"],
+    tips: ["Money reports are only for management and accounts."],
+  },
+  settings: {
+    title: "Settings", icon: FiSettings, color: "slate",
+    summary: "Set this up once before the team starts.",
+    flow: [[FiUsers, "Managers"], [FiUserCheck, "Approvers"], [FiLayers, "Categories"], [FiPieChart, "Budget"]],
+    features: [
+      [FiUsers, "Department managers", "Who reviews each department's requests."],
+      [FiUserCheck, "Finance approvers", "Who may approve spending, and up to what amount."],
+      [FiLayers, "Extra categories", "Add your own resource types."],
+      [FiPieChart, "Monthly budget", "Used by the Dashboard and fund figures."],
+    ],
+    steps: ["Add a manager for each department and save", "Add finance approvers with limits", "Enter the monthly budget", "Press Save settings"],
+    tips: ["Admin can always approve, without a limit."],
+  },
 };
-
-const myAssets = {
-  title: "Look after your assets", where: "My Assets",
-  text: "Everything allocated to you is listed here.",
-  points: ["Open a new allocation and press “I have received this asset”", "Something broken? Type the problem and press Report issue"],
-};
-
-const overview = {
-  title: "See every request", where: "All Requests",
-  text: "Cards at the top show counts. Below them are the request pipeline (table or board) and, where your access allows, the money needed month by month. Click any request to open it.",
-};
-
-const admin = [
-  { title: "First-time setup", where: "Settings", text: "Do this once before the team starts using the module.", points: ["Department managers: who reviews each department (press Save changes)", "Finance approvers and their limits", "Extra categories and the monthly budget"] },
-  { title: "Check stock before buying", where: "Open the approved request", text: "If a free asset can serve the request, press Allocate this. Nothing is purchased. This works for single-quantity requests." },
-  { title: "Add quotations", where: "Open the request → + Add quotation", text: "Record one or more vendor prices, pick one, set the expected payment date and press Send for financial approval." },
-  { title: "Approve the spending", where: "Approvals", text: "Choose Approve purchase, Ask revised quotation, Defer or Reject. The box shows the budget and what is already committed that month." },
-  { title: "Buy and receive", where: "Open the request → Purchase, delivery and payment", text: "Follow the steps in order.", points: ["Schedule purchase (instalments are optional)", "Mark as ordered", "Save delivery (part deliveries are fine)", "Save invoice and Save payment", "Close request, after the employee acknowledges"] },
-  { title: "Keep the Asset Register", where: "Asset Register", text: "After delivery, use Add to register on the request (skip consumables), or + Add asset for older items. Open an asset to allocate, transfer, return or retire it, and to record repair costs." },
-];
-
-const payments = { title: "Record invoices and payments", where: "Open the request → Purchase, delivery and payment", text: "Once spending is approved, use Save invoice and Save payment. The outstanding amount updates by itself." };
-
-const money = [
-  { title: "Plan the funds", where: "Fund Planning", text: "See what has to be paid each month, compared with budgets, and export it. Admin can also set budgets and move purchases to a later month (preview first)." },
-  { title: "Track subscriptions", where: "Subscriptions", text: "Software renewals with amount, date and owner. Use Record payment when one is paid. Admin adds and edits them.", tip: "Never type passwords or card details anywhere." },
-];
-
-const reports = { title: "Run reports", where: "Reports", text: "Choose a report and the months, then press Excel (CSV) to download it." };
-const ops = { title: "Daily review (Operations Manager)", where: "Home page → Resource Requests Review", text: "Check urgent, overdue, delayed and repair items, open each one that needs follow-up, then press Mark reviewed today." };
-
-export const resourceGuide = ({ admin: isAdmin, seeAll, funds, reports: canReport }) => ({
-  title: "Assets Request",
-  icon: "layers",
-  summary: "Ask for equipment, software or supplies, and follow each request from approval to delivery. The steps below match your access.",
-  who: WHO,
-  steps: [
-    ...everyone,
-    !isAdmin && myAssets,
-    seeAll && overview,
-    manager,
-    ...(isAdmin ? admin : []),
-    !isAdmin && funds && payments,
-    ...(funds ? money : []),
-    canReport && reports,
-    seeAll && !funds && canReport && ops,
-  ].filter(Boolean),
-  tips: ["Notifications open the related request or asset directly.", "You see only the tabs your role allows.", "A dash means nothing was recorded. It does not mean zero."],
-  terms: [
-    ["Costing Pending", "The requirement is approved. Price and quotation are being collected."],
-    ["Awaiting Financial Approval", "Waiting for the spending to be approved."],
-    ["Committed", "Approved money that is not yet paid."],
-    ["Likely", "Estimated money for requests still waiting for approval."],
-  ],
-  faq: [
-    ["Why is my request not moving?", "Open it and check the status and Activity. If it says Additional Information Required, send a reply."],
-    ["Can I change a request after approval?", "No. Cancel it if purchasing has not started, and raise a new one."],
-    ["Why don't I see the Approvals tab?", "It shows only when you can approve or something is waiting for you."],
-  ],
-});

@@ -63,6 +63,8 @@ const RequestForm = ({ meta, initial, onClose, onCreated }) => {
   const [saving, setSaving] = useState(false);
   const [clientKey] = useState(newKey);
   const [linkedAsset, setLinkedAsset] = useState("");
+  const typedName = String(form.name || "").trim();
+  const { data: same } = useCached("similar", () => resourceApi.similar({ name: typedName }), { name: typedName }, { delay: 400 });
   const aboutAsset = !initial && ["Replacement", "Repair", "Upgrade"].includes(form.requestType);
   const { data: mine } = useCached("mine-assets", () => resourceApi.assets({ mine: 1 }), {});
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -136,6 +138,12 @@ const RequestForm = ({ meta, initial, onClose, onCreated }) => {
                 {mine.data.map((a) => <option key={a._id} value={a._id}>{a.assetId} · {a.name}</option>)}
               </select>
             </Item>
+          )}
+          {!initial && typedName.length >= 3 && (same?.data.length > 0 || same?.free > 0) && (
+            <div className="col-span-full rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200 text-[11px] px-3 py-2">
+              {same.free > 0 && <p><b>{same.free} free asset(s)</b> with this name are in stock. The admin can give one without buying.</p>}
+              {same.data.map((r) => <p key={r._id}>Already requested: {r.requestId} {r.name} by {r.requesterName} ({r.status})</p>)}
+            </div>
           )}
           <Item label="Product or resource name" required>
             <input className={inputCls} value={form.name} onChange={set("name")} required maxLength={200} placeholder="e.g. 2 TB external SSD" />

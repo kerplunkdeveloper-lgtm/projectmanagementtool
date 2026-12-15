@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { QRCodeCanvas } from "qrcode.react";
 import toast from "react-hot-toast";
 import { Drawer } from "../seo/seoDrawer";
 import { Badge, Empty, Field, fmtDate, cardCls, PrimaryBtn, GhostBtn, tableWrap } from "../seo/seoUi";
@@ -68,6 +69,30 @@ const Repair = ({ repair, manage, busy, onSave }) => {
   );
 };
 
+// A printable label: scanning it opens this asset
+const Label = ({ asset }) => {
+  const url = `${window.location.origin}${window.location.pathname}?tab=assets&asset=${asset._id}`;
+  const print = () => {
+    const image = document.getElementById(`qr-${asset._id}`).toDataURL();
+    const win = window.open("", "_blank");
+    if (!win) return toast.error("Allow pop-ups to print the label");
+    const doc = win.document;
+    const img = doc.createElement("img");
+    img.onload = () => win.print();
+    const caption = doc.createElement("p");
+    caption.textContent = `${asset.assetId} \u00b7 ${asset.name}`;
+    doc.body.style.cssText = "font-family:sans-serif;text-align:center";
+    doc.body.append(img, caption);
+    img.src = image;
+  };
+  return (
+    <div className="flex items-center gap-3">
+      <QRCodeCanvas id={`qr-${asset._id}`} value={url} size={72} marginSize={2} />
+      <GhostBtn className={btnCls} type="button" onClick={print}>Print QR label</GhostBtn>
+    </div>
+  );
+};
+
 const AssetDrawer = ({ id, list, categories, onClose, onChanged }) => {
   const { data: result, loading } = useCached(`asset-${id}`, () => resourceApi.asset(id), {}, { version: list.version });
   const [fresh, setFresh] = useState(null);
@@ -107,6 +132,16 @@ const AssetDrawer = ({ id, list, categories, onClose, onChanged }) => {
             <div key={k}><dt className="text-slate-500">{k}</dt><dd className="font-semibold text-slate-800 dark:text-slate-100">{v || "—"}</dd></div>
           ))}
         </dl>
+
+        {asset.can.manage && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label asset={asset} />
+            <div className="text-right">
+              <p className="text-[11px] text-slate-500">{asset.lastVerifiedAt ? `Verified ${fmtDate(asset.lastVerifiedAt)} by ${asset.lastVerifiedBy}` : "Never physically verified"}</p>
+              <GhostBtn className={btnCls} type="button" disabled={busy} onClick={() => run(async () => { await resourceApi.assetAction(id, "verify", {}); return resourceApi.asset(id); }, "Marked as verified")}>I have seen this asset</GhostBtn>
+            </div>
+          </div>
+        )}
 
         {asset.can.acknowledge && <PrimaryBtn className={btnCls} type="button" disabled={busy} onClick={() => run(() => resourceApi.assetAction(id, "acknowledge", {}), "Acknowledged")}>I have received this asset</PrimaryBtn>}
 

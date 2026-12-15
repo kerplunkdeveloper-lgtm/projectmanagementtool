@@ -1,6 +1,8 @@
 // Report tables (spec §22). Pure functions: documents in, { columns, rows } out. Money is paise.
 const { monthIndex, outstanding } = require("./resourceFunds");
 const { monthName, plan } = require("./resourcePlanning");
+const { payables } = require("./resourceFinance");
+const { stats } = require("./resourceVendors");
 
 const DAY = 86400000;
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
@@ -91,6 +93,31 @@ const REPORTS = {
     [text("Asset ID"), text("Asset"), text("Issue"), text("Provider"), text("Completed"), money("Estimated"), money("Actual")],
     ctx.assets.flatMap((a) => (a.repairs || []).filter((r) => inRange(ctx, r.completedAt || r.reportedAt))
       .map((r) => [a.assetId, a.name, r.issue, r.provider || "", day(r.completedAt), r.estimatedCost ?? null, r.actualCost ?? null]))
+  ) },
+  audit: { label: "Asset verification audit", run: ({ assets }) => table(
+    [text("Asset ID"), text("Asset"), text("Assigned to"), text("Status"), text("Last verified"), text("Verified by")],
+    assets.filter((a) => !["Retired", "Disposed"].includes(a.status))
+      .map((a) => [a.assetId, a.name, a.assignedName || "", a.status, a.lastVerifiedAt ? day(a.lastVerifiedAt) : "Never", a.lastVerifiedBy || ""])
+  ) },
+  ageing: { label: "Payables ageing", money: true, run: ({ docs, now }) => table(
+    [text("Request"), text("Item"), text("Vendor"), text("Due"), text("Age"), money("Amount")],
+    payables(docs, now).map((p) => [p.requestId, p.name, p.vendor, day(p.date), p.bucket, p.amount])
+  ) },
+  payments: { label: "Payment register", money: true, run: (ctx) => table(
+    [text("Paid on"), text("Request"), text("Item"), text("Vendor"), text("Mode"), text("Reference"), text("Recorded by"), money("Amount")],
+    [...ctx.docs, ...ctx.subs].flatMap((d) => (d.payments || []).filter((p) => inRange(ctx, p.date))
+      .map((p) => [day(p.date), d.requestId, d.name, d.vendorName || "", p.mode || "", p.reference || "", p.byName || "", p.amount]))
+      .sort((a, b) => a[0].localeCompare(b[0]))
+  ) },
+  ledger: { label: "Vendor ledger", money: true, run: ({ docs }) => table(
+    [text("Vendor"), text("Orders"), money("Ordered"), money("Paid"), money("Outstanding"), text("Late deliveries")],
+    [...stats(docs).values()].filter((v) => v.orders).map((v) => [v.name, v.orders, v.ordered, v.paid, v.due, v.late])
+  ) },
+  gst: { label: "Tax (GST) summary", money: true, run: (ctx) => table(
+    [text("Request"), text("Item"), text("Vendor"), text("Invoice"), money("Invoice amount"), money("Tax on quotation")],
+    ctx.docs.filter((d) => approved(d) && !dead(d) && d.invoiceNumber && inRange(ctx, approvedAt(d) || d.createdAt))
+      .map((d) => [d.requestId, d.name, d.vendorName || "", d.invoiceNumber, d.invoiceAmount,
+        (d.quotations || []).find((q) => String(q._id) === String(d.selectedQuotation))?.tax ?? null])
   ) },
   metrics: { label: "Operational metrics", run: ({ docs: all, from, to, now }) => {
     const docs = all.filter((d) => inRange({ from, to }, d.createdAt));

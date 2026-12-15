@@ -70,6 +70,8 @@ const ResourceRequestSchema = new mongoose.Schema(
     expectedPaymentDate: { type: Date, default: null },
     costedBy: { ...userRef, default: null },
     lastRemindedAt: { type: Date, default: null },
+    // Payment and delivery alerts already sent
+    alertKeys: [String],
     // Purchase, delivery and payment (spec §6 stages 5-9). Deliveries and payments are append-only.
     plannedPurchaseDate: Date,
     procurementOwner: String,
@@ -82,7 +84,9 @@ const ResourceRequestSchema = new mongoose.Schema(
     deliveries: [{ _id: false, date: Date, quantity: Number, condition: String, serialNumbers: String, warranty: String, receivedBy: String, remarks: String, byName: String }],
     invoiceNumber: String,
     invoiceAmount: { type: Number, default: null },
-    payments: [{ _id: false, amount: Number, date: Date, reference: String, byName: String }],
+    payments: [{ _id: false, amount: Number, date: Date, mode: String, reference: String, byName: String }],
+    // Set by Accounts after checking the invoice against the order and delivery
+    invoiceVerified: { at: Date, byName: String },
     acknowledgement: { specsOk: Boolean, comments: String, at: Date },
     // Existing equipment this request is about, or was served with
     linkedAsset: { type: mongoose.Schema.Types.ObjectId, ref: "ResourceAsset", default: null },

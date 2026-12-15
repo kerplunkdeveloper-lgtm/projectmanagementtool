@@ -149,7 +149,7 @@ const RequestDetail = ({ id, onClose, onChanged, onEdit, onDelete }) => {
 
       {doc.attachments.length > 0 && (
         <>
-          <Title>Attachments</Title>
+          <Title>Invoice and other files</Title>
           {doc.attachments.map((a) => (
             <button key={a._id} type="button" onClick={() => openFile(a._id)} className="block text-sm text-emerald-600 underline">{a.name}</button>
           ))}

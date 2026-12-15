@@ -126,7 +126,7 @@ exports.invoice = step("pay", async (req, res, { doc, b, done }) => {
   if (over && !reason) return fail(res, 400, `This is above the approved ${money(doc.approvedCost)}. Explain why.`);
 
   await done(
-    { invoiceNumber: text(b, "number"), invoiceAmount: amount, paymentStatus: paymentStatus(paidOf(doc), amount) },
+    { invoiceNumber: text(b, "number"), invoiceAmount: amount, invoiceVerified: null, paymentStatus: paymentStatus(paidOf(doc), amount) },
     { history: historyRow(req.user, "Invoice recorded", doc.status, doc.status, `${text(b, "number")}: ${money(amount)}${reason ? `. ${reason}` : ""}`) },
     async () => {
       if (!over) return;
@@ -143,13 +143,15 @@ exports.pay = step("pay", async (req, res, { doc, b, done }) => {
   if (!amount || !date) return fail(res, 400, "Enter the amount and payment date");
   if (amount > left) return fail(res, 400, `Only ${money(left)} is outstanding`);
 
+  // Card numbers must never be stored (spec §16)
+  if (/\b(?:\d[ -]?){13,19}\b/.test(`${b.mode || ""}`)) return fail(res, 400, "Do not enter card numbers");
   // The history row and the status guard are written together, and the count guard stops a double submit
   const status = paymentStatus(paidOf(doc) + amount, owedOf(doc));
   if (Number(b.paymentCount) !== (doc.payments || []).length) return fail(res, 409, "A payment was just recorded. Reload and check.");
   await done(
     { paymentStatus: status },
     {
-      payments: { amount, date, reference: text(b, "reference"), byName: req.user.name },
+      payments: { amount, date, mode: text(b, "mode"), reference: text(b, "reference"), byName: req.user.name },
       history: historyRow(req.user, "Payment recorded", doc.status, doc.status, `${money(amount)} (${status})`),
     }
   );

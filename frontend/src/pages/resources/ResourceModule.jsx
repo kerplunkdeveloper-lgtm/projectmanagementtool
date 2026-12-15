@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings, FiEdit2, FiTrash2, FiCheckSquare, FiTrendingUp, FiRepeat, FiBarChart2 } from "react-icons/fi";
+import { FiPlus, FiInbox, FiClock, FiCheckCircle, FiCalendar, FiShoppingCart, FiPackage, FiXCircle, FiSearch, FiUser, FiUsers, FiSettings, FiEdit2, FiTrash2, FiCheckSquare, FiTrendingUp, FiRepeat, FiBarChart2, FiGrid, FiCreditCard, FiTruck, FiLayers } from "react-icons/fi";
 import { Avatar, Badge, Empty, fmtDate, cardCls, PrimaryBtn, GhostBtn, tableWrap } from "../seo/seoUi";
 import { inputCls, th, td, btnCls } from "./resourceUi";
 import { resourceApi, apiError, money, STATUS_TONE } from "./resourceApi";
@@ -14,9 +14,12 @@ import FundPlanning from "./FundPlanning";
 import AssetRegister from "./AssetRegister";
 import Subscriptions from "./Subscriptions";
 import Reports from "./Reports";
+import Dashboard from "./Dashboard";
+import FinanceDesk from "./FinanceDesk";
+import Vendors from "./Vendors";
+import Stock from "./Stock";
 import MonthFilter from "./MonthFilter";
-import { GuideButton } from "../seo/SeoGuide";
-import { resourceGuide } from "./resourceGuide";
+import TabGuide from "./TabGuide";
 import { useCached } from "./useCached";
 import { Bone, TableSkeleton, PageSkeleton } from "./Skeleton";
 
@@ -219,11 +222,15 @@ const ResourceModule = () => {
   if (!meta) return <PageSkeleton />;
 
   const tabs = [
+    meta.caps.funds && { id: "dashboard", label: "Dashboard", icon: FiGrid },
     meta.caps.seeAll && { id: "all", label: "All Requests", icon: FiUsers },
     { id: "mine", label: "My Requests", icon: FiUser },
     (meta.caps.seeAll || waiting?.length > 0) && { id: "approvals", label: "Approvals", icon: FiCheckSquare, count: waiting?.length },
     meta.caps.funds && { id: "funds", label: "Fund Planning", icon: FiTrendingUp },
     { id: "assets", label: meta.caps.seeAll ? "Asset Register" : "My Assets", icon: FiPackage },
+    meta.caps.funds && { id: "finance", label: "Finance Desk", icon: FiCreditCard },
+    meta.caps.funds && { id: "vendors", label: "Vendors", icon: FiTruck },
+    meta.caps.seeAll && { id: "stock", label: "Consumables", icon: FiLayers },
     meta.caps.funds && { id: "subscriptions", label: "Subscriptions", icon: FiRepeat },
     meta.caps.reports && { id: "reports", label: "Reports", icon: FiBarChart2 },
     meta.caps.admin && { id: "settings", label: "Settings", icon: FiSettings },
@@ -265,6 +272,14 @@ const ResourceModule = () => {
         ? <FundPlanning version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
         : tab === "assets"
         ? <AssetRegister meta={meta} openId={params.get("asset")} onOpen={(id) => patchParams({ asset: id })} onClose={() => patchParams({ asset: "" })} />
+        : tab === "dashboard"
+        ? <Dashboard version={version} onOpen={(id) => patchParams({ request: id })} onOpenAsset={(id) => patchParams({ tab: "assets", asset: id })} />
+        : tab === "finance"
+        ? <FinanceDesk version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
+        : tab === "vendors"
+        ? <Vendors />
+        : tab === "stock"
+        ? <Stock />
         : tab === "subscriptions"
         ? <Subscriptions />
         : tab === "reports"
@@ -275,7 +290,7 @@ const ResourceModule = () => {
         ? <AllRequests meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
         : <RequestList key={tab} scope={tab} meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onRaise={() => setCreating(true)} onImported={refresh} onEdit={edit} onDelete={remove} />}
 
-      <GuideButton content={resourceGuide(meta.caps)} className="fixed bottom-24 right-6 z-40 !rounded-full !shadow-lg" />
+      <TabGuide tabs={tabs} current={tab} />
 
       {creating && <RequestForm meta={meta} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); refresh(); }} />}
       {editing && <RequestForm key={editing._id} meta={meta} initial={editing} onClose={() => setEditing(null)} onCreated={() => { setEditing(null); refresh(); }} />}

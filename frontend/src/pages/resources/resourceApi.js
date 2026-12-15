@@ -34,6 +34,19 @@ export const resourceApi = {
   report: (params) => unwrap(axiosInstance.get("/resources/reports", { params })),
   alerts: () => unwrap(axiosInstance.get("/resources/alerts")),
   markReviewed: () => unwrap(axiosInstance.post("/resources/alerts/reviewed")),
+  vendors: () => unwrap(axiosInstance.get("/resources/vendors")),
+  saveVendor: (id, data) => unwrap(id ? axiosInstance.put(`/resources/vendors/${id}`, data) : axiosInstance.post("/resources/vendors", data)),
+  stock: () => unwrap(axiosInstance.get("/resources/stock")),
+  saveStock: (id, data) => unwrap(id ? axiosInstance.put(`/resources/stock/${id}`, data) : axiosInstance.post("/resources/stock", data)),
+  adjustStock: (id, data) => unwrap(axiosInstance.post(`/resources/stock/${id}/adjust`, data)),
+  dashboard: () => unwrap(axiosInstance.get("/resources/dashboard")),
+  finance: () => unwrap(axiosInstance.get("/resources/finance")),
+  similar: (params) => unwrap(axiosInstance.get("/resources/requests/similar", { params })),
+  uploadInvoice: (id, file) => {
+    const form = new FormData();
+    form.append("attachment", file);
+    return unwrap(axiosInstance.post(`/resources/requests/${id}/invoice-file`, form, { headers: { "Content-Type": "multipart/form-data" } }));
+  },
   pending: () => unwrap(axiosInstance.get("/resources/requests/pending")),
   settings: () => unwrap(axiosInstance.get("/resources/settings")),
   saveSettings: (data) => unwrap(axiosInstance.put("/resources/settings", data)),
