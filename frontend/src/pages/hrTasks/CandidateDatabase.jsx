@@ -378,7 +378,7 @@ const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }
         <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-zinc-200 dark:border-white/10 bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,0.08),transparent_60%)]">
           <div>
             <h2 className="text-[16px] font-semibold tracking-tight text-zinc-900 dark:text-white">{editing ? "Edit candidate" : "New candidate"}</h2>
-            <p className="mt-0.5 text-[11.5px] text-zinc-500">{editing ? editing.candidateId : "Fields marked * are required."}</p>
+            <p className="mt-0.5 text-[11.5px] text-zinc-500">{editing ? editing.candidateId : "Only name and mobile are required."}</p>
           </div>
           <CloseBtn onClick={onClose} />
         </div>
@@ -394,9 +394,9 @@ const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }
           <Section n="1" title="Basic details" wide>
             <Field label="Full name" required><input className={inputCls} required value={f.fullName} onChange={set("fullName")} /></Field>
             <Field label="Mobile number" required><input className={inputCls} required value={f.mobile} onChange={set("mobile")} onBlur={checkDup} inputMode="tel" /></Field>
-            <Field label="Email" required><input required className={inputCls} type="email" value={f.email} onChange={set("email")} onBlur={checkDup} /></Field>
-            <Field label="Applied designation" required><DesignationSelect required className={inputCls} value={f.designation} onChange={set("designation")} /></Field>
-            <Field label="Current location" required><input required className={inputCls} value={f.location} onChange={set("location")} /></Field>
+            <Field label="Email"><input className={inputCls} type="email" value={f.email} onChange={set("email")} onBlur={checkDup} /></Field>
+            <Field label="Applied designation"><DesignationSelect className={inputCls} value={f.designation} onChange={set("designation")} /></Field>
+            <Field label="Current location"><input className={inputCls} value={f.location} onChange={set("location")} /></Field>
             <Field label="Source"><select className={inputCls} value={f.source} onChange={set("source")}>{SOURCES.map((x) => <option key={x}>{x}</option>)}</select></Field>
             <Field label="Skills (comma separated)" className="sm:col-span-2"><input className={inputCls} value={f.skills} onChange={set("skills")} /></Field>
             <fieldset className="text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400">
@@ -412,20 +412,20 @@ const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }
           </Section>
 
           <Section n="2" title="Experience & salary">
-            <Field label="Fresher / Experienced" required><select required className={inputCls} value={f.experienceType} onChange={set("experienceType")}><option>Fresher</option><option>Experienced</option></select></Field>
-            <Field label="Years of experience" required><input required className={inputCls} type="number" min="0" step="0.5" value={f.experienceYears} onChange={set("experienceYears")} /></Field>
-            <Field label="Current company" required={f.experienceType === "Experienced"}><input required={f.experienceType === "Experienced"} className={inputCls} value={f.currentCompany} onChange={set("currentCompany")} /></Field>
-            <Field label="Notice period" required={f.experienceType === "Experienced"}><input required={f.experienceType === "Experienced"} className={inputCls} placeholder="e.g. 30 days" value={f.noticePeriod} onChange={set("noticePeriod")} /></Field>
-            <Field label="Current salary (₹/month)" required={f.experienceType === "Experienced"}><input required={f.experienceType === "Experienced"} className={inputCls} type="number" min="0" value={f.currentSalary} onChange={set("currentSalary")} /></Field>
-            <Field label="Expected salary (₹/month)" required><input required className={inputCls} type="number" min="0" value={f.expectedSalary} onChange={set("expectedSalary")} /></Field>
+            <Field label="Fresher / Experienced"><select className={inputCls} value={f.experienceType} onChange={set("experienceType")}><option>Fresher</option><option>Experienced</option></select></Field>
+            <Field label="Years of experience"><input className={inputCls} type="number" min="0" step="0.5" value={f.experienceYears} onChange={set("experienceYears")} /></Field>
+            <Field label="Current company"><input className={inputCls} value={f.currentCompany} onChange={set("currentCompany")} /></Field>
+            <Field label="Notice period"><input className={inputCls} placeholder="e.g. 30 days" value={f.noticePeriod} onChange={set("noticePeriod")} /></Field>
+            <Field label="Current salary (₹/month)"><input className={inputCls} type="number" min="0" value={f.currentSalary} onChange={set("currentSalary")} /></Field>
+            <Field label="Expected salary (₹/month)"><input className={inputCls} type="number" min="0" value={f.expectedSalary} onChange={set("expectedSalary")} /></Field>
           </Section>
 
           <Section n="3" title="Links & documents">
-            <Field label="Portfolio link" required><input required className={inputCls} placeholder="https://" value={f.portfolioLink} onChange={set("portfolioLink")} /></Field>
-            <Field label="Résumé Drive link" required><input required className={inputCls} placeholder="https://drive.google.com/..." value={f.resumeLink} onChange={set("resumeLink")} /></Field>
+            <Field label="Portfolio link"><input className={inputCls} placeholder="https://" value={f.portfolioLink} onChange={set("portfolioLink")} /></Field>
+            <Field label="Résumé Drive link"><input className={inputCls} placeholder="https://drive.google.com/..." value={f.resumeLink} onChange={set("resumeLink")} /></Field>
             {!editing && (
-              <Field label="Upload résumé" required span>
-                <input required className={`${inputCls} file:mr-3 file:rounded-md file:border-0 file:bg-zinc-900 file:px-2 file:py-0.5 file:text-[11px] file:font-medium file:text-white dark:file:bg-white dark:file:text-zinc-900`} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={(e) => setResume(e.target.files?.[0] || null)} />
+              <Field label="Upload résumé" span>
+                <input className={`${inputCls} file:mr-3 file:rounded-md file:border-0 file:bg-zinc-900 file:px-2 file:py-0.5 file:text-[11px] file:font-medium file:text-white dark:file:bg-white dark:file:text-zinc-900`} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={(e) => setResume(e.target.files?.[0] || null)} />
               </Field>
             )}
           </Section>
