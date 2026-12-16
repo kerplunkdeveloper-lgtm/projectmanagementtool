@@ -7,12 +7,15 @@ import {
 } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { motion } from "framer-motion";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getClients } from "../../../features/clients/clientslice";
 import { getUsers } from "../../../features/users/userSlice";
 import { getProjects } from "../../../features/projects/projectSlice";
 
 const DashboardCards = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { user } = useSelector((state) => state.auth);
   const { clients } = useSelector((state) => state.clients);
   const { users } = useSelector((state) => state.users);
@@ -80,6 +83,10 @@ const DashboardCards = () => {
     
     return { icon: <FiUsers />, bg: "bg-slate-500", color: "text-slate-500", lightBg: "bg-slate-50" };
   };
+
+  // Opens the Users page of the current panel with the table already filtered
+  const openUsers = (department, status) =>
+    navigate(`/${pathname.split("/")[1]}/users`, { state: { department, status } });
 
   if (!canView) return null;
 
@@ -206,7 +213,13 @@ const DashboardCards = () => {
         {/* Roles Grid */}
         <div className={`grid grid-cols-1 sm:grid-cols-2 ${isHr ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3"} gap-3 mb-6`}>
           {uniqueDepts.map((dept, index) => {
-            const count = (users || []).filter((u) => u.department === dept).length;
+            const deptUsers = (users || []).filter((u) => u.department === dept);
+            const count = deptUsers.length;
+            // Same rule as the Users table status filter
+            const relievedCount = deptUsers.filter(
+              (u) => u.employmentStatus === "relieved" || u.accountStatus === "inactive",
+            ).length;
+            const activeCount = count - relievedCount;
             const styles = getDeptStyles(dept);
             return (
               <motion.div
@@ -214,6 +227,13 @@ const DashboardCards = () => {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.05 }}
+                role="button"
+                tabIndex={0}
+                title={`Show ${dept} users`}
+                onClick={() => openUsers(dept, "all")}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && e.key === "Enter") openUsers(dept, "all");
+                }}
                 className=" rounded-2xl p-3.5 flex items-center gap-3 hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all group bg-white dark:bg-slate-800/50 relative overflow-hidden cursor-pointer"
               >
                 <div className="absolute top-2 right-2 p-1 text-slate-300 dark:text-slate-600 group-hover:text-slate-400 transition-colors">
@@ -231,6 +251,28 @@ const DashboardCards = () => {
                 <div className="flex-1 pr-4">
                   <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-0.5 line-clamp-1">{dept}</p>
                   <h3 className={`text-xl font-black leading-none ${styles.color}`}>{count}</h3>
+                  <div className="flex flex-wrap items-center gap-x-2 mt-1.5 text-[10px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openUsers(dept, "active");
+                      }}
+                      className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      Active {activeCount}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openUsers(dept, "relieved");
+                      }}
+                      className="text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                    >
+                      Relieved {relievedCount}
+                    </button>
+                  </div>
                 </div>
               </motion.div>
             );

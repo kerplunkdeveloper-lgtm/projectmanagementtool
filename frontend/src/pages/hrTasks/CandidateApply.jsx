@@ -2,8 +2,9 @@ import { useState } from "react";
 import toast, { Toaster } from "react-hot-toast";
 import { FiCheckCircle } from "react-icons/fi";
 import { publicApply } from "../../services/candidateService";
+import DesignationSelect from "./DesignationSelect";
 
-const EMPTY = { fullName: "", email: "", mobile: "", designation: "", location: "", noticePeriod: "", currentSalary: "", portfolioLink: "", resumeLink: "", experienceYears: "", expectedSalary: "", website: "" };
+const EMPTY = { fullName: "", email: "", mobile: "", designation: "", location: "", noticePeriod: "", currentSalary: "", portfolioLink: "", resumeLink: "", experienceYears: "", expectedSalary: "", website: "", experienceType: "Fresher", currentCompany: "" };
 
 const inputCls =
   "w-full rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-emerald-900/35 outline-none transition-all hover:border-emerald-300 focus:border-emerald-600 focus:bg-white focus:ring-4 focus:ring-emerald-600/15";
@@ -61,8 +62,21 @@ const CandidateApply = () => {
             </label>
             <label className="block text-xs font-semibold text-emerald-900">
               Designation (applying for) *
-              <input className={`${inputCls} mt-1`} required maxLength={100} placeholder="e.g. Graphic Designer" value={form.designation} onChange={set("designation")} />
+              <DesignationSelect className={`${inputCls} mt-1`} required value={form.designation} onChange={set("designation")} />
             </label>
+            <label className="block text-xs font-semibold text-emerald-900">
+              Fresher / Experienced *
+              <select className={`${inputCls} mt-1`} value={form.experienceType} onChange={set("experienceType")}>
+                <option>Fresher</option>
+                <option>Experienced</option>
+              </select>
+            </label>
+            {form.experienceType === "Experienced" && (
+              <label className="block text-xs font-semibold text-emerald-900">
+                Current Company *
+                <input className={`${inputCls} mt-1`} required maxLength={100} value={form.currentCompany} onChange={set("currentCompany")} />
+              </label>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <label className="block text-xs font-semibold text-emerald-900">
                 Experience (years) *
@@ -79,12 +93,12 @@ const CandidateApply = () => {
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block text-xs font-semibold text-emerald-900">
-                Notice Period
-                <input className={`${inputCls} mt-1`} maxLength={50} placeholder="e.g. 30 days" value={form.noticePeriod} onChange={set("noticePeriod")} />
+                Notice Period{form.experienceType === "Experienced" && " *"}
+                <input className={`${inputCls} mt-1`} maxLength={50} required={form.experienceType === "Experienced"} placeholder="e.g. 30 days" value={form.noticePeriod} onChange={set("noticePeriod")} />
               </label>
               <label className="block text-xs font-semibold text-emerald-900">
-                Current Salary (₹/month)
-                <input className={`${inputCls} mt-1`} type="number" min="0" value={form.currentSalary} onChange={set("currentSalary")} />
+                Current Salary (₹/month){form.experienceType === "Experienced" && " *"}
+                <input className={`${inputCls} mt-1`} type="number" min="0" required={form.experienceType === "Experienced"} value={form.currentSalary} onChange={set("currentSalary")} />
               </label>
             </div>
             <label className="block text-xs font-semibold text-emerald-900">

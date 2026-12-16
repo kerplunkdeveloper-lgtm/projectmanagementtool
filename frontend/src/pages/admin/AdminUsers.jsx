@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 import { useDispatch, useSelector } from "react-redux";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import toast from "react-hot-toast";
 
@@ -51,6 +52,10 @@ const ACTION_ERROR_TOAST = "users-action-error";
 
 const AdminUsers = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const routerLocation = useLocation();
+  // Set when opened from a dashboard department card; overrides the saved filters
+  const preset = routerLocation.state?.department ? routerLocation.state : null;
 
   const { users, error } = useSelector((state) => state.users);
 
@@ -100,7 +105,7 @@ const AdminUsers = () => {
   const [editUser, setEditUser] = useState(null);
 
   const [currentPage, setCurrentPage] = useState(
-    () => parseInt(localStorage.getItem("adminUsers_currentPage")) || 1,
+    () => (preset ? 1 : parseInt(localStorage.getItem("adminUsers_currentPage")) || 1),
   );
 
   // Clear any previously persisted search term from localStorage
@@ -115,15 +120,20 @@ const AdminUsers = () => {
   const [searchTerm, setSearchTerm] = useState("");
 
   const [filterDept, setFilterDept] = useState(
-    () => localStorage.getItem("adminUsers_filterDept") || "",
+    () => preset?.department || localStorage.getItem("adminUsers_filterDept") || "",
   );
 
   const [filterLocation, setFilterLocation] = useState(
-    () => localStorage.getItem("adminUsers_filterLocation") || "",
+    () => (preset ? "" : localStorage.getItem("adminUsers_filterLocation") || ""),
   );
   const [filterRelieved, setFilterRelieved] = useState(
-    () => localStorage.getItem("adminUsers_filterRelieved") || "active",
+    () => preset?.status || localStorage.getItem("adminUsers_filterRelieved") || "active",
   );
+
+  // Apply the preset once, so a refresh keeps whatever the user picks afterwards
+  useEffect(() => {
+    if (preset) navigate(routerLocation.pathname, { replace: true, state: null });
+  }, [preset, navigate, routerLocation.pathname]);
 
   useEffect(() => {
     localStorage.setItem("adminUsers_currentPage", currentPage);

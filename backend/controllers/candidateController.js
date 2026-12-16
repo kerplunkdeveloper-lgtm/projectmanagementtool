@@ -83,6 +83,10 @@ const applyBody = (doc, b) => {
     if (b[k] !== undefined) doc[k] = date(b[k]) || undefined;
   });
   if (b.futureHiring !== undefined) doc.futureHiring = b.futureHiring === true || b.futureHiring === "true";
+  if (b.assessment !== undefined) {
+    const a = String(b.assessment).trim().toLowerCase();
+    doc.assessment = a === "yes" ? "Yes" : a === "no" ? "No" : "";
+  }
   if (b.skills !== undefined) {
     doc.skills = (Array.isArray(b.skills) ? b.skills : String(b.skills).split(",")).map((s) => String(s).trim()).filter(Boolean);
   }
@@ -123,6 +127,7 @@ const buildQuery = (q) => {
   if (q.department) f.department = q.department;
   if (q.designation) f.designation = new RegExp(`^${esc(q.designation)}$`, "i");
   if (q.source) f.source = q.source;
+  if (["Yes", "No"].includes(q.assessment)) f.assessment = q.assessment;
   if (q.assignedHr) f.assignedHr = q.assignedHr;
   if (q.futureHiring === "true") f.futureHiring = true;
   if (q.minRating) f.interviewRating = { $gte: Number(q.minRating) };
@@ -153,7 +158,7 @@ const buildQuery = (q) => {
   return f;
 };
 
-const SORTABLE = ["currentSalary", "location", "fullName", "designation", "experienceYears", "expectedSalary", "interviewDate", "status", "followUpDate", "updatedAt", "createdAt", "interviewRating"];
+const SORTABLE = ["currentSalary", "location", "fullName", "designation", "assessment", "experienceYears", "expectedSalary", "interviewDate", "status", "followUpDate", "updatedAt", "createdAt", "interviewRating"];
 
 // ---------- list / summary ----------
 exports.getCandidates = async (req, res) => {
@@ -481,10 +486,10 @@ exports.exportCandidates = async (req, res) => {
   try {
     const rows = await Candidate.find(buildQuery(req.query)).populate("assignedHr", "name").sort({ createdAt: -1 }).lean();
     const fmt = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
-    const head = ["Candidate ID", "Name", "Mobile", "Email", "Designation", "Department", "Experience (yrs)", "Expected Salary", "Current Salary", "Notice Period", "Source", "Status", "Interview Date", "Rating", "Next Follow-up", "Future Hiring", "Assigned HR", "Last Updated"];
+    const head = ["Candidate ID", "Name", "Mobile", "Email", "Designation", "Assessment", "Department", "Experience (yrs)", "Expected Salary", "Current Salary", "Notice Period", "Source", "Status", "Interview Date", "Rating", "Next Follow-up", "Future Hiring", "Assigned HR", "Last Updated"];
     const lines = [head.join(",")];
     rows.forEach((r) =>
-      lines.push([r.candidateId, r.fullName, r.mobile, r.email, r.designation, r.department, r.experienceYears, r.expectedSalary, r.currentSalary, r.noticePeriod, r.source, r.status, fmt(r.interviewDate), r.interviewRating, fmt(r.followUpDate), r.futureHiring ? "Yes" : "No", r.assignedHr?.name, fmt(r.updatedAt)].map(csvCell).join(","))
+      lines.push([r.candidateId, r.fullName, r.mobile, r.email, r.designation, r.assessment, r.department, r.experienceYears, r.expectedSalary, r.currentSalary, r.noticePeriod, r.source, r.status, fmt(r.interviewDate), r.interviewRating, fmt(r.followUpDate), r.futureHiring ? "Yes" : "No", r.assignedHr?.name, fmt(r.updatedAt)].map(csvCell).join(","))
     );
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="candidates.csv"');
@@ -535,6 +540,12 @@ exports.publicApply = async (req, res) => {
     const salary = num(b.expectedSalary);
     if (salary === undefined || salary < 0) return fail(res, 400, "Enter a valid expected salary");
 
+    const experienced = b.experienceType === "Experienced" || expYears > 0;
+    const currentCompany = String(b.currentCompany || "").trim().slice(0, 100);
+    if (b.experienceType === "Experienced" && (!currentCompany || num(b.currentSalary) === undefined || !String(b.noticePeriod || "").trim())) {
+      return fail(res, 400, "Current company, current salary and notice period are required for experienced candidates");
+    }
+
     const mobileNorm = normMobile(b.mobile);
     const emailNorm = normEmail(b.email);
     const existing = await findDuplicate(mobileNorm, emailNorm);
@@ -554,7 +565,8 @@ exports.publicApply = async (req, res) => {
       email: String(b.email).trim().toLowerCase().slice(0, 120),
       emailNorm,
       experienceYears: expYears,
-      experienceType: expYears > 0 ? "Experienced" : "Fresher",
+      experienceType: experienced ? "Experienced" : "Fresher",
+      currentCompany,
       designation: String(b.designation || "").trim().slice(0, 100),
       location: String(b.location || "").trim().slice(0, 100),
       noticePeriod: String(b.noticePeriod || "").trim().slice(0, 50),

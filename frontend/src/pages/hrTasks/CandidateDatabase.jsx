@@ -5,11 +5,12 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import {
   FiUsers, FiCalendar, FiUserCheck, FiAward, FiX, FiSearch, FiEye, FiPlus, FiUpload,
   FiDownload, FiChevronLeft, FiChevronRight, FiChevronDown, FiPhone, FiMail, FiEdit2, FiTrash2,
-  FiFileText, FiColumns, FiGrid, FiBookmark, FiPauseCircle, FiXCircle, FiCheckCircle, FiShield, FiFilter, FiMoreVertical, FiMapPin,
+  FiFileText, FiColumns, FiGrid, FiBookmark, FiPauseCircle, FiXCircle, FiCheckCircle, FiShield, FiFilter, FiMapPin,
 } from "react-icons/fi";
 import { LuShieldCheck } from "react-icons/lu";
 import * as api from "../../services/candidateService";
 import useHrRealtime from "../../hooks/useHrRealtime";
+import DesignationSelect from "./DesignationSelect";
 
 // ---------- constants ----------
 const STATUSES = [
@@ -89,12 +90,12 @@ const ALL_COLUMNS = [
   { id: "interviewDate", label: "Interview Date", sort: "interviewDate" },
   { id: "rating", label: "Rating", sort: "interviewRating" },
   { id: "status", label: "Status", sort: "status", always: true },
-  { id: "followUp", label: "Next Follow-up", sort: "followUpDate" },
+  { id: "assessment", label: "Assessment", sort: "assessment" },
   { id: "assignedHr", label: "Assigned HR" },
   { id: "updated", label: "Last Updated", sort: "updatedAt" },
 ];
-const DEFAULT_COLS = ["candidate", "designation", "location", "source", "experience", "currentSalary", "salary", "noticePeriod", "interviewDate", "status", "followUp"];
-const COL_KEY = "candidate_db_columns_v4";
+const DEFAULT_COLS = ["candidate", "designation", "assessment", "location", "source", "experience", "currentSalary", "salary", "noticePeriod", "interviewDate", "status"];
+const COL_KEY = "candidate_db_columns_v5";
 
 // ---------- helpers ----------
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "–");
@@ -108,17 +109,7 @@ const toInputDateTime = (d) => {
   return new Date(x.getTime() - off).toISOString().slice(0, 16);
 };
 const money = (n) => (n || n === 0 ? `₹${Number(n).toLocaleString("en-IN")} / month` : "–");
-const initials = (n = "") => n.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 const errMsg = (e, fb = "Something went wrong") => e?.response?.data?.message || fb;
-const AVATAR_TONES = [
-  "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20",
-  "bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/20",
-  "bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/20",
-  "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20",
-  "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/20",
-  "bg-cyan-50 text-cyan-700 ring-cyan-200 dark:bg-cyan-500/10 dark:text-cyan-300 dark:ring-cyan-400/20",
-];
-const avatarTone = (n = "") => AVATAR_TONES[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_TONES.length];
 const dayDiff = (d) => Math.round((new Date(new Date(d).toDateString()) - new Date(new Date().toDateString())) / 86400000);
 const followLabel = (d) => {
   if (!d) return null;
@@ -153,8 +144,8 @@ const StatusBadge = ({ status }) => (
   </span>
 );
 
-const Field = ({ label, required, children, span }) => (
-  <label className={`block text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400 ${span ? "col-span-2" : ""}`}>
+const Field = ({ label, required, children, span, className = "" }) => (
+  <label className={`block text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400 ${span ? "col-span-full" : ""} ${className}`}>
     {label}
     {required && <span className="text-red-500"> *</span>}
     <div className="mt-1 font-normal">{children}</div>
@@ -307,8 +298,19 @@ const EMPTY_FORM = {
   fullName: "", mobile: "", email: "", location: "", designation: "", experienceType: "Fresher",
   experienceYears: "", currentCompany: "", currentSalary: "", expectedSalary: "", noticePeriod: "", portfolioLink: "", resumeLink: "",
   source: "Manual", interviewDate: "", interviewedBy: "", interviewRating: "", interviewFeedback: "", status: "Applied",
-  followUpDate: "", expectedJoiningDate: "", futureHiring: false, hrRemarks: "", skills: "",
+  followUpDate: "", expectedJoiningDate: "", futureHiring: false, hrRemarks: "", skills: "", assessment: "",
 };
+
+const Section = ({ n, title, hint, wide, children }) => (
+  <section className={`${wide ? "lg:col-span-2" : ""} rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/60 dark:bg-white/[0.02] p-4`}>
+    <div className="mb-3 flex items-center gap-2">
+      <span className="w-[18px] h-[18px] rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-[10px] font-semibold flex items-center justify-center">{n}</span>
+      <h3 className="text-[12.5px] font-semibold text-zinc-900 dark:text-white leading-none">{title}</h3>
+      {hint && <span className="text-[11px] text-zinc-400">· {hint}</span>}
+    </div>
+    <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${wide ? "md:grid-cols-3" : ""}`}>{children}</div>
+  </section>
+);
 
 const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }) => {
   const [f, setF] = useState(EMPTY_FORM);
@@ -370,74 +372,73 @@ const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }
     }
   };
 
-  const Section = ({ n, title, hint, children }) => (
-    <section className="rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/60 dark:bg-white/[0.02] p-3.5">
-      <div className="mb-2.5 flex items-center gap-2">
-        <span className="w-[18px] h-[18px] rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-[10px] font-semibold flex items-center justify-center">{n}</span>
-        <h3 className="text-[12.5px] font-semibold text-zinc-900 dark:text-white leading-none">{title}</h3>
-        {hint && <span className="text-[11px] text-zinc-400">· {hint}</span>}
-      </div>
-      <div className="grid grid-cols-2 gap-2.5">{children}</div>
-    </section>
-  );
-
   return (
-    <Drawer open={open} onClose={onClose} width="max-w-[520px]">
+    <Drawer open={open} onClose={onClose} width="max-w-[1020px]">
       <form onSubmit={submit} className="flex flex-col h-full">
         <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-zinc-200 dark:border-white/10 bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,0.08),transparent_60%)]">
           <div>
             <h2 className="text-[16px] font-semibold tracking-tight text-zinc-900 dark:text-white">{editing ? "Edit candidate" : "New candidate"}</h2>
-            <p className="mt-0.5 text-[11.5px] text-zinc-500">{editing ? editing.candidateId : "Only name and mobile are required."}</p>
+            <p className="mt-0.5 text-[11.5px] text-zinc-500">{editing ? editing.candidateId : "Fields marked * are required."}</p>
           </div>
           <CloseBtn onClick={onClose} />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+        <div className="flex-1 overflow-y-auto px-5 py-4 grid grid-cols-1 lg:grid-cols-2 gap-3 content-start">
           {dup && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-400/20 p-3 text-[12px] text-amber-900 dark:text-amber-200">
+            <div className="lg:col-span-2 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-400/20 p-3 text-[12px] text-amber-900 dark:text-amber-200">
               <b>{dup.fullName}</b> already exists ({dup.candidateId}).
               <button type="button" className="ml-2 font-semibold underline underline-offset-2 cursor-pointer" onClick={() => { onClose(); onOpenExisting(dup._id); }}>Open profile</button>
             </div>
           )}
 
-          <Section n="1" title="Basic details">
-            <Field label="Full name" required span><input className={inputCls} required value={f.fullName} onChange={set("fullName")} /></Field>
+          <Section n="1" title="Basic details" wide>
+            <Field label="Full name" required><input className={inputCls} required value={f.fullName} onChange={set("fullName")} /></Field>
             <Field label="Mobile number" required><input className={inputCls} required value={f.mobile} onChange={set("mobile")} onBlur={checkDup} inputMode="tel" /></Field>
-            <Field label="Email"><input className={inputCls} type="email" value={f.email} onChange={set("email")} onBlur={checkDup} /></Field>
-            <Field label="Applied designation"><input className={inputCls} value={f.designation} onChange={set("designation")} /></Field>
-            <Field label="Current location"><input className={inputCls} value={f.location} onChange={set("location")} /></Field>
+            <Field label="Email" required><input required className={inputCls} type="email" value={f.email} onChange={set("email")} onBlur={checkDup} /></Field>
+            <Field label="Applied designation" required><DesignationSelect required className={inputCls} value={f.designation} onChange={set("designation")} /></Field>
+            <Field label="Current location" required><input required className={inputCls} value={f.location} onChange={set("location")} /></Field>
             <Field label="Source"><select className={inputCls} value={f.source} onChange={set("source")}>{SOURCES.map((x) => <option key={x}>{x}</option>)}</select></Field>
-            <Field label="Skills (comma separated)"><input className={inputCls} value={f.skills} onChange={set("skills")} /></Field>
+            <Field label="Skills (comma separated)" className="sm:col-span-2"><input className={inputCls} value={f.skills} onChange={set("skills")} /></Field>
+            <fieldset className="text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400">
+              <legend>Assessment</legend>
+              <div className="mt-1 flex gap-5 text-[12.5px] text-zinc-900 dark:text-zinc-100">
+                {["Yes", "No"].map((v) => (
+                  <label key={v} className="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" className="accent-emerald-600 w-3.5 h-3.5" checked={f.assessment === v} onChange={() => setF((p) => ({ ...p, assessment: p.assessment === v ? "" : v }))} /> {v}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </Section>
 
           <Section n="2" title="Experience & salary">
-            <Field label="Fresher / Experienced"><select className={inputCls} value={f.experienceType} onChange={set("experienceType")}><option>Fresher</option><option>Experienced</option></select></Field>
-            <Field label="Years of experience"><input className={inputCls} type="number" min="0" step="0.5" value={f.experienceYears} onChange={set("experienceYears")} /></Field>
-            <Field label="Current company"><input className={inputCls} value={f.currentCompany} onChange={set("currentCompany")} /></Field>
-            <Field label="Notice period"><input className={inputCls} placeholder="e.g. 30 days" value={f.noticePeriod} onChange={set("noticePeriod")} /></Field>
-            <Field label="Current salary (₹/month)"><input className={inputCls} type="number" min="0" value={f.currentSalary} onChange={set("currentSalary")} /></Field>
-            <Field label="Expected salary (₹/month)"><input className={inputCls} type="number" min="0" value={f.expectedSalary} onChange={set("expectedSalary")} /></Field>
+            <Field label="Fresher / Experienced" required><select required className={inputCls} value={f.experienceType} onChange={set("experienceType")}><option>Fresher</option><option>Experienced</option></select></Field>
+            <Field label="Years of experience" required><input required className={inputCls} type="number" min="0" step="0.5" value={f.experienceYears} onChange={set("experienceYears")} /></Field>
+            <Field label="Current company" required={f.experienceType === "Experienced"}><input required={f.experienceType === "Experienced"} className={inputCls} value={f.currentCompany} onChange={set("currentCompany")} /></Field>
+            <Field label="Notice period" required={f.experienceType === "Experienced"}><input required={f.experienceType === "Experienced"} className={inputCls} placeholder="e.g. 30 days" value={f.noticePeriod} onChange={set("noticePeriod")} /></Field>
+            <Field label="Current salary (₹/month)" required={f.experienceType === "Experienced"}><input required={f.experienceType === "Experienced"} className={inputCls} type="number" min="0" value={f.currentSalary} onChange={set("currentSalary")} /></Field>
+            <Field label="Expected salary (₹/month)" required><input required className={inputCls} type="number" min="0" value={f.expectedSalary} onChange={set("expectedSalary")} /></Field>
           </Section>
 
           <Section n="3" title="Links & documents">
-            <Field label="Portfolio link"><input className={inputCls} placeholder="https://" value={f.portfolioLink} onChange={set("portfolioLink")} /></Field>
-            <Field label="Résumé Drive link"><input className={inputCls} placeholder="https://drive.google.com/..." value={f.resumeLink} onChange={set("resumeLink")} /></Field>
+            <Field label="Portfolio link" required><input required className={inputCls} placeholder="https://" value={f.portfolioLink} onChange={set("portfolioLink")} /></Field>
+            <Field label="Résumé Drive link" required><input required className={inputCls} placeholder="https://drive.google.com/..." value={f.resumeLink} onChange={set("resumeLink")} /></Field>
             {!editing && (
-              <Field label="Upload résumé" span>
-                <input className={`${inputCls} file:mr-3 file:rounded-md file:border-0 file:bg-zinc-900 file:px-2 file:py-0.5 file:text-[11px] file:font-medium file:text-white dark:file:bg-white dark:file:text-zinc-900`} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={(e) => setResume(e.target.files?.[0] || null)} />
+              <Field label="Upload résumé" required span>
+                <input required className={`${inputCls} file:mr-3 file:rounded-md file:border-0 file:bg-zinc-900 file:px-2 file:py-0.5 file:text-[11px] file:font-medium file:text-white dark:file:bg-white dark:file:text-zinc-900`} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={(e) => setResume(e.target.files?.[0] || null)} />
               </Field>
             )}
           </Section>
 
-          <Section n="4" title="Interview & hiring" hint="optional">
+          <Section n="4" title="Interview & hiring" hint="optional" wide>
             <Field label="Interview date & time"><input className={inputCls} type="datetime-local" value={f.interviewDate} onChange={set("interviewDate")} /></Field>
             <Field label="Interviewed by"><input className={inputCls} value={f.interviewedBy} onChange={set("interviewedBy")} /></Field>
             <Field label="Rating (out of 10)"><input className={inputCls} type="number" min="0" max="10" step="0.5" value={f.interviewRating} onChange={set("interviewRating")} /></Field>
             <Field label="Status"><select className={inputCls} value={f.status} onChange={set("status")} disabled={!!editing}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select></Field>
-            {!editing && <Field label="Interview feedback" span><textarea rows={2} className={inputCls} value={f.interviewFeedback} onChange={set("interviewFeedback")} /></Field>}
             <Field label="Next follow-up"><input className={inputCls} type="date" value={f.followUpDate} onChange={set("followUpDate")} /></Field>
             <Field label="Expected joining"><input className={inputCls} type="date" value={f.expectedJoiningDate} onChange={set("expectedJoiningDate")} /></Field>
-            <label className="col-span-2 flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] px-3 py-2 text-[12px] font-medium text-zinc-700 dark:text-zinc-200 cursor-pointer">
+            {!editing && <Field label="Interview feedback" span><textarea rows={2} className={inputCls} value={f.interviewFeedback} onChange={set("interviewFeedback")} /></Field>}
+            <label className="col-span-full flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.03] px-3 py-2 text-[12px] font-medium text-zinc-700 dark:text-zinc-200 cursor-pointer">
               <input type="checkbox" checked={!!f.futureHiring} onChange={set("futureHiring")} className="accent-emerald-600 w-3.5 h-3.5" /> Consider for future hiring
             </label>
             <Field label="HR remarks (confidential)" span><textarea rows={2} className={inputCls} value={f.hrRemarks} onChange={set("hrRemarks")} /></Field>
@@ -454,8 +455,8 @@ const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }
 };
 
 // ---------- profile drawer ----------
-const Card = ({ title, children, action }) => (
-  <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+const Card = ({ title, children, action, className = "" }) => (
+  <div className={`${className} rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]`}>
     <div className="flex items-center justify-between mb-2.5">
       <h4 className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-zinc-500 dark:text-zinc-400">{title}</h4>
       {action}
@@ -465,7 +466,7 @@ const Card = ({ title, children, action }) => (
 );
 
 const KV = ({ label, children, span }) => (
-  <div className={span ? "col-span-2" : ""}>
+  <div className={span ? "col-span-full" : ""}>
     <dt className="text-[11px] text-zinc-500 dark:text-zinc-400">{label}</dt>
     <dd className="mt-0.5 text-[12.5px] font-medium text-zinc-900 dark:text-zinc-100 break-words">{children || <span className="text-zinc-400 font-normal">–</span>}</dd>
   </div>
@@ -541,7 +542,7 @@ const ProfileDrawer = ({ id, onClose, onChanged, onEdit, canDelete }) => {
   const iconBtn = "w-8 h-8 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/[0.04] flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-white/10 transition-colors";
 
   return (
-    <Drawer open={!!id} onClose={onClose} width="max-w-[500px]">
+    <Drawer open={!!id} onClose={onClose} width="max-w-[955px]">
       {modal}
       {!c ? (
         <div className="p-10 text-center text-[12.5px] text-zinc-500">{loading ? "Loading…" : ""}</div>
@@ -550,7 +551,6 @@ const ProfileDrawer = ({ id, onClose, onChanged, onEdit, canDelete }) => {
           {/* Header */}
           <div className="px-5 pt-4 bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,0.10),transparent_60%)] border-b border-zinc-200 dark:border-white/10">
             <div className="flex items-start gap-3">
-              <div className={`w-12 h-12 shrink-0 rounded-xl ring-1 ring-inset text-[15px] font-semibold flex items-center justify-center ${avatarTone(c.fullName)}`}>{initials(c.fullName)}</div>
               <div className="min-w-0 flex-1">
                 <h2 className="text-[17px] font-semibold tracking-tight text-zinc-900 dark:text-white truncate">{c.fullName}</h2>
                 <p className="mt-0.5 text-[12px] text-zinc-500 truncate">{c.designation || "No designation"} <span className="text-zinc-300 dark:text-zinc-600">·</span> <span className="tabular-nums">{c.candidateId}</span></p>
@@ -593,8 +593,8 @@ const ProfileDrawer = ({ id, onClose, onChanged, onEdit, canDelete }) => {
           {/* Body */}
           <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 bg-zinc-50/50 dark:bg-transparent">
             {tab === "Overview" && (
-              <>
-                <div className={`rounded-xl border p-3 flex items-center gap-3 ${isOverdue(c.followUpDate) ? "border-rose-200 bg-rose-50 dark:border-rose-400/20 dark:bg-rose-500/10" : "border-emerald-200 bg-emerald-50/70 dark:border-emerald-400/20 dark:bg-emerald-500/10"}`}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+                <div className={`md:col-span-2 rounded-xl border p-3 flex items-center gap-3 ${isOverdue(c.followUpDate) ? "border-rose-200 bg-rose-50 dark:border-rose-400/20 dark:bg-rose-500/10" : "border-emerald-200 bg-emerald-50/70 dark:border-emerald-400/20 dark:bg-emerald-500/10"}`}>
                   <span className={`w-8 h-8 rounded-lg flex items-center justify-center bg-white dark:bg-white/10 ${isOverdue(c.followUpDate) ? "text-rose-600" : "text-emerald-600"}`}><FiCalendar size={14} /></span>
                   <div className="min-w-0">
                     <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-zinc-500">Next action</p>
@@ -605,12 +605,13 @@ const ProfileDrawer = ({ id, onClose, onChanged, onEdit, canDelete }) => {
                   </div>
                 </div>
 
-                <Card title="Profile">
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+                <Card title="Profile" className="md:col-span-2">
+                  <dl className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3.5">
                     <KV label="Mobile">{c.mobile}</KV>
                     <KV label="Email">{c.email}</KV>
                     <KV label="Location">{c.location}</KV>
                     <KV label="Source">{c.source}</KV>
+                    <KV label="Assessment">{c.assessment}</KV>
                     <KV label="Experience">{c.experienceType} · {c.experienceYears ?? 0} yrs</KV>
                     <KV label="Current company">{c.currentCompany}</KV>
                     <KV label="Expected salary">{c.expectedSalary ? money(c.expectedSalary) : ""}</KV>
@@ -650,7 +651,7 @@ const ProfileDrawer = ({ id, onClose, onChanged, onEdit, canDelete }) => {
                   </Card>
                 )}
                 {c.employee && <p className="rounded-lg border border-emerald-200 dark:border-emerald-400/20 bg-emerald-50 dark:bg-emerald-500/10 px-3 py-2 text-[12px] font-medium text-emerald-800 dark:text-emerald-300">Linked employee: {c.employee.name} ({c.employee.email})</p>}
-              </>
+              </div>
             )}
 
             {tab === "Interviews" && (
@@ -664,7 +665,7 @@ const ProfileDrawer = ({ id, onClose, onChanged, onEdit, canDelete }) => {
                     <div className="grid grid-cols-2 gap-2.5">
                       <Field label="Date & time"><input type="datetime-local" className={inputCls} value={iv.date} onChange={(e) => setIv({ ...iv, date: e.target.value })} /></Field>
                       <Field label="Interviewed by"><input className={inputCls} value={iv.interviewedBy} onChange={(e) => setIv({ ...iv, interviewedBy: e.target.value })} /></Field>
-                      <Field label="Designation"><input className={inputCls} value={iv.designation} onChange={(e) => setIv({ ...iv, designation: e.target.value })} /></Field>
+                      <Field label="Designation"><DesignationSelect className={inputCls} value={iv.designation} onChange={(e) => setIv({ ...iv, designation: e.target.value })} /></Field>
                       <Field label="Rating /10"><input type="number" min="0" max="10" step="0.5" className={inputCls} value={iv.rating} onChange={(e) => setIv({ ...iv, rating: e.target.value })} /></Field>
                       <Field label="Feedback" span><textarea rows={3} className={inputCls} value={iv.feedback} onChange={(e) => setIv({ ...iv, feedback: e.target.value })} /></Field>
                     </div>
@@ -689,7 +690,7 @@ const ProfileDrawer = ({ id, onClose, onChanged, onEdit, canDelete }) => {
                 ))}
                 <Modal open={!!newApp} onClose={() => setNewApp(null)} title="New application">
                   <p className="text-[12px] text-zinc-500 mb-3">Keeps the same profile and all history. Status resets to Applied.</p>
-                  <Field label="Designation" required><input className={inputCls} value={newApp?.designation || ""} onChange={(e) => setNewApp({ ...newApp, designation: e.target.value })} /></Field>
+                  <Field label="Designation" required><DesignationSelect className={inputCls} value={newApp?.designation || ""} onChange={(e) => setNewApp({ ...newApp, designation: e.target.value })} /></Field>
                   <div className="mt-4 flex justify-end gap-2">
                     <button className={btnGhost} onClick={() => setNewApp(null)}>Cancel</button>
                     <button className={btnPrimary} disabled={!newApp?.designation?.trim()} onClick={async () => { if (await run(() => api.addApplication(c._id, newApp), "Application added")) setNewApp(null); }}>Add application</button>
@@ -779,13 +780,42 @@ const ProfileDrawer = ({ id, onClose, onChanged, onEdit, canDelete }) => {
   );
 };
 
+// ---------- follow-up picker ----------
+const inDays = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+const QUICK_DATES = [["Today", 0], ["Tomorrow", 1], ["In 3 days", 3], ["In 1 week", 7]];
+
+const FollowUpModal = ({ candidate, onClose, onSave }) => {
+  const [value, setValue] = useState(() => toInputDate(candidate.followUpDate));
+  return (
+    <Modal open onClose={onClose} title="Next follow-up">
+      <p className="mb-3 text-[12px] text-zinc-500">{candidate.fullName} · {candidate.mobile}</p>
+      <div className="mb-2.5 flex flex-wrap gap-1.5">
+        {QUICK_DATES.map(([label, n]) => (
+          <button key={label} type="button" onClick={() => setValue(inDays(n))}
+            className={`${btnGhost} !py-1 !text-[11.5px] ${value === inDays(n) ? "!border-emerald-600 !text-emerald-700 dark:!text-emerald-300" : ""}`}>{label}</button>
+        ))}
+      </div>
+      <input type="date" className={inputCls} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Follow-up date" />
+      <div className="mt-4 flex items-center gap-2">
+        {candidate.followUpDate && <button type="button" className="text-[12px] font-medium text-rose-600 hover:underline cursor-pointer" onClick={() => onSave("")}>Remove follow-up</button>}
+        <button type="button" className={`${btnGhost} ml-auto`} onClick={onClose}>Cancel</button>
+        <button type="button" className={btnPrimary} disabled={!value} onClick={() => onSave(value)}>Save</button>
+      </div>
+    </Modal>
+  );
+};
+
 // ---------- main page ----------
 const CandidateDatabase = () => {
   const [summary, setSummary] = useState(null);
   const [rows, setRows] = useState([]);
   const [pg, setPg] = useState({ page: 1, pages: 1, total: 0, limit: 8 });
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ search: "", status: "", source: "", designation: "", quick: "", minRating: "", minExp: "", maxExp: "", maxSalary: "", skill: "" });
+  const [filters, setFilters] = useState({ search: "", status: "", source: "", designation: "", quick: "", minRating: "", minExp: "", maxExp: "", maxSalary: "", skill: "", assessment: "" });
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(8);
   const [sort, setSort] = useState({ sortBy: "updatedAt", order: "desc" });
@@ -797,7 +827,7 @@ const CandidateDatabase = () => {
   });
   const [qr, setQr] = useState(false);
   const [selected, setSelected] = useState([]);
-  const [rowMenu, setRowMenu] = useState(null);
+  const [followFor, setFollowFor] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [profileId, setProfileId] = useState(null);
@@ -840,11 +870,11 @@ const CandidateDatabase = () => {
   useEffect(() => { loadSummary(); }, [loadSummary]);
 
   useEffect(() => {
-    if (!rowMenu && !colMenu) return undefined;
-    const close = () => { setRowMenu(null); setColMenu(false); };
+    if (!colMenu) return undefined;
+    const close = () => setColMenu(false);
     window.addEventListener("click", close);
     return () => window.removeEventListener("click", close);
-  }, [rowMenu, colMenu]);
+  }, [colMenu]);
 
   const reload = () => { loadRows(); loadSummary(); };
 
@@ -861,20 +891,33 @@ const CandidateDatabase = () => {
     }
   });
   const { request, modal } = useStatusChange(reload);
-  const changeSource = async (r, source) => {
-    if (source === r.source) return;
-    setRows((list) => list.map((x) => (x._id === r._id ? { ...x, source } : x)));
+  // Inline table edits: show the new value at once, reload if the save fails
+  const patchRow = async (r, patch, message) => {
+    const apply = (values) => setRows((list) => list.map((x) => (x._id === r._id ? { ...x, ...values } : x)));
+    apply(patch);
     try {
-      await api.updateCandidate(r._id, { source });
-      toast.success("Source updated");
+      await api.updateCandidate(r._id, patch);
+      toast.success(message);
     } catch (e) {
       toast.error(errMsg(e));
       loadRows();
     }
   };
 
+  const removeRow = async (r) => {
+    if (!window.confirm(`Delete ${r.fullName} permanently?`)) return;
+    try {
+      await api.deleteCandidate(r._id);
+      toast.success("Candidate deleted");
+      setSelected((l) => l.filter((x) => x !== r._id));
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+
   const setFilter = (patch) => { setFilters((f) => ({ ...f, ...patch })); setPage(1); };
-  const clearAll = () => { setFilters({ search: "", status: "", source: "", designation: "", quick: "", minRating: "", minExp: "", maxExp: "", maxSalary: "", skill: "" }); setPage(1); };
+  const clearAll = () => { setFilters({ search: "", status: "", source: "", designation: "", quick: "", minRating: "", minExp: "", maxExp: "", maxSalary: "", skill: "", assessment: "" }); setPage(1); };
   const toggleCol = (id) => setCols((c) => { const n = c.includes(id) ? c.filter((x) => x !== id) : [...c, id]; localStorage.setItem(COL_KEY, JSON.stringify(n)); return n; });
   const visible = ALL_COLUMNS.filter((c) => c.always || cols.includes(c.id));
   const doSort = (col) => { if (!col.sort) return; setSort((s) => ({ sortBy: col.sort, order: s.sortBy === col.sort && s.order === "asc" ? "desc" : "asc" })); setPage(1); };
@@ -907,7 +950,7 @@ const CandidateDatabase = () => {
     row.push(cell); if (row.some((x) => x.trim())) out.push(row);
     return out;
   };
-  const HEAD_MAP = { name: "fullName", "full name": "fullName", mobile: "mobile", phone: "mobile", "mobile number": "mobile", email: "email", designation: "designation", "experience (yrs)": "experienceYears", experience: "experienceYears", "expected salary": "expectedSalary", "current salary": "currentSalary", "notice period": "noticePeriod", source: "source", status: "status", location: "location", skills: "skills" };
+  const HEAD_MAP = { name: "fullName", "full name": "fullName", mobile: "mobile", phone: "mobile", "mobile number": "mobile", email: "email", designation: "designation", "experience (yrs)": "experienceYears", experience: "experienceYears", "expected salary": "expectedSalary", "current salary": "currentSalary", "notice period": "noticePeriod", source: "source", status: "status", location: "location", skills: "skills", assessment: "assessment" };
   const onImport = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -934,7 +977,7 @@ const CandidateDatabase = () => {
 
   return (
     <div className="min-h-screen bg-[#f6f8f7] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100 antialiased">
-    <div className="px-3 sm:px-4 lg:px-5 py-3 max-w-[1600px] mx-auto">
+    <div className="px-3 sm:px-4 lg:px-5 py-3 max-w-[1780px] mx-auto" style={{ zoom: 0.9 }}>
       <style>{`
         @keyframes cdbSlide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
         @keyframes cdbFade{from{opacity:0}to{opacity:1}}
@@ -1007,9 +1050,14 @@ const CandidateDatabase = () => {
         <select className={`${sel} w-[120px] shrink-0`} value={filters.source} onChange={(e) => setFilter({ source: e.target.value })} aria-label="Source">
           <option value="">Source: All</option>{SOURCES.map((x) => <option key={x}>{x}</option>)}
         </select>
-        <input className={`${sel} w-[120px] shrink-0 !pr-2.5 placeholder:text-zinc-500`} placeholder="Designation" value={filters.designation} onChange={(e) => setFilter({ designation: e.target.value })} aria-label="Designation" />
+        <DesignationSelect className={`${sel} w-[150px] shrink-0`} placeholder="Designation: All" value={filters.designation} onChange={(e) => setFilter({ designation: e.target.value })} aria-label="Designation" />
         <select className={`${sel} w-[140px] shrink-0`} value={filters.status} onChange={(e) => setFilter({ status: e.target.value, quick: "" })} aria-label="Status">
           <option value="">Status: All</option>{STATUSES.map((st) => <option key={st}>{st}</option>)}
+        </select>
+        <select className={`${sel} w-[140px] shrink-0`} value={filters.assessment} onChange={(e) => setFilter({ assessment: e.target.value })} aria-label="Assessment">
+          <option value="">Assessment: All</option>
+          <option value="Yes">Assessment: Yes</option>
+          <option value="No">Assessment: No</option>
         </select>
         <select className={`${sel} w-[150px] shrink-0 ${QUICK_FILTERS.some((q) => q.id === filters.quick) ? "!border-emerald-600 !text-emerald-700 dark:!text-emerald-300" : ""}`}
           value={QUICK_FILTERS.some((q) => q.id === filters.quick) ? filters.quick : ""} onChange={(e) => setFilter({ quick: e.target.value, status: "" })} aria-label="Quick filter">
@@ -1047,17 +1095,17 @@ const CandidateDatabase = () => {
       )}
 
       {/* Table */}
-      <div className="mt-2 rounded-lg border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-white/[0.02] shadow-sm overflow-auto max-h-[calc(100vh-250px)] min-h-[280px]">
+      <div className="mt-2 rounded-lg border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-white/[0.02] shadow-sm overflow-auto max-h-[calc(111vh-250px)] min-h-[280px]">
         <table className="w-full text-[11px]">
           <thead>
             <tr className="sticky top-0 z-10 bg-zinc-50 dark:bg-[#101013] text-left text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-white/10">
               <th className="pl-3 pr-1 py-2 w-8"><input type="checkbox" className="accent-emerald-700 w-3 h-3 cursor-pointer" checked={allOnPage} onChange={toggleAll} aria-label="Select all" /></th>
               {visible.map((c) => (
-                <th key={c.id} onClick={() => doSort(c)} className={`px-2 py-1.5 whitespace-nowrap ${c.sort ? "cursor-pointer select-none hover:text-zinc-900 dark:hover:text-white" : ""}`}>
+                <th key={c.id} onClick={() => doSort(c)} className={`px-2 py-1.5 whitespace-nowrap ${c.sort ? "cursor-pointer select-none hover:text-zinc-900 dark:hover:text-white" : ""} ${c.id === "assessment" ? "!text-center w-[1%]" : ""}`}>
                   {c.label}{sort.sortBy === c.sort ? (sort.order === "asc" ? " ↑" : " ↓") : ""}
                 </th>
               ))}
-              <th className="px-2 py-1.5 text-right">Actions</th>
+              <th className="px-2 py-1.5 !text-center w-[1%] whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.05]">
@@ -1081,15 +1129,25 @@ const CandidateDatabase = () => {
                     case "candidate": return (
                       <td key={c.id} className="px-2 py-1">
                         <div className="flex items-center gap-2">
-                          <span className={`w-6 h-6 shrink-0 rounded-full ${avatarTone(r.fullName)} text-[9px] font-bold flex items-center justify-center`}>{initials(r.fullName)}</span>
                           <div className="min-w-0"><div className="font-semibold text-zinc-900 dark:text-white truncate">{r.fullName}{freshIds.includes(r._id) && <span className="ml-1.5 rounded bg-emerald-600 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide text-white align-middle">New</span>}</div><div className="text-[10px] leading-tight text-zinc-500 tabular-nums">{r.mobile}</div></div>
                         </div>
                       </td>);
                     case "designation": return <td key={c.id} className="px-2 py-1 text-zinc-700 dark:text-zinc-300">{r.designation || <span className="text-zinc-400">–</span>}</td>;
+                    case "assessment": return (
+                      <td key={c.id} className="px-2 py-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-1" role="group" aria-label={`Assessment for ${r.fullName}`}>
+                          {[["Yes", "has-checked:border-emerald-600 has-checked:bg-emerald-50 has-checked:text-emerald-700 dark:has-checked:bg-emerald-500/15 dark:has-checked:text-emerald-300", "accent-emerald-600"], ["No", "has-checked:border-rose-500 has-checked:bg-rose-50 has-checked:text-rose-700 dark:has-checked:bg-rose-500/15 dark:has-checked:text-rose-300", "accent-rose-600"]].map(([v, on, accent]) => (
+                            <label key={v} className={`inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-white/10 px-1 py-0.5 font-medium text-zinc-500 dark:text-zinc-400 cursor-pointer transition-colors hover:border-zinc-400 ${on}`}>
+                              <input type="checkbox" className={`w-3 h-3 cursor-pointer ${accent}`} checked={r.assessment === v}
+                                onChange={(e) => patchRow(r, { assessment: e.target.checked ? v : "" }, e.target.checked ? `Assessment: ${v}` : "Assessment cleared")} /> {v}
+                            </label>
+                          ))}
+                        </div>
+                      </td>);
                     case "location": return <td key={c.id} className="px-2 py-1 max-w-[160px] text-zinc-700 dark:text-zinc-300" title={r.location}>{r.location ? <span className="inline-flex items-center gap-1 max-w-full"><FiMapPin size={11} className="shrink-0 text-rose-500" /><span className="truncate">{r.location}</span></span> : <span className="text-zinc-400">–</span>}</td>;
                     case "source": return (
                       <td key={c.id} className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
-                        <span className={`inline-block rounded-full ${SOURCE_TONE[r.source] || SOURCE_TONE.Other}`}><select value={SOURCES.includes(r.source) ? r.source : ""} onChange={(e) => changeSource(r, e.target.value)} className="cdb-pill rounded-full outline-none">
+                        <span className={`inline-block rounded-full ${SOURCE_TONE[r.source] || SOURCE_TONE.Other}`}><select value={SOURCES.includes(r.source) ? r.source : ""} onChange={(e) => patchRow(r, { source: e.target.value }, "Source updated")} className="cdb-pill rounded-full outline-none">
                           {!SOURCES.includes(r.source) && <option value="">{r.source || "Select"}</option>}
                           {SOURCES.map((x) => <option key={x} value={x} className="text-zinc-900 bg-white">{x}</option>)}
                         </select></span>
@@ -1107,23 +1165,28 @@ const CandidateDatabase = () => {
                           {STATUSES.map((st) => <option key={st} value={st} className="text-zinc-900 bg-white">{st}</option>)}
                         </select></span>
                       </td>);
-                    case "followUp": { const fl = ["Joined", "Rejected", "Not Interested", "Did Not Join"].includes(r.status) ? null : followLabel(r.followUpDate); return <td key={c.id} className="px-2 py-1 whitespace-nowrap">{fl ? <span className={fl.cls}>{fl.text}</span> : <span className="text-zinc-500">{r.followUpDate ? fmtDate(r.followUpDate) : "–"}</span>}</td>; }
                     case "assignedHr": return <td key={c.id} className="px-2 py-1 text-zinc-700 dark:text-zinc-300">{r.assignedHr?.name || <span className="text-zinc-400">–</span>}</td>;
                     case "updated": return <td key={c.id} className="px-2 py-1 whitespace-nowrap text-zinc-500">{fmtDate(r.updatedAt)}</td>;
                     default: return null;
                   }
                 })}
-                <td className="px-2 py-1 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                  <button className="p-1 rounded-md text-zinc-500 hover:text-emerald-700 hover:bg-zinc-100 dark:hover:bg-white/10 cursor-pointer" title="View" onClick={() => setProfileId(r._id)}><FiEye size={14} /></button>
-                  <span className="relative inline-block">
-                    <button className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/10 cursor-pointer" title="More" onClick={() => setRowMenu((m) => (m === r._id ? null : r._id))}><FiMoreVertical size={14} /></button>
-                    {rowMenu === r._id && (
-                      <div className="absolute right-0 z-20 mt-1 w-36 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#131316] shadow-xl p-1 text-left">
-                        <button className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-[12.5px] hover:bg-zinc-50 dark:hover:bg-white/5 cursor-pointer" onClick={() => { setRowMenu(null); setProfileId(r._id); }}><FiEye size={13} /> Open profile</button>
-                        <button className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-[12.5px] hover:bg-zinc-50 dark:hover:bg-white/5 cursor-pointer" onClick={() => { setRowMenu(null); setEditing(r); setFormOpen(true); }}><FiEdit2 size={13} /> Edit details</button>
+                <td className="px-2 py-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                  {(() => {
+                    const closed = ["Joined", "Rejected", "Not Interested", "Did Not Join"].includes(r.status);
+                    const fl = closed ? null : followLabel(r.followUpDate);
+                    const title = r.followUpDate ? `Follow-up: ${fmtDate(r.followUpDate)}` : "Set follow-up";
+                    const act = "w-7 h-7 rounded-md inline-flex items-center justify-center transition-colors cursor-pointer";
+                    return (
+                      <div className="flex items-center justify-end gap-1">
+                        {fl && <span className={`mr-1 text-[10.5px] ${fl.cls}`}>{fl.text}</span>}
+                        {r.mobile && <a className={`${act} bg-green-50 text-green-600 hover:bg-green-600 hover:text-white dark:bg-green-500/10 dark:text-green-400`} href={`tel:${r.mobile}`} title={`Call ${r.mobile}`} aria-label={`Call ${r.fullName}`}><FiPhone size={14} /></a>}
+                        <button type="button" className={`${act} bg-amber-50 text-amber-600 hover:bg-amber-500 hover:text-white dark:bg-amber-500/10 dark:text-amber-400 ${r.followUpDate ? "ring-1 ring-inset ring-amber-400" : ""}`} title={title} aria-label={title} onClick={() => setFollowFor(r)}><FiCalendar size={14} /></button>
+                        <button type="button" className={`${act} bg-sky-50 text-sky-600 hover:bg-sky-600 hover:text-white dark:bg-sky-500/10 dark:text-sky-400`} title="View" aria-label="View" onClick={() => setProfileId(r._id)}><FiEye size={14} /></button>
+                        <button type="button" className={`${act} bg-violet-50 text-violet-600 hover:bg-violet-600 hover:text-white dark:bg-violet-500/10 dark:text-violet-400`} title="Edit" aria-label="Edit" onClick={() => { setEditing(r); setFormOpen(true); }}><FiEdit2 size={14} /></button>
+                        {canDelete && <button type="button" className={`${act} bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white dark:bg-rose-500/10 dark:text-rose-400`} title="Delete" aria-label="Delete" onClick={() => removeRow(r)}><FiTrash2 size={14} /></button>}
                       </div>
-                    )}
-                  </span>
+                    );
+                  })()}
                 </td>
               </tr>
             ))}
@@ -1154,6 +1217,10 @@ const CandidateDatabase = () => {
         </div>
       </div>
 
+      {followFor && (
+        <FollowUpModal candidate={followFor} onClose={() => setFollowFor(null)}
+          onSave={(followUpDate) => { patchRow(followFor, { followUpDate }, followUpDate ? "Follow-up saved" : "Follow-up removed"); setFollowFor(null); }} />
+      )}
       <QrModal open={qr} onClose={() => setQr(false)} />
       <CandidateFormDrawer open={formOpen} onClose={() => setFormOpen(false)} editing={editing} onSaved={reload} onOpenExisting={setProfileId} />
       <ProfileDrawer id={profileId} onClose={() => setProfileId(null)} onChanged={reload} canDelete={canDelete} onEdit={(c) => { setProfileId(null); setEditing(c); setFormOpen(true); }} />

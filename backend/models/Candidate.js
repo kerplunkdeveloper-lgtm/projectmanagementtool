@@ -89,6 +89,7 @@ const candidateSchema = new mongoose.Schema(
     portfolioLink: { type: String, trim: true, default: "" },
     resumeLink: { type: String, trim: true, default: "" },
     skills: { type: [String], default: [] },
+    assessment: { type: String, enum: ["", "Yes", "No"], default: "" },
     source: { type: String, trim: true, default: "" },
     status: { type: String, enum: STATUSES, default: "Applied", index: true },
     statusReason: { type: String, default: "" },

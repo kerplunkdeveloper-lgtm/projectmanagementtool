@@ -6,7 +6,6 @@ import React, {
   useCallback,
 } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { useNavigate } from "react-router-dom";
 import { useTheme } from "../../../context/ThemeContext";
 import {
   apiSlice,
@@ -1558,7 +1557,6 @@ const GraphicDesignerDashboard = ({
   const { theme } = useTheme();
   const performanceTableRef = useRef(null);
   const boardScrollRef = useRef(null);
-  const navigate = useNavigate();
 
   const scrollBoard = (direction) => {
     if (boardScrollRef.current) {
@@ -1570,23 +1568,6 @@ const GraphicDesignerDashboard = ({
     }
   };
 
-  const handleMetricClick = (status) => {
-    let mappedFilter = "Today";
-    if (isToday(selectedDate)) mappedFilter = "Today";
-    else if (isYesterday(selectedDate)) mappedFilter = "Yesterday";
-    else mappedFilter = format(selectedDate, "yyyy-MM-dd");
-
-    localStorage.setItem("task_date_filter", mappedFilter);
-    if (targetDept) {
-      localStorage.setItem("task_department_filter", targetDept);
-    }
-    const deptQuery = targetDept
-      ? `&department=${encodeURIComponent(targetDept)}`
-      : "";
-    navigate(
-      `/${user?.role || "team"}/tasks?status=${encodeURIComponent(status)}${deptQuery}`,
-    );
-  };
   const isDarkMode =
     theme === "dark" ||
     (theme === "system" &&
@@ -3544,7 +3525,6 @@ const GraphicDesignerDashboard = ({
             iconBg:
               "bg-indigo-100/80 dark:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-700/60",
             iconColor: "text-indigo-600 dark:text-indigo-400",
-            onClick: () => handleMetricClick("All"),
           },
           {
             label: "Not Started",
@@ -3560,7 +3540,6 @@ const GraphicDesignerDashboard = ({
             iconBg:
               "bg-teal-100/80 dark:bg-teal-900/50 border border-teal-200 dark:border-teal-700/60",
             iconColor: "text-teal-600 dark:text-teal-400",
-            onClick: () => handleMetricClick("Not Started"),
           },
           {
             label: "In Progress",
@@ -3576,7 +3555,6 @@ const GraphicDesignerDashboard = ({
             iconBg:
               "bg-sky-100/80 dark:bg-sky-900/50 border border-sky-200 dark:border-sky-700/60",
             iconColor: "text-sky-600 dark:text-sky-400",
-            onClick: () => handleMetricClick("In Progress"),
           },
           {
             label: "On Hold",
@@ -3592,7 +3570,6 @@ const GraphicDesignerDashboard = ({
             iconBg:
               "bg-fuchsia-100/80 dark:bg-fuchsia-900/50 border border-fuchsia-200 dark:border-fuchsia-700/60",
             iconColor: "text-fuchsia-600 dark:text-fuchsia-400",
-            onClick: () => handleMetricClick("On Hold"),
           },
           {
             label: "In Review",
@@ -3608,7 +3585,6 @@ const GraphicDesignerDashboard = ({
             iconBg:
               "bg-amber-100/80 dark:bg-amber-900/50 border border-amber-200 dark:border-amber-700/60",
             iconColor: "text-amber-600 dark:text-amber-400",
-            onClick: () => handleMetricClick("In Review"),
           },
           {
             label: "Completed",
@@ -3624,7 +3600,6 @@ const GraphicDesignerDashboard = ({
             iconBg:
               "bg-emerald-100/80 dark:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-700/60",
             iconColor: "text-emerald-600 dark:text-emerald-400",
-            onClick: () => handleMetricClick("Completed"),
           },
           {
             label: "Due Tasks",
@@ -3640,7 +3615,6 @@ const GraphicDesignerDashboard = ({
             iconBg:
               "bg-rose-100/80 dark:bg-rose-900/50 border border-rose-200 dark:border-rose-700/60",
             iconColor: "text-rose-600 dark:text-rose-400",
-            onClick: () => handleMetricClick("Due Today"),
           },
         ].map((m, i) => {
           const IconComponent = m.icon;
