@@ -316,12 +316,10 @@ const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }
   const [f, setF] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [dup, setDup] = useState(null);
-  const [resume, setResume] = useState(null);
 
   useEffect(() => {
     if (!open) return;
     setDup(null);
-    setResume(null);
     if (editing) {
       setF({
         ...EMPTY_FORM, ...editing,
@@ -355,12 +353,8 @@ const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }
     try {
       const body = { ...f };
       if (body.interviewDate) body.interviewDate = new Date(body.interviewDate).toISOString();
-      let saved;
-      if (editing) saved = await api.updateCandidate(editing._id, body);
-      else saved = await api.createCandidate(body);
-      if (resume && saved?.data?._id) {
-        try { await api.uploadDocument(saved.data._id, resume, "Resume"); } catch (er) { toast.error(`Saved, but résumé upload failed: ${errMsg(er)}`); }
-      }
+      if (editing) await api.updateCandidate(editing._id, body);
+      else await api.createCandidate(body);
       toast.success(editing ? "Candidate updated" : "Candidate added");
       onSaved();
       onClose();
@@ -423,11 +417,6 @@ const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }
           <Section n="3" title="Links & documents">
             <Field label="Portfolio link"><input className={inputCls} placeholder="https://" value={f.portfolioLink} onChange={set("portfolioLink")} /></Field>
             <Field label="Résumé Drive link"><input className={inputCls} placeholder="https://drive.google.com/..." value={f.resumeLink} onChange={set("resumeLink")} /></Field>
-            {!editing && (
-              <Field label="Upload résumé" span>
-                <input className={`${inputCls} file:mr-3 file:rounded-md file:border-0 file:bg-zinc-900 file:px-2 file:py-0.5 file:text-[11px] file:font-medium file:text-white dark:file:bg-white dark:file:text-zinc-900`} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={(e) => setResume(e.target.files?.[0] || null)} />
-              </Field>
-            )}
           </Section>
 
           <Section n="4" title="Interview & hiring" hint="optional" wide>
