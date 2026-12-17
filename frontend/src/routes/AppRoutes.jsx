@@ -86,6 +86,9 @@ const Stickynotes = lazyWithRetry(
 const SocialAccounts = lazyWithRetry(
   () => import("../pages/socialAccounts/SocialAccounts.jsx"),
 );
+const Influencers = lazyWithRetry(
+  () => import("../pages/influencers/Influencers.jsx"),
+);
 const ClientCalls = lazyWithRetry(
   () => import("../pages/client-calls/ClientCalls.jsx"),
 );
@@ -334,6 +337,14 @@ const AppRoutes = () => {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="influencers"
+            element={
+              <ProtectedRoute requiredPermission="manage_clients">
+                <Influencers />
+              </ProtectedRoute>
+            }
+          />
 
           <Route path="crm/leads" element={<Leads />} />
           <Route path="crm/sales-pipeline" element={<SalesPipeline />} />
@@ -537,6 +548,14 @@ const AppRoutes = () => {
             element={
               <ProtectedRoute requiredPermission="manage_clients">
                 <SocialAccounts />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="influencers"
+            element={
+              <ProtectedRoute requiredPermission="manage_clients">
+                <Influencers />
               </ProtectedRoute>
             }
           />

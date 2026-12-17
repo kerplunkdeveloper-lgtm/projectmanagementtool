@@ -73,8 +73,10 @@ const DashboardLayoutInner = ({ role }) => {
   const isStatusOverviewPage = location.pathname.includes("/status-overview");
   // CRM pages carry their own compact header (with a mobile sidebar toggle)
   const isLeadsPage = /\/crm\/(leads|follow-ups)\/?$/.test(location.pathname);
+  const isSocialAccountsPage = location.pathname.includes("/social-accounts");
   const hideNavbar =
     isChatPage ||
+    isSocialAccountsPage ||
     isContentCalendarPage ||
     isShootCalendarPage ||
     isSmTaskPage ||

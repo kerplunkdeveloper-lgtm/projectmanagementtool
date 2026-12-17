@@ -535,7 +535,8 @@ exports.publicApply = async (req, res) => {
     const err = validate(b);
     if (err) return fail(res, 400, err);
     if (!b.email || !isEmail(String(b.email).trim())) return fail(res, 400, "Enter a valid email address");
-    const expYears = num(b.experienceYears);
+    const isExperienced = b.experienceType === "Experienced";
+    const expYears = num(b.experienceYears) ?? (isExperienced ? undefined : 0);
     if (expYears === undefined || expYears < 0 || expYears > 60) return fail(res, 400, "Enter valid experience in years");
     const salary = num(b.expectedSalary);
     if (salary === undefined || salary < 0) return fail(res, 400, "Enter a valid expected salary");

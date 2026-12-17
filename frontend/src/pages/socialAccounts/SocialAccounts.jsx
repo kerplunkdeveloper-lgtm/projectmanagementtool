@@ -34,7 +34,9 @@ import {
   FiCheckCircle,
   FiKey,
   FiCalendar,
+  FiMenu,
 } from "react-icons/fi";
+import { useOutletContext } from "react-router-dom";
 import { FaInstagram, FaFacebookF, FaGoogle, FaBullhorn } from "react-icons/fa";
 import {
   getSocialAccounts,
@@ -582,6 +584,7 @@ const isUserRelieved = (u) => {
 
 const SocialAccounts = () => {
   const dispatch = useDispatch();
+  const { setSidebarOpen } = useOutletContext() || {};
   const { socialAccounts, isLoading, isSubmitting } = useSelector(
     (state) =>
       state.socialAccounts || {
@@ -2242,6 +2245,16 @@ const SocialAccounts = () => {
       {/* ======================================================== */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
+          {setSidebarOpen && (
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer shrink-0"
+              title="Open Sidebar"
+            >
+              <FiMenu className="w-4 h-4" />
+            </button>
+          )}
           <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 p-0.5 shadow-md shadow-indigo-500/20 flex items-center justify-center">
             <div className="w-full h-full bg-white dark:bg-[#0c1322] rounded-[10px] flex items-center justify-center">
               <FiKey className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
@@ -2418,8 +2431,8 @@ const SocialAccounts = () => {
       {/* ======================================================== */}
       {/* TAB SWITCHER: ACCOUNTS VS PENDING CLIENTS                */}
       {/* ======================================================== */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#141e33] border border-slate-200/70 dark:border-white/10">
+      <div className="flex items-center gap-2.5 flex-wrap lg:flex-nowrap">
+        <div className="inline-flex items-center shrink-0 p-1 rounded-xl bg-slate-100 dark:bg-[#141e33] border border-slate-200/70 dark:border-white/10">
           <button
             type="button"
             onClick={() => setListTab("accounts")}
@@ -2459,19 +2472,8 @@ const SocialAccounts = () => {
           </button>
         </div>
 
-        {listTab === "pending" && pendingClients.length > 0 && (
-          <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-            Active clients without social account credentials entered yet
-          </p>
-        )}
-      </div>
-
-      {/* ======================================================== */}
-      {/* SEARCH, FILTER & VIEW CONTROLS                          */}
-      {/* ======================================================== */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
         {/* Search Input */}
-        <div className="relative w-full sm:w-80">
+        <div className="relative flex-1 min-w-[180px]">
           <input
             type="text"
             value={searchTerm}
@@ -2490,7 +2492,7 @@ const SocialAccounts = () => {
         </div>
 
         {/* Filters & View toggle */}
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end flex-wrap">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap lg:flex-nowrap">
           {/* Client Filter */}
           <select
             value={clientFilter}
@@ -2577,6 +2579,12 @@ const SocialAccounts = () => {
           )}
         </div>
       </div>
+
+      {listTab === "pending" && pendingClients.length > 0 && (
+        <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400 -mt-2">
+          Active clients without social account credentials entered yet
+        </p>
+      )}
 
       {/* ======================================================== */}
       {/* ACCOUNTS LISTING OR PENDING CLIENTS                      */}

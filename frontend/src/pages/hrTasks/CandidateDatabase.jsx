@@ -407,7 +407,7 @@ const CandidateFormDrawer = ({ open, onClose, editing, onSaved, onOpenExisting }
 
           <Section n="2" title="Experience & salary">
             <Field label="Fresher / Experienced"><select className={inputCls} value={f.experienceType} onChange={set("experienceType")}><option>Fresher</option><option>Experienced</option></select></Field>
-            <Field label="Years of experience"><input className={inputCls} type="number" min="0" step="0.5" value={f.experienceYears} onChange={set("experienceYears")} /></Field>
+            <Field label="Years of experience"><input className={inputCls} type="number" min="0" step="any" value={f.experienceYears} onChange={set("experienceYears")} /></Field>
             <Field label="Current company"><input className={inputCls} value={f.currentCompany} onChange={set("currentCompany")} /></Field>
             <Field label="Notice period"><input className={inputCls} placeholder="e.g. 30 days" value={f.noticePeriod} onChange={set("noticePeriod")} /></Field>
             <Field label="Current salary (₹/month)"><input className={inputCls} type="number" min="0" value={f.currentSalary} onChange={set("currentSalary")} /></Field>
@@ -1039,7 +1039,7 @@ const CandidateDatabase = () => {
         <select className={`${sel} w-[120px] shrink-0`} value={filters.source} onChange={(e) => setFilter({ source: e.target.value })} aria-label="Source">
           <option value="">Source: All</option>{SOURCES.map((x) => <option key={x}>{x}</option>)}
         </select>
-        <DesignationSelect className={`${sel} w-[150px] shrink-0`} placeholder="Designation: All" value={filters.designation} onChange={(e) => setFilter({ designation: e.target.value })} aria-label="Designation" />
+        <DesignationSelect className={`${sel} w-[150px] shrink-0`} placeholder="Designation: All" allowCustom={false} value={filters.designation} onChange={(e) => setFilter({ designation: e.target.value })} aria-label="Designation" />
         <select className={`${sel} w-[140px] shrink-0`} value={filters.status} onChange={(e) => setFilter({ status: e.target.value, quick: "" })} aria-label="Status">
           <option value="">Status: All</option>{STATUSES.map((st) => <option key={st}>{st}</option>)}
         </select>
