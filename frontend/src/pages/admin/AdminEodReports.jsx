@@ -29,12 +29,17 @@ import {
   FiUpload,
   FiDownload,
   FiUploadCloud,
+  FiFileText,
 } from "react-icons/fi";
-import { LuPalette, LuVideo } from "react-icons/lu";
+import { LuPalette, LuVideo, LuShare2 } from "react-icons/lu";
+import DailyWorkScheduleTab from "../socialmedia/DailyWorkScheduleTab";
+import HrDailyReport from "../hrTasks/HrDailyReport";
 
 const tabs = [
   { id: "Graphic Designer", label: "Graphic Designer", icon: LuPalette },
   { id: "Cinematographer", label: "Cinematographer", icon: LuVideo },
+  { id: "Social Media Daily Reports", label: "Social Media Daily Reports", icon: LuShare2 },
+  { id: "HR Report", label: "HR Report", icon: FiFileText },
 ];
 
 const getContentTypeStyle = (contentType) => {
@@ -198,7 +203,8 @@ const AdminEodReports = () => {
   const { designerEodReports, loading: designerLoading } = useSelector(
     (state) => state.designerEodReports,
   );
-  const { users: allUsers } = useSelector((state) => state.users || {});
+  const { users: allUsers = [] } = useSelector((state) => state.users || {});
+  const authUser = useSelector((state) => state.auth?.user);
   const { clients = [] } = useSelector((state) => state.clients || state.client || {});
 
   const [activeTab, setActiveTab] = useState(() => {
@@ -207,6 +213,12 @@ const AdminEodReports = () => {
     const initial = fromUrl || fromStorage;
     if (initial === "Cinematographer" || initial === "Videographer") {
       return "Cinematographer";
+    }
+    if (initial === "Social Media Daily Reports") {
+      return "Social Media Daily Reports";
+    }
+    if (initial === "HR Report") {
+      return "HR Report";
     }
     return "Graphic Designer";
   });
@@ -1075,14 +1087,17 @@ const AdminEodReports = () => {
                 >
                   <Icon size={13} />
                   <span>{tab.label}</span>
-                  <span className={`text-[10px] px-1.5 rounded-full font-bold tabular-nums ${isActive ? "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" : "bg-slate-200/70 text-slate-500 dark:bg-white/10 dark:text-slate-300"}`}>
-                    {count}
-                  </span>
+                  {!["Social Media Daily Reports", "HR Report"].includes(tab.id) && (
+                    <span className={`text-[10px] px-1.5 rounded-full font-bold tabular-nums ${isActive ? "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" : "bg-slate-200/70 text-slate-500 dark:bg-white/10 dark:text-slate-300"}`}>
+                      {count}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
 
+          {!["Social Media Daily Reports", "HR Report"].includes(activeTab) && (
           <div className="inline-flex flex-wrap items-center gap-1.5 self-start lg:self-auto">
             <div className="inline-flex items-center bg-slate-100/80 dark:bg-[#0b1220] p-0.5 rounded-xl border border-slate-200/60 dark:border-white/10">
               {[
@@ -1129,8 +1144,19 @@ const AdminEodReports = () => {
               </button>
             </div>
           </div>
+          )}
         </div>
 
+        {activeTab === "Social Media Daily Reports" ? (
+          <div className="mt-2">
+            <DailyWorkScheduleTab user={authUser} users={allUsers} />
+          </div>
+        ) : activeTab === "HR Report" ? (
+          <div className="mt-2">
+            <HrDailyReport />
+          </div>
+        ) : (
+        <>
         {/* SUMMARY STRIP */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 mb-2">
           {[
@@ -1612,6 +1638,8 @@ const AdminEodReports = () => {
             </div>
           )}
         </div>
+        </>
+        )}
 
         {/* DETAILS VIEW MODAL */}
         {openViewModal && selectedReport && (
