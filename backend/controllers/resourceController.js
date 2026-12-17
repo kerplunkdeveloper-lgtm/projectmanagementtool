@@ -67,6 +67,7 @@ const present = (settings, user, doc) => ({
     stock: rules.isAdmin(user) && doc.status === "Costing Pending",
     register: rules.isAdmin(user) && !doc.assetsRegistered && doc.approvedCost != null && ["Delivered", "Acknowledged", "Closed"].includes(doc.status),
     procure: rules.procurementActions(user, doc),
+    quick: (rules.isAdmin(user) || rules.isOps(user) || rules.isFinance(user)) && !(["Closed", "Cancelled"].includes(doc.status)),
     edit: rules.canEdit(user, doc),
     delete: rules.canDelete(user, doc),
     cost: rules.isAdmin(user) && doc.status === "Costing Pending",
@@ -108,6 +109,7 @@ exports.getMeta = handle(async (req, res) => {
         admin: isAdmin,
         seeAll,
         funds: rules.canSeeFunds(settings, req.user),
+        budget: rules.canSeeFunds(settings, req.user) || rules.isOps(req.user),
         reports: rules.canSeeFunds(settings, req.user) || rules.isOps(req.user),
       },
     },
@@ -370,6 +372,7 @@ exports.listRequests = handle(async (req, res) => {
       can: {
         approve: rules.canReview(settings, req.user, r) && rules.REVIEW_ACTIONS.approve.from.includes(r.status),
         cost: rules.isAdmin(req.user) && r.status === "Costing Pending",
+        quick: (rules.isAdmin(req.user) || rules.isOps(req.user) || rules.isFinance(req.user)) && !["Closed", "Cancelled"].includes(r.status),
         edit: rules.canEdit(req.user, r),
         delete: rules.canDelete(req.user, r),
       },

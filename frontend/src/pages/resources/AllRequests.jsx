@@ -1,14 +1,14 @@
 import React, { useState } from "react";
-import toast from "react-hot-toast";
-import { FiCheck, FiCheckCircle, FiChevronRight, FiClipboard, FiDatabase, FiCalendar, FiSearch, FiGrid, FiColumns, FiBarChart2, FiUsers } from "react-icons/fi";
-import { Avatar, Badge, Empty, cardCls, GhostBtn, PrimaryBtn } from "../seo/seoUi";
+import { FiEye, FiEdit2, FiTrash2, FiCheckCircle, FiChevronRight, FiClipboard, FiDatabase, FiCalendar, FiSearch, FiGrid, FiColumns, FiBarChart2, FiUsers } from "react-icons/fi";
+import { Avatar, Badge, Empty, cardCls, GhostBtn } from "../seo/seoUi";
 import { inputCls, th, td, btnCls } from "./resourceUi";
-import { resourceApi, apiError, STATUS_TONE } from "./resourceApi";
+import { resourceApi } from "./resourceApi";
 import ImportExport from "./ImportExport";
 import { useCached } from "./useCached";
 import { CardsSkeleton, TableSkeleton, ChartsSkeleton } from "./Skeleton";
 import MonthFilter from "./MonthFilter";
 import PipelineBoard from "./PipelineBoard";
+import StatusCell from "./StatusCell";
 
 const rupees = (paise) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
 const shortDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "–");
@@ -18,7 +18,7 @@ const DONUT = ["#a78bda", "#5bb8e8", "#6fd6c0", "#f5cc6a", "#f2a6cf", "#b8c2cc"]
 // The wording of this screen for the stored status
 const label = (r) => {
   if (r.status === "Submitted") return "New";
-  if (r.status === "Costing Pending") return r.estimatedTotal != null && r.expectedDeliveryDate ? "Costed & scheduled" : "Approved";
+  if (["Requirement Approved", "Costing Pending", "Purchase Approved", "Purchase Scheduled"].includes(r.status)) return "Approved";
   return r.status;
 };
 
@@ -132,10 +132,9 @@ const TeamSplit = ({ teams, total }) => {
   );
 };
 
-const AllRequests = ({ meta, version, onOpen, onChanged }) => {
+const AllRequests = ({ meta, version, onOpen, onChanged, onEdit, onDelete }) => {
   const [view, setView] = useState("table");
-  const [filters, setFilters] = useState({ group: "open", search: "", status: "", department: "", category: "", month: "", dateField: "createdAt", sort: "newest", page: 1 });
-  const [busy, setBusy] = useState("");
+  const [filters, setFilters] = useState({ group: "", search: "", status: "", department: "", category: "", month: "", dateField: "createdAt", sort: "newest", page: 1 });
   const set = (patch) => { setTyping("search" in patch); setFilters((f) => ({ ...f, page: 1, ...patch })); };
   const { department, category } = filters;
 
@@ -145,60 +144,12 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
   const { data: overview } = useCached("overview", () => resourceApi.overview({ department, category }), { department, category }, { version });
   const data = overview?.data;
 
-  const approve = async (r) => {
-    setBusy(r._id);
-    try {
-      await resourceApi.review(r._id, { action: "approve" });
-      toast.success(`${r.requestId} approved`);
-      onChanged();
-    } catch (e) {
-      toast.error(apiError(e));
-    } finally {
-      setBusy("");
-    }
-  };
-
   const select = (key, aria, options) => (
     <select aria-label={aria} className={`${inputCls} !w-auto`} value={filters[key]} onChange={(e) => set({ [key]: e.target.value })}>
       {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
     </select>
   );
   const statusValue = filters.status || `group:${filters.group}`;
-
-  const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
-  const approvalCell = (r) => {
-    if (r.can.approve) {
-      return (
-        <div className="flex gap-1.5">
-          <PrimaryBtn className={btnCls} type="button" disabled={busy === r._id} onClick={stop(() => approve(r))}>Approve</PrimaryBtn>
-          {/* Rejecting needs a reason, which is written in the request's panel */}
-          <GhostBtn className={btnCls} type="button" onClick={stop(() => onOpen(r._id))}>Reject</GhostBtn>
-        </div>
-      );
-    }
-    if (r.approvalStatus === "Requirement Approved") return <span className="inline-flex items-center gap-1 font-semibold text-emerald-600"><FiCheck />Approved</span>;
-    return <span className="text-slate-400">{r.approvalStatus === "Pending Manager Review" ? "With manager" : r.approvalStatus}</span>;
-  };
-
-  // One click closes; every other step needs details, so it opens the request at that step
-  const close = async (r) => {
-    setBusy(r._id);
-    try {
-      await resourceApi.step(r._id, "close", {});
-      toast.success(`${r.requestId} closed`);
-      onChanged();
-    } catch (e) {
-      toast.error(apiError(e));
-    } finally {
-      setBusy("");
-    }
-  };
-  const nextCell = (r) => {
-    if (!r.next) return <span className="text-slate-300">\u2014</span>;
-    if (!r.next.mine) return <span className="text-slate-400">{r.next.label}</span>;
-    const action = r.status === "Acknowledged" ? () => close(r) : () => onOpen(r._id);
-    return <PrimaryBtn className={btnCls} type="button" disabled={busy === r._id} onClick={stop(action)}>{r.next.label} \u2192</PrimaryBtn>;
-  };
 
   const rows = result?.data || [];
   const month = data?.months[0];
@@ -257,7 +208,7 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10">
             <table className="w-full">
-              <thead><tr>{["Request", "Requested by", "Qty", "Required by", "Priority", "Est. cost", "Delivery date", "Approval", "Status", "Next step"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <thead><tr>{["Request", "Requested by", "Qty", "Required by", "Priority", "Est. cost", "Delivery date", "Status", "Action"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r._id} className="cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-white/[0.04]" onClick={() => onOpen(r._id)}>
@@ -278,9 +229,15 @@ const AllRequests = ({ meta, version, onOpen, onChanged }) => {
                         : r.estimatedTotal != null ? <b>{rupees(r.estimatedTotal)}</b> : "–"}
                     </td>
                     <td className={`${td} whitespace-nowrap`}>{shortDate(r.expectedDeliveryDate)}</td>
-                    <td className={`${td} whitespace-nowrap`}>{approvalCell(r)}</td>
-                    <td className={`${td} whitespace-nowrap`}><Badge value={label(r)} tone={STATUS_TONE[r.status]} /></td>
-                    <td className={`${td} whitespace-nowrap`}>{nextCell(r)}</td>
+                    <td className={`${td} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}><StatusCell r={r} shown={label(r)} onChanged={onChanged} />
+                      {r.status === "Rejected" && r.rejectionReason && <p className="mt-1 max-w-48 whitespace-normal text-[11px] leading-snug text-rose-600" title={r.rejectionReason}>Reason: {r.rejectionReason}</p>}
+                      {r.status === "On Hold" && r.holdReason && <p className="mt-1 max-w-48 whitespace-normal text-[11px] leading-snug text-amber-700" title={r.holdReason}>Reason: {r.holdReason}</p>}
+                    </td>
+                    <td className={`${td} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
+                      <button type="button" aria-label={`View ${r.requestId}`} title="View" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10" onClick={() => onOpen(r._id)}><FiEye size={14} /></button>
+                      {r.can.edit && <button type="button" aria-label={`Edit ${r.requestId}`} title="Edit" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10" onClick={() => onEdit(r)}><FiEdit2 size={14} /></button>}
+                      {r.can.delete && <button type="button" aria-label={`Delete ${r.requestId}`} title="Delete" className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10" onClick={() => onDelete(r)}><FiTrash2 size={14} /></button>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

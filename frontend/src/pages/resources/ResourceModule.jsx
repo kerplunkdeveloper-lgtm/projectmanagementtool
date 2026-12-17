@@ -10,17 +10,10 @@ import RequestDetail from "./RequestDetail";
 import ResourceSettings from "./ResourceSettings";
 import ImportExport from "./ImportExport";
 import AllRequests from "./AllRequests";
-import FundPlanning from "./FundPlanning";
-import AssetRegister from "./AssetRegister";
 import Subscriptions from "./Subscriptions";
-import Reports from "./Reports";
 import Dashboard from "./Dashboard";
-import FinanceDesk from "./FinanceDesk";
-import Vendors from "./Vendors";
-import Stock from "./Stock";
+import Budget from "./Budget";
 import MonthFilter from "./MonthFilter";
-import TabGuide from "./TabGuide";
-import Help from "./Help";
 import AlertCenter from "./AlertCenter";
 import { useCached } from "./useCached";
 import { Bone, TableSkeleton, PageSkeleton } from "./Skeleton";
@@ -224,19 +217,13 @@ const ResourceModule = () => {
   if (!meta) return <PageSkeleton />;
 
   const tabs = [
-    meta.caps.funds && { id: "dashboard", label: "Dashboard", icon: FiGrid },
+    meta.caps.budget && { id: "dashboard", label: "Dashboard", icon: FiGrid },
     meta.caps.seeAll && { id: "all", label: "All Requests", icon: FiUsers },
     { id: "mine", label: "My Requests", icon: FiUser },
     (meta.caps.seeAll || waiting?.length > 0) && { id: "approvals", label: "Approvals", icon: FiCheckSquare, count: waiting?.length },
-    meta.caps.funds && { id: "funds", label: "Fund Planning", icon: FiTrendingUp },
-    { id: "assets", label: meta.caps.seeAll ? "Asset Register" : "My Assets", icon: FiPackage },
-    meta.caps.funds && { id: "finance", label: "Finance Desk", icon: FiCreditCard },
-    meta.caps.funds && { id: "vendors", label: "Vendors", icon: FiTruck },
-    meta.caps.seeAll && { id: "stock", label: "Consumables", icon: FiLayers },
+    meta.caps.budget && { id: "budget", label: "Monthly Budget", icon: FiTrendingUp },
     meta.caps.funds && { id: "subscriptions", label: "Subscriptions", icon: FiRepeat },
-    meta.caps.reports && { id: "reports", label: "Reports", icon: FiBarChart2 },
     meta.caps.admin && { id: "settings", label: "Settings", icon: FiSettings },
-    { id: "help", label: "Help", icon: FiHelpCircle },
   ].filter(Boolean);
   const tab = tabs.some((t) => t.id === params.get("tab")) ? params.get("tab") : tabs[0].id;
 
@@ -272,33 +259,19 @@ const ResourceModule = () => {
         </nav>
       )}
 
-      {tab === "help"
-        ? <Help tabs={tabs} />
-        : tab === "settings"
+      {tab === "settings"
         ? <ResourceSettings onSaved={loadMeta} />
-        : tab === "funds"
-        ? <FundPlanning version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
-        : tab === "assets"
-        ? <AssetRegister meta={meta} openId={params.get("asset")} onOpen={(id) => patchParams({ asset: id })} onClose={() => patchParams({ asset: "" })} />
+        : tab === "budget"
+        ? <Budget version={version} />
         : tab === "dashboard"
-        ? <Dashboard version={version} onOpen={(id) => patchParams({ request: id })} onOpenAsset={(id) => patchParams({ tab: "assets", asset: id })} />
-        : tab === "finance"
-        ? <FinanceDesk version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
-        : tab === "vendors"
-        ? <Vendors />
-        : tab === "stock"
-        ? <Stock />
+        ? <Dashboard version={version} onOpen={(id) => patchParams({ request: id })} onGo={(t) => patchParams({ tab: t })} />
         : tab === "subscriptions"
         ? <Subscriptions />
-        : tab === "reports"
-        ? <Reports />
         : tab === "approvals"
         ? <Approvals rows={waiting} onOpen={(id) => patchParams({ request: id })} />
         : tab === "all"
-        ? <AllRequests meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} />
+        ? <AllRequests meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onChanged={refresh} onEdit={edit} onDelete={remove} />
         : <RequestList key={tab} scope={tab} meta={meta} version={version} onOpen={(id) => patchParams({ request: id })} onRaise={() => setCreating(true)} onImported={refresh} onEdit={edit} onDelete={remove} />}
-
-      <TabGuide tabs={tabs} current={tab} />
 
       {creating && <RequestForm meta={meta} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); refresh(); }} />}
       {editing && <RequestForm key={editing._id} meta={meta} initial={editing} onClose={() => setEditing(null)} onCreated={() => { setEditing(null); refresh(); }} />}

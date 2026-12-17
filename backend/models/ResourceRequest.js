@@ -63,6 +63,7 @@ const ResourceRequestSchema = new mongoose.Schema(
     paymentStatus: { type: String, default: "Not Applicable" },
     expectedDeliveryDate: { type: Date, default: null },
     rejectionReason: { type: String, default: "" },
+    holdReason: { type: String, default: "" },
 
     quotations: [QuotationSchema],
     selectedQuotation: { type: mongoose.Schema.Types.ObjectId, default: null },
