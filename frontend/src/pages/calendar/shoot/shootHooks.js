@@ -59,7 +59,7 @@ export const useOverlay = (open, onClose) => {
 };
 
 // Closes a popover when clicking outside of the given elements.
-export const useOutsideClick = (open, refs, onClose) => {
+export const useOutsideClick = (open, refs, onClose, childRefs = null) => {
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
@@ -68,11 +68,13 @@ export const useOutsideClick = (open, refs, onClose) => {
     if (!open) return undefined;
     const onPointer = (event) => {
       const inside = refs.some((ref) => ref.current && ref.current.contains(event.target));
-      if (!inside) closeRef.current?.();
+      const insideChild = childRefs ? [...childRefs.current].some((ref) => ref.current && ref.current.contains(event.target)) : false;
+      if (!inside && !insideChild) closeRef.current?.();
     };
-    // Capture phase so Escape closes only the popover, not the drawer under it.
+    // Capture phase so Escape closes only the topmost popover, not parent popovers or the drawer under it.
     const onKey = (event) => {
       if (event.key !== "Escape") return;
+      if (childRefs && childRefs.current.size > 0) return;
       event.stopPropagation();
       closeRef.current?.();
     };
@@ -82,7 +84,7 @@ export const useOutsideClick = (open, refs, onClose) => {
       document.removeEventListener("pointerdown", onPointer, true);
       window.removeEventListener("keydown", onKey, true);
     };
-    // refs are stable ref objects supplied by the caller
+    // refs and childRefs are stable ref objects supplied by the caller
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 };

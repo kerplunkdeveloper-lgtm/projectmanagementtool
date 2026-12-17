@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LuX, LuChevronDown, LuSearch, LuCheck, LuLoaderCircle } from "react-icons/lu";
 import { getClientIconComponent } from "../../../../utils/clientHelpers";
@@ -123,9 +123,32 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, message, confir
 
 /* Popover / menu ---------------------------------------------------------- */
 
+const PopoverContext = React.createContext(null);
+
 export function Popover({ anchorRef, open, onClose, children, align = "start", width, matchWidth = false, className = "" }) {
+  const parentPopover = useContext(PopoverContext);
   const popRef = useRef(null);
-  useOutsideClick(open, [popRef, anchorRef], onClose);
+  const childRefs = useRef(new Set());
+  useOutsideClick(open, [popRef, anchorRef], onClose, childRefs);
+
+  const registerChild = useCallback(
+    (ref) => {
+      childRefs.current.add(ref);
+      const unregisterParent = parentPopover?.registerChild(ref);
+      return () => {
+        childRefs.current.delete(ref);
+        unregisterParent?.();
+      };
+    },
+    [parentPopover],
+  );
+
+  useEffect(() => {
+    if (!open || !parentPopover) return undefined;
+    return parentPopover.registerChild(popRef);
+  }, [open, parentPopover]);
+
+  const contextValue = useMemo(() => ({ registerChild }), [registerChild]);
 
   useLayoutEffect(() => {
     if (!open) return undefined;
@@ -161,11 +184,13 @@ export function Popover({ anchorRef, open, onClose, children, align = "start", w
 
   if (!open) return null;
   return createPortal(
-    <div className="shoot-ui" onClick={stop} onPointerDown={stop}>
-      <div ref={popRef} className={`sc-popover ${className}`} style={{ width, top: -9999, left: -9999 }} role="dialog">
-        {children}
+    <PopoverContext.Provider value={contextValue}>
+      <div className="shoot-ui" onClick={stop} onPointerDown={stop}>
+        <div ref={popRef} className={`sc-popover ${className}`} style={{ width, top: -9999, left: -9999 }} role="dialog">
+          {children}
+        </div>
       </div>
-    </div>,
+    </PopoverContext.Provider>,
     document.body,
   );
 }
