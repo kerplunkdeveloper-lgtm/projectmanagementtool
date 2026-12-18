@@ -98,6 +98,7 @@ export default function ShootCalendarPage() {
   const [range, setRange] = useState(() => presetRange("month", today));
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [density, setDensity] = useState(() => (readStored(STORAGE_KEYS.density, "normal") === "detailed" ? "detailed" : "normal"));
+  const [kpiExpanded, setKpiExpanded] = useState(() => readStored(STORAGE_KEYS.kpiExpanded, "0") === "1");
 
   const [dataState, setData] = useState({ key: "", range: "", shoots: [], access: null, error: "" });
   const [store, setStore] = useState({});
@@ -300,13 +301,13 @@ export default function ShootCalendarPage() {
   const periodShoots = useMemo(() => filteredShoots.filter((shoot) => inRange(shootKey(shoot), period)), [filteredShoots, period]);
   const kpis = useMemo(() => {
     const base = fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period));
-    return computeKpis(applyFilters(base, { ...filters, statuses: [], milestone: "" }));
+    return computeKpis(applyFilters(base, { ...filters, statuses: [] }));
   }, [fetchedShoots, period, filters]);
   // Tab counts ignore the type filter itself so every tab always shows its own total.
   const typeCounts = useMemo(() => {
     const base = applyFilters(
       fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)),
-      { ...filters, statuses: [], milestone: "", shootType: "" },
+      { ...filters, statuses: [], shootType: "" },
     );
     const phone = base.filter((shoot) => shoot.shootType === "Phone Shoot").length;
     return { all: base.length, dslr: base.length - phone, phone };
@@ -315,7 +316,7 @@ export default function ShootCalendarPage() {
   const categoryCounts = useMemo(() => {
     const base = applyFilters(
       fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)),
-      { ...filters, statuses: [], milestone: "", pubShoot: "" },
+      { ...filters, statuses: [], pubShoot: "" },
     );
     const pub = base.filter((shoot) => shoot.pubShoot).length;
     return { all: base.length, normal: base.length - pub, pub };
@@ -398,21 +399,22 @@ export default function ShootCalendarPage() {
   const todayInPeriod = inRange(today, period);
   const createDate = todayInPeriod ? (compact && selectedDay && inRange(selectedDay, period) ? selectedDay : today) : period.from > today ? period.from : today;
 
-  // Monthly Performance cards filter by milestone achieved; Live Workflow cards by current status.
-  const selectMonthly = (key) =>
-    setFilters((current) => ({
-      ...current,
-      statuses: [],
-      milestone: key === "total" || current.milestone === key ? "" : key,
-    }));
-  const selectLive = (status) =>
-    setFilters((current) => ({
-      ...current,
-      milestone: "",
-      statuses: current.statuses.includes(status)
-        ? current.statuses.filter((item) => item !== status)
-        : [...current.statuses, status],
-    }));
+  const toggleKpis = () =>
+    setKpiExpanded((current) => {
+      writeStored(STORAGE_KEYS.kpiExpanded, current ? "0" : "1");
+      return !current;
+    });
+
+  const selectKpi = (def) =>
+    setFilters((current) => {
+      if (!def.statuses) return { ...current, statuses: [] };
+      // Click toggles this status in or out of the filter, so several cards can be combined.
+      const on = def.statuses.every((status) => current.statuses.includes(status));
+      const statuses = on
+        ? current.statuses.filter((status) => !def.statuses.includes(status))
+        : [...current.statuses, ...def.statuses.filter((status) => !current.statuses.includes(status))];
+      return { ...current, statuses };
+    });
 
   const refreshNow = () => {
     setReload((value) => value + 1);
@@ -709,9 +711,9 @@ export default function ShootCalendarPage() {
             <KpiStrip
               kpis={kpis}
               statuses={filters.statuses}
-              milestone={filters.milestone}
-              onSelectMonthly={selectMonthly}
-              onSelectLive={selectLive}
+              onSelect={selectKpi}
+              expanded={kpiExpanded}
+              onToggle={toggleKpis}
               loading={loading && data.shoots.length === 0}
               periodLabel={period.label}
               shootType={filters.shootType}

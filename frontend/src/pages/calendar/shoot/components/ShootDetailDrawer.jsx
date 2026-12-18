@@ -47,7 +47,6 @@ import {
   CREW_ROLE_LABELS,
   EXCEPTION_STATUSES,
   PRIMARY_STATUSES,
-  STATUS_LABELS,
   RESPONSE_TONES,
   SHOOT_TYPE_ICONS,
   statusTone,
@@ -66,7 +65,6 @@ import {
   addDays,
   isoToKey,
   memberIds,
-  milestoneAt,
   myResponse,
   personSubtitle,
   relativeDay,
@@ -142,7 +140,6 @@ function StatusStepper({ shoot, access, onStatus }) {
   const isException = EXCEPTION_STATUSES.includes(current);
   const targets = new Set(statusTargets(shoot, access));
   const tone = statusTone(current);
-  const history = [...(shoot.statusHistory || [])].reverse();
 
   return (
     <section className="sc-panel p-3.5 flex flex-col gap-3" aria-label="Shoot workflow progress">
@@ -181,9 +178,7 @@ function StatusStepper({ shoot, access, onStatus }) {
         <div className="grid grid-cols-8 gap-1 min-w-[38rem]">
           {PRIMARY_STATUSES.map((step, index) => {
             const isCurrent = step === current;
-            const reachedAt = milestoneAt(shoot, step);
-            // Done = recorded in the shoot's history, not "everything before the current step".
-            const isDone = !isCurrent && Boolean(reachedAt);
+            const isDone = !isException && currentIdx > index;
             const canMove = targets.has(step) && !isCurrent;
             const stepTone = statusTone(step);
             const activeTone = isCurrent || isDone ? stepTone : "var(--s-border-strong)";
@@ -221,31 +216,13 @@ function StatusStepper({ shoot, access, onStatus }) {
                     isCurrent ? "sc-strong font-bold" : isDone ? "sc-body font-medium" : "sc-muted"
                   }`}
                 >
-                  {STATUS_LABELS[step] || step}
-                </span>
-                <span className="sc-muted text-[0.625rem] leading-none tabular-nums">
-                  {reachedAt && reachedAt !== true ? fmtDate(isoToKey(reachedAt), { year: false }) : "\u00a0"}
+                  {step}
                 </span>
               </div>
             );
           })}
         </div>
       </div>
-      {history.length > 0 && (
-        <details className="text-[0.75rem]">
-          <summary className="sc-muted cursor-pointer font-semibold">Status history ({history.length})</summary>
-          <ul className="mt-1.5 flex flex-col gap-1">
-            {history.map((entry, i) => (
-              <li key={entry._id || i} className="sc-body">
-                <span className="sc-muted tabular-nums">{fmtDate(isoToKey(entry.changedAt), { year: false })}</span>{" "}
-                {entry.from ? `${entry.from} → ` : ""}
-                <strong>{entry.to}</strong>
-                {entry.remarks ? <span className="sc-muted"> — {entry.remarks}</span> : null}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </section>
   );
 }

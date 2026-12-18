@@ -27,7 +27,6 @@ const {
   formatDateKey,
 } = require('../utils/shootTime');
 const { logShootActivity } = require('../utils/shootActivity');
-const { applyStatusChange } = require('../utils/shootWorkflow');
 
 const {
   SHOOT_PRIMARY_STATUSES,
@@ -733,8 +732,6 @@ exports.createShoot = async (req, res) => {
       clientConfirmation: { status: confirmation, updatedAt: now, updatedBy: req.user._id },
       status: 'Planning',
       statusChangedAt: now,
-      planning_at: now,
-      statusHistory: [{ from: '', to: 'Planning', changedBy: req.user._id, changedAt: now, remarks: 'Shoot created' }],
       reshootOf: reshootOfId,
       ...seriesFields,
       ...carriedTasks,
@@ -909,7 +906,8 @@ exports.updateShoot = async (req, res) => {
       }
     }
     if (nextStatus !== before.status) {
-      applyStatusChange(shoot, nextStatus, { actor: req.user._id, now, remarks: cleanText(req.body.reason, 500) });
+      shoot.status = nextStatus;
+      shoot.statusChangedAt = now;
     }
 
     shoot.updatedBy = req.user._id;
@@ -1041,7 +1039,8 @@ exports.updateShootStatus = async (req, res) => {
         confirmedAt: new Date(),
       };
     }
-    applyStatusChange(shoot, target, { actor: req.user._id, remarks: reason });
+    shoot.status = target;
+    shoot.statusChangedAt = new Date();
     shoot.updatedBy = req.user._id;
     await shoot.save();
 
@@ -1145,7 +1144,8 @@ exports.rescheduleShoot = async (req, res) => {
       return sendError(res, 400, 'Please add Shoot Brief before Confirmed');
     }
     if (nextStatus !== current) {
-      applyStatusChange(shoot, nextStatus, { actor: req.user._id, now, remarks: 'Rescheduled' });
+      shoot.status = nextStatus;
+      shoot.statusChangedAt = now;
     }
     shoot.updatedBy = req.user._id;
     await shoot.save();
@@ -1529,11 +1529,8 @@ exports.submitCompletionReport = async (req, res) => {
     if (reshootRequired) nextStatus = 'Reshoot Required';
     else if (!['Post Production', 'Delivered'].includes(current)) nextStatus = 'Shoot Completed';
     if (nextStatus !== current) {
-      applyStatusChange(shoot, nextStatus, {
-        actor: req.user._id,
-        now,
-        remarks: reshootRequired ? reshootReason || 'Reshoot required' : 'Completion report submitted',
-      });
+      shoot.status = nextStatus;
+      shoot.statusChangedAt = now;
     }
     shoot.updatedBy = req.user._id;
 
