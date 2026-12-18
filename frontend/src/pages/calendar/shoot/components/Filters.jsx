@@ -108,7 +108,7 @@ function MonthlyPerformance({ kpis, loading, onSelect, selected = [] }) {
           <h3 className="text-base font-bold m-0">Live workflow</h3>
           <span className="text-xs sc-muted">{total} shoots across all stages</span>
         </div>
-        <p className="text-xs sc-muted m-0">Current stage counts</p>
+       
         <div className="flex flex-wrap gap-2">
           {stages.map((st) => (
             <button
