@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Influencer = require("../models/Influencer");
 const { CHARGE_OPTIONS, CATEGORY_OPTIONS } = require("../models/Influencer");
 const Client = require("../models/Client");
@@ -70,12 +71,19 @@ const canDeleteRemark = (user, remark) => {
   return ["admin", "operationmanager", "operation manager"].includes(role) || (remark.by && String(remark.by) === String(user?._id));
 };
 
+// list helpers: older rows store a single string, newer ones an array
+const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(x).trim()).filter(Boolean);
+const uniqList = (v) => [...new Set(asList(v))];
+
 const pickBody = (body) => {
   const out = {};
-  if (body.clientId !== undefined) out.clientId = body.clientId || null;
+  if (body.clientId !== undefined) {
+    out.clientId = (Array.isArray(body.clientId) ? body.clientId : [body.clientId]).filter((x) => x && mongoose.isValidObjectId(x));
+  }
   FIELDS.forEach((f) => {
     if (body[f] === undefined) return;
-    if (f === "followers") out[f] = Number(body[f]) || 0;
+    if (f === "smInContact" || f === "clientUsed") out[f] = uniqList(body[f]);
+    else if (f === "followers") out[f] = Number(body[f]) || 0;
     else if (f === "chargeAmount") {
       const raw = String(body[f] ?? "").replace(/[,\s₹]/g, "");
       const n = Number(raw);
@@ -137,19 +145,22 @@ exports.getInfluencers = async (req, res) => {
     const total = agg[0]?.count || 0;
 
     // Resolve each row's client (by id, else by name) so a renamed client shows its current name
-    const ids = [...new Set(data.filter((r) => r.clientId).map((r) => String(r.clientId)))];
-    const names = [...new Set(data.filter((r) => !r.clientId && r.clientUsed).map((r) => r.clientUsed))];
-    if (ids.length || names.length) {
-      const clients = await Client.find({ $or: [{ _id: { $in: ids } }, { companyName: { $in: names } }] })
+    const idsOf = (r) => (Array.isArray(r.clientId) ? r.clientId : r.clientId ? [r.clientId] : []).map(String);
+    data.forEach((r) => {
+      r.smInContact = asList(r.smInContact);
+      r.clientUsed = asList(r.clientUsed);
+      r.clientId = idsOf(r);
+    });
+    const ids = [...new Set(data.flatMap((r) => r.clientId))];
+    if (ids.length) {
+      const clients = await Client.find({ _id: { $in: ids } })
         .select("companyName")
         .lean();
       const byId = new Map(clients.map((c) => [String(c._id), c]));
-      const byName = new Map(clients.map((c) => [c.companyName, c]));
       data.forEach((r) => {
-        const c = (r.clientId && byId.get(String(r.clientId))) || byName.get(r.clientUsed);
-        if (c) {
-          r.clientUsed = c.companyName; // stays correct if the client was renamed
-        }
+        if (!r.clientId.length) return;
+        const resolved = r.clientId.map((id) => byId.get(id)?.companyName).filter(Boolean);
+        if (resolved.length === r.clientId.length) r.clientUsed = resolved; // stays correct if a client was renamed
       });
     }
 
@@ -271,8 +282,8 @@ exports.importInfluencers = async (req, res) => {
         followers: parseCount(r.followers),
         ...(dataType === "model" ? { chargeAmount: parseAmount(r.charges) } : { charges: normCharge(r.charges) }),
         category: normCategory(r.category),
-        smInContact: String(r.smInContact || "").trim(),
-        clientUsed: String(r.clientUsed || "").trim(),
+        smInContact: uniqList(String(r.smInContact || "").split(/[;|\n,]+/)),
+        clientUsed: uniqList(String(r.clientUsed || "").split(/[;|\n]+/)),
         location: String(r.location || "").trim(),
         createdBy: req.user._id,
         updatedBy: req.user._id,

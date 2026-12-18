@@ -18,7 +18,7 @@ const DATE_COLUMNS = [
   { key: "updatedAt", label: "Last Updated" },
 ];
 // Modal Artist export: exactly the columns of that tab, in table order
-const MODEL_ORDER = ["onboardingDate", "influencerName", "portfolioLink", "links", "contactNumber", "charges", "location", "smInContact", "clientUsed", "remarks"];
+const MODEL_ORDER = ["onboardingDate", "influencerName", "portfolioLink", "contactNumber", "charges", "location", "smInContact", "clientUsed", "remarks"];
 const colsFor = (withDates, model) => {
   const all = [...CSV_COLUMNS, ...DATE_COLUMNS];
   if (model) {
@@ -38,7 +38,7 @@ const dateText = (c, r) => {
 const cellVal = (c, r, model) =>
   c.key === "onboardingDate" || c.key === "updatedAt" ? dateText(c, r)
   : model && c.key === "charges" ? (r.chargeAmount ?? "")
-  : r[c.key];
+  : Array.isArray(r[c.key]) ? r[c.key].join(", ") : r[c.key];
 
 const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 

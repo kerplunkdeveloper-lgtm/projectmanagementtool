@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import toast from "react-hot-toast";
 import {
   FiPlus, FiX, FiEdit2, FiTrash2, FiDownload, FiUpload, FiFileText,
-  FiChevronDown, FiChevronLeft, FiChevronRight, FiUsers, FiAlertTriangle, FiColumns, FiExternalLink, FiMapPin, FiCheck, FiAlertCircle, FiFilter, FiArrowUp, FiArrowDown, FiRotateCcw,
+  FiChevronDown, FiChevronLeft, FiChevronRight, FiUsers, FiAlertTriangle, FiColumns, FiMapPin, FiCheck, FiAlertCircle, FiFilter, FiArrowUp, FiArrowDown, FiRotateCcw,
 } from "react-icons/fi";
 import { FaInstagram, FaFacebook, FaYoutube, FaTwitter, FaLinkedin, FaTiktok, FaSnapchat } from "react-icons/fa";
 import { FiLink } from "react-icons/fi";
@@ -15,22 +15,22 @@ const GREEN = "var(--accent-color)";
 const PAGE_SIZE = 25;
 
 const COLUMNS = [
-  { key: "onboardingDate", label: "Onboarding Date", sortable: true, w: "min-w-[108px]" },
-  { key: "influencerName", label: "Influencer Name", sortable: true, w: "min-w-[126px]" },
+  { key: "onboardingDate", label: "Onboarding date", sortable: true, w: "min-w-[108px]" },
+  { key: "influencerName", label: "Influencer name", sortable: true, w: "min-w-[126px]" },
   { key: "accountName", label: "Account name", sortable: true, w: "min-w-[117px]" },
-  { key: "contactNumber", label: "Contact Number", sortable: true, w: "min-w-[117px]" },
-  { key: "portfolioLink", label: "Portfolio Link", sortable: true, w: "min-w-[200px]" },
-  { key: "links", label: "Social Links", sortable: false, w: "min-w-[120px]" },
+  { key: "contactNumber", label: "Contact number", sortable: true, w: "min-w-[117px]" },
+  { key: "portfolioLink", label: "Portfolio link", sortable: true, w: "min-w-[120px]" },
+  { key: "links", label: "Social links", sortable: false, w: "min-w-[120px]" },
   { key: "category", label: "Category", sortable: true, w: "min-w-[166px]" },
   { key: "followers", label: "Followers", sortable: true, w: "min-w-[78px]" },
   { key: "charges", label: "Charges", sortable: false, w: "min-w-[108px]" },
-  { key: "smInContact", label: "SM in contact", sortable: true, w: "min-w-[137px]" },
-  { key: "clientUsed", label: "Client used", sortable: true, w: "min-w-[137px]" },
+  { key: "smInContact", label: "SM in contact", sortable: true, w: "min-w-[200px]" },
+  { key: "clientUsed", label: "Client used", sortable: true, w: "min-w-[200px]" },
   { key: "location", label: "Location", sortable: true, w: "min-w-[126px]" },
-  { key: "updatedAt", label: "Last Updated", sortable: true, w: "min-w-[108px]" },
+  { key: "updatedAt", label: "Last updated", sortable: true, w: "min-w-[108px]" },
   { key: "remarks", label: "Remarks", sortable: false, w: "min-w-[220px]" },
 ];
-const COL_STORAGE = "influencerTableColumns.v6";
+const COL_STORAGE = "influencerTableColumns.v7";
 const loadCols = (keys, storageKey) => {
   const defaults = keys.map((key) => ({ key, visible: true }));
   try {
@@ -98,7 +98,7 @@ const CATEGORY_COLOR_MAP = Object.fromEntries(CATEGORIES.map((c, i) => [c, CATEG
 
 const EMPTY = {
   influencerName: "", accountName: "", contactNumber: "", portfolioLink: "", chargeAmount: "", category: "", links: [], followers: "", charges: "",
-  smInContact: "", clientUsed: "", clientId: "", remarks: "", location: "", onboardingDate: "",
+  smInContact: [], clientUsed: [], clientId: [], remarks: "", location: "", onboardingDate: "",
 };
 
 // "20k" -> 20000, "1.5m" -> 1500000, "2 lakh" -> 200000, "1cr" -> 10000000
@@ -203,6 +203,122 @@ const Badge = ({ name, color, icon }) => (
     <span className="truncate">{name}</span>
   </span>
 );
+
+/** Multi-select dropdown. In a table cell the choice is committed when the list closes (one save, not one per click). */
+const MultiGroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, colors, allowCustom, renderLabel }) => {
+  const list = Array.isArray(value) ? value : value ? [value] : [];
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const [q, setQ] = useState("");
+  const [draft, setDraft] = useState(list);
+  const ref = useRef(null);
+  const sel = cell ? draft : list;
+  const label = (n) => (renderLabel ? renderLabel(n) : <Badge name={n} color={colors?.[n] || nameColor(n)} />);
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+  useEffect(() => { if (!open) setDraft(list); }, [value, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => {
+    setOpen(false);
+    setQ("");
+    if (cell && !same(draft, list)) onChange(draft);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) close(); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }); // re-bound each render so `close` always sees the latest draft
+  useEffect(() => {
+    if (!cell || !open) return;
+    const h = (e) => { if (e?.type === "scroll" && ref.current?.contains(e.target)) return; close(); };
+    window.addEventListener("scroll", h, true);
+    window.addEventListener("resize", h);
+    return () => { window.removeEventListener("scroll", h, true); window.removeEventListener("resize", h); };
+  });
+  const toggleOpen = (e) => {
+    if (open) return close();
+    if (cell) {
+      const b = e.currentTarget.getBoundingClientRect();
+      const below = window.innerHeight - b.bottom > 320;
+      setPos({ left: b.left, width: Math.max(b.width, 240), ...(below ? { top: b.bottom + 4 } : { bottom: window.innerHeight - b.top + 4 }) });
+    }
+    setOpen(true);
+  };
+  const apply = (next) => (cell ? setDraft(next) : onChange(next));
+  const toggleItem = (i) => apply(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i]);
+  const needle = q.trim().toLowerCase();
+  const shown = !open ? [] : groups.map((g) => ({ ...g, items: g.items.filter((i) => i.toLowerCase().includes(needle)) })).filter((g) => g.items.length);
+  const all = groups.flatMap((g) => g.items);
+  const extra = sel.filter((x) => !all.includes(x)); // custom / since-removed entries stay visible and removable
+  const MAX = 99; // show every selected item
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" onClick={toggleOpen}
+        className={cell
+          ? "flex w-full min-w-[120px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-1.5 py-1 text-left text-[12px] transition hover:border-[var(--accent-color)] hover:shadow"
+          : `${inputCls} flex min-h-[34px] items-center justify-between gap-2 text-left`}>
+        <span className="flex min-w-0 flex-wrap items-center gap-1">
+          {sel.length === 0 && <span className="text-gray-400">{placeholder}</span>}
+          {sel.slice(0, MAX).map((n) => <span key={n} className="max-w-[130px]">{label(n)}</span>)}
+          {sel.length > MAX && <span className="rounded-full bg-gray-200 px-1.5 text-[10px] font-semibold text-gray-700 dark:bg-[rgba(255,255,255,0.15)] dark:text-[#e2e8f0]">+{sel.length - MAX}</span>}
+        </span>
+        <FiChevronDown size={cell ? 11 : 14} className="shrink-0 text-gray-400" />
+      </button>
+      {open && (
+        <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[220px]"} z-[60] rounded-lg border border-gray-200 bg-white p-1 shadow-xl dark:border-[rgba(255,255,255,0.12)]`} style={cell ? pos : undefined}>
+          <div className="p-1">
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} className={inputCls}
+              placeholder={allowCustom ? "Search or type a new name…" : "Search…"}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") return close();
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                const exact = all.find((i) => i.toLowerCase() === needle);
+                if (exact) toggleItem(exact);
+                else if (allowCustom && q.trim()) { toggleItem(q.trim()); setQ(""); }
+                else if (shown[0]?.items[0]) toggleItem(shown[0].items[0]);
+              }} />
+          </div>
+          <div className="flex items-center justify-between px-2 pb-1 text-[10px] text-gray-400">
+            <span>{sel.length} selected</span>
+            <span className="flex gap-2">
+              {sel.length > 0 && <button type="button" onClick={() => apply([])} className="font-semibold hover:text-red-500">Clear all</button>}
+              {cell && <button type="button" onClick={close} className="font-semibold" style={{ color: "var(--accent-color)" }}>Done</button>}
+            </span>
+          </div>
+          <div className="max-h-56 overflow-auto">
+            {allowCustom && q.trim() && !all.some((i) => i.toLowerCase() === needle) && (
+              <button type="button" onClick={() => { toggleItem(q.trim()); setQ(""); }} className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs font-semibold hover:bg-gray-100" style={{ color: "var(--accent-color)" }}>
+                <FiPlus size={12} /> Add "{q.trim()}"
+              </button>
+            )}
+            {extra.map((i) => (
+              <button type="button" key={`x-${i}`} onClick={() => toggleItem(i)} className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-gray-100">
+                <FiCheck size={13} className="shrink-0 text-green-600" />{label(i)}
+              </button>
+            ))}
+            {shown.length === 0 && !allowCustom && <div className="px-2 py-3 text-center text-xs text-gray-400">{emptyText}</div>}
+            {shown.map((g) => (
+              <div key={g.label}>
+                {g.label && <div className="px-2 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-wide text-gray-400">{g.label}</div>}
+                {g.items.map((i) => {
+                  const on = sel.includes(i);
+                  return (
+                    <button type="button" key={`${g.label}-${i}`} onClick={() => toggleItem(i)}
+                      className={`flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-gray-100 ${on ? "bg-gray-100 dark:bg-[rgba(255,255,255,0.08)]" : ""}`}>
+                      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "border-green-600 bg-green-600 text-[#fff]" : "border-gray-300"}`}>{on && <FiCheck size={11} />}</span>
+                      <span className="min-w-0 truncate">{label(i)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, colors, allowCustom, renderLabel }) => {
   const label = (n) => (renderLabel ? renderLabel(n) : colors?.[n] ? <Badge name={n} color={colors[n]} /> : n);
@@ -361,28 +477,16 @@ const ChargeAmountCell = ({ stored, onSave }) => {
 
 const urlOk = (v) => /^(https?:\/\/)?[^\s./]+(\.[^\s./]+)+(\/\S*)?$/i.test(String(v || "").trim());
 
-// Portfolio link cell: edit in place, saves on blur / Enter, link opens in a new tab
-const PortfolioCell = ({ stored, onSave }) => {
-  const [v, setV] = useState(stored);
-  useEffect(() => { setV(stored); }, [stored]);
-  const t = v.trim();
-  const invalid = !!t && !urlOk(t);
-  const commit = () => {
-    if (invalid) return;
-    const next = t ? normUrl(t) : "";
-    if (next !== stored) onSave(next);
-    else setV(stored);
-  };
+// Portfolio link cell: read-only, shows just the platform icon; click opens the link in a new tab
+const PortfolioCell = ({ stored }) => {
+  if (!stored) return <span className="text-gray-300">—</span>;
+  const { Icon, color, name } = platformOf(stored);
   return (
-    <div className="flex items-center gap-1">
-      <input value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }}
-        placeholder="Add portfolio link…" title={invalid ? "Enter a valid link" : stored}
-        style={{ width: `${Math.min(Math.max(v.length, 18) + 3, 90)}ch` }}
-        className={`min-w-0 rounded border bg-transparent px-1.5 py-1 text-[12px] transition focus:bg-white focus:outline-none focus:ring-2 dark:focus:bg-[#1e293b] ${invalid ? "border-red-400 focus:ring-red-200" : "border-transparent hover:border-gray-300 focus:border-[var(--accent-color)] focus:ring-[var(--accent-color)]/20"}`} />
-      {stored && !invalid && (
-        <a href={normUrl(stored)} target="_blank" rel="noopener noreferrer" title="Open portfolio" className="shrink-0 rounded p-1 text-[var(--accent-color)] hover:bg-gray-100 dark:hover:bg-[rgba(255,255,255,0.08)]"><FiExternalLink size={13} /></a>
-      )}
-    </div>
+    <a href={normUrl(stored)} target="_blank" rel="noopener noreferrer" title={`Open ${name}: ${stored}`}
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md transition hover:scale-110"
+      style={{ color, background: `color-mix(in srgb, ${color} 14%, white)` }}>
+      <Icon size={15} />
+    </a>
   );
 };
 
@@ -393,10 +497,6 @@ const freezeCell = (el, key, frozenKeys, lastFrozen, offsets) =>
 
 // Memoised: typing in the search box / opening a drawer no longer re-renders every row
 const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, frozenKeys, lastFrozen, offsets, onField, onClient, onEdit, onDelete, onRemarks, amountCharges, smGroups, smColors, clientGroups, renderClient, locationGroups }) {
-  const rowSmColors = useMemo(
-    () => (!r.smInContact || smColors[r.smInContact] ? smColors : { ...smColors, [r.smInContact]: nameColor(r.smInContact) }),
-    [smColors, r.smInContact]
-  );
   const freeze = (el, key) => freezeCell(el, key, frozenKeys, lastFrozen, offsets);
   return (
     <tr className="group h-10 border-b border-gray-100 odd:bg-white even:bg-gray-50/60 hover:bg-[color-mix(in_srgb,var(--accent-color)_8%,white)] dark:hover:bg-[rgba(255,255,255,0.08)]">
@@ -437,13 +537,13 @@ const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, froz
                   ),
                   smInContact: (
                 <td key="smInContact" className="px-1.5 py-1 text-gray-700">
-                  <GroupSelect cell allowCustom colors={rowSmColors} value={r.smInContact} onChange={(v) => onField(r, "smInContact", v, "SM")} placeholder="Select" emptyText="No social media users found"
+                  <MultiGroupSelect cell allowCustom colors={smColors} value={r.smInContact} onChange={(v) => onField(r, "smInContact", v, "SM")} placeholder="Select" emptyText="No social media users found"
                     groups={smGroups} />
                 </td>
                   ),
                   clientUsed: (
                 <td key="clientUsed" className="px-1.5 py-1 text-gray-700">
-                  <GroupSelect cell value={r.clientUsed} onChange={(v) => onClient(r, v)} placeholder="Select" emptyText="No clients found" renderLabel={renderClient} groups={clientGroups} />
+                  <MultiGroupSelect cell value={r.clientUsed} onChange={(v) => onClient(r, v)} placeholder="Select" emptyText="No clients found" renderLabel={renderClient} groups={clientGroups} />
                 </td>
                   ),
                   remarks: (
@@ -459,7 +559,7 @@ const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, froz
                 </td>
                   ),
                   links: <td key="links" className="px-1.5 py-0.5 text-gray-700">{r.links?.length ? <SocialIcons links={r.links} /> : <span className="text-gray-400">—</span>}</td>,
-                  portfolioLink: <td key="portfolioLink" className="px-1.5 py-1 text-gray-700"><PortfolioCell stored={r.portfolioLink || ""} onSave={(v) => onField(r, "portfolioLink", v, "Portfolio link")} /></td>,
+                  portfolioLink: <td key="portfolioLink" className="px-1.5 py-1 text-gray-700"><PortfolioCell stored={r.portfolioLink || ""} /></td>,
                   contactNumber: <td key="contactNumber" className="px-1.5 py-1 text-gray-700"><ContactCell stored={r.contactNumber || ""} onSave={(v) => onField(r, "contactNumber", v, "Contact number")} /></td>,
                   onboardingDate: <td key="onboardingDate" className="whitespace-nowrap px-1.5 py-1 text-gray-700">
                     <input type="date" value={toInputDate(r.onboardingDate || r.createdAt)} title="Click to edit onboarding date"
@@ -504,9 +604,9 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
   const { type: tab, noun, plural, importTitle, exportName, title, subtitle } = config;
   const has = (k) => config.columns.includes(k); // which fields this tab uses
   const isModel = tab === "model";
-  const showLinks = has("accountName") || has("links"); // social media links block in the form
+  const showLinks = has("accountName"); // social media links block in the form (Influencer tab only)
   const labelOf = (c) => (c.key === "influencerName" ? nameLabel : config.labels?.[c.key] ?? c.label);
-  const nameLabel = config.labels?.influencerName ?? `${noun} Name`;
+  const nameLabel = config.labels?.influencerName ?? `${noun} name`;
   const storageKey = isModel ? `${COL_STORAGE}.model` : COL_STORAGE;
   const defaultCols = useMemo(() => config.columns.map((key) => ({ key, visible: true })), [config.columns]);
   const [location, setLocation] = useState("All");
@@ -640,13 +740,13 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
     }
   }, []);
 
-  const updateClient = useCallback(async (row, name) => {
-    const c = clients.find((x) => x.name === name);
+  const updateClient = useCallback(async (row, names) => {
+    const list = Array.isArray(names) ? names : [];
+    const ids = list.map((n) => clients.find((x) => x.name === n)?._id).filter(Boolean);
     const prev = { clientUsed: row.clientUsed, clientId: row.clientId };
-    // instant: SM in contact follows the new client's team (same rule the server applies)
-    setRows((rs) => rs.map((x) => (x._id === row._id ? { ...x, clientUsed: name, clientId: c?._id || null } : x)));
+    setRows((rs) => rs.map((x) => (x._id === row._id ? { ...x, clientUsed: list, clientId: ids } : x)));
     try {
-      const { data } = await axiosInstance.put(`/influencers/${row._id}`, { clientUsed: name, clientId: c?._id || null });
+      const { data } = await axiosInstance.put(`/influencers/${row._id}`, { clientUsed: list, clientId: ids });
       toast.success("Client updated", { id: `${row._id}-client` });
       if (data?.data?.updatedAt) setRows((rs) => rs.map((x) => (x._id === row._id ? { ...x, updatedAt: data.data.updatedAt } : x)));
     } catch (err) {
@@ -874,9 +974,9 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
         <table className="w-full border-collapse text-[12px]">
           <thead className="sticky top-0 z-10 text-white" style={{ background: GREEN }}>
             <tr>
-              <th ref={(el) => { thRefs.current.sno = el; }} style={{ position: "sticky", left: 0, zIndex: 20, background: GREEN }} className={`w-10 whitespace-nowrap px-2 py-0.5 text-left text-[11px] font-semibold${lastFrozen === "sno" ? SHADOW : ""}`}>S No</th>
+              <th ref={(el) => { thRefs.current.sno = el; }} style={{ position: "sticky", left: 0, zIndex: 20, background: GREEN }} className={`w-10 whitespace-nowrap px-2 py-0.5 text-left text-[11px] font-semibold${lastFrozen === "sno" ? SHADOW : ""}`}>S no</th>
               {shownCols.map((c) => (
-                <th key={c.key} ref={(el) => { thRefs.current[c.key] = el; }} style={frozenKeys.includes(c.key) ? { position: "sticky", left: offsets[c.key] ?? 0, zIndex: 20, background: GREEN } : undefined} className={`${c.w}${c.key === lastFrozen ? SHADOW : ""} whitespace-nowrap px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide ${c.align === "right" ? "text-right" : "text-left"}`}>
+                <th key={c.key} ref={(el) => { thRefs.current[c.key] = el; }} style={frozenKeys.includes(c.key) ? { position: "sticky", left: offsets[c.key] ?? 0, zIndex: 20, background: GREEN } : undefined} className={`${c.w}${c.key === lastFrozen ? SHADOW : ""} whitespace-nowrap px-2.5 py-2.5 text-[11px] font-semibold ${c.align === "right" ? "text-right" : "text-left"}`}>
                   {c.sortable ? (
                     <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:opacity-80">
                       {c.key === "followers" && <FiUsers size={13} />}
@@ -1043,15 +1143,14 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
                       renderLabel={renderLocation} placeholder="Select or add location" emptyText="No locations" groups={locationGroups} />
                   </Field>
                   <Field label="SM in contact">
-                    <GroupSelect allowCustom value={form.smInContact} onChange={(v) => setForm((f) => ({ ...f, smInContact: v }))}
-                      placeholder="Select or type a name"
-                      colors={form.smInContact && !smColors[form.smInContact] ? { ...smColors, [form.smInContact]: nameColor(form.smInContact) } : smColors}
+                    <MultiGroupSelect allowCustom value={form.smInContact} onChange={(v) => setForm((f) => ({ ...f, smInContact: v }))}
+                      placeholder="Select one or more" colors={smColors}
                       emptyText="No social media users found" groups={smGroups} />
                   </Field>
                   <Field label="Client used">
-                    <GroupSelect value={form.clientUsed}
-                      onChange={(v) => setForm((f) => ({ ...f, clientUsed: v, clientId: clients.find((c) => c.name === v)?._id || "" }))}
-                      placeholder="Select client" emptyText="No clients found" renderLabel={renderClient} groups={clientGroups} />
+                    <MultiGroupSelect value={form.clientUsed}
+                      onChange={(v) => setForm((f) => ({ ...f, clientUsed: v, clientId: v.map((n) => clients.find((c) => c.name === n)?._id).filter(Boolean) }))}
+                      placeholder="Select one or more" emptyText="No clients found" renderLabel={renderClient} groups={clientGroups} />
                   </Field>
                 </div>
               </section>

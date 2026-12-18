@@ -27,9 +27,10 @@ const influencerSchema = new mongoose.Schema(
     links: { type: [{ type: String, trim: true }], default: [] },
     followers: { type: Number, min: 0, default: 0 },
     charges: { type: String, enum: [...CHARGE_OPTIONS, ""], default: "" },
-    smInContact: { type: String, trim: true, default: "" },
-    clientId: { type: mongoose.Schema.Types.ObjectId, ref: "Client", default: null },
-    clientUsed: { type: String, trim: true, default: "" },
+    // several people / clients can be linked to one row (older rows stored a single string: the API normalises them)
+    smInContact: { type: [{ type: String, trim: true }], default: [] },
+    clientId: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Client" }], default: [] },
+    clientUsed: { type: [{ type: String, trim: true }], default: [] },
     remarks: { type: String, trim: true, default: "" }, // latest remark text
     remarksUpdatedAt: { type: Date, default: null }, // when the latest remark was added
     remarkHistory: { type: [remarkSchema], default: [] }, // full history, oldest first
