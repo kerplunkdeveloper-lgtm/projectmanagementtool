@@ -321,6 +321,33 @@ const shootSchema = new mongoose.Schema(
     statusChangedAt: {
       type: Date,
     },
+    // Milestone timestamps. Set the first time a stage is reached and never
+    // cleared, so progress survives reshoots and backwards moves.
+    planning_at: { type: Date, default: null },
+    confirmed_at: { type: Date, default: null },
+    ready_to_shoot_at: { type: Date, default: null },
+    shoot_started_at: { type: Date, default: null },
+    shoot_completed_at: { type: Date, default: null },
+    post_production_at: { type: Date, default: null },
+    delivered_at: { type: Date, default: null },
+    closed_at: { type: Date, default: null },
+    cancelled_at: { type: Date, default: null },
+    // Append-only status history, saved in the same document write as the status.
+    statusHistory: {
+      type: [
+        new mongoose.Schema(
+          {
+            from: { type: String, default: '' },
+            to: { type: String, required: true },
+            changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+            changedAt: { type: Date, default: Date.now },
+            remarks: { type: String, trim: true, default: '' },
+          },
+          { _id: true },
+        ),
+      ],
+      default: [],
+    },
     rescheduleHistory: {
       type: [rescheduleSchema],
       default: [],

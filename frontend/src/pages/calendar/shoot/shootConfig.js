@@ -64,31 +64,33 @@ export const CREW_STATUS_TARGETS = ["Ready to Shoot", "In Progress", "Post Produ
 
 // Tones are used for a small dot / tint only, always next to the status text.
 export const STATUS_META = {
-  Planning: { tone: "#ef4444", hint: "Awaiting client confirmation" },
-  Confirmed: { tone: "#eab308", hint: "Client has confirmed the shoot" },
-  "Ready to Shoot": { tone: "#0284c7", hint: "Team and kit are ready" },
-  "In Progress": { tone: "#f97316", hint: "Shoot is happening now" },
-  "Shoot Completed": { tone: "#00c853", hint: "Completion report submitted" },
-  "Post Production": { tone: "#7c3aed", hint: "Editing and QC in progress" },
-  Delivered: { tone: "#0891b2", hint: "Deliverables shared with the client" },
-  Closed: { tone: "#475569", hint: "Shoot closed" },
+  Planning: { tone: "#e0605a", hint: "Awaiting client confirmation" },
+  Confirmed: { tone: "#d9a006", hint: "Client has confirmed the shoot" },
+  "Ready to Shoot": { tone: "#2f7de1", hint: "Team and kit are ready" },
+  "In Progress": { tone: "#f07a1a", hint: "Shoot is happening now" },
+  "Shoot Completed": { tone: "#2fb585", hint: "Shot - waiting for editing" },
+  "Post Production": { tone: "#8b6fd6", hint: "Editing and QC in progress" },
+  Delivered: { tone: "#0f9c9c", hint: "Deliverables shared with the client" },
+  Closed: { tone: "#64748b", hint: "Shoot closed" },
   Postponed: { tone: "#ea580c", hint: "On hold until a new date is agreed" },
-  "Reshoot Required": { tone: "#db2777", hint: "Missing shots need a reshoot" },
+  "Reshoot Required": { tone: "#d6498a", hint: "Missing shots need a reshoot" },
   Cancelled: { tone: "#dc2626", hint: "Shoot will not happen" },
 };
 
 // Final colour codes per status: background / border / text & icon (light theme).
 export const STATUS_PALETTE = {
   Total: { bg: "#E9E6DF", bd: "#D4CFC4", fg: "#635B4E" },
-  "Shoot Completed": { bg: "#E1EAD5", bd: "#C2D2AD", fg: "#45632F" },
-  Planning: { bg: "#F4DEDA", bd: "#E4B6AE", fg: "#A23D35" },
-  Confirmed: { bg: "#DFE5F4", bd: "#BAC8E4", fg: "#394F92" },
-  "Ready to Shoot": { bg: "#D8EBED", bd: "#AFD1D6", fg: "#27666F" },
-  "In Progress": { bg: "#F5E8C9", bd: "#E2CA91", fg: "#89601B" },
-  "Post Production": { bg: "#EAE0F2", bd: "#D2BEDF", fg: "#70448F" },
-  "Reshoot Required": { bg: "#F0DCE7", bd: "#DBB5CB", fg: "#963D70" },
-  Delivered: { bg: "#D8EDE3", bd: "#AED3C1", fg: "#17654C" },
-  Cancelled: { bg: "#E2E4E8", bd: "#C4C8D0", fg: "#525B6A" },
+  Planning: { bg: "#FBE3E1", bd: "#F0B9B5", fg: "#B23A34" },
+  Confirmed: { bg: "#FBEFC8", bd: "#EBD085", fg: "#8A6203" },
+  "Ready to Shoot": { bg: "#DCEAFC", bd: "#A9C8F2", fg: "#1D5FB8" },
+  "In Progress": { bg: "#FDE5D0", bd: "#F2BE92", fg: "#B2530A" },
+  "Shoot Completed": { bg: "#D8F3E7", bd: "#A6DEC6", fg: "#1B7A58" },
+  "Post Production": { bg: "#E8E1F8", bd: "#C9BCEC", fg: "#5E44A8" },
+  Delivered: { bg: "#D5F0F0", bd: "#9FD6D6", fg: "#0B7373" },
+  Closed: { bg: "#E3E7EC", bd: "#C3CBD5", fg: "#475569" },
+  Postponed: { bg: "#FDE8D8", bd: "#F1C4A0", fg: "#B4480C" },
+  "Reshoot Required": { bg: "#FADCEA", bd: "#EDB0CC", fg: "#A62B66" },
+  Cancelled: { bg: "#FBD9D9", bd: "#EDA6A6", fg: "#B91C1C" },
 };
 
 // Same icons as the summary cards, so a shoot reads the same everywhere.
@@ -203,6 +205,49 @@ export const KPI_DEFS = [
 ];
 export const KPI_PRIMARY_COUNT = 6;
 
+/* Dashboard: Monthly Performance (achieved) + Live Workflow (where now) ---- */
+
+// Monthly cards count milestones reached; `milestone` is also the card filter key.
+export const MONTHLY_DEFS = [
+  { key: "total", label: "Total Shoots", hint: "Unique shoots scheduled this month", tone: "Total" },
+  { key: "completed", label: "Shoots Completed", hint: "Shoot finished (cumulative)", tone: "Shoot Completed" },
+  { key: "pending", label: "Shoots Pending", hint: "Not shot yet", tone: "In Progress" },
+  { key: "delivered", label: "Delivered", hint: "Delivered to client (incl. closed)", tone: "Delivered" },
+  { key: "cancelled", label: "Cancelled", hint: "Currently cancelled", tone: "Cancelled" },
+];
+
+// Live cards = exactly one current status each.
+export const LIVE_FLOW = [
+  { status: "Planning", label: "Planning" },
+  { status: "Confirmed", label: "Confirmed" },
+  { status: "Ready to Shoot", label: "Ready to Shoot" },
+  { status: "In Progress", label: "In Progress" },
+  { status: "Shoot Completed", label: "Awaiting Editing" },
+  { status: "Post Production", label: "Post Production" },
+  { status: "Delivered", label: "Delivered" },
+  { status: "Closed", label: "Closed" },
+];
+export const LIVE_EXCEPTIONS = [
+  { status: "Reshoot Required", label: "Reshoot Required" },
+  { status: "Postponed", label: "Postponed" },
+  { status: "Cancelled", label: "Cancelled" },
+];
+// Display name for a status ("Shoot Completed" is shown as Awaiting Editing on the dashboard).
+export const STATUS_LABELS = { "Shoot Completed": "Awaiting Editing" };
+
+// status -> milestone field written by the backend
+export const MILESTONE_FIELDS = {
+  Planning: "planning_at",
+  Confirmed: "confirmed_at",
+  "Ready to Shoot": "ready_to_shoot_at",
+  "In Progress": "shoot_started_at",
+  "Shoot Completed": "shoot_completed_at",
+  "Post Production": "post_production_at",
+  Delivered: "delivered_at",
+  Closed: "closed_at",
+  Cancelled: "cancelled_at",
+};
+
 /* Activity timeline ------------------------------------------------------- */
 
 export const ACTIVITY_META = {
@@ -251,4 +296,5 @@ export const EMPTY_FILTERS = {
   pubShoot: "",
   location: "",
   statuses: [],
+  milestone: "",
 };

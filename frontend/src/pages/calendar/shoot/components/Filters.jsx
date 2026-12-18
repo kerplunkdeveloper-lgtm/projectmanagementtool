@@ -24,10 +24,16 @@ import {
   LuClapperboard,
   LuLayoutGrid,
   LuSmartphone,
+  LuArrowRight,
+  LuLock,
+  LuCalendarClock,
 } from "react-icons/lu";
 import {
-  KPI_DEFS,
-  KPI_PRIMARY_COUNT,
+  MONTHLY_DEFS,
+  LIVE_FLOW,
+  LIVE_EXCEPTIONS,
+  STATUS_META,
+  paletteVars,
   PRIMARY_STATUSES,
   EXCEPTION_STATUSES,
   SHOOT_TYPES,
@@ -39,25 +45,55 @@ import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Segmented, Skeleton 
 
 /* KPI strip --------------------------------------------------------------- */
 
-const KPI_ICONS = {
+const MONTHLY_ICONS = {
   total: LuLayers,
   completed: LuCircleCheck,
-  awaiting: LuClipboardList,
-  confirmed: LuCalendarCheck,
-  ready: LuVideo,
-  inProgress: LuClock,
-  post: LuFilm,
-  reshoot: LuRefreshCw,
+  pending: LuClock,
   delivered: LuPackageCheck,
   cancelled: LuCircleX,
 };
 
-export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading, periodLabel, shootType, onShootType, typeCounts, pubShoot, onPubShoot, categoryCounts }) {
-  const defs = expanded ? KPI_DEFS : KPI_DEFS.slice(0, KPI_PRIMARY_COUNT);
-  const isActive = (def) => (def.statuses ? def.statuses.every((status) => statuses.includes(status)) : !statuses.length);
+const LIVE_ICONS = {
+  Planning: LuClipboardList,
+  Confirmed: LuCalendarCheck,
+  "Ready to Shoot": LuVideo,
+  "In Progress": LuClock,
+  "Shoot Completed": LuCircleCheck,
+  "Post Production": LuFilm,
+  Delivered: LuPackageCheck,
+  Closed: LuLock,
+  "Reshoot Required": LuRefreshCw,
+  Postponed: LuCalendarClock,
+  Cancelled: LuCircleX,
+};
 
+function DashCard({ icon: Icon, label, hint, value, tone, active, loading, onClick, className = "" }) {
   return (
-    <section aria-label="Shoot summary" className="flex flex-col gap-2.5">
+    <button
+      type="button"
+      className={`sc-kpi sc-dash-card ${active ? "is-active" : ""} ${className}`}
+      style={paletteVars(tone)}
+      onClick={onClick}
+      aria-pressed={active}
+      title={`${hint} — click to ${active ? "clear" : "filter"}`}
+    >
+      {Icon && (
+        <span className="sc-kpi-icon" aria-hidden="true">
+          <Icon />
+        </span>
+      )}
+      <span className="sc-kpi-label">
+        <span className="sc-truncate">{label}</span>
+      </span>
+      {loading ? <Skeleton className="h-8 w-14" /> : <span className="sc-kpi-value">{fmtNum(value)}</span>}
+    </button>
+  );
+}
+
+export function KpiStrip({ kpis, statuses, milestone, onSelectMonthly, onSelectLive, loading, periodLabel, shootType, onShootType, typeCounts, pubShoot, onPubShoot, categoryCounts }) {
+  const liveActive = (status) => statuses.includes(status);
+  return (
+    <section aria-label="Shoot summary" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <p className="sc-eyebrow mr-auto">
           Summary <span className="sc-muted normal-case tracking-normal font-medium">· {periodLabel}</span>
@@ -86,68 +122,63 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
             { value: "Phone Shoot", tone: "#7c3aed", icon: LuSmartphone, label: `Phone · ${typeCounts?.phone || 0}` },
           ]}
         />
-        <button type="button" className="sc-btn sc-btn-ghost sc-btn-sm" onClick={onToggle} aria-expanded={expanded}>
-          {expanded ? <LuChevronUp /> : <LuChevronDown />}
-          {expanded ? "Fewer metrics" : `All ${KPI_DEFS.length} metrics`}
-        </button>
       </div>
-      <div className={`sc-kpis ${expanded ? "is-expanded" : ""}`}>
-        {defs.map((def) => {
-          const tone = def.statuses ? statusTone(def.statuses[0]) : "#0e7ca8";
-          const value = kpis[def.key] || 0;
-          return (
-              <button
-                key={def.key}
-                type="button"
-                className={`sc-kpi ${isActive(def) ? "is-active" : ""}`}
-                style={{ "--tone": tone }}
-                onClick={() => onSelect(def)}
-                aria-pressed={isActive(def)}
-                title={def.statuses ? `Click to ${isActive(def) ? "remove" : "add"} ${def.label.toLowerCase()} in the filter (select several to combine)` : "Show all statuses"}
-              >
-              {KPI_ICONS[def.key] && (
-                <span className="sc-kpi-icon" aria-hidden="true">
-                  {(() => {
-                    const Icon = KPI_ICONS[def.key];
-                    return <Icon />;
-                  })()}
-                </span>
-              )}
-              <span className="sc-kpi-label">
-                <Dot tone={tone} />
-                <span className="sc-truncate">{def.label}</span>
-              </span>
-              {loading ? (
-                <Skeleton className="h-8 w-14" />
-              ) : (
-                <span className="sc-kpi-value">
-                  {fmtNum(value)}
-                  {def.key !== "total" && <span className="sc-kpi-of">/ {fmtNum(kpis.total || 0)}</span>}
-                </span>
-              )}
-              {loading ? (
-                <>
-                  <Skeleton className="h-3 w-20" />
-                  <span className="sc-kpi-split">
-                    <Skeleton className="h-5 w-16 sc-skel-round" />
-                    <Skeleton className="h-5 w-16 sc-skel-round" />
-                  </span>
-                </>
-              ) : (
-                <span className="sc-kpi-split" title="DSLR shoots · Phone shoots">
-                  <span className="sc-kpi-split-item is-dslr">
-                    <LuCamera />
-                    {fmtNum(kpis.split?.[def.key]?.dslr || 0)} DSLR
-                  </span>
-                  <span className="sc-kpi-split-item is-phone">
-                    <LuSmartphone />
-                    {fmtNum(kpis.split?.[def.key]?.phone || 0)} Phone
-                  </span>
-                </span>
-              )}
-              </button>
-          );
-        })}
+
+      <div className="sc-dash-block">
+        <p className="sc-dash-title">Monthly Performance <span className="sc-muted">What has been achieved</span></p>
+        <div className="sc-dash-monthly">
+          {MONTHLY_DEFS.map((def) => (
+            <DashCard
+              key={def.key}
+              icon={MONTHLY_ICONS[def.key]}
+              label={def.label}
+              hint={def.hint}
+              value={kpis.monthly?.[def.key] || 0}
+              tone={def.tone}
+              active={def.key === "total" ? !milestone && !statuses.length : milestone === def.key}
+              loading={loading}
+              onClick={() => onSelectMonthly(def.key)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="sc-dash-block">
+        <p className="sc-dash-title">Live Workflow <span className="sc-muted">Where each shoot stands now</span></p>
+        <div className="sc-dash-flow">
+          {LIVE_FLOW.map((def, index) => (
+            <div key={def.status} className="sc-dash-step">
+              <DashCard
+                icon={LIVE_ICONS[def.status]}
+                label={def.label}
+                hint={STATUS_META[def.status]?.hint || ""}
+                value={kpis.live?.[def.status] || 0}
+                tone={def.status}
+                active={liveActive(def.status)}
+                loading={loading}
+                onClick={() => onSelectLive(def.status)}
+              />
+              {index < LIVE_FLOW.length - 1 && <LuArrowRight className="sc-dash-arrow" aria-hidden="true" />}
+            </div>
+          ))}
+        </div>
+        <div className="sc-dash-exceptions">
+          <span className="sc-dash-exc-label">Exceptions</span>
+          {LIVE_EXCEPTIONS.map((def) => (
+            <DashCard
+              key={def.status}
+              icon={LIVE_ICONS[def.status]}
+              label={def.label}
+              hint={STATUS_META[def.status]?.hint || ""}
+              value={kpis.live?.[def.status] || 0}
+              tone={def.status}
+              active={liveActive(def.status)}
+              loading={loading}
+              onClick={() => onSelectLive(def.status)}
+              className="is-exception"
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -460,6 +491,10 @@ export function ActiveFilterChips({ filters, setFilters, options }) {
       text: `Status: ${filters.statuses.length > 2 ? `${filters.statuses.length} selected` : filters.statuses.join(", ")}`,
       clear: () => remove("statuses", []),
     });
+  }
+  if (filters.milestone) {
+    const def = MONTHLY_DEFS.find((item) => item.key === filters.milestone);
+    chips.push({ key: "milestone", text: `Performance: ${def?.label || filters.milestone}`, clear: () => remove("milestone", "") });
   }
   if (filters.smm) chips.push({ key: "smm", text: `SMM: ${label(options.smms, filters.smm)}`, clear: () => remove("smm", "") });
   if (filters.cinematographer) {

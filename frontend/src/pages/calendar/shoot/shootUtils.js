@@ -1,4 +1,4 @@
-import { KPI_DEFS, INACTIVE_STATUSES, COMPLETED_STATUSES, CREW_STATUS_TARGETS, PRIMARY_STATUSES, ALL_STATUSES } from "./shootConfig";
+import { MILESTONE_FIELDS, INACTIVE_STATUSES, COMPLETED_STATUSES, CREW_STATUS_TARGETS, PRIMARY_STATUSES, ALL_STATUSES } from "./shootConfig";
 
 /* Generic ----------------------------------------------------------------- */
 
@@ -366,7 +366,8 @@ export const statusTargets = (shoot, access = {}) => {
 
 export const activeFilterCount = (filters) =>
   ["q", "client", "smm", "cinematographer", "member", "shootType", "pubShoot", "location"].filter((key) => filters[key]).length +
-  (filters.statuses?.length ? 1 : 0);
+  (filters.statuses?.length ? 1 : 0) +
+  (filters.milestone ? 1 : 0);
 
 export const applyFilters = (shoots, filters) => {
   const query = String(filters.q || "").trim().toLowerCase();
@@ -380,6 +381,7 @@ export const applyFilters = (shoots, filters) => {
     if (filters.pubShoot === "pub" && !shoot.pubShoot) return false;
     if (filters.pubShoot === "normal" && shoot.pubShoot) return false;
     if (filters.statuses?.length && !filters.statuses.includes(shoot.status)) return false;
+    if (filters.milestone && (!isCountedShoot(shoot) || !MONTHLY_PREDICATES[filters.milestone]?.(shoot))) return false;
     if (location && !String(shoot.location || "").toLowerCase().includes(location)) return false;
     if (query) {
       const haystack = [
@@ -463,29 +465,49 @@ export const detectConflicts = (shoots) => {
   return result;
 };
 
+/* Milestones & dashboard --------------------------------------------------- */
+
+// Milestone timestamp of a shoot. Shoots saved before milestones existed fall
+// back to their current status (anything at/after the stage counts as reached).
+export const milestoneAt = (shoot, status) => {
+  const field = MILESTONE_FIELDS[status];
+  if (field && shoot?.[field]) return shoot[field];
+  if (shoot?.milestonesTracked || (shoot?.statusHistory || []).length) return null;
+  const idx = PRIMARY_STATUSES.indexOf(status);
+  const cur = PRIMARY_STATUSES.indexOf(shoot?.status);
+  if (idx >= 0 && cur >= idx) return shoot.statusChangedAt || shoot.updatedAt || shoot.createdAt || true;
+  return null;
+};
+
+// Reshoot attempts live under their original shoot, so they are not counted again.
+export const isCountedShoot = (shoot) => !shoot?.reshootOf;
+
+export const MONTHLY_PREDICATES = {
+  total: () => true,
+  completed: (s) => s.status !== "Cancelled" && Boolean(milestoneAt(s, "Shoot Completed")),
+  pending: (s) => s.status !== "Cancelled" && !milestoneAt(s, "Shoot Completed"),
+  delivered: (s) => s.status !== "Cancelled" && Boolean(milestoneAt(s, "Delivered")),
+  cancelled: (s) => s.status === "Cancelled",
+};
+
 export const computeKpis = (shoots) => {
-  const counts = { total: shoots.length };
-  const byStatus = {};
-  shoots.forEach((shoot) => {
-    byStatus[shoot.status] = (byStatus[shoot.status] || 0) + 1;
+  const cohort = shoots.filter(isCountedShoot);
+  const monthly = {};
+  Object.keys(MONTHLY_PREDICATES).forEach((key) => {
+    monthly[key] = key === "total" ? cohort.length : cohort.filter(MONTHLY_PREDICATES[key]).length;
   });
-  counts.awaiting = byStatus.Planning || 0;
-  counts.confirmed = byStatus.Confirmed || 0;
-  counts.ready = byStatus["Ready to Shoot"] || 0;
-  counts.inProgress = byStatus["In Progress"] || 0;
-  counts.completed = byStatus["Shoot Completed"] || 0;
-  counts.post = byStatus["Post Production"] || 0;
-  counts.delivered = byStatus.Delivered || 0;
-  counts.reshoot = byStatus["Reshoot Required"] || 0;
-  counts.cancelled = byStatus.Cancelled || 0;
-  // DSLR vs phone split for every summary card.
-  counts.split = {};
-  KPI_DEFS.forEach((def) => {
-    const rows = def.statuses ? shoots.filter((shoot) => def.statuses.includes(shoot.status)) : shoots;
-    const phone = rows.filter((shoot) => shoot.shootType === "Phone Shoot").length;
-    counts.split[def.key] = { dslr: rows.length - phone, phone };
+  const live = {};
+  cohort.forEach((shoot) => {
+    live[shoot.status] = (live[shoot.status] || 0) + 1;
   });
-  return counts;
+  const liveSum = Object.values(live).reduce((a, b) => a + b, 0);
+  return {
+    total: cohort.length,
+    monthly,
+    live,
+    // Both must always hold; surfaced so a mismatch is visible instead of silent.
+    consistent: liveSum === cohort.length && monthly.completed + monthly.pending + monthly.cancelled === cohort.length,
+  };
 };
 
 /* Date-range presets for list views --------------------------------------- */
