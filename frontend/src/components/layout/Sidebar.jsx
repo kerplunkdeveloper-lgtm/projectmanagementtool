@@ -126,6 +126,7 @@ const OPERATION_MANAGER_TOP_CARDS = new Set([
   "MOM Points",
   "MOM / Client Calls",
   "SM Credentials",
+  "Influencer Data",
 ]);
 
 const DEFAULT_TOP_CARDS = new Set([
@@ -135,6 +136,7 @@ const DEFAULT_TOP_CARDS = new Set([
   "Chat",
   "Users",
   "SM Credentials",
+  "Influencer Data",
   "Client Calls",
   "MOM Points",
   "MOM / Client Calls",
@@ -543,6 +545,14 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
             role === "hr")
         ) {
           return false;
+        }
+
+        // Influencer Data: Social Media team (executives + managers), Admin and Operation Manager
+        if (item.path?.includes("/influencers")) {
+          const deptL = (currentUser?.department || "").toLowerCase();
+          const roleL = (currentUser?.role || role || "").toLowerCase();
+          const allowed = deptL.includes("social media") || deptL.includes("smm") || roleL.includes("social") || roleL === "admin" || roleL === "operationmanager" || roleL.includes("operation manager") || deptL.includes("managing partner") || deptL.includes("operation manager");
+          if (!allowed) return false;
         }
 
         // Show SM Creditionals ONLY for Social Media Executive department, Managing Partner / Admin, and Operation Manager
@@ -1162,6 +1172,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         "MOM Points",
         "MOM / Client Calls",
         "SM Credentials",
+        "Influencer Data",
       ]
       : [
         "Home",
@@ -1170,6 +1181,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         "Chat",
         "Users",
         "SM Credentials",
+        "Influencer Data",
         "Client Calls",
         "MOM Points",
         "MOM / Client Calls",
@@ -2256,6 +2268,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                   "MOM Points",
                   "MOM / Client Calls",
                   "SM Credentials",
+                  "Influencer Data",
                 ]
                 : [
                   "Home",
@@ -2264,6 +2277,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                   "Chat",
                   "Users",
                   "SM Credentials",
+                  "Influencer Data",
                   "Client Calls",
                   "MOM Points",
                   "MOM / Client Calls",

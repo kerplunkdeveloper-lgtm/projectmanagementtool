@@ -775,6 +775,14 @@ const AppRoutes = () => {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="influencers"
+            element={
+              <ProtectedRoute requiredPermission="manage_clients">
+                <Influencers />
+              </ProtectedRoute>
+            }
+          />
 
           <Route path="sm-tasks" element={<SmTasks />} />
           <Route path="sm-task" element={<SmTasks />} />
@@ -1089,6 +1097,14 @@ const AppRoutes = () => {
             element={
               <ProtectedRoute requiredPermission="manage_clients">
                 <SocialAccounts />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="influencers"
+            element={
+              <ProtectedRoute requiredPermission="manage_clients">
+                <Influencers />
               </ProtectedRoute>
             }
           />

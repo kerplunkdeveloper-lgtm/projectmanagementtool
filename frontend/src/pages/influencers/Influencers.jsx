@@ -1,29 +1,61 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   FiPlus, FiX, FiEdit2, FiTrash2, FiDownload, FiUpload, FiFileText,
-  FiChevronUp, FiChevronDown, FiChevronLeft, FiChevronRight, FiUsers, FiAlertTriangle,
+  FiChevronDown, FiChevronLeft, FiChevronRight, FiUsers, FiAlertTriangle, FiColumns, FiMapPin, FiCheck, FiAlertCircle, FiSearch, FiFilter, FiArrowUp, FiArrowDown, FiRotateCcw,
 } from "react-icons/fi";
 import { FaInstagram, FaFacebook, FaYoutube, FaTwitter, FaLinkedin, FaTiktok, FaSnapchat } from "react-icons/fa";
 import { FiLink } from "react-icons/fi";
 import { toCsv, downloadCsv, rowsFromCsv, rowsFromXlsx, templateCsv, toXlsxBlob, downloadBlob, templateRow } from "./influencerCsv";
 import ClientBadge from "../../components/common/ClientBadge";
+import { LeadRemarksModal, RemarkCell } from "../crm/components/LeadRemarks";
 import axiosInstance from "../../services/axiosInstance";
 
 const GREEN = "var(--accent-color)";
 const PAGE_SIZE = 25;
 
 const COLUMNS = [
-  { key: "influencerName", label: "Influencer Name", sortable: true, w: "min-w-[130px]" },
-  { key: "accountName", label: "Account name", sortable: true, w: "min-w-[120px]" },
-  { key: "category", label: "Category", sortable: true, w: "min-w-[170px]" },
-  { key: "followers", label: "Followers", sortable: true, w: "min-w-[80px]" },
-  { key: "charges", label: "Charges", sortable: false, w: "min-w-[110px]" },
-  { key: "smInContact", label: "SM in contact", sortable: true, w: "min-w-[140px]" },
-  { key: "clientUsed", label: "Client used", sortable: true, w: "min-w-[140px]" },
-  { key: "remarks", label: "Remarks", sortable: false, w: "min-w-[160px]" },
-  { key: "location", label: "Location", sortable: true, w: "min-w-[130px]" },
+  { key: "onboardingDate", label: "Onboarding Date", sortable: true, w: "min-w-[108px]" },
+  { key: "influencerName", label: "Influencer Name", sortable: true, w: "min-w-[126px]" },
+  { key: "accountName", label: "Account name", sortable: true, w: "min-w-[117px]" },
+  { key: "contactNumber", label: "Contact Number", sortable: true, w: "min-w-[117px]" },
+  { key: "category", label: "Category", sortable: true, w: "min-w-[166px]" },
+  { key: "followers", label: "Followers", sortable: true, w: "min-w-[78px]" },
+  { key: "charges", label: "Charges", sortable: false, w: "min-w-[108px]" },
+  { key: "smInContact", label: "SM in contact", sortable: true, w: "min-w-[137px]" },
+  { key: "clientUsed", label: "Client used", sortable: true, w: "min-w-[137px]" },
+  { key: "location", label: "Location", sortable: true, w: "min-w-[126px]" },
+  { key: "updatedAt", label: "Last Updated", sortable: true, w: "min-w-[108px]" },
+  { key: "remarks", label: "Remarks", sortable: false, w: "min-w-[220px]" },
 ];
+const COLUMN_KEYS = COLUMNS.map((c) => c.key);
+const COL_STORAGE = "influencerTableColumns.v6";
+const DEFAULT_COLS = COLUMN_KEYS.map((key) => ({ key, visible: true }));
+const loadCols = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(COL_STORAGE) || "null");
+    if (!Array.isArray(saved)) return DEFAULT_COLS;
+    const known = saved.filter((c) => COLUMN_KEYS.includes(c.key));
+    const missing = DEFAULT_COLS.filter((d) => !known.some((c) => c.key === d.key));
+    return [...known, ...missing];
+  } catch { return DEFAULT_COLS; }
+};
+const toInputDate = (d) => {
+  if (!d) return "";
+  const x = new Date(d);
+  if (isNaN(x)) return "";
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+};
+// a picked day is stored at local noon so it never slips to the previous/next day across timezones
+const toNoonIso = (v) => (v ? new Date(`${v}T12:00:00`).toISOString() : null);
+// Remarks history API (same shape the Leads remarks modal expects)
+const remarksApi = {
+  get: async (id) => (await axiosInstance.get(`/influencers/${id}/remarks`)).data,
+  add: async (id, text) => (await axiosInstance.post(`/influencers/${id}/remarks`, { text })).data,
+  remove: async (id, remarkId) => (await axiosInstance.delete(`/influencers/${id}/remarks/${remarkId}`)).data,
+};
+const FROZEN_CELL = "sticky z-[5] bg-white group-even:bg-gray-50 group-hover:bg-[color-mix(in_srgb,var(--accent-color)_8%,white)] dark:group-even:bg-[#0b1220] dark:group-hover:bg-[#1e293b]";
+const SHADOW = " shadow-[2px_0_4px_-2px_rgba(0,0,0,0.2)]";
 
 const PLATFORMS = [
   { re: /instagram\.com|instagr\.am/i, name: "Instagram", Icon: FaInstagram, color: "#E1306C" },
@@ -55,7 +87,7 @@ const SocialIcons = ({ links = [] }) =>
 
 const LOCATION_COLORS = { pondicherry: "#0891b2", puducherry: "#0891b2", chennai: "#2563eb", cuddalore: "#d97706", bangalore: "#7c3aed", bengaluru: "#7c3aed", coimbatore: "#16a34a", salem: "#e11d48" };
 const locationColor = (l = "") => LOCATION_COLORS[l.trim().toLowerCase()] || nameColor(l);
-const renderLocation = (l) => <Badge name={l} color={locationColor(l)} />;
+const renderLocation = (l) => <Badge name={l} color={locationColor(l)} icon={<FiMapPin size={10} className="shrink-0" />} />;
 
 const DEFAULT_LOCATIONS = ["Pondicherry", "Chennai", "Cuddalore", "Bangalore", "Coimbatore", "Salem"];
 
@@ -64,8 +96,8 @@ const CATEGORY_COLORS = ["#ea580c", "#0284c7", "#c026d3", "#e11d48", "#16a34a", 
 const CATEGORY_COLOR_MAP = Object.fromEntries(CATEGORIES.map((c, i) => [c, CATEGORY_COLORS[i]]));
 
 const EMPTY = {
-  influencerName: "", accountName: "", category: "", links: [], followers: "", charges: "",
-  smInContact: "", clientUsed: "", clientId: "", remarks: "", location: "",
+  influencerName: "", accountName: "", contactNumber: "", category: "", links: [], followers: "", charges: "",
+  smInContact: "", clientUsed: "", clientId: "", remarks: "", location: "", onboardingDate: "",
 };
 
 // "20k" -> 20000, "1.5m" -> 1500000, "2 lakh" -> 200000, "1cr" -> 10000000
@@ -93,7 +125,7 @@ const CHARGE_OPTIONS = [
 ];
 const ChargePill = ({ value }) => {
   const o = CHARGE_OPTIONS.find((c) => c.value === value);
-  return o ? <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0 text-[10px] font-semibold leading-4 ${o.cls}`}>{value}</span> : "—";
+  return o ? <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4 ${o.cls}`}>{value}</span> : "—";
 };
 const ChargeSelect = ({ value, onChange, allowAll, cell }) => {
   const [open, setOpen] = useState(false);
@@ -116,25 +148,26 @@ const ChargeSelect = ({ value, onChange, allowAll, cell }) => {
   };
   const ref = useRef(null);
   useEffect(() => {
+    if (!open) return; // only listen while the list is open (25 rows x several dropdowns would otherwise add 100+ listeners)
     const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
-  }, []);
+  }, [open]);
   const pick = (v) => { onChange(v); setOpen(false); };
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={toggle}
         className={cell
-          ? "flex w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-1.5 py-0.5 text-left transition hover:border-[var(--accent-color)] hover:shadow"
+          ? "flex w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-left text-[12px] transition hover:border-[var(--accent-color)] hover:shadow"
           : `${inputCls} flex min-h-[38px] items-center justify-between gap-2 text-left`}>
         {value && value !== "All" ? <ChargePill value={value} /> : <span className="text-gray-400">{cell ? "Select" : allowAll ? "All charges" : "Select charges"}</span>}
         <FiChevronDown size={cell ? 11 : 14} className="shrink-0 text-gray-400" />
       </button>
       {open && (
-        <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[200px]"} z-[60] max-h-72 overflow-auto rounded-lg border border-gray-200 bg-white p-1 shadow-xl`} style={cell ? pos : undefined}>
-          <button type="button" onClick={() => pick(allowAll ? "All" : "")} className="block w-full rounded-md px-1.5 py-0.5.5 text-left text-xs text-gray-500 hover:bg-gray-100">{allowAll ? "All charges" : "— None —"}</button>
+        <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[200px]"} z-[60] max-h-72 overflow-auto rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-1 shadow-xl`} style={cell ? pos : undefined}>
+          <button type="button" onClick={() => pick(allowAll ? "All" : "")} className="block w-full rounded-md px-1.5 py-0.5 text-left text-xs text-gray-500 hover:bg-gray-100">{allowAll ? "All charges" : "— None —"}</button>
           {CHARGE_OPTIONS.map((o) => (
-            <button type="button" key={o.value} onClick={() => pick(o.value)} className="block w-full rounded-md px-1.5 py-0.5.5 text-left hover:bg-gray-100">
+            <button type="button" key={o.value} onClick={() => pick(o.value)} className="block w-full rounded-md px-1.5 py-0.5 text-left hover:bg-gray-100">
               <ChargePill value={o.value} />
             </button>
           ))}
@@ -153,7 +186,7 @@ const Field = ({ label, required, children, className = "" }) => (
   </label>
 );
 const inputCls =
-  "w-full rounded-lg border! border-[color-mix(in_srgb,var(--accent-color)_40%,white)]! bg-[color-mix(in_srgb,var(--accent-color)_7%,white)]! px-2.5 py-2 text-xs text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white! focus:ring-2 focus:ring-[var(--accent-color)]/25";
+  "w-full rounded-lg border! border-[color-mix(in_srgb,var(--accent-color)_40%,white)]! bg-[color-mix(in_srgb,var(--accent-color)_7%,white)]! px-2.5 py-2 text-xs text-gray-900 dark:text-[#f8fafc] outline-none transition placeholder:text-gray-400 hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white! focus:ring-2 focus:ring-[var(--accent-color)]/25 dark:bg-[#0f172a]! dark:text-[#f8fafc]! dark:border-[rgba(255,255,255,0.3)]! dark:placeholder:text-[#94a3b8] dark:focus:bg-[#1e293b]!";
 
 // Users have no stored colour, so derive a stable one from the name
 const nameColor = (name = "") => {
@@ -162,10 +195,10 @@ const nameColor = (name = "") => {
   return `hsl(${h} 65% 45%)`;
 };
 
-const Badge = ({ name, color }) => (
-  <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2 py-0 text-[10px] font-semibold leading-4"
+const Badge = ({ name, color, icon }) => (
+  <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4"
     style={{ background: `color-mix(in srgb, ${color} 16%, white)`, color: `color-mix(in srgb, ${color} 75%, black)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 35%, white)` }}>
-    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />
+    {icon || <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
     <span className="truncate">{name}</span>
   </span>
 );
@@ -184,10 +217,11 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
   const [q, setQ] = useState("");
   const ref = useRef(null);
   useEffect(() => {
+    if (!open) return;
     const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
-  }, []);
+  }, [open]);
   useEffect(() => {
     if (!cell || !open) return;
     // ignore scrolling inside the open list itself; only close when the page/table scrolls
@@ -205,7 +239,7 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
     setOpen((o) => !o);
   };
   const needle = q.trim().toLowerCase();
-  const shown = groups
+  const shown = !open ? [] : groups
     .map((g) => ({ ...g, items: g.items.filter((i) => i.toLowerCase().includes(needle)) }))
     .filter((g) => g.items.length);
   const pick = (v) => { onChange(v); setOpen(false); setQ(""); };
@@ -213,30 +247,40 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
     <div className="relative" ref={ref}>
       <button type="button" onClick={toggle}
         className={cell
-          ? "flex w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-1.5 py-0.5 text-left transition hover:border-[var(--accent-color)] hover:shadow"
+          ? "flex w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-left text-[12px] transition hover:border-[var(--accent-color)] hover:shadow"
           : `${inputCls} flex min-h-[34px] items-center justify-between gap-2 text-left`}>
-        <span className={`min-w-0 ${value ? "truncate text-gray-800" : "text-gray-400"}`}>{value ? label(value) : placeholder}</span>
+        <span className={`min-w-0 ${value ? "truncate text-gray-800 dark:text-[#f1f5f9]" : "text-gray-400"}`}>{value ? label(value) : placeholder}</span>
         <FiChevronDown size={cell ? 11 : 14} className="shrink-0 text-gray-400" />
       </button>
       {open && (
-        <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[200px]"} z-[60] rounded-lg border border-gray-200 bg-white p-1 shadow-xl`} style={cell ? pos : undefined}>
+        <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[200px]"} z-[60] rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-1 shadow-xl`} style={cell ? pos : undefined}>
           <div className="relative p-1">
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className={`${inputCls}`} />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls}`}
+              placeholder={allowCustom ? "Search or type a new location…" : "Search…"}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                const exact = groups.flatMap((g) => g.items).find((i) => i.toLowerCase() === needle);
+                if (exact) pick(exact);
+                else if (allowCustom && q.trim()) pick(q.trim());
+                else if (shown[0]?.items[0]) pick(shown[0].items[0]);
+              }} />
           </div>
           <div className="max-h-56 overflow-auto">
-            {value && <button type="button" onClick={() => pick("")} className="block w-full rounded-md px-1.5 py-0.5.5 text-left text-xs text-gray-500 hover:bg-gray-100">— Clear —</button>}
+            {value && <button type="button" onClick={() => pick("")} className="block w-full rounded-md px-1.5 py-0.5 text-left text-xs text-gray-500 hover:bg-gray-100">— Clear —</button>}
             {allowCustom && q.trim() && !groups.some((g) => g.items.some((i) => i.toLowerCase() === needle)) && (
-              <button type="button" onClick={() => pick(q.trim())} className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-0.5.5 text-left text-xs font-semibold hover:bg-gray-100" style={{ color: "var(--accent-color)" }}>
+              <button type="button" onClick={() => pick(q.trim())} className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-xs font-semibold hover:bg-gray-100" style={{ color: "var(--accent-color)" }}>
                 <FiPlus size={12} /> Add "{q.trim()}"
               </button>
             )}
+            {allowCustom && !q.trim() && <div className="px-2 pb-1 pt-1 text-[10px] text-gray-400">Not in the list? Type the name and press Enter to add it.</div>}
             {shown.length === 0 && !allowCustom && <div className="px-2 py-3 text-center text-xs text-gray-400">{emptyText}</div>}
             {shown.map((g) => (
               <div key={g.label}>
                 {g.label && <div className="px-2 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-wide text-gray-400">{g.label}</div>}
                 {g.items.map((i) => (
                   <button type="button" key={`${g.label}-${i}`} onClick={() => pick(i)}
-                    className={`block w-full truncate rounded-md px-1.5 py-0.5.5 text-left text-xs hover:bg-gray-100 ${i === value ? "bg-gray-100" : "text-gray-800"}`}>{label(i)}</button>
+                    className={`block w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs hover:bg-gray-100 ${i === value ? "bg-gray-100" : "text-gray-800 dark:text-[#f1f5f9]"}`}>{label(i)}</button>
                 ))}
               </div>
             ))}
@@ -246,6 +290,142 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
     </div>
   );
 };
+
+// Indian mobile: 10 digits, "+91" prefix optional
+const cleanPhone = (v) => String(v ?? "").replace(/[\s\-()]/g, "");
+const phoneOk = (v) => /^(\+?91)?\d{10}$/.test(cleanPhone(v));
+const normPhone = (v) => {
+  const m = cleanPhone(v).match(/^(\+?91)?(\d{10})$/);
+  return m ? (m[1] ? `+91 ${m[2]}` : m[2]) : "";
+};
+
+// Contact number cell: validates while typing, shows a tick when valid and auto-saves
+const ContactCell = ({ stored, onSave }) => {
+  const [v, setV] = useState(stored);
+  const [saving, setSaving] = useState(false);
+  const clean = cleanPhone(v);
+  const valid = phoneOk(v);
+  const invalid = !!clean && !valid;
+  const target = valid ? normPhone(v) : "";
+  useEffect(() => { setV(stored); }, [stored]);
+  useEffect(() => {
+    if (invalid || target === stored) return;
+    const t = setTimeout(async () => {
+      setSaving(true);
+      const ok = await onSave(target);
+      setSaving(false);
+      if (ok) setV(target);
+    }, 700);
+    return () => clearTimeout(t);
+  }, [v, stored]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saved = valid && target === stored && !saving;
+  return (
+    <div className="relative w-[160px]">
+      <input value={v} onChange={(e) => setV(e.target.value)} inputMode="tel" placeholder="Add number…"
+        title={invalid ? "Enter a 10 digit number (+91 optional)" : "Contact number — saves automatically"}
+        className={`w-full rounded border bg-transparent py-1 pl-1.5 pr-6 text-[12px] transition focus:bg-white focus:outline-none focus:ring-2 dark:focus:bg-[#1e293b] ${
+          invalid ? "border-red-400 focus:border-red-500 focus:ring-red-200" : valid ? "border-green-500/60 focus:border-green-500 focus:ring-green-200" : "border-transparent hover:border-gray-300 focus:border-[var(--accent-color)] focus:ring-[var(--accent-color)]/20"
+        }`} />
+      <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2">
+        {invalid ? <FiAlertCircle size={13} className="text-red-500" />
+          : saving ? <span className="block h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-[var(--accent-color)]" />
+          : saved ? <FiCheck size={14} className="text-green-600" /> : null}
+      </span>
+    </div>
+  );
+};
+
+const freezeCell = (el, key, frozenKeys, lastFrozen, offsets) =>
+  frozenKeys.includes(key)
+    ? React.cloneElement(el, { className: `${el.props.className} ${FROZEN_CELL}${key === lastFrozen ? SHADOW : ""}`, style: { left: offsets[key] ?? 0 } })
+    : el;
+
+// Memoised: typing in the search box / opening a drawer no longer re-renders every row
+const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, frozenKeys, lastFrozen, offsets, onField, onClient, onEdit, onDelete, onRemarks, smGroups, smColors, clientGroups, renderClient, locationGroups }) {
+  const rowSmColors = useMemo(
+    () => (!r.smInContact || smColors[r.smInContact] ? smColors : { ...smColors, [r.smInContact]: nameColor(r.smInContact) }),
+    [smColors, r.smInContact]
+  );
+  const freeze = (el, key) => freezeCell(el, key, frozenKeys, lastFrozen, offsets);
+  return (
+    <tr className="group h-10 border-b border-gray-100 odd:bg-white even:bg-gray-50/60 hover:bg-[color-mix(in_srgb,var(--accent-color)_8%,white)] dark:hover:bg-[rgba(255,255,255,0.08)]">
+                <td style={{ left: 0 }} className={`px-1.5 py-0.5 text-gray-400 ${FROZEN_CELL}${lastFrozen === "sno" ? SHADOW : ""}`}>{no}</td>
+                {shownCols.map((c) => freeze(({
+                  influencerName: (
+                <td key="influencerName" className="px-1.5 py-0.5">
+                  <span className="font-semibold text-gray-900 dark:text-[#f8fafc]">{r.influencerName}</span>
+                </td>
+                  ),
+                  accountName: (
+                <td key="accountName" className="px-1.5 py-0.5 text-gray-700">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {r.accountName ? <span className="font-medium">{r.accountName}</span> : !r.links?.length && "—"}
+                    <SocialIcons links={r.links} />
+                  </div>
+                </td>
+                  ),
+                  category: (
+                <td key="category" className="px-1.5 py-1">
+                  <GroupSelect cell colors={CATEGORY_COLOR_MAP} value={r.category} onChange={(v) => onField(r, "category", v, "Category")} placeholder="Select" emptyText="No categories" groups={CATEGORY_GROUPS} />
+                </td>
+                  ),
+                  followers: (
+                <td key="followers" className="px-1.5 py-0.5 tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-gray-900 dark:text-[#f8fafc]" title={`${Number(r.followers || 0).toLocaleString("en-IN")} followers`}>
+                      <FiUsers size={13} className="shrink-0 text-[var(--accent-color)]" />
+                      {fmtFollowers(r.followers)}
+                    </span>
+                  </td>
+                  ),
+                  charges: (
+                <td key="charges" className="px-1.5 py-1"><ChargeSelect cell value={r.charges} onChange={(v) => onField(r, "charges", v, "Charges")} /></td>
+                  ),
+                  smInContact: (
+                <td key="smInContact" className="px-1.5 py-1 text-gray-700">
+                  {r.smAuto?.length > 0 ? <div className="px-1"><AutoSm names={r.smAuto} /></div> : <GroupSelect cell colors={rowSmColors} value={r.smInContact} onChange={(v) => onField(r, "smInContact", v, "SM")} placeholder="Select" emptyText="No social media users found"
+                    groups={smGroups} />}
+                </td>
+                  ),
+                  clientUsed: (
+                <td key="clientUsed" className="px-1.5 py-1 text-gray-700">
+                  <GroupSelect cell value={r.clientUsed} onChange={(v) => onClient(r, v)} placeholder="Select" emptyText="No clients found" renderLabel={renderClient} groups={clientGroups} />
+                </td>
+                  ),
+                  remarks: (
+                <td key="remarks" className="px-1.5 py-1 text-[12px] text-gray-600">
+                    <div className="min-w-[200px] max-w-[260px]">
+                      <RemarkCell lead={{ notes: r.remarks, notesUpdatedAt: r.remarksUpdatedAt, remarksCount: r.remarksCount }} onOpen={() => onRemarks(r)} />
+                    </div>
+                  </td>
+                  ),
+                  location: (
+                <td key="location" className="px-1.5 py-0.5">
+                  <GroupSelect cell allowCustom value={r.location} onChange={(v) => onField(r, "location", v, "Location")} renderLabel={renderLocation} placeholder="Select" emptyText="No locations" groups={locationGroups} />
+                </td>
+                  ),
+                  contactNumber: <td key="contactNumber" className="px-1.5 py-1 text-gray-700"><ContactCell stored={r.contactNumber || ""} onSave={(v) => onField(r, "contactNumber", v, "Contact number")} /></td>,
+                  onboardingDate: <td key="onboardingDate" className="whitespace-nowrap px-1.5 py-1 text-gray-700">
+                    <input type="date" value={toInputDate(r.onboardingDate || r.createdAt)} title="Click to edit onboarding date"
+                      onChange={(e) => e.target.value && onField(r, "onboardingDate", toNoonIso(e.target.value), "Onboarding date")}
+                      className="w-[104px] rounded border border-transparent bg-transparent px-1 py-0.5 text-[11px]! leading-4! transition hover:border-gray-300 hover:bg-white focus:border-[var(--accent-color)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
+                  </td>,
+                  updatedAt: <td key="updatedAt" className="whitespace-nowrap px-1.5 py-1 text-gray-700">
+                    <input type="date" value={toInputDate(r.updatedAt)} title="Last updated — click to edit"
+                      onChange={(e) => e.target.value && onField(r, "updatedAt", toNoonIso(e.target.value), "Last updated date")}
+                      className="w-[104px] rounded border border-transparent bg-transparent px-1 py-0.5 text-[11px]! leading-4! transition hover:border-gray-300 hover:bg-white focus:border-[var(--accent-color)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
+                  </td>,
+                }[c.key]), c.key))}
+                <td className="px-1.5 py-0.5">
+                  <div className="flex justify-center gap-1">
+                    <button onClick={() => onEdit(r)} title="Edit" className="rounded p-0.5 text-gray-500 hover:bg-white hover:text-[var(--accent-color)]"><FiEdit2 size={13} /></button>
+                    <button onClick={() => onDelete(r)} title="Delete" className="rounded p-0.5 text-gray-500 hover:bg-white hover:text-red-600"><FiTrash2 size={13} /></button>
+                  </div>
+                </td>
+              </tr>
+  );
+});
+
+const CATEGORY_GROUPS = [{ label: "", items: CATEGORIES }];
 
 const Influencers = () => {
   const [rows, setRows] = useState([]);
@@ -262,11 +442,21 @@ const Influencers = () => {
   const [location, setLocation] = useState("All");
   const [chargesFilter, setChargesFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
+  const [smFilter, setSmFilter] = useState("All");
+  const [clientFilter, setClientFilter] = useState("All");
+  const [cols, setCols] = useState(loadCols);
+  const [colsOpen, setColsOpen] = useState(false);
+  // only persist when the user actually customises columns (not on every render / hot reload)
+  const saveCols = (next) => { localStorage.setItem(COL_STORAGE, JSON.stringify(next)); return next; };
+  const shownCols = useMemo(() => cols.filter((c) => c.visible).map((c) => COLUMNS.find((x) => x.key === c.key)), [cols]);
+  const toggleCol = (key) => setCols((cs) => saveCols(cs.map((c) => (c.key === key ? { ...c, visible: !c.visible } : c))));
+  const moveCol = (i, d) => setCols((cs) => { const n = [...cs]; const j = i + d; if (j < 0 || j >= n.length) return cs; [n[i], n[j]] = [n[j], n[i]]; return saveCols(n); });
   const [sort, setSort] = useState({ by: "createdAt", order: "desc" });
 
   const [form, setForm] = useState(null); // null = closed, {_id?, ...fields}
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState(null);
+  const [remarksRow, setRemarksRow] = useState(null); // influencer whose remark history is open
   const firstInput = useRef(null);
 
   useEffect(() => {
@@ -274,25 +464,29 @@ const Influencers = () => {
     return () => clearTimeout(t);
   }, [search]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const reqId = useRef(0);
+  const load = useCallback(async (silent = false) => {
+    const id = ++reqId.current; // ignore out-of-order responses (fast typing / quick filter changes)
+    if (!silent) setLoading(true);
     try {
       const { data } = await axiosInstance.get("/influencers", {
-        params: { search: debounced, location, charges: chargesFilter, category: categoryFilter, page, limit: PAGE_SIZE, sortBy: sort.by, order: sort.order },
+        params: { search: debounced, location, charges: chargesFilter, category: categoryFilter, sm: smFilter, client: clientFilter, page, limit: PAGE_SIZE, sortBy: sort.by, order: sort.order },
       });
+      if (id !== reqId.current) return;
       setRows(data.data);
       setTotal(data.total);
       setPages(data.pages);
       setLocations(data.locations || []);
       setStats(data.stats || { totalFollowers: 0, barterCount: 0 });
     } catch (e) {
-      toast.error(e.response?.data?.message || "Failed to load influencers");
+      if (id === reqId.current) toast.error(e.response?.data?.message || "Failed to load influencers");
     } finally {
-      setLoading(false);
+      if (id === reqId.current) setLoading(false);
     }
-  }, [debounced, location, chargesFilter, categoryFilter, page, sort]);
+  }, [debounced, location, chargesFilter, categoryFilter, smFilter, clientFilter, page, sort]);
 
   useEffect(() => { load(); }, [load]);
+  const reload = useCallback(() => load(true), [load]);
 
   useEffect(() => {
     axiosInstance.get("/influencers/clients").then(({ data }) => setClients(data.data || [])).catch(() => {});
@@ -315,29 +509,39 @@ const Influencers = () => {
     setSort((s) => (s.by === key ? { by: key, order: s.order === "asc" ? "desc" : "asc" } : { by: key, order: "asc" }));
   };
 
-  const openEdit = (r) => setForm({ ...EMPTY, ...r, links: r.links || [], followers: r.followers ?? "", charges: r.charges || "" });
+  const openEdit = useCallback((r) => setForm({ ...EMPTY, ...r, remarks: "", latestRemark: r.remarks || "", remarksCount: r.remarksCount || 0, links: r.links || [], followers: r.followers ?? "", charges: r.charges || "", onboardingDate: toInputDate(r.onboardingDate) }), []);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const save = async (e) => {
     e.preventDefault();
     if (!form.influencerName.trim()) return toast.error("Influencer name is required");
+    if (cleanPhone(form.contactNumber) && !phoneOk(form.contactNumber)) return toast.error("Contact number must be 10 digits (+91 optional)");
     if (String(form.followers).trim() && parseFollowers(form.followers) === null) return toast.error("Followers: use a number like 20k, 1.5m or 25000");
     setSaving(true);
     const payload = {
-      ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, form[k]])),
+      ...Object.fromEntries(Object.keys(EMPTY).filter((k) => !(form._id && k === "remarks")).map((k) => [k, form[k]])),
+      ...(form._id ? { newRemark: String(form.remarks || "").trim() } : {}),
       followers: parseFollowers(form.followers) || 0,
+      contactNumber: normPhone(form.contactNumber),
       links: (form.links || []).map((l) => l.trim()).filter(Boolean).map(normUrl),
+      onboardingDate: toNoonIso(form.onboardingDate),
     };
     try {
       if (form._id) {
-        await axiosInstance.put(`/influencers/${form._id}`, payload);
+        const { data } = await axiosInstance.put(`/influencers/${form._id}`, payload);
         toast.success("Influencer updated");
+        const c = clients.find((x) => x.name === payload.clientUsed);
+        // patch the row in place — no list reload
+        setRows((rs) => rs.map((x) => (x._id === form._id ? { ...x, ...data.data, smAuto: c ? c.sm : undefined } : x)));
+        if (payload.location) setLocations((l) => (l.includes(payload.location) ? l : [...l, payload.location]));
+        setForm(null);
       } else {
         await axiosInstance.post("/influencers", payload);
         toast.success("Influencer added");
+        setForm(null);
+        setPage(1);
+        reload();
       }
-      setForm(null);
-      load();
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to save");
     } finally {
@@ -345,37 +549,52 @@ const Influencers = () => {
     }
   };
 
-  const updateField = async (row, field, value, label) => {
+  const updateField = useCallback(async (row, field, value, label) => {
     const prev = row[field];
     setRows((rs) => rs.map((x) => (x._id === row._id ? { ...x, [field]: value } : x)));
     try {
-      await axiosInstance.put(`/influencers/${row._id}`, { [field]: value });
-      toast.success(`${label} updated`);
+      const { data } = await axiosInstance.put(`/influencers/${row._id}`, { [field]: value });
+      toast.success(`${label} updated`, { id: `${row._id}-${field}` });
+      // keep "Last Updated" in sync without reloading
+      if (data?.data?.updatedAt) setRows((rs) => rs.map((x) => (x._id === row._id ? { ...x, updatedAt: data.data.updatedAt } : x)));
       if (field === "location" && value) setLocations((l) => (l.includes(value) ? l : [...l, value]));
+      return true;
     } catch (err) {
       setRows((rs) => rs.map((x) => (x._id === row._id ? { ...x, [field]: prev } : x)));
       toast.error(err.response?.data?.message || "Failed to update");
+      return false;
     }
-  };
+  }, []);
 
-  const updateClient = async (row, name) => {
+  const updateClient = useCallback(async (row, name) => {
     const c = clients.find((x) => x.name === name);
+    const prev = { clientUsed: row.clientUsed, clientId: row.clientId, smAuto: row.smAuto };
+    // instant: SM in contact follows the new client's team (same rule the server applies)
+    setRows((rs) => rs.map((x) => (x._id === row._id ? { ...x, clientUsed: name, clientId: c?._id || null, smAuto: c ? c.sm : undefined } : x)));
     try {
-      await axiosInstance.put(`/influencers/${row._id}`, { clientUsed: name, clientId: c?._id || null });
-      toast.success("Client updated");
-      load(); // SM in contact is re-derived from the new client's team
+      const { data } = await axiosInstance.put(`/influencers/${row._id}`, { clientUsed: name, clientId: c?._id || null });
+      toast.success("Client updated", { id: `${row._id}-client` });
+      if (data?.data?.updatedAt) setRows((rs) => rs.map((x) => (x._id === row._id ? { ...x, updatedAt: data.data.updatedAt } : x)));
     } catch (err) {
+      setRows((rs) => rs.map((x) => (x._id === row._id ? { ...x, ...prev } : x)));
       toast.error(err.response?.data?.message || "Failed to update");
     }
-  };
+  }, [clients]);
 
   const confirmDelete = async () => {
+    const row = toDelete;
+    const snapshot = rows;
+    setToDelete(null);
+    // instant removal, rolled back if the server refuses
+    setRows((rs) => rs.filter((x) => x._id !== row._id));
+    setTotal((t) => Math.max(0, t - 1));
     try {
-      await axiosInstance.delete(`/influencers/${toDelete._id}`);
+      await axiosInstance.delete(`/influencers/${row._id}`);
       toast.success("Influencer deleted");
-      setToDelete(null);
-      if (rows.length === 1 && page > 1) setPage(page - 1); else load();
+      if (snapshot.length === 1 && page > 1) setPage(page - 1); else reload(); // refill the page + refresh stats
     } catch (err) {
+      setRows(snapshot);
+      setTotal((t) => t + 1);
       toast.error(err.response?.data?.message || "Failed to delete");
     }
   };
@@ -388,14 +607,14 @@ const Influencers = () => {
       const all = [];
       for (let pg = 1; pg <= 50; pg++) {
         const { data } = await axiosInstance.get("/influencers", {
-          params: { search: debounced, location, charges: chargesFilter, category: categoryFilter, page: pg, limit: 200, sortBy: sort.by, order: sort.order },
+          params: { search: debounced, location, charges: chargesFilter, category: categoryFilter, sm: smFilter, client: clientFilter, page: pg, limit: 200, sortBy: sort.by, order: sort.order },
         });
         all.push(...data.data.map((r) => (r.smAuto?.length ? { ...r, smInContact: r.smAuto.join(", ") } : r)));
         if (pg >= data.pages) break;
       }
       const day = new Date().toISOString().slice(0, 10);
-      if (format === "xlsx") downloadBlob(await toXlsxBlob(all), `influencer-data-${day}.xlsx`);
-      else downloadCsv(toCsv(all), `influencer-data-${day}.csv`);
+      if (format === "xlsx") downloadBlob(await toXlsxBlob(all, true), `influencer-data-${day}.xlsx`);
+      else downloadCsv(toCsv(all, true), `influencer-data-${day}.csv`);
       toast.success(`Exported ${all.length} influencers`, { id: t });
     } catch {
       toast.error("Export failed", { id: t });
@@ -429,7 +648,7 @@ const Influencers = () => {
       toast.success(`${data.created} added · ${data.duplicates} duplicates · ${data.skipped} skipped`);
       setImp(null);
       setPage(1);
-      load();
+      reload();
     } catch (err) {
       toast.error(err.response?.data?.message || "Import failed");
     } finally {
@@ -441,7 +660,7 @@ const Influencers = () => {
     () => Object.fromEntries([...smUsers.managers, ...smUsers.executives].map((n) => [n, nameColor(n)])),
     [smUsers]
   );
-  const colorsFor = (row) => (smColors[row.smInContact] ? smColors : { ...smColors, [row.smInContact]: nameColor(row.smInContact) });
+  const smGroups = useMemo(() => [{ label: "Social Media Managers", items: smUsers.managers }, { label: "Social Media Executives", items: smUsers.executives }], [smUsers]);
   const allLocations = useMemo(
     () => [...new Set([...DEFAULT_LOCATIONS, ...locations])].sort((a, b) => a.localeCompare(b)),
     [locations]
@@ -449,8 +668,29 @@ const Influencers = () => {
   const formAutoSm = (form && clients.find((c) => c.name === form.clientUsed)?.sm) || [];
   const clientNames = useMemo(() => clients.map((c) => c.name), [clients]);
   const clientMap = useMemo(() => Object.fromEntries(clients.map((c) => [c.name, c])), [clients]);
-  const renderClient = (n) => <ClientBadge size="sm" client={{ ...(clientMap[n] || {}), companyName: n }} />;
+  const renderClient = useCallback((n) => <ClientBadge size="sm" client={{ ...(clientMap[n] || {}), companyName: n }} />, [clientMap]);
+  const clientGroups = useMemo(() => [{ label: "", items: clientNames }], [clientNames]);
+  const locationGroups = useMemo(() => [{ label: "", items: allLocations }], [allLocations]);
 
+  const activeFilters = [search.trim(), location !== "All", chargesFilter !== "All", categoryFilter !== "All", smFilter !== "All", clientFilter !== "All"].filter(Boolean).length;
+  const clearFilters = () => {
+    setSearch(""); setDebounced(""); setLocation("All"); setChargesFilter("All");
+    setCategoryFilter("All"); setSmFilter("All"); setClientFilter("All"); setPage(1);
+  };
+  // Freeze "S No" and every column up to (and including) Influencer Name while scrolling sideways
+  const frozenKeys = useMemo(() => {
+    const i = shownCols.findIndex((c) => c.key === "influencerName");
+    return i < 0 ? [] : shownCols.slice(0, i + 1).map((c) => c.key);
+  }, [shownCols]);
+  const lastFrozen = frozenKeys[frozenKeys.length - 1] || "sno";
+  const thRefs = useRef({});
+  const [offsets, setOffsets] = useState({});
+  useLayoutEffect(() => {
+    let left = thRefs.current.sno?.offsetWidth || 0;
+    const o = { sno: 0 };
+    frozenKeys.forEach((k) => { o[k] = left; left += thRefs.current[k]?.offsetWidth || 0; });
+    setOffsets((prev) => (JSON.stringify(prev) === JSON.stringify(o) ? prev : o));
+  }, [frozenKeys, rows, loading]);
   const startNo = (page - 1) * PAGE_SIZE;
   const statCards = useMemo(() => [
     { label: "Influencers", value: total },
@@ -467,11 +707,39 @@ const Influencers = () => {
             <FiUsers size={16} />
           </div>
           <div>
-            <h1 className="text-base font-bold text-gray-900">Influencer Data</h1>
-            
+            <h1 className="text-base font-bold leading-tight text-gray-900 dark:text-[#f8fafc]">Influencer Data</h1>
+            <p className="text-[11px] text-gray-500">Creators, contacts and collaborations in one place</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <div className="relative">
+            <button onClick={() => setColsOpen((o) => !o)} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-100">
+              <FiColumns size={14} /> Columns
+            </button>
+            {colsOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setColsOpen(false)} />
+                <div className="absolute right-0 z-40 mt-1 w-60 rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-2 shadow-xl">
+                  <div className="mb-1 flex items-center justify-between px-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Show / reorder columns</span>
+                    <button onClick={() => setCols(saveCols(DEFAULT_COLS))} title="Reset to default order" className="rounded p-1 text-gray-500 hover:bg-gray-100"><FiRotateCcw size={12} /></button>
+                  </div>
+                  <div className="max-h-80 overflow-auto">
+                    {cols.map((c, i) => (
+                      <div key={c.key} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-50">
+                        <label className="flex flex-1 cursor-pointer items-center gap-2 text-xs text-gray-800 dark:text-[#f1f5f9]">
+                          <input type="checkbox" checked={c.visible} onChange={() => toggleCol(c.key)} />
+                          {COLUMNS.find((x) => x.key === c.key).label}
+                        </label>
+                        <button disabled={i === 0} onClick={() => moveCol(i, -1)} className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"><FiArrowUp size={12} /></button>
+                        <button disabled={i === cols.length - 1} onClick={() => moveCol(i, 1)} className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"><FiArrowDown size={12} /></button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
           <button onClick={() => setImp({ fileName: "", rows: [], unknownHeaders: [] })} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-100">
             <FiUpload size={14} /> Import
           </button>
@@ -482,9 +750,9 @@ const Influencers = () => {
             {exportOpen && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setExportOpen(false)} />
-                <div className="absolute right-0 z-40 mt-1 w-44 rounded-lg border border-gray-200 bg-white p-1 shadow-xl">
-                  <button onClick={() => exportData("xlsx")} className="block w-full rounded-md px-3 py-2 text-left text-xs font-medium text-gray-800 hover:bg-gray-100">Excel (.xlsx)</button>
-                  <button onClick={() => exportData("csv")} className="block w-full rounded-md px-3 py-2 text-left text-xs font-medium text-gray-800 hover:bg-gray-100">CSV (.csv)</button>
+                <div className="absolute right-0 z-40 mt-1 w-44 rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-1 shadow-xl">
+                  <button onClick={() => exportData("xlsx")} className="block w-full rounded-md px-3 py-2 text-left text-xs font-medium text-gray-800 dark:text-[#f1f5f9] hover:bg-gray-100">Excel (.xlsx)</button>
+                  <button onClick={() => exportData("csv")} className="block w-full rounded-md px-3 py-2 text-left text-xs font-medium text-gray-800 dark:text-[#f1f5f9] hover:bg-gray-100">CSV (.csv)</button>
                 </div>
               </>
             )}
@@ -498,17 +766,18 @@ const Influencers = () => {
       {/* Stats */}
       <div className="flex flex-wrap gap-2">
         {statCards.map((s) => (
-          <div key={s.label} className="flex items-baseline gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5">
-            <span className="text-sm font-bold text-gray-900">{s.value}</span>
+          <div key={s.label} className="flex items-baseline gap-2 rounded-xl border border-gray-200 dark:border-[rgba(255,255,255,0.12)] border-l-4 bg-white px-3.5 py-2 shadow-sm" style={{ borderLeftColor: "var(--accent-color)" }}>
+            <span className="text-base font-bold text-gray-900 dark:text-[#f8fafc]">{s.value}</span>
             <span className="text-[11px] font-medium text-gray-500">{s.label}</span>
           </div>
         ))}
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-2.5 shadow-sm">
         <div className="relative min-w-[240px] flex-1 sm:max-w-sm">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, account, link, client, SM…" className={`${inputCls}`} />
+          <FiSearch size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, account, contact, link, client, SM…" className={`${inputCls} pl-8`} />
         </div>
         <div className="relative">
           <select value={location} onChange={(e) => { setLocation(e.target.value); setPage(1); }} className={`${inputCls}`}>
@@ -521,82 +790,65 @@ const Influencers = () => {
             placeholder="All categories" emptyText="No categories" groups={[{ label: "", items: CATEGORIES }]} />
         </div>
         <div className="w-48"><ChargeSelect allowAll value={chargesFilter} onChange={(v) => { setChargesFilter(v); setPage(1); }} /></div>
+        <div className="w-48">
+          <GroupSelect colors={smColors} value={smFilter === "All" ? "" : smFilter} onChange={(v) => { setSmFilter(v || "All"); setPage(1); }}
+            placeholder="All SM in contact" emptyText="No social media users found"
+            groups={[{ label: "Social Media Managers", items: smUsers.managers }, { label: "Social Media Executives", items: smUsers.executives }]} />
+        </div>
+        <div className="w-48">
+          <GroupSelect value={clientFilter === "All" ? "" : clientFilter} onChange={(v) => { setClientFilter(v || "All"); setPage(1); }}
+            placeholder="All clients" emptyText="No clients found" renderLabel={renderClient} groups={[{ label: "", items: clientNames }]} />
+        </div>
+        {activeFilters > 0 && (
+          <button onClick={clearFilters} className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100">
+            <FiFilter size={12} /> Clear {activeFilters} filter{activeFilters > 1 ? "s" : ""}
+          </button>
+        )}
       </div>
 
       {/* Table */}
-      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-gray-200 bg-white">
-        <table className="w-full border-collapse text-[11px]">
+      <div className={`min-h-0 flex-1 overflow-auto rounded-xl border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white shadow-sm transition-opacity ${loading && rows.length ? "opacity-60" : ""}`}>
+        <table className="w-full border-collapse text-[12px]">
           <thead className="sticky top-0 z-10 text-white" style={{ background: GREEN }}>
             <tr>
-              <th className="w-10 whitespace-nowrap px-1.5 py-0.5.5 text-left text-[11px] font-semibold">S No</th>
-              {COLUMNS.map((c) => (
-                <th key={c.key} className={`${c.w} whitespace-nowrap px-2 py-1.5 text-[11px] font-semibold ${c.align === "right" ? "text-right" : "text-left"}`}>
+              <th ref={(el) => { thRefs.current.sno = el; }} style={{ position: "sticky", left: 0, zIndex: 20, background: GREEN }} className={`w-10 whitespace-nowrap px-2 py-0.5 text-left text-[11px] font-semibold${lastFrozen === "sno" ? SHADOW : ""}`}>S No</th>
+              {shownCols.map((c) => (
+                <th key={c.key} ref={(el) => { thRefs.current[c.key] = el; }} style={frozenKeys.includes(c.key) ? { position: "sticky", left: offsets[c.key] ?? 0, zIndex: 20, background: GREEN } : undefined} className={`${c.w}${c.key === lastFrozen ? SHADOW : ""} whitespace-nowrap px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide ${c.align === "right" ? "text-right" : "text-left"}`}>
                   {c.sortable ? (
                     <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:opacity-80">
+                      {c.key === "followers" && <FiUsers size={13} />}
+                      {c.key === "location" && <FiMapPin size={13} />}
                       {c.label}
-                      {sort.by === c.key
-                        ? (sort.order === "asc" ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />)
-                        : null}
                     </button>
                   ) : c.label}
                 </th>
               ))}
-              <th className="w-16 px-1.5 py-0.5.5 text-center text-[11px] font-semibold">Actions</th>
+              <th className="w-16 px-1.5 py-0.5 text-center text-[11px] font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody className="[&_td]:align-middle">
             {loading && rows.length === 0 &&
               Array.from({ length: 6 }).map((_, i) => (
                 <tr key={i} className="border-b border-gray-100">
-                  {Array.from({ length: COLUMNS.length + 2 }).map((__, j) => (
+                  {Array.from({ length: shownCols.length + 2 }).map((__, j) => (
                     <td key={j} className="px-2.5 py-2"><div className="h-3 animate-pulse rounded bg-gray-100" /></td>
                   ))}
                 </tr>
               ))}
             {!loading && rows.length === 0 && (
               <tr>
-                <td colSpan={COLUMNS.length + 2} className="px-3 py-16 text-center text-gray-500">
+                <td colSpan={shownCols.length + 2} className="px-3 py-16 text-center text-gray-500">
                   <FiUsers className="mx-auto mb-2 text-gray-300" size={36} />
                   <div className="font-medium">No influencers found</div>
                   <div className="text-xs">Add one or change the filters.</div>
+                  {activeFilters > 0 && <button onClick={clearFilters} className="mt-3 rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-100">Clear filters</button>}
                 </td>
               </tr>
             )}
             {rows.map((r, i) => (
-              <tr key={r._id} className="group h-8 border-b border-gray-100 odd:bg-white even:bg-gray-50/60 hover:bg-[color-mix(in_srgb,var(--accent-color)_8%,white)]">
-                <td className="px-1.5 py-0.5 text-gray-400">{startNo + i + 1}</td>
-                <td className="px-1.5 py-0.5">
-                  <span className="font-semibold text-gray-900">{r.influencerName}</span>
-                </td>
-                <td className="px-1.5 py-0.5 text-gray-700">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {r.accountName ? <span className="font-medium">{r.accountName}</span> : !r.links?.length && "—"}
-                    <SocialIcons links={r.links} />
-                  </div>
-                </td>
-                <td className="px-1.5 py-1">
-                  <GroupSelect cell colors={CATEGORY_COLOR_MAP} value={r.category} onChange={(v) => updateField(r, "category", v, "Category")} placeholder="Select" emptyText="No categories" groups={[{ label: "", items: CATEGORIES }]} />
-                </td>
-                <td className="px-1.5 py-0.5 tabular-nums"><span className="font-semibold text-gray-900">{fmtFollowers(r.followers)}</span></td>
-                <td className="px-1.5 py-1"><ChargeSelect cell value={r.charges} onChange={(v) => updateField(r, "charges", v, "Charges")} /></td>
-                <td className="px-1.5 py-1 text-gray-700">
-                  {r.smAuto?.length > 0 ? <div className="px-1"><AutoSm names={r.smAuto} /></div> : <GroupSelect cell colors={colorsFor(r)} value={r.smInContact} onChange={(v) => updateField(r, "smInContact", v, "SM")} placeholder="Select" emptyText="No social media users found"
-                    groups={[{ label: "Social Media Managers", items: smUsers.managers }, { label: "Social Media Executives", items: smUsers.executives }]} />}
-                </td>
-                <td className="px-1.5 py-1 text-gray-700">
-                  <GroupSelect cell value={r.clientUsed} onChange={(v) => updateClient(r, v)} placeholder="Select" emptyText="No clients found" renderLabel={renderClient} groups={[{ label: "", items: clientNames }]} />
-                </td>
-                <td className="max-w-[180px] px-1.5 py-0.5 text-gray-600"><div className="truncate" title={r.remarks}>{r.remarks || <span className="text-gray-400">—</span>}</div></td>
-                <td className="px-1.5 py-0.5">
-                  <GroupSelect cell allowCustom value={r.location} onChange={(v) => updateField(r, "location", v, "Location")} renderLabel={renderLocation} placeholder="Select" emptyText="No locations" groups={[{ label: "", items: allLocations }]} />
-                </td>
-                <td className="px-1.5 py-0.5">
-                  <div className="flex justify-center gap-1">
-                    <button onClick={() => openEdit(r)} title="Edit" className="rounded p-0.5 text-gray-500 hover:bg-white hover:text-[var(--accent-color)]"><FiEdit2 size={13} /></button>
-                    <button onClick={() => setToDelete(r)} title="Delete" className="rounded p-0.5 text-gray-500 hover:bg-white hover:text-red-600"><FiTrash2 size={13} /></button>
-                  </div>
-                </td>
-              </tr>
+              <InfluencerRow key={r._id} r={r} no={startNo + i + 1} shownCols={shownCols} frozenKeys={frozenKeys} lastFrozen={lastFrozen} offsets={offsets}
+                onField={updateField} onClient={updateClient} onEdit={openEdit} onDelete={setToDelete} onRemarks={setRemarksRow}
+                smGroups={smGroups} smColors={smColors} clientGroups={clientGroups} renderClient={renderClient} locationGroups={locationGroups} />
             ))}
           </tbody>
         </table>
@@ -626,6 +878,16 @@ const Influencers = () => {
               </Field>
               <Field label="Account name">
                 <input className={inputCls} value={form.accountName} onChange={set("accountName")} placeholder="@handle" />
+              </Field>
+              <Field label="Contact Number">
+                <div className="relative">
+                  <input inputMode="tel" className={`${inputCls} pr-8`} value={form.contactNumber} onChange={set("contactNumber")} placeholder="10 digits, +91 optional" />
+                  {cleanPhone(form.contactNumber) && (
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                      {phoneOk(form.contactNumber) ? <FiCheck size={15} className="text-green-600" /> : <FiAlertCircle size={15} className="text-red-500" />}
+                    </span>
+                  )}
+                </div>
               </Field>
               <div>
                 <span className="mb-1 block text-xs font-semibold text-gray-600">Social media links</span>
@@ -709,11 +971,23 @@ const Influencers = () => {
                   groups={[{ label: "", items: allLocations }]}
                 />
               </Field>
-              <Field label="Remarks">
-                <textarea rows={4} className={inputCls} value={form.remarks} onChange={set("remarks")} placeholder="Response time, content quality, notes…" />
+              <Field label="Onboarding Date">
+                <input type="date" className={inputCls} value={form.onboardingDate || ""} onChange={set("onboardingDate")} />
+              </Field>
+              <Field label={form._id ? "Add Remark" : "Remarks"}>
+                {form._id && form.latestRemark && (
+                  <div className="mb-2 flex items-start justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs text-gray-600 dark:border-[rgba(255,255,255,0.12)]">
+                    <div className="min-w-0"><span className="font-semibold">Latest: </span>{form.latestRemark}</div>
+                    <button type="button" onClick={() => setRemarksRow(rows.find((x) => x._id === form._id) || form)} className="shrink-0 font-semibold" style={{ color: "var(--accent-color)" }}>
+                      View all ({form.remarksCount || 1})
+                    </button>
+                  </div>
+                )}
+                <textarea rows={3} className={inputCls} value={form.remarks} onChange={set("remarks")}
+                  placeholder={form._id ? "New follow-up remark (saved with date & time)" : "Response time, content quality, notes…"} />
               </Field>
             </div>
-            <div className="flex justify-end gap-2 border-t border-gray-200 px-5 py-3">
+            <div className="flex justify-end gap-2 border-t border-gray-200 dark:border-[rgba(255,255,255,0.12)] px-5 py-3">
               <button type="button" onClick={() => setForm(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
               <button type="submit" disabled={saving} className="rounded-lg px-5 py-2 text-sm font-semibold text-white disabled:opacity-60" style={{ background: GREEN }}>
                 {saving ? "Saving…" : form._id ? "Save changes" : "Add influencer"}
@@ -739,8 +1013,8 @@ const Influencers = () => {
                 onDrop={(e) => { e.preventDefault(); readFile(e.dataTransfer.files[0]); }}
                 className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed border-gray-300 px-4 py-6 text-center hover:border-[var(--accent-color)] hover:bg-gray-50">
                 <FiFileText size={26} className="text-gray-400" />
-                <span className="font-semibold text-gray-800">{imp.fileName || "Click to choose an Excel (.xlsx) or CSV file, or drop it here"}</span>
-                <span className="text-gray-500">Columns: Influencer Name, Account name, Social Links, Followers, Charges, SM in contact, Client used, Remarks, Location</span>
+                <span className="font-semibold text-gray-800 dark:text-[#f1f5f9]">{imp.fileName || "Click to choose an Excel (.xlsx) or CSV file, or drop it here"}</span>
+                <span className="text-gray-500">Columns: Influencer Name, Account name, Contact Number, Social Links, Followers, Charges, SM in contact, Client used, Remarks, Location</span>
               </div>
               <div className="flex gap-4 font-semibold" style={{ color: "var(--accent-color)" }}>
                 <button onClick={async () => downloadBlob(await toXlsxBlob([templateRow]), "influencer-import-template.xlsx")} className="flex items-center gap-1.5">
@@ -760,10 +1034,10 @@ const Influencers = () => {
                       {imp.rows.length - valid > 0 && <span className="rounded-full bg-red-100 px-2.5 py-0.5 font-semibold text-red-700">{imp.rows.length - valid} without name (skipped)</span>}
                       {imp.unknownHeaders.length > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800">Ignored columns: {imp.unknownHeaders.join(", ")}</span>}
                     </div>
-                    <div className="overflow-auto rounded-lg border border-gray-200">
+                    <div className="overflow-auto rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)]">
                       <table className="w-full text-[11px]">
                         <thead className="bg-gray-100 text-left text-gray-600">
-                          <tr>{["Influencer", "Account", "Category", "Followers", "Charges", "SM", "Client", "Location"].map((h) => <th key={h} className="px-1.5 py-0.5.5 font-semibold">{h}</th>)}</tr>
+                          <tr>{["Influencer", "Account", "Category", "Followers", "Charges", "SM", "Client", "Location"].map((h) => <th key={h} className="px-1.5 py-0.5 font-semibold">{h}</th>)}</tr>
                         </thead>
                         <tbody>
                           {imp.rows.slice(0, 8).map((r, i) => (
@@ -787,7 +1061,7 @@ const Influencers = () => {
                 );
               })()}
             </div>
-            <div className="flex justify-end gap-2 border-t border-gray-200 px-5 py-3">
+            <div className="flex justify-end gap-2 border-t border-gray-200 dark:border-[rgba(255,255,255,0.12)] px-5 py-3">
               <button onClick={() => setImp(null)} disabled={importing} className="rounded-lg border border-gray-300 px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
               <button onClick={runImport} disabled={importing || !imp.rows.some((r) => r.influencerName)} className="rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50" style={{ background: GREEN }}>
                 {importing ? "Importing…" : "Import"}
@@ -797,12 +1071,28 @@ const Influencers = () => {
         </div>
       )}
 
+      {/* Remarks history */}
+      {remarksRow && (
+        <LeadRemarksModal
+          key={remarksRow._id}
+          lead={remarksRow}
+          api={remarksApi}
+          subtitle={[remarksRow.influencerName, remarksRow.accountName, remarksRow.contactNumber].filter(Boolean).join(" · ") || "Follow-up history"}
+          onClose={() => setRemarksRow(null)}
+          onChanged={(sum) => {
+            const id = remarksRow._id;
+            setRows((rs) => rs.map((x) => (x._id === id ? { ...x, remarks: sum.notes, remarksUpdatedAt: sum.notesUpdatedAt, remarksCount: sum.remarksCount } : x)));
+            setForm((f) => (f && f._id === id ? { ...f, latestRemark: sum.notes, remarksCount: sum.remarksCount } : f));
+          }}
+        />
+      )}
+
       {/* Delete confirm */}
       {toDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && setToDelete(null)}>
           <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-600"><FiAlertTriangle size={20} /></div>
-            <h3 className="text-base font-bold text-gray-900">Delete influencer?</h3>
+            <h3 className="text-base font-bold text-gray-900 dark:text-[#f8fafc]">Delete influencer?</h3>
             <p className="mt-1 text-sm text-gray-600"><b>{toDelete.influencerName}</b> will be removed permanently.</p>
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setToDelete(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">Cancel</button>

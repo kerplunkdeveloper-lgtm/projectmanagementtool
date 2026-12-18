@@ -414,6 +414,14 @@ const HorizontalSidebar = ({ role }) => {
         return false;
       }
 
+      // Influencer Data: Social Media team (executives + managers), Admin and Operation Manager
+      if (item.path?.includes("/influencers")) {
+        const deptL = (currentUser?.department || "").toLowerCase();
+        const roleL = (currentUser?.role || role || "").toLowerCase();
+        const allowed = deptL.includes("social media") || deptL.includes("smm") || roleL.includes("social") || roleL === "admin" || roleL === "operationmanager" || roleL.includes("operation manager") || deptL.includes("managing partner") || deptL.includes("operation manager");
+        if (!allowed) return false;
+      }
+
       // Show SM Creditionals ONLY for Social Media Executive department, Managing Partner / Admin, and Operation Manager
       if (
         item.name === "SM Creditionals" ||

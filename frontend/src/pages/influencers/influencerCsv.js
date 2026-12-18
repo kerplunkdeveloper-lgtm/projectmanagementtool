@@ -1,6 +1,7 @@
 export const CSV_COLUMNS = [
   { key: "influencerName", label: "Influencer Name", alias: ["influencername", "name", "influencer"] },
   { key: "accountName", label: "Account name", alias: ["accountname", "account", "handle"] },
+  { key: "contactNumber", label: "Contact Number", alias: ["contactnumber", "contact", "phone", "phonenumber", "mobile", "mobilenumber", "whatsapp"] },
   { key: "links", label: "Social Links", alias: ["sociallinks", "links", "link", "socialmedialinks"] },
   { key: "category", label: "Category", alias: ["category", "niche", "type"] },
   { key: "followers", label: "Followers", alias: ["followers", "follower", "reach"] },
@@ -11,12 +12,26 @@ export const CSV_COLUMNS = [
   { key: "location", label: "Location", alias: ["location", "city"] },
 ];
 
+const DATE_COLUMNS = [
+  { key: "onboardingDate", label: "Onboarding Date" },
+  { key: "updatedAt", label: "Last Updated" },
+];
+const colsFor = (withDates) => (withDates ? [...CSV_COLUMNS, ...DATE_COLUMNS] : CSV_COLUMNS);
+const dateText = (c, r) => {
+  const d = c.key === "onboardingDate" ? r.onboardingDate || r.createdAt : r.updatedAt;
+  if (!d) return "";
+  const x = new Date(d); // local date, so it matches what the table shows
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+};
+const cellVal = (c, r) => (c.key === "onboardingDate" || c.key === "updatedAt" ? dateText(c, r) : r[c.key]);
+
 const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
-export const toCsv = (rows) => {
-  const head = ["S No", ...CSV_COLUMNS.map((c) => c.label)].map(esc).join(",");
+export const toCsv = (rows, withDates = false) => {
+  const cols = colsFor(withDates);
+  const head = ["S No", ...cols.map((c) => c.label)].map(esc).join(",");
   const lines = rows.map((r, i) =>
-    [i + 1, ...CSV_COLUMNS.map((c) => (c.key === "links" ? (r.links || []).join(" ; ") : r[c.key]))].map(esc).join(",")
+    [i + 1, ...cols.map((c) => (c.key === "links" ? (r.links || []).join(" ; ") : cellVal(c, r)))].map(esc).join(",")
   );
   return "\uFEFF" + [head, ...lines].join("\r\n");
 };
@@ -74,7 +89,7 @@ export const rowsFromTable = (rawTable) => {
 export const templateCsv = () =>
   toCsv([
     {
-      influencerName: "Priya Sharma", accountName: "@priya.sharma", links: ["https://instagram.com/priya.sharma"],
+      influencerName: "Priya Sharma", accountName: "@priya.sharma", contactNumber: "9876543210", links: ["https://instagram.com/priya.sharma"],
       followers: "125k", charges: "15k - 20k", smInContact: "Eshwar", clientUsed: "Ayna", remarks: "Replies fast", location: "Chennai",
     },
   ]);
@@ -87,9 +102,10 @@ export const rowsFromXlsx = async (file) => {
 };
 
 // .xlsx export (lazy-loaded)
-export const toXlsxBlob = async (rows) => {
+export const toXlsxBlob = async (rows, withDates = false) => {
+  const cols = colsFor(withDates);
   const { default: writeExcelFile } = await import("write-excel-file/browser");
-  const head = ["S No", ...CSV_COLUMNS.map((c) => c.label)].map((value) => ({
+  const head = ["S No", ...cols.map((c) => c.label)].map((value) => ({
     value, fontWeight: "bold", color: "#ffffff", backgroundColor: "#2f6350", alignVertical: "center",
   }));
   const text = (v) => ({ value: String(v ?? ""), wrap: true, alignVertical: "top" });
@@ -97,14 +113,14 @@ export const toXlsxBlob = async (rows) => {
     head,
     ...rows.map((r, i) => [
       { value: i + 1, type: Number, alignVertical: "top" },
-      ...CSV_COLUMNS.map((c) => {
+      ...cols.map((c) => {
         if (c.key === "links") return text((r.links || []).join("\n"));
         if (c.key === "followers") return { value: Number(r.followers) || 0, type: Number, format: "#,##0", alignVertical: "top" };
-        return text(r[c.key]);
+        return text(cellVal(c, r));
       }),
     ]),
   ];
-  const widths = [6, 24, 22, 38, 30, 12, 16, 18, 18, 30, 16];
+  const widths = [6, 24, 22, 16, 38, 30, 12, 16, 18, 18, 30, 16, 16, 16];
   return writeExcelFile(data, {
     sheet: "Influencers",
     columns: widths.map((width) => ({ width })),
@@ -121,6 +137,6 @@ export const downloadBlob = (blob, filename) => {
 };
 
 export const templateRow = {
-  influencerName: "Priya Sharma", accountName: "@priya.sharma", links: ["https://instagram.com/priya.sharma"],
+  influencerName: "Priya Sharma", accountName: "@priya.sharma", contactNumber: "9876543210", links: ["https://instagram.com/priya.sharma"],
   category: "Food Influencers", followers: 125000, charges: "15k - 20k", smInContact: "Eshwar", clientUsed: "Ayna", remarks: "Replies fast", location: "Chennai",
 };

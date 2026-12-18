@@ -107,7 +107,9 @@ export const RemarkCell = ({ lead, onOpen }) => {
  * Remarks history modal: add a follow-up remark, see every earlier remark with date & time.
  * onChanged({ notes, notesUpdatedAt, remarksCount }) keeps the table row in sync.
  */
-export const LeadRemarksModal = ({ lead, onClose, onChanged }) => {
+export const LeadRemarksModal = ({ lead, onClose, onChanged, api, subtitle: subtitleProp }) => {
+  // `api` lets other screens (e.g. Influencer Data) reuse this modal: { get, add, remove }
+  const svc = api || { get: getLeadRemarks, add: addLeadRemark, remove: deleteLeadRemark };
   const authUser = useSelector((s) => s.auth?.user);
   const myId = String(authUser?._id || authUser?.id || "");
   const isAdmin = ADMIN_ROLES.includes(String(authUser?.role || "").toLowerCase());
@@ -124,7 +126,7 @@ export const LeadRemarksModal = ({ lead, onClose, onChanged }) => {
 
   useEffect(() => {
     let alive = true;
-    getLeadRemarks(leadId)
+    svc.get(leadId)
       .then((res) => alive && setRemarks(res?.data?.remarks || []))
       .catch((err) => alive && toast.error(err.response?.data?.message || "Failed to load remarks"))
       .finally(() => alive && setLoading(false));
@@ -158,7 +160,7 @@ export const LeadRemarksModal = ({ lead, onClose, onChanged }) => {
     if (!value || saving) return;
     setSaving(true);
     try {
-      const res = await addLeadRemark(leadId, value);
+      const res = await svc.add(leadId, value);
       apply(res?.data);
       setText("");
       toast.success("Remark added");
@@ -173,7 +175,7 @@ export const LeadRemarksModal = ({ lead, onClose, onChanged }) => {
   const remove = async (remarkId) => {
     setDeletingId(remarkId);
     try {
-      const res = await deleteLeadRemark(leadId, remarkId);
+      const res = await svc.remove(leadId, remarkId);
       apply(res?.data);
       toast.success("Remark deleted");
     } catch (err) {
@@ -197,7 +199,7 @@ export const LeadRemarksModal = ({ lead, onClose, onChanged }) => {
     return out;
   }, [remarks]);
 
-  const subtitle = [lead?.clientName, lead?.name, lead?.phone].filter(Boolean).join(" · ");
+  const subtitle = subtitleProp ?? [lead?.clientName, lead?.name, lead?.phone].filter(Boolean).join(" · ");
 
   return createPortal(
     <div
