@@ -13,8 +13,8 @@ const CONFIG = {
   statLabel: "Model artists",
   importTitle: "Model Artists",
   exportName: "model-artist-data",
-  title: "Modal Artist Data",
-  subtitle: "Modal artists, contacts and collaborations in one place",
+  title: "Model Artist Data",
+  subtitle: "Model artists, contacts and collaborations in one place",
 };
 
 const ModalArtistTab = ({ tabs, onChanged }) => <InfluencerDataView key="model" config={CONFIG} tabs={tabs} onChanged={onChanged} />;

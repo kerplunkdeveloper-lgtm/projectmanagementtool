@@ -7,7 +7,7 @@ import ModalArtistTab from "./ModalArtistTab";
 const TAB_KEY = "influencerTab";
 const TABS = [
   { key: "influencer", label: "Influencer", Icon: FiUsers },
-  { key: "model", label: "Modal Artist Data", Icon: FiStar },
+  { key: "model", label: "Model Artist Data", Icon: FiStar },
 ];
 
 // Page: owns only the tab bar; each tab's content is its own component.
