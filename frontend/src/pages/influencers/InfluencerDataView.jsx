@@ -15,8 +15,8 @@ const GREEN = "var(--accent-color)";
 const PAGE_SIZE = 25;
 
 const COLUMNS = [
-  { key: "onboardingDate", label: "Onboarding date", sortable: true, w: "min-w-[108px]" },
-  { key: "influencerName", label: "Influencer name", sortable: true, w: "min-w-[126px]" },
+  { key: "onboardingDate", label: "Onboarding date", sortable: true, w: "min-w-[150px]" },
+  { key: "influencerName", label: "Influencer name", sortable: true, w: "min-w-[170px]" },
   { key: "accountName", label: "Account name", sortable: true, w: "min-w-[117px]" },
   { key: "contactNumber", label: "Contact number", sortable: true, w: "min-w-[117px]" },
   { key: "portfolioLink", label: "Portfolio link", sortable: true, w: "min-w-[120px]" },
@@ -27,7 +27,7 @@ const COLUMNS = [
   { key: "smInContact", label: "SM in contact", sortable: true, w: "min-w-[200px]" },
   { key: "clientUsed", label: "Client used", sortable: true, w: "min-w-[200px]" },
   { key: "location", label: "Location", sortable: true, w: "min-w-[126px]" },
-  { key: "updatedAt", label: "Last updated", sortable: true, w: "min-w-[108px]" },
+  { key: "updatedAt", label: "Last updated", sortable: true, w: "min-w-[150px]" },
   { key: "remarks", label: "Remarks", sortable: false, w: "min-w-[220px]" },
 ];
 const COL_STORAGE = "influencerTableColumns.v7";
@@ -126,7 +126,7 @@ const CHARGE_OPTIONS = [
 ];
 const ChargePill = ({ value }) => {
   const o = CHARGE_OPTIONS.find((c) => c.value === value);
-  return o ? <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4 ${o.cls}`}>{value}</span> : "—";
+  return o ? <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold leading-4 ${o.cls}`}>{value}</span> : "—";
 };
 const ChargeSelect = ({ value, onChange, allowAll, cell }) => {
   const [open, setOpen] = useState(false);
@@ -159,7 +159,7 @@ const ChargeSelect = ({ value, onChange, allowAll, cell }) => {
     <div className="relative" ref={ref}>
       <button type="button" onClick={toggle}
         className={cell
-          ? "flex w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-left text-[12px] transition hover:border-[var(--accent-color)] hover:shadow"
+          ? "flex h-[34px] w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-0 text-left text-[12px] dark:border-[rgba(255,255,255,0.16)] dark:bg-[#1e293b] dark:text-[#f1f5f9] dark:hover:border-[var(--accent-color)] transition hover:border-[var(--accent-color)] hover:shadow"
           : `${inputCls} flex min-h-[38px] items-center justify-between gap-2 text-left`}>
         {value && value !== "All" ? <ChargePill value={value} /> : <span className="text-gray-400">{cell ? "Select" : allowAll ? "All charges" : "Select charges"}</span>}
         <FiChevronDown size={cell ? 11 : 14} className="shrink-0 text-gray-400" />
@@ -197,7 +197,7 @@ const nameColor = (name = "") => {
 };
 
 const Badge = ({ name, color, icon }) => (
-  <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4"
+  <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-[12px] font-semibold leading-4"
     style={{ background: `color-mix(in srgb, ${color} 16%, white)`, color: `color-mix(in srgb, ${color} 75%, black)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 35%, white)` }}>
     {icon || <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
     <span className="truncate">{name}</span>
@@ -240,7 +240,7 @@ const MultiGroupSelect = ({ value, onChange, groups, placeholder, emptyText, cel
     if (cell) {
       const b = e.currentTarget.getBoundingClientRect();
       const below = window.innerHeight - b.bottom > 320;
-      setPos({ left: b.left, width: Math.max(b.width, 240), ...(below ? { top: b.bottom + 4 } : { bottom: window.innerHeight - b.top + 4 }) });
+      setPos({ left: b.left, width: Math.max(b.width, 280), ...(below ? { top: b.bottom + 4 } : { bottom: window.innerHeight - b.top + 4 }) });
     }
     setOpen(true);
   };
@@ -255,18 +255,18 @@ const MultiGroupSelect = ({ value, onChange, groups, placeholder, emptyText, cel
     <div className="relative" ref={ref}>
       <button type="button" onClick={toggleOpen}
         className={cell
-          ? "flex w-full min-w-[120px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-1.5 py-1 text-left text-[12px] transition hover:border-[var(--accent-color)] hover:shadow"
+          ? "flex h-[34px] w-full min-w-[120px] items-center justify-between gap-2 rounded-md border border-gray-300 bg-white px-2 py-0 text-left text-[12px] dark:border-[rgba(255,255,255,0.16)] dark:bg-[#1e293b] dark:text-[#f1f5f9] dark:hover:border-[var(--accent-color)] transition hover:border-[var(--accent-color)] hover:shadow"
           : `${inputCls} flex min-h-[34px] items-center justify-between gap-2 text-left`}>
-        <span className="flex min-w-0 flex-wrap items-center gap-1">
+        <span className={`flex min-w-0 items-center gap-1 ${cell ? "flex-nowrap whitespace-nowrap" : "flex-wrap"}`}>
           {sel.length === 0 && <span className="text-gray-400">{placeholder}</span>}
-          {sel.slice(0, MAX).map((n) => <span key={n} className="max-w-[130px]">{label(n)}</span>)}
-          {sel.length > MAX && <span className="rounded-full bg-gray-200 px-1.5 text-[10px] font-semibold text-gray-700 dark:bg-[rgba(255,255,255,0.15)] dark:text-[#e2e8f0]">+{sel.length - MAX}</span>}
+          {sel.slice(0, MAX).map((n) => <span key={n} className={cell ? "shrink-0" : "max-w-[130px]"}>{label(n)}</span>)}
+          {sel.length > MAX && <span className="rounded-full bg-gray-200 px-1.5 text-[11px] font-semibold text-gray-700 dark:bg-[rgba(255,255,255,0.15)] dark:text-[#e2e8f0]">+{sel.length - MAX}</span>}
         </span>
         <FiChevronDown size={cell ? 11 : 14} className="shrink-0 text-gray-400" />
       </button>
       {open && (
-        <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[220px]"} z-[60] rounded-lg border border-gray-200 bg-white p-1 shadow-xl dark:border-[rgba(255,255,255,0.12)]`} style={cell ? pos : undefined}>
-          <div className="p-1">
+        <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[280px]"} z-[60] rounded-xl border border-gray-200 bg-white p-2 shadow-2xl ring-1 ring-black/5 dark:border-[rgba(255,255,255,0.12)] dark:bg-[#1e293b]`} style={cell ? pos : undefined}>
+          <div className="pb-2">
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} className={inputCls}
               placeholder={allowCustom ? "Search or type a new name…" : "Search…"}
               onKeyDown={(e) => {
@@ -305,7 +305,7 @@ const MultiGroupSelect = ({ value, onChange, groups, placeholder, emptyText, cel
                   const on = sel.includes(i);
                   return (
                     <button type="button" key={`${g.label}-${i}`} onClick={() => toggleItem(i)}
-                      className={`flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-gray-100 ${on ? "bg-gray-100 dark:bg-[rgba(255,255,255,0.08)]" : ""}`}>
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-gray-100 ${on ? "bg-gray-100 dark:bg-[rgba(255,255,255,0.08)]" : ""}`}>
                       <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "border-green-600 bg-green-600 text-[#fff]" : "border-gray-300"}`}>{on && <FiCheck size={11} />}</span>
                       <span className="min-w-0 truncate">{label(i)}</span>
                     </button>
@@ -344,7 +344,7 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
     if (cell && !open) {
       const b = e.currentTarget.getBoundingClientRect();
       const below = window.innerHeight - b.bottom > 300;
-      setPos({ left: b.left, width: Math.max(b.width, 220), ...(below ? { top: b.bottom + 4 } : { bottom: window.innerHeight - b.top + 4 }) });
+      setPos({ left: b.left, width: Math.max(b.width, 280), ...(below ? { top: b.bottom + 4 } : { bottom: window.innerHeight - b.top + 4 }) });
     }
     setOpen((o) => !o);
   };
@@ -357,14 +357,14 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
     <div className="relative" ref={ref}>
       <button type="button" onClick={toggle}
         className={cell
-          ? "flex w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-left text-[12px] transition hover:border-[var(--accent-color)] hover:shadow"
+          ? "flex h-[34px] w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-0 text-left text-[12px] dark:border-[rgba(255,255,255,0.16)] dark:bg-[#1e293b] dark:text-[#f1f5f9] dark:hover:border-[var(--accent-color)] transition hover:border-[var(--accent-color)] hover:shadow"
           : `${inputCls} flex min-h-[34px] items-center justify-between gap-2 text-left`}>
         <span className={`min-w-0 ${value ? "truncate text-gray-800 dark:text-[#f1f5f9]" : "text-gray-400"}`}>{value ? label(value) : placeholder}</span>
         <FiChevronDown size={cell ? 11 : 14} className="shrink-0 text-gray-400" />
       </button>
       {open && (
-        <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[200px]"} z-[60] rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-1 shadow-xl`} style={cell ? pos : undefined}>
-          <div className="relative p-1">
+        <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[280px]"} z-[60] rounded-xl border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-2 shadow-2xl ring-1 ring-black/5 dark:bg-[#1e293b]`} style={cell ? pos : undefined}>
+          <div className="relative pb-2">
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls}`}
               placeholder={allowCustom ? "Search or type a new location…" : "Search…"}
               onKeyDown={(e) => {
@@ -376,8 +376,8 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
                 else if (shown[0]?.items[0]) pick(shown[0].items[0]);
               }} />
           </div>
-          <div className="max-h-56 overflow-auto">
-            {value && <button type="button" onClick={() => pick("")} className="block w-full rounded-md px-1.5 py-0.5 text-left text-xs text-gray-500 hover:bg-gray-100">— Clear —</button>}
+          <div className="max-h-72 space-y-0.5 overflow-auto pr-0.5">
+            {value && <button type="button" onClick={() => pick("")} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-500 hover:bg-gray-100">✕ Clear selection</button>}
             {allowCustom && q.trim() && !groups.some((g) => g.items.some((i) => i.toLowerCase() === needle)) && (
               <button type="button" onClick={() => pick(q.trim())} className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-xs font-semibold hover:bg-gray-100" style={{ color: "var(--accent-color)" }}>
                 <FiPlus size={12} /> Add "{q.trim()}"
@@ -387,10 +387,13 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
             {shown.length === 0 && !allowCustom && <div className="px-2 py-3 text-center text-xs text-gray-400">{emptyText}</div>}
             {shown.map((g) => (
               <div key={g.label}>
-                {g.label && <div className="px-2 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-wide text-gray-400">{g.label}</div>}
+                {g.label && <div className="px-2.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wide text-gray-400">{g.label}</div>}
                 {g.items.map((i) => (
                   <button type="button" key={`${g.label}-${i}`} onClick={() => pick(i)}
-                    className={`block w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs hover:bg-gray-100 ${i === value ? "bg-gray-100" : "text-gray-800 dark:text-[#f1f5f9]"}`}>{label(i)}</button>
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-gray-100 ${i === value ? "bg-gray-100 dark:bg-[rgba(255,255,255,0.08)]" : "text-gray-800 dark:text-[#f1f5f9]"}`}>
+                    <span className="min-w-0">{label(i)}</span>
+                    {i === value && <FiCheck size={14} className="shrink-0 text-green-600" />}
+                  </button>
                 ))}
               </div>
             ))}
@@ -433,8 +436,8 @@ const ContactCell = ({ stored, onSave }) => {
     <div className="relative w-[160px]">
       <input value={v} onChange={(e) => setV(e.target.value)} inputMode="tel" placeholder="Add number…"
         title={invalid ? "Enter a 10 digit number (+91 optional)" : "Contact number — saves automatically"}
-        className={`w-full rounded border bg-transparent py-1 pl-1.5 pr-6 text-[12px] transition focus:bg-white focus:outline-none focus:ring-2 dark:focus:bg-[#1e293b] ${
-          invalid ? "border-red-400 focus:border-red-500 focus:ring-red-200" : valid ? "border-green-500/60 focus:border-green-500 focus:ring-green-200" : "border-transparent hover:border-gray-300 focus:border-[var(--accent-color)] focus:ring-[var(--accent-color)]/20"
+        className={`h-[34px]! w-full rounded-md! border! bg-white! py-0! pl-2! pr-7! text-[12px]! shadow-none! dark:bg-[#1e293b]! dark:text-[#f1f5f9]! dark:placeholder:text-[#94a3b8] transition focus:outline-none focus:ring-2 ${
+          invalid ? "border-red-400! focus:border-red-500! focus:ring-red-200" : valid ? "border-green-500/60! focus:border-green-500! focus:ring-green-200" : "border-gray-300! hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:ring-[var(--accent-color)]/20 dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:placeholder:text-[#94a3b8]"
         }`} />
       <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2">
         {invalid ? <FiAlertCircle size={13} className="text-red-500" />
@@ -467,12 +470,19 @@ const ChargeAmountCell = ({ stored, onSave }) => {
       <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[12px] text-gray-500">₹</span>
       <input value={formatINR(v)} onChange={(e) => setV(digitsOnly(e.target.value).slice(0, 10))} inputMode="numeric" placeholder="Add amount"
         title="Amount in INR — saves automatically"
-        className="w-full rounded border border-transparent bg-transparent py-1 pl-5 pr-6 text-[12px] tabular-nums transition hover:border-gray-300 focus:border-[var(--accent-color)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20 dark:focus:bg-[#1e293b]" />
+        className="h-[34px]! w-full rounded-md! border! border-gray-300! bg-white! py-0! pl-5! pr-7! text-[12px]! tabular-nums shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:placeholder:text-[#94a3b8] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
       <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2">
         {saving ? <span className="block h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-[var(--accent-color)]" /> : saved ? <FiCheck size={14} className="text-green-600" /> : null}
       </span>
     </div>
   );
+};
+
+const AVATAR_COLORS = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#0d9488", "#4f46e5", "#16a34a", "#c026d3", "#0891b2", "#b45309"];
+const avatarColor = (name) => {
+  let h = 0;
+  for (const ch of String(name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
 };
 
 const urlOk = (v) => /^(https?:\/\/)?[^\s./]+(\.[^\s./]+)+(\/\S*)?$/i.test(String(v || "").trim());
@@ -504,7 +514,12 @@ const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, froz
                 {shownCols.map((c) => freeze(({
                   influencerName: (
                 <td key="influencerName" className="px-1.5 py-0.5">
-                  <span className="font-semibold text-gray-900 dark:text-[#f8fafc]">{r.influencerName}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold uppercase text-[#fff]" style={{ background: avatarColor(r.influencerName) }}>
+                      {(r.influencerName || "?").trim().charAt(0) || "?"}
+                    </span>
+                    <span className="font-semibold text-gray-900 dark:text-[#f8fafc]">{r.influencerName}</span>
+                  </div>
                 </td>
                   ),
                   accountName: (
@@ -564,12 +579,12 @@ const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, froz
                   onboardingDate: <td key="onboardingDate" className="whitespace-nowrap px-1.5 py-1 text-gray-700">
                     <input type="date" value={toInputDate(r.onboardingDate || r.createdAt)} title="Click to edit onboarding date"
                       onChange={(e) => e.target.value && onField(r, "onboardingDate", toNoonIso(e.target.value), "Onboarding date")}
-                      className="w-[104px] rounded border border-transparent bg-transparent px-1 py-0.5 text-[11px]! leading-4! transition hover:border-gray-300 hover:bg-white focus:border-[var(--accent-color)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
+                      className="h-[34px]! w-[132px] rounded-md! border! border-gray-300! bg-white! px-2! py-0! text-[12px]! leading-5! shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:[color-scheme:dark] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
                   </td>,
                   updatedAt: <td key="updatedAt" className="whitespace-nowrap px-1.5 py-1 text-gray-700">
                     <input type="date" value={toInputDate(r.updatedAt)} title="Last updated — click to edit"
                       onChange={(e) => e.target.value && onField(r, "updatedAt", toNoonIso(e.target.value), "Last updated date")}
-                      className="w-[104px] rounded border border-transparent bg-transparent px-1 py-0.5 text-[11px]! leading-4! transition hover:border-gray-300 hover:bg-white focus:border-[var(--accent-color)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
+                      className="h-[34px]! w-[132px] rounded-md! border! border-gray-300! bg-white! px-2! py-0! text-[12px]! leading-5! shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:[color-scheme:dark] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
                   </td>,
                 }[c.key]), c.key))}
                 <td className="px-1.5 py-0.5">
@@ -974,9 +989,9 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
         <table className="w-full border-collapse text-[12px]">
           <thead className="sticky top-0 z-10 text-white" style={{ background: GREEN }}>
             <tr>
-              <th ref={(el) => { thRefs.current.sno = el; }} style={{ position: "sticky", left: 0, zIndex: 20, background: GREEN }} className={`w-10 whitespace-nowrap px-2 py-0.5 text-left text-[11px] font-semibold${lastFrozen === "sno" ? SHADOW : ""}`}>S no</th>
+              <th ref={(el) => { thRefs.current.sno = el; }} style={{ position: "sticky", left: 0, zIndex: 20, background: GREEN }} className={`w-10 whitespace-nowrap px-2 py-0.5 text-left text-[12px] font-semibold${lastFrozen === "sno" ? SHADOW : ""}`}>S no</th>
               {shownCols.map((c) => (
-                <th key={c.key} ref={(el) => { thRefs.current[c.key] = el; }} style={frozenKeys.includes(c.key) ? { position: "sticky", left: offsets[c.key] ?? 0, zIndex: 20, background: GREEN } : undefined} className={`${c.w}${c.key === lastFrozen ? SHADOW : ""} whitespace-nowrap px-2.5 py-2.5 text-[11px] font-semibold ${c.align === "right" ? "text-right" : "text-left"}`}>
+                <th key={c.key} ref={(el) => { thRefs.current[c.key] = el; }} style={frozenKeys.includes(c.key) ? { position: "sticky", left: offsets[c.key] ?? 0, zIndex: 20, background: GREEN } : undefined} className={`${c.w}${c.key === lastFrozen ? SHADOW : ""} whitespace-nowrap px-2.5 py-2.5 text-[12px] font-semibold ${c.align === "right" ? "text-right" : "text-left"}`}>
                   {c.sortable ? (
                     <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:opacity-80">
                       {c.key === "followers" && <FiUsers size={13} />}
@@ -986,7 +1001,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
                   ) : c.label}
                 </th>
               ))}
-              <th className="w-16 px-1.5 py-0.5 text-center text-[11px] font-semibold">Actions</th>
+              <th className="w-16 px-1.5 py-0.5 text-center text-[12px] font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody className="[&_td]:align-middle">
