@@ -53,8 +53,7 @@ export const PRIMARY_STATUSES = [
   "In Progress",
   "Shoot Completed",
   "Post Production",
-  "Delivered",
-  "Closed",
+  "Closed", // shown to users as "Delivered"
 ];
 export const EXCEPTION_STATUSES = ["Postponed", "Reshoot Required", "Cancelled"];
 export const ALL_STATUSES = [...PRIMARY_STATUSES, ...EXCEPTION_STATUSES];
@@ -107,7 +106,7 @@ export const STATUS_ICONS = {
 };
 
 // Display-only renames; the stored status value stays unchanged.
-const STATUS_LABELS = { "Post Production": "Editing Pending" };
+const STATUS_LABELS = { "Post Production": "Editing Pending", Closed: "Delivered" };
 export const statusLabel = (status) => STATUS_LABELS[status] || status;
 
 export const statusTone = (status) => STATUS_META[status]?.tone || "#64748b";

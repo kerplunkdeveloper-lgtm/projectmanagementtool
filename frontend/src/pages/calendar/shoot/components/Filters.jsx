@@ -79,8 +79,7 @@ function MonthlyPerformance({ kpis, loading, onSelect, selected = [] }) {
     { key: "inProgress", status: "In Progress", label: "In progress", value: k.inProgress || 0 },
     { key: "completed", status: "Shoot Completed", label: "Completed", value: k.completed || 0 },
     { key: "post", status: "Post Production", label: "Editing Pending", value: k.post || 0 },
-    { key: "delivered", status: "Delivered", label: "Delivered", value: k.delivered || 0 },
-    { key: "closed", status: "Closed", label: "Closed", value: k.closed || 0 },
+    { key: "closed", status: "Closed", label: "Delivered", value: (k.delivered || 0) + (k.closed || 0), statuses: ["Delivered", "Closed"] },
     { key: "reshoot", status: "Reshoot Required", label: "Reshoot", value: k.reshoot || 0 },
     { key: "cancelled", status: "Cancelled", label: "Cancelled", value: k.cancelled || 0 },
   ];
@@ -114,9 +113,9 @@ function MonthlyPerformance({ kpis, loading, onSelect, selected = [] }) {
               key={st.key}
               type="button"
               className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold cursor-pointer"
-              style={{ color: GRAY_STAGES.includes(st.status) ? "#475569" : statusTone(st.status), background: GRAY_STAGES.includes(st.status) ? "#eceef1" : `${statusTone(st.status)}14`, border: `${isOn([st.status]) ? 2 : 1}px solid ${isOn([st.status]) ? statusTone(st.status) : `${statusTone(st.status)}40`}`, boxShadow: isOn([st.status]) ? `0 0 0 2px ${statusTone(st.status)}22` : "none" }}
-              aria-pressed={isOn([st.status])}
-              onClick={() => onSelect({ key: st.key, label: st.label, statuses: [st.status] })}
+              style={{ color: GRAY_STAGES.includes(st.status) ? "#475569" : statusTone(st.status), background: GRAY_STAGES.includes(st.status) ? "#eceef1" : `${statusTone(st.status)}14`, border: `${isOn(st.statuses || [st.status]) ? 2 : 1}px solid ${isOn(st.statuses || [st.status]) ? statusTone(st.status) : `${statusTone(st.status)}40`}`, boxShadow: isOn(st.statuses || [st.status]) ? `0 0 0 2px ${statusTone(st.status)}22` : "none" }}
+              aria-pressed={isOn(st.statuses || [st.status])}
+              onClick={() => onSelect({ key: st.key, label: st.label, statuses: st.statuses || [st.status] })}
             >
               {st.label}
               <span className="font-bold">{loading ? "–" : fmtNum(st.value)}</span>
