@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { importInfluencers, getClientNames, getSmUsers, getInfluencers, createInfluencer, updateInfluencer, deleteInfluencer, getRemarks, addRemark, deleteRemark } = require("../controllers/influencerController");
+const { importInfluencers, getClientNames, getSmUsers, getInfluencers, createInfluencer, updateInfluencer, deleteInfluencer, getRemarks, addRemark, deleteRemark, getCounts } = require("../controllers/influencerController");
 const { protect } = require("../middleware/auth");
 
 router.use(protect);
@@ -13,6 +13,7 @@ router.use((req, res, next) => {
 
 router.get("/clients", getClientNames);
 router.get("/sm-users", getSmUsers);
+router.get("/counts", getCounts);
 router.post("/import", importInfluencers);
 router.route("/").get(getInfluencers).post(createInfluencer);
 router.route("/:id/remarks").get(getRemarks).post(addRemark);

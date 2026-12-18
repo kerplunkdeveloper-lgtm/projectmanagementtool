@@ -19,7 +19,10 @@ const influencerSchema = new mongoose.Schema(
   {
     influencerName: { type: String, required: [true, "Influencer name is required"], trim: true },
     accountName: { type: String, trim: true, default: "" },
+    chargeAmount: { type: Number, min: 0, default: null }, // Modal Artist tab: manual amount in INR
+    portfolioLink: { type: String, trim: true, default: "" }, // Modal Artist tab
     contactNumber: { type: String, trim: true, default: "" },
+    dataType: { type: String, enum: ["influencer", "model"], default: "influencer" }, // which tab the row belongs to
     category: { type: String, enum: [...CATEGORY_OPTIONS, ""], default: "" },
     links: { type: [{ type: String, trim: true }], default: [] },
     followers: { type: Number, min: 0, default: 0 },
@@ -41,6 +44,7 @@ const influencerSchema = new mongoose.Schema(
 
 influencerSchema.index({ influencerName: 1 });
 influencerSchema.index({ location: 1 });
+influencerSchema.index({ dataType: 1 });
 // sort / filter columns used by the list screen
 influencerSchema.index({ createdAt: -1 });
 influencerSchema.index({ updatedAt: -1 });

@@ -337,8 +337,9 @@ const AppRoutes = () => {
               </ProtectedRoute>
             }
           />
+          <Route path="influencers" element={<Navigate to="../influencers&modalData" replace />} />
           <Route
-            path="influencers"
+            path="influencers&modalData"
             element={
               <ProtectedRoute requiredPermission="manage_clients">
                 <Influencers />
@@ -551,8 +552,9 @@ const AppRoutes = () => {
               </ProtectedRoute>
             }
           />
+          <Route path="influencers" element={<Navigate to="../influencers&modalData" replace />} />
           <Route
-            path="influencers"
+            path="influencers&modalData"
             element={
               <ProtectedRoute requiredPermission="manage_clients">
                 <Influencers />
@@ -775,8 +777,9 @@ const AppRoutes = () => {
               </ProtectedRoute>
             }
           />
+          <Route path="influencers" element={<Navigate to="../influencers&modalData" replace />} />
           <Route
-            path="influencers"
+            path="influencers&modalData"
             element={
               <ProtectedRoute requiredPermission="manage_clients">
                 <Influencers />
@@ -1100,8 +1103,9 @@ const AppRoutes = () => {
               </ProtectedRoute>
             }
           />
+          <Route path="influencers" element={<Navigate to="../influencers&modalData" replace />} />
           <Route
-            path="influencers"
+            path="influencers&modalData"
             element={
               <ProtectedRoute requiredPermission="manage_clients">
                 <Influencers />

@@ -1,7 +1,8 @@
 export const CSV_COLUMNS = [
-  { key: "influencerName", label: "Influencer Name", alias: ["influencername", "name", "influencer"] },
+  { key: "influencerName", label: "Influencer Name", alias: ["influencername", "name", "influencer", "artistname", "artist", "modelname"] },
   { key: "accountName", label: "Account name", alias: ["accountname", "account", "handle"] },
   { key: "contactNumber", label: "Contact Number", alias: ["contactnumber", "contact", "phone", "phonenumber", "mobile", "mobilenumber", "whatsapp"] },
+  { key: "portfolioLink", label: "Portfolio Link", alias: ["portfoliolink", "portfolio", "portfoliourl"] },
   { key: "links", label: "Social Links", alias: ["sociallinks", "links", "link", "socialmedialinks"] },
   { key: "category", label: "Category", alias: ["category", "niche", "type"] },
   { key: "followers", label: "Followers", alias: ["followers", "follower", "reach"] },
@@ -16,22 +17,36 @@ const DATE_COLUMNS = [
   { key: "onboardingDate", label: "Onboarding Date" },
   { key: "updatedAt", label: "Last Updated" },
 ];
-const colsFor = (withDates) => (withDates ? [...CSV_COLUMNS, ...DATE_COLUMNS] : CSV_COLUMNS);
+// Modal Artist export: exactly the columns of that tab, in table order
+const MODEL_ORDER = ["onboardingDate", "influencerName", "portfolioLink", "links", "contactNumber", "charges", "location", "smInContact", "clientUsed", "remarks"];
+const colsFor = (withDates, model) => {
+  const all = [...CSV_COLUMNS, ...DATE_COLUMNS];
+  if (model) {
+    return MODEL_ORDER.map((k) => {
+      const c = all.find((x) => x.key === k);
+      return k === "influencerName" ? { ...c, label: "Artist Name" } : k === "charges" ? { ...c, label: "Charges (₹)" } : c;
+    }).filter((c) => withDates || c.key !== "onboardingDate");
+  }
+  return [...CSV_COLUMNS.filter((c) => c.key !== "portfolioLink"), ...(withDates ? DATE_COLUMNS : [])];
+};
 const dateText = (c, r) => {
   const d = c.key === "onboardingDate" ? r.onboardingDate || r.createdAt : r.updatedAt;
   if (!d) return "";
   const x = new Date(d); // local date, so it matches what the table shows
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 };
-const cellVal = (c, r) => (c.key === "onboardingDate" || c.key === "updatedAt" ? dateText(c, r) : r[c.key]);
+const cellVal = (c, r, model) =>
+  c.key === "onboardingDate" || c.key === "updatedAt" ? dateText(c, r)
+  : model && c.key === "charges" ? (r.chargeAmount ?? "")
+  : r[c.key];
 
 const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
-export const toCsv = (rows, withDates = false) => {
-  const cols = colsFor(withDates);
+export const toCsv = (rows, withDates = false, model = false) => {
+  const cols = colsFor(withDates, model);
   const head = ["S No", ...cols.map((c) => c.label)].map(esc).join(",");
   const lines = rows.map((r, i) =>
-    [i + 1, ...cols.map((c) => (c.key === "links" ? (r.links || []).join(" ; ") : cellVal(c, r)))].map(esc).join(",")
+    [i + 1, ...cols.map((c) => (c.key === "links" ? (r.links || []).join(" ; ") : cellVal(c, r, model)))].map(esc).join(",")
   );
   return "\uFEFF" + [head, ...lines].join("\r\n");
 };
@@ -86,13 +101,13 @@ export const rowsFromTable = (rawTable) => {
   return { rows, unknownHeaders };
 };
 
-export const templateCsv = () =>
+export const templateCsv = (model = false) =>
   toCsv([
     {
       influencerName: "Priya Sharma", accountName: "@priya.sharma", contactNumber: "9876543210", links: ["https://instagram.com/priya.sharma"],
-      followers: "125k", charges: "15k - 20k", smInContact: "Eshwar", clientUsed: "Ayna", remarks: "Replies fast", location: "Chennai",
+      followers: "125k", charges: "15k - 20k", smInContact: "Eshwar", clientUsed: "Ayna", remarks: "Replies fast", location: "Chennai", portfolioLink: "https://instagram.com/priya.sharma", chargeAmount: 25000,
     },
-  ]);
+  ], false, model);
 
 // .xlsx -> first sheet (lazy-loaded so the library only ships when used)
 export const rowsFromXlsx = async (file) => {
@@ -102,8 +117,8 @@ export const rowsFromXlsx = async (file) => {
 };
 
 // .xlsx export (lazy-loaded)
-export const toXlsxBlob = async (rows, withDates = false) => {
-  const cols = colsFor(withDates);
+export const toXlsxBlob = async (rows, withDates = false, model = false) => {
+  const cols = colsFor(withDates, model);
   const { default: writeExcelFile } = await import("write-excel-file/browser");
   const head = ["S No", ...cols.map((c) => c.label)].map((value) => ({
     value, fontWeight: "bold", color: "#ffffff", backgroundColor: "#2f6350", alignVertical: "center",
@@ -116,11 +131,18 @@ export const toXlsxBlob = async (rows, withDates = false) => {
       ...cols.map((c) => {
         if (c.key === "links") return text((r.links || []).join("\n"));
         if (c.key === "followers") return { value: Number(r.followers) || 0, type: Number, format: "#,##0", alignVertical: "top" };
-        return text(cellVal(c, r));
+        if (model && c.key === "charges") {
+          // Indian digit grouping (1,00,000) in Excel
+          return r.chargeAmount == null || r.chargeAmount === ""
+            ? text("")
+            : { value: Number(r.chargeAmount), type: Number, format: '[>=10000000]"₹"##\\,##\\,##\\,##0;[>=100000]"₹"##\\,##\\,##0;"₹"##,##0', alignVertical: "top" };
+        }
+        return text(cellVal(c, r, model));
       }),
     ]),
   ];
-  const widths = [6, 24, 22, 16, 38, 30, 12, 16, 18, 18, 30, 16, 16, 16];
+  const W = { influencerName: 24, accountName: 22, contactNumber: 16, portfolioLink: 34, links: 38, category: 30, followers: 12, charges: 16, smInContact: 18, clientUsed: 18, remarks: 30, location: 16, onboardingDate: 16, updatedAt: 16 };
+  const widths = [6, ...cols.map((c) => W[c.key] || 16)];
   return writeExcelFile(data, {
     sheet: "Influencers",
     columns: widths.map((width) => ({ width })),
@@ -138,5 +160,5 @@ export const downloadBlob = (blob, filename) => {
 
 export const templateRow = {
   influencerName: "Priya Sharma", accountName: "@priya.sharma", contactNumber: "9876543210", links: ["https://instagram.com/priya.sharma"],
-  category: "Food Influencers", followers: 125000, charges: "15k - 20k", smInContact: "Eshwar", clientUsed: "Ayna", remarks: "Replies fast", location: "Chennai",
+  portfolioLink: "https://instagram.com/priya.sharma", category: "Food Influencers", followers: 125000, charges: "15k - 20k", smInContact: "Eshwar", clientUsed: "Ayna", remarks: "Replies fast", location: "Chennai",
 };

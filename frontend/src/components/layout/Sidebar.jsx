@@ -126,7 +126,7 @@ const OPERATION_MANAGER_TOP_CARDS = new Set([
   "MOM Points",
   "MOM / Client Calls",
   "SM Credentials",
-  "Influencer Data",
+  "Influencer / Modal Data",
 ]);
 
 const DEFAULT_TOP_CARDS = new Set([
@@ -136,7 +136,7 @@ const DEFAULT_TOP_CARDS = new Set([
   "Chat",
   "Users",
   "SM Credentials",
-  "Influencer Data",
+  "Influencer / Modal Data",
   "Client Calls",
   "MOM Points",
   "MOM / Client Calls",
@@ -1172,7 +1172,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         "MOM Points",
         "MOM / Client Calls",
         "SM Credentials",
-        "Influencer Data",
+        "Influencer / Modal Data",
       ]
       : [
         "Home",
@@ -1181,7 +1181,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         "Chat",
         "Users",
         "SM Credentials",
-        "Influencer Data",
+        "Influencer / Modal Data",
         "Client Calls",
         "MOM Points",
         "MOM / Client Calls",
@@ -2268,7 +2268,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                   "MOM Points",
                   "MOM / Client Calls",
                   "SM Credentials",
-                  "Influencer Data",
+                  "Influencer / Modal Data",
                 ]
                 : [
                   "Home",
@@ -2277,7 +2277,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                   "Chat",
                   "Users",
                   "SM Credentials",
-                  "Influencer Data",
+                  "Influencer / Modal Data",
                   "Client Calls",
                   "MOM Points",
                   "MOM / Client Calls",

@@ -4,7 +4,7 @@ const Client = require("../models/Client");
 const User = require("../models/User");
 
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const FIELDS = ["influencerName", "accountName", "contactNumber", "category", "links", "followers", "charges", "smInContact", "clientUsed", "remarks", "location", "onboardingDate", "updatedAt"];
+const FIELDS = ["influencerName", "accountName", "contactNumber", "portfolioLink", "chargeAmount", "category", "links", "followers", "charges", "smInContact", "clientUsed", "remarks", "location", "onboardingDate", "updatedAt", "dataType"];
 const SORTABLE = new Set(["createdAt", "updatedAt", ...FIELDS.filter((f) => f !== "charges")]);
 
 // Social media people on a client's team (client.assignedTo). Follows client reassignment automatically.
@@ -76,7 +76,13 @@ const pickBody = (body) => {
   FIELDS.forEach((f) => {
     if (body[f] === undefined) return;
     if (f === "followers") out[f] = Number(body[f]) || 0;
+    else if (f === "chargeAmount") {
+      const raw = String(body[f] ?? "").replace(/[,\s₹]/g, "");
+      const n = Number(raw);
+      out[f] = raw === "" ? null : Number.isFinite(n) && n >= 0 && n <= 1e10 ? Math.round(n * 100) / 100 : "__invalid__";
+    }
     else if (f === "contactNumber") out[f] = normPhone(body[f]) ?? "__invalid__";
+    else if (f === "dataType") out[f] = body[f] === "model" ? "model" : "influencer";
     else if (f === "updatedAt") { if (body[f]) out[f] = new Date(body[f]); }
     else if (f === "onboardingDate") out[f] = body[f] ? new Date(body[f]) : null;
     else if (f === "links") out[f] = (Array.isArray(body[f]) ? body[f] : []).map((l) => String(l).trim()).filter(Boolean).slice(0, 10);
@@ -88,17 +94,20 @@ const pickBody = (body) => {
 // GET /api/influencers?search=&location=&page=&limit=&sortBy=&order=
 exports.getInfluencers = async (req, res) => {
   try {
-    const { search, location, charges, category, sm, client, sortBy = "createdAt", order = "desc" } = req.query;
+    const { search, location, charges, category, sm, client, type, sortBy = "createdAt", order = "desc" } = req.query;
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 25, 1), 200);
 
     const query = {};
+    // rows saved before the tabs existed have no dataType: they are influencers
+    const typeCond = type === "model" ? { dataType: "model" } : { dataType: { $ne: "model" } };
+    Object.assign(query, typeCond);
     if (location && location !== "All") query.location = location;
     if (charges && charges !== "All") query.charges = charges;
     if (category && category !== "All") query.category = category;
     if (search && search.trim()) {
       const rx = new RegExp(escapeRegex(search.trim()), "i");
-      query.$or = ["influencerName", "accountName", "contactNumber", "links", "smInContact", "clientUsed", "remarks", "location"].map((f) => ({ [f]: rx }));
+      query.$or = ["influencerName", "accountName", "contactNumber", "portfolioLink", "links", "smInContact", "clientUsed", "remarks", "location"].map((f) => ({ [f]: rx }));
     }
 
     const and = [];
@@ -107,10 +116,7 @@ exports.getInfluencers = async (req, res) => {
       and.push({ $or: [{ clientUsed: client }, { clientId: { $in: cs.map((c) => c._id) } }] });
     }
     if (sm && sm !== "All") {
-      // SM is derived from the client's team, so also match every client this person is assigned to
-      const us = await User.find({ name: sm }).select("_id").lean();
-      const cs = await Client.find({ assignedTo: { $in: us.map((u) => u._id) } }).select("_id companyName").lean();
-      and.push({ $or: [{ smInContact: sm }, { clientId: { $in: cs.map((c) => c._id) } }, { clientUsed: { $in: cs.map((c) => c.companyName) } }] });
+      and.push({ smInContact: sm }); // "SM in contact" is a manual choice per row
     }
     const scope = await scopeFor(req.user);
     const scoped = withScope(and.length ? { $and: [query, ...and] } : query, scope);
@@ -121,7 +127,7 @@ exports.getInfluencers = async (req, res) => {
     // one aggregate gives the total count + stats (instead of a separate countDocuments)
     const [data, locations, agg] = await Promise.all([
       Influencer.find(scoped).select("-__v -remarkHistory").sort(sort).skip((page - 1) * limit).limit(limit).lean(),
-      Influencer.distinct("location", withScope({ location: { $ne: "" } }, scope)),
+      Influencer.distinct("location", withScope({ location: { $ne: "" }, ...typeCond }, scope)),
       Influencer.aggregate([
         { $match: scoped },
         { $group: { _id: null, count: { $sum: 1 }, followers: { $sum: "$followers" }, barter: { $sum: { $cond: [{ $regexMatch: { input: "$charges", regex: /^Barter/ } }, 1, 0] } } } },
@@ -130,13 +136,12 @@ exports.getInfluencers = async (req, res) => {
 
     const total = agg[0]?.count || 0;
 
-    // Resolve each row's client (by id, else by name) and derive "SM in contact" from the client's current team
+    // Resolve each row's client (by id, else by name) so a renamed client shows its current name
     const ids = [...new Set(data.filter((r) => r.clientId).map((r) => String(r.clientId)))];
     const names = [...new Set(data.filter((r) => !r.clientId && r.clientUsed).map((r) => r.clientUsed))];
     if (ids.length || names.length) {
       const clients = await Client.find({ $or: [{ _id: { $in: ids } }, { companyName: { $in: names } }] })
-        .select("companyName assignedTo")
-        .populate("assignedTo", TEAM_FIELDS)
+        .select("companyName")
         .lean();
       const byId = new Map(clients.map((c) => [String(c._id), c]));
       const byName = new Map(clients.map((c) => [c.companyName, c]));
@@ -144,7 +149,6 @@ exports.getInfluencers = async (req, res) => {
         const c = (r.clientId && byId.get(String(r.clientId))) || byName.get(r.clientUsed);
         if (c) {
           r.clientUsed = c.companyName; // stays correct if the client was renamed
-          r.smAuto = smNamesOf(c);
         }
       });
     }
@@ -216,6 +220,10 @@ const parseCount = (v) => {
   const mult = { k: 1e3, m: 1e6, l: 1e5, lac: 1e5, lakh: 1e5, lakhs: 1e5, cr: 1e7, crore: 1e7 }[m[2]] || 1;
   return Math.round(parseFloat(m[1]) * mult);
 };
+const parseAmount = (v) => {
+  const n = Number(String(v ?? "").replace(/[^0-9.]/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
 const normCharge = (v) => {
   const key = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9&]/g, "");
   const k = key(v);
@@ -235,7 +243,8 @@ exports.importInfluencers = async (req, res) => {
     const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 2000) : [];
     if (!rows.length) return res.status(400).json({ success: false, message: "No rows provided" });
 
-    const existing = await Influencer.find({}).select("influencerName accountName").lean();
+    const dataType = req.body?.type === "model" ? "model" : "influencer";
+    const existing = await Influencer.find(dataType === "model" ? { dataType: "model" } : { dataType: { $ne: "model" } }).select("influencerName accountName").lean();
     const keyOf = (n, a) => `${String(n || "").trim().toLowerCase()}|${String(a || "").trim().toLowerCase()}`;
     const seen = new Set(existing.map((e) => keyOf(e.influencerName, e.accountName)));
 
@@ -253,12 +262,14 @@ exports.importInfluencers = async (req, res) => {
       const remarkText = String(r.remarks || "").trim();
       docs.push({
         ...(remarkText ? firstRemarkFields(remarkText, req.user) : {}),
+        dataType,
         influencerName: name,
         accountName: String(r.accountName || "").trim(),
         contactNumber: normPhone(r.contactNumber) || "",
+        portfolioLink: String(r.portfolioLink || "").trim(),
         links,
         followers: parseCount(r.followers),
-        charges: normCharge(r.charges),
+        ...(dataType === "model" ? { chargeAmount: parseAmount(r.charges) } : { charges: normCharge(r.charges) }),
         category: normCategory(r.category),
         smInContact: String(r.smInContact || "").trim(),
         clientUsed: String(r.clientUsed || "").trim(),
@@ -280,6 +291,7 @@ exports.createInfluencer = async (req, res) => {
   try {
     const body = pickBody(req.body);
     if (body.contactNumber === "__invalid__") return res.status(400).json({ success: false, message: "Contact number must be 10 digits (+91 optional)" });
+    if (body.chargeAmount === "__invalid__") return res.status(400).json({ success: false, message: "Charges must be a valid amount in INR" });
     if (!body.influencerName || !String(body.influencerName).trim()) {
       return res.status(400).json({ success: false, message: "Influencer name is required" });
     }
@@ -297,11 +309,13 @@ exports.updateInfluencer = async (req, res) => {
   try {
     const body = pickBody(req.body);
     if (body.contactNumber === "__invalid__") return res.status(400).json({ success: false, message: "Contact number must be 10 digits (+91 optional)" });
+    if (body.chargeAmount === "__invalid__") return res.status(400).json({ success: false, message: "Charges must be a valid amount in INR" });
     if (body.influencerName !== undefined && !String(body.influencerName).trim()) {
       return res.status(400).json({ success: false, message: "Influencer name is required" });
     }
     // remarks are appended to the history (POST /:id/remarks or `newRemark`), never overwritten here
     delete body.remarks;
+    delete body.dataType; // a row never moves between tabs
     const filter = withScope({ _id: req.params.id }, await scopeFor(req.user));
     const update = { $set: { ...body, updatedBy: req.user._id } };
     const newRemark = String(req.body.newRemark || "").trim();
@@ -403,5 +417,19 @@ exports.deleteRemark = async (req, res) => {
     res.json({ success: true, data: remarksPayload(doc) });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+// GET /api/influencers/counts  -> rows per tab (unfiltered, within the user's scope)
+exports.getCounts = async (req, res) => {
+  try {
+    const scope = await scopeFor(req.user);
+    const [model, influencer] = await Promise.all([
+      Influencer.countDocuments(withScope({ dataType: "model" }, scope)),
+      Influencer.countDocuments(withScope({ dataType: { $ne: "model" } }, scope)),
+    ]);
+    res.json({ success: true, data: { influencer, model } });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
 };
