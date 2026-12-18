@@ -33,6 +33,7 @@ import {
   SHOOT_TYPES,
   SHOOT_TYPE_ICONS,
   statusTone,
+  statusLabel,
 } from "../shootConfig";
 import { fmtNum, RANGE_PRESETS, presetRange, rangeLabel, isKey } from "../shootUtils";
 import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Segmented, Skeleton } from "./ui";
@@ -52,6 +53,82 @@ const KPI_ICONS = {
   cancelled: LuCircleX,
 };
 
+const GRAY_STAGES = ["Delivered", "Closed"];
+
+function MonthlyPerformance({ kpis, loading, onSelect, selected = [] }) {
+  const isOn = (list) => !!list && list.length > 0 && list.every((status) => selected.includes(status));
+  const k = kpis || {};
+  const sp = k.split || {};
+  const completed = (k.completed || 0) + (k.post || 0) + (k.delivered || 0) + (k.closed || 0);
+  const pending = (k.awaiting || 0) + (k.confirmed || 0) + (k.ready || 0) + (k.inProgress || 0) + (k.reshoot || 0);
+  const cancelled = k.cancelled || 0;
+  const editing = (k.completed || 0) + (k.post || 0);
+  const total = k.total || 0;
+  const cards = [
+    { key: "total", label: "Total shoots", note: "All statuses", value: total, bg: "#e8f0fe", fg: "#0f172a", sub: `${sp.total?.dslr || 0} DSLR · ${sp.total?.phone || 0} Phone` },
+    { key: "completed", label: "Shoots completed", note: "Completed + Editing + Delivered + Closed", value: completed, bg: "#e6f6ea", fg: "#0f2e1a", statuses: ["Shoot Completed", "Post Production", "Delivered", "Closed"] },
+    { key: "pending", label: "Shoots pending", note: "Planning + Confirmed + Ready + In progress + Reshoot", value: pending, bg: "#fff4dc", fg: "#7a1d12", statuses: ["Planning", "Confirmed", "Ready to Shoot", "In Progress", "Reshoot Required"] },
+    { key: "editing", label: "Editing pending", note: "Completed + Editing pending", value: editing, bg: "#ece8fb", fg: "#1e1650", sub: `${k.completed || 0} completed · ${k.post || 0} editing`, statuses: ["Shoot Completed", "Post Production"] },
+    { key: "delivered", label: "Delivered", note: "Delivered + Closed", value: (k.delivered || 0) + (k.closed || 0), bg: "#eceef1", fg: "#334155", statuses: ["Delivered", "Closed"] },
+    { key: "cancelled", label: "Cancelled", note: "Cancelled only", value: cancelled, bg: "#fde8e8", fg: "#7a1d12", statuses: ["Cancelled"] },
+  ];
+  const stages = [
+    { key: "awaiting", status: "Planning", label: "Planning", value: k.awaiting || 0 },
+    { key: "confirmed", status: "Confirmed", label: "Confirmed", value: k.confirmed || 0 },
+    { key: "ready", status: "Ready to Shoot", label: "Ready to shoot", value: k.ready || 0 },
+    { key: "inProgress", status: "In Progress", label: "In progress", value: k.inProgress || 0 },
+    { key: "completed", status: "Shoot Completed", label: "Completed", value: k.completed || 0 },
+    { key: "post", status: "Post Production", label: "Editing Pending", value: k.post || 0 },
+    { key: "delivered", status: "Delivered", label: "Delivered", value: k.delivered || 0 },
+    { key: "closed", status: "Closed", label: "Closed", value: k.closed || 0 },
+    { key: "reshoot", status: "Reshoot Required", label: "Reshoot", value: k.reshoot || 0 },
+    { key: "cancelled", status: "Cancelled", label: "Cancelled", value: k.cancelled || 0 },
+  ];
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(9.5rem, 1fr))" }}>
+        {cards.map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            className="text-left rounded-xl px-4 py-3 border-0 cursor-pointer"
+            aria-pressed={isOn(c.statuses)}
+            style={{ background: c.bg, color: c.fg, border: `2px solid ${isOn(c.statuses) ? c.fg : "transparent"}` }}
+            onClick={() => onSelect({ key: c.key, label: c.label, statuses: c.statuses || null })}
+          >
+            <div className="text-sm font-semibold">{c.label}</div>
+            {loading ? <Skeleton className="h-8 w-14" /> : <div className="text-3xl font-bold leading-tight">{fmtNum(c.value)}</div>}
+            {c.sub && <div className="text-xs opacity-70">{c.sub}</div>}
+            {c.note && <div className="mt-1 border-t border-black/10 pt-1 text-[11px] leading-snug opacity-60">{c.note}</div>}
+          </button>
+        ))}
+      </div>
+      <div className="border-t border-slate-200 pt-3 flex flex-col gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h3 className="text-base font-bold m-0">Live workflow</h3>
+          <span className="text-xs sc-muted">{total} shoots across all stages</span>
+        </div>
+        <p className="text-xs sc-muted m-0">Current stage counts</p>
+        <div className="flex flex-wrap gap-2">
+          {stages.map((st) => (
+            <button
+              key={st.key}
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold cursor-pointer"
+              style={{ color: GRAY_STAGES.includes(st.status) ? "#475569" : statusTone(st.status), background: GRAY_STAGES.includes(st.status) ? "#eceef1" : `${statusTone(st.status)}14`, border: `${isOn([st.status]) ? 2 : 1}px solid ${isOn([st.status]) ? statusTone(st.status) : `${statusTone(st.status)}40`}`, boxShadow: isOn([st.status]) ? `0 0 0 2px ${statusTone(st.status)}22` : "none" }}
+              aria-pressed={isOn([st.status])}
+              onClick={() => onSelect({ key: st.key, label: st.label, statuses: [st.status] })}
+            >
+              {st.label}
+              <span className="font-bold">{loading ? "–" : fmtNum(st.value)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading, periodLabel, shootType, onShootType, typeCounts, pubShoot, onPubShoot, categoryCounts }) {
   const defs = expanded ? KPI_DEFS : KPI_DEFS.slice(0, KPI_PRIMARY_COUNT);
   const isActive = (def) => (def.statuses ? def.statuses.every((status) => statuses.includes(status)) : !statuses.length);
@@ -60,7 +137,7 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
     <section aria-label="Shoot summary" className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <p className="sc-eyebrow mr-auto">
-          Summary <span className="sc-muted normal-case tracking-normal font-medium">· {periodLabel}</span>
+          Monthly performance <span className="sc-muted normal-case tracking-normal font-medium">· {periodLabel}</span>
         </p>
         <Segmented
           size="sm"
@@ -86,12 +163,10 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
             { value: "Phone Shoot", tone: "#7c3aed", icon: LuSmartphone, label: `Phone · ${typeCounts?.phone || 0}` },
           ]}
         />
-        <button type="button" className="sc-btn sc-btn-ghost sc-btn-sm" onClick={onToggle} aria-expanded={expanded}>
-          {expanded ? <LuChevronUp /> : <LuChevronDown />}
-          {expanded ? "Fewer metrics" : `All ${KPI_DEFS.length} metrics`}
-        </button>
+        
       </div>
-      <div className={`sc-kpis ${expanded ? "is-expanded" : ""}`}>
+      {<MonthlyPerformance kpis={kpis} loading={loading} onSelect={onSelect} selected={statuses} />}
+      {false && <div className="sc-kpis is-expanded">
         {defs.map((def) => {
           const tone = def.statuses ? statusTone(def.statuses[0]) : "#0e7ca8";
           const value = kpis[def.key] || 0;
@@ -105,14 +180,6 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
                 aria-pressed={isActive(def)}
                 title={def.statuses ? `Click to ${isActive(def) ? "remove" : "add"} ${def.label.toLowerCase()} in the filter (select several to combine)` : "Show all statuses"}
               >
-              {KPI_ICONS[def.key] && (
-                <span className="sc-kpi-icon" aria-hidden="true">
-                  {(() => {
-                    const Icon = KPI_ICONS[def.key];
-                    return <Icon />;
-                  })()}
-                </span>
-              )}
               <span className="sc-kpi-label">
                 <Dot tone={tone} />
                 <span className="sc-truncate">{def.label}</span>
@@ -122,33 +189,12 @@ export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading
               ) : (
                 <span className="sc-kpi-value">
                   {fmtNum(value)}
-                  {def.key !== "total" && <span className="sc-kpi-of">/ {fmtNum(kpis.total || 0)}</span>}
-                </span>
-              )}
-              {loading ? (
-                <>
-                  <Skeleton className="h-3 w-20" />
-                  <span className="sc-kpi-split">
-                    <Skeleton className="h-5 w-16 sc-skel-round" />
-                    <Skeleton className="h-5 w-16 sc-skel-round" />
-                  </span>
-                </>
-              ) : (
-                <span className="sc-kpi-split" title="DSLR shoots · Phone shoots">
-                  <span className="sc-kpi-split-item is-dslr">
-                    <LuCamera />
-                    {fmtNum(kpis.split?.[def.key]?.dslr || 0)} DSLR
-                  </span>
-                  <span className="sc-kpi-split-item is-phone">
-                    <LuSmartphone />
-                    {fmtNum(kpis.split?.[def.key]?.phone || 0)} Phone
-                  </span>
                 </span>
               )}
               </button>
           );
         })}
-      </div>
+      </div>}
     </section>
   );
 }
@@ -181,7 +227,7 @@ function StatusChecklist({ statuses, onChange }) {
         <label key={status} className="sc-menu-item cursor-pointer">
           <input type="checkbox" className="sc-check" checked={statuses.includes(status)} onChange={() => toggle(status)} />
           <Dot tone={statusTone(status)} />
-          <span className="flex-1">{status}</span>
+          <span className="flex-1">{statusLabel(status)}</span>
         </label>
       ))}
     </div>

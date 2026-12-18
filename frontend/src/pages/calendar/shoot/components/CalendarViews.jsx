@@ -1,7 +1,7 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChipDensityContext } from "./chipDensity";
 import { LuPlus, LuCalendarPlus, LuCalendarDays, LuCalendarClock, LuVideo } from "react-icons/lu";
-import { statusTone, INACTIVE_STATUSES } from "../shootConfig";
+import { statusTone, statusLabel, INACTIVE_STATUSES } from "../shootConfig";
 import {
   WEEKDAYS_SHORT,
   canRescheduleShoot,
@@ -602,7 +602,7 @@ function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate,
                       }
                       onDragEnd={draggable ? clearDrag : undefined}
                       onClick={() => onOpen(shoot)}
-                      title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
+                      title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${timeRange(shoot.schedule)} · ${statusLabel(shoot.status)}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
                     >
                       <span className="sc-event-title flex items-center gap-1 min-w-0" style={muted ? { textDecoration: "line-through" } : undefined}>
                         <ShootTypeIcon shoot={shoot} className="shrink-0" />
@@ -647,7 +647,7 @@ export function StatusLegend({ statuses }) {
       {statuses.map((status) => (
         <span key={status} className="inline-flex items-center gap-1.5 text-[0.6875rem] font-semibold sc-subtle">
           <Dot tone={statusTone(status)} />
-          {status}
+          {statusLabel(status)}
         </span>
       ))}
     </div>

@@ -36,7 +36,7 @@ const MONTHS_LONG = [
   "November",
   "December",
 ];
-export const WEEKDAYS_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEKDAYS_BY_INDEX = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export const toKey = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
@@ -73,10 +73,10 @@ export const endOfMonthKey = (key) => {
   return toKey(new Date(date.getFullYear(), date.getMonth() + 1, 0));
 };
 
-// Weeks start on Monday.
+// Weeks start on Sunday.
 export const startOfWeekKey = (key) => {
   const date = parseKey(key);
-  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  date.setDate(date.getDate() - date.getDay());
   return toKey(date);
 };
 
@@ -478,6 +478,7 @@ export const computeKpis = (shoots) => {
   counts.delivered = byStatus.Delivered || 0;
   counts.reshoot = byStatus["Reshoot Required"] || 0;
   counts.cancelled = byStatus.Cancelled || 0;
+  counts.closed = byStatus.Closed || 0;
   // DSLR vs phone split for every summary card.
   counts.split = {};
   KPI_DEFS.forEach((def) => {

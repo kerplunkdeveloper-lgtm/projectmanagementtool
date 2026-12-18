@@ -6,7 +6,7 @@ import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleA
 import "./shoot.css";
 import { useSocketContext } from "../../../context/SocketContext";
 import { ChipDensityContext } from "./components/chipDensity";
-import { ALL_STATUSES, EMPTY_FILTERS, LIST_VIEWS, STORAGE_KEYS, VIEWS } from "./shootConfig";
+import { ALL_STATUSES, EMPTY_FILTERS, LIST_VIEWS, STORAGE_KEYS, VIEWS, statusLabel } from "./shootConfig";
 import {
   activeFilterCount,
   addDays,
@@ -563,7 +563,7 @@ export default function ShootCalendarPage() {
     try {
       const updated = await shootApi.setStatus(shoot._id, target, reason, extra);
       putShoot(updated);
-      toast.success(`${shootTitle(shoot)} moved to ${target}`);
+      toast.success(`${shootTitle(shoot)} moved to ${statusLabel(target)}`);
       scheduleRefresh(true);
       return true;
     } catch (error) {

@@ -106,6 +106,10 @@ export const STATUS_ICONS = {
   Cancelled: LuCircleX,
 };
 
+// Display-only renames; the stored status value stays unchanged.
+const STATUS_LABELS = { "Post Production": "Editing Pending" };
+export const statusLabel = (status) => STATUS_LABELS[status] || status;
+
 export const statusTone = (status) => STATUS_META[status]?.tone || "#64748b";
 
 // Inline CSS variables for a status (the stylesheet falls back to tone-derived tints when bg/border are absent).
@@ -196,7 +200,7 @@ export const KPI_DEFS = [
   { key: "confirmed", label: "Confirmed", statuses: ["Confirmed"] },
   { key: "ready", label: "Ready to shoot", statuses: ["Ready to Shoot"] },
   { key: "inProgress", label: "In progress", statuses: ["In Progress"] },
-  { key: "post", label: "Post production", statuses: ["Post Production"] },
+  { key: "post", label: "Editing Pending", statuses: ["Post Production"] },
   { key: "reshoot", label: "Reshoots required", statuses: ["Reshoot Required"] },
   { key: "delivered", label: "Delivered", statuses: ["Delivered"] },
   { key: "cancelled", label: "Cancelled", statuses: ["Cancelled"] },

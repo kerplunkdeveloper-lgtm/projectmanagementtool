@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { LuInfo } from "react-icons/lu";
-import { PRIMARY_STATUSES, EXCEPTION_STATUSES, statusTone } from "../shootConfig";
+import { PRIMARY_STATUSES, EXCEPTION_STATUSES, statusTone, statusLabel } from "../shootConfig";
 import { compareShoots, hasReport, statusTargets } from "../shootUtils";
 import { ShootCard } from "./ShootCard";
 import { Dot, Skeleton } from "./ui";
@@ -13,7 +13,7 @@ function BoardColumn({ status, shoots, conflicts, today, onOpen, access, draggin
     <div className="sc-col" style={{ "--tone": statusTone(status) }}>
       <div className="sc-col-head">
         <Dot tone={statusTone(status)} />
-        <span className="sc-col-title sc-truncate flex-1">{status}</span>
+        <span className="sc-col-title sc-truncate flex-1">{statusLabel(status)}</span>
         <span className="sc-tab-count">{shoots.length}</span>
       </div>
       <Droppable droppableId={status} isDropDisabled={blocked}>

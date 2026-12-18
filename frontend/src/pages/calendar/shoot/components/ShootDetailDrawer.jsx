@@ -50,6 +50,7 @@ import {
   RESPONSE_TONES,
   SHOOT_TYPE_ICONS,
   statusTone,
+  statusLabel,
 } from "../shootConfig";
 import {
   apiError,
@@ -199,7 +200,7 @@ function StatusStepper({ shoot, access, onStatus }) {
                   type="button"
                   disabled={!canMove}
                   onClick={() => canMove && onStatus(shoot, step)}
-                  title={canMove ? `Move status to ${step}` : step}
+                  title={canMove ? `Move status to ${statusLabel(step)}` : statusLabel(step)}
                   className="relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[0.6875rem] font-bold transition-transform disabled:cursor-default"
                   style={{
                     background: isDone || isCurrent ? activeTone : "var(--s-card)",
@@ -216,7 +217,7 @@ function StatusStepper({ shoot, access, onStatus }) {
                     isCurrent ? "sc-strong font-bold" : isDone ? "sc-body font-medium" : "sc-muted"
                   }`}
                 >
-                  {step}
+                  {statusLabel(step)}
                 </span>
               </div>
             );
@@ -388,7 +389,7 @@ function OverviewTab({ shoot, today, access, onUpdate, onStatus, onEdit, onRepor
                     >
                       Day {day.dayNumber}
                       <span className="block font-medium opacity-80">
-                        {day.schedule?.shootDate ? fmtDate(isoToKey(day.schedule.shootDate), { weekday: true, year: false }) : "—"} · {day.status}
+                        {day.schedule?.shootDate ? fmtDate(isoToKey(day.schedule.shootDate), { weekday: true, year: false }) : "—"} · {statusLabel(day.status)}
                       </span>
                     </button>
                   </li>
@@ -1836,7 +1837,7 @@ export function ShootDetailDrawer({
     const lines = [
       `${shootCode(shoot)} — ${clientName(shoot)}`,
       shootTitle(shoot),
-      `Status: ${shoot.status}${shoot.shootType ? ` · ${shoot.pubShoot ? "Pub shoot " : ""}${shoot.shootType}` : ""}`,
+      `Status: ${statusLabel(shoot.status)}${shoot.shootType ? ` · ${shoot.pubShoot ? "Pub shoot " : ""}${shoot.shootType}` : ""}`,
       when && `When: ${when}`,
       shoot.location && `Location: ${shoot.location}`,
       shoot.locationMapUrl && `Map: ${shoot.locationMapUrl}`,
@@ -1963,7 +1964,7 @@ export function ShootDetailDrawer({
                 aria-label="Change status"
               >
                 <span className="sc-dot" style={{ "--tone": statusTone(shoot.status) }} />
-                {shoot.status}
+                {statusLabel(shoot.status)}
                 <LuChevronDown />
               </button>
               <Menu
@@ -1975,7 +1976,7 @@ export function ShootDetailDrawer({
                   { type: "label", label: "Move to" },
                   ...targets.map((target) => ({
                     key: target,
-                    label: target,
+                    label: statusLabel(target),
                     tone: statusTone(target),
                     onClick: () => onStatus(shoot, target),
                   })),

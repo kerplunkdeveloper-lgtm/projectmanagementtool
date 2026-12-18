@@ -1,7 +1,7 @@
 import { memo, useContext } from "react";
 import { ChipDensityContext } from "./chipDensity";
 import { LuVideo, LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck, LuBeer } from "react-icons/lu";
-import { SHOOT_TYPE_ICONS, STATUS_ICONS, statusTone, INACTIVE_STATUSES } from "../shootConfig";
+import { SHOOT_TYPE_ICONS, STATUS_ICONS, statusTone, statusLabel, INACTIVE_STATUSES } from "../shootConfig";
 import {
   clientName,
   clientOf,
@@ -127,7 +127,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
           event.stopPropagation();
           onOpen(shoot);
         }}
-        title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${shoot.assignedTo?.name ? ` · Lead: ${shoot.assignedTo.name}` : ""}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
+        title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${statusLabel(shoot.status)}${shoot.assignedTo?.name ? ` · Lead: ${shoot.assignedTo.name}` : ""}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
       >
         {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
         <span className="sc-chip-label sc-chip-client">{client?.companyName || shootTitle(shoot)}</span>
@@ -145,9 +145,9 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
           <span
             className="inline-flex items-center shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold"
             style={{ color: statusTone(shoot.status), background: `color-mix(in srgb, ${statusTone(shoot.status)} 15%, transparent)` }}
-            title={`Status: ${shoot.status}`}
+            title={`Status: ${statusLabel(shoot.status)}`}
           >
-            {shoot.status}
+            {statusLabel(shoot.status)}
           </span>
         )}
         {conflict && <LuTriangleAlert className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--s-warning)" }} />}
@@ -167,7 +167,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
         event.stopPropagation();
         onOpen(shoot);
       }}
-      title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${shoot.status}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
+      title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${statusLabel(shoot.status)}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
     >
       <span className="sc-chip-label sc-chip-label-icon">
         {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
@@ -181,7 +181,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
       <span className="sc-chip-meta">
         <ShootTypeIcon shoot={shoot} />
         <span className="sc-chip-time">{fmtTime(shoot.schedule?.startTime).replace(":00", "")}</span>
-        <span className="sc-chip-status">{shoot.status}</span>
+        <span className="sc-chip-status">{statusLabel(shoot.status)}</span>
       </span>
       {resched && (
         <span
