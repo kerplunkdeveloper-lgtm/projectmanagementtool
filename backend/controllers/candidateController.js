@@ -231,6 +231,16 @@ exports.checkDuplicate = async (req, res) => {
 };
 
 // ---------- create / update ----------
+// Created date can be set by HR (backdating). Only a valid, non-future date is accepted.
+const applyCreatedAt = (doc, v) => {
+  if (v === undefined || v === null || v === "") return null;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return "Invalid created date";
+  if (d.getTime() > Date.now() + 24 * 3600 * 1000) return "Created date cannot be in the future";
+  doc.set("createdAt", d, { overwriteImmutable: true });
+  return null;
+};
+
 exports.createCandidate = async (req, res) => {
   try {
     const err = validate(req.body);
@@ -245,6 +255,8 @@ exports.createCandidate = async (req, res) => {
     }
     const c = new Candidate({ candidateId: await Candidate.nextCandidateId(), status: "Applied" });
     applyBody(c, req.body);
+    const cErr = applyCreatedAt(c, req.body.createdAt);
+    if (cErr) return fail(res, 400, cErr);
     if (!c.assignedHr) c.assignedHr = req.user._id;
     if (req.body.status && STATUSES.includes(req.body.status)) c.status = req.body.status;
     c.source = c.source || "Manual";
@@ -288,6 +300,8 @@ exports.updateCandidate = async (req, res) => {
     }
     const followBefore = c.followUpDate?.getTime();
     applyBody(c, req.body);
+    const cErr = applyCreatedAt(c, req.body.createdAt);
+    if (cErr) return fail(res, 400, cErr);
     c.lastUpdatedBy = req.user._id;
     if (c.followUpDate && c.followUpDate.getTime() !== followBefore) {
       c.activities.push(log(req, "followup", `Next follow-up set to ${c.followUpDate.toDateString()}`));
@@ -547,13 +561,16 @@ exports.publicApply = async (req, res) => {
       return fail(res, 400, "Current company, current salary and notice period are required for experienced candidates");
     }
 
+    const ALLOWED_PUBLIC_SOURCES = ["Walk-in", "Referral", "Naukri", "LinkedIn", "Indeed", "Instagram", "Google", "Meta Ads", "Website", "Other"];
+    const source = ALLOWED_PUBLIC_SOURCES.includes(String(b.source || "").trim()) ? String(b.source).trim() : "QR Scan";
+
     const mobileNorm = normMobile(b.mobile);
     const emailNorm = normEmail(b.email);
     const existing = await findDuplicate(mobileNorm, emailNorm);
     if (existing) {
       // Never overwrite history or reveal profile data: log a re-submission for HR instead
       existing.activities.push({ type: "note", message: "Candidate re-submitted the QR registration form", byName: "Candidate (QR)", at: new Date() });
-      existing.applications.push({ designation: existing.designation, department: existing.department, source: "QR Scan", outcome: existing.status });
+      existing.applications.push({ designation: existing.designation, department: existing.department, source, outcome: existing.status });
       await existing.save();
       broadcast(req, { kind: "candidate", action: "changed" });
       return res.json({ success: true, message: "Thank you! We already have your details and HR will contact you." });
@@ -575,10 +592,10 @@ exports.publicApply = async (req, res) => {
       portfolioLink: safeUrl(b.portfolioLink) || "",
       resumeLink: safeUrl(b.resumeLink) || "",
       expectedSalary: salary,
-      source: "QR Scan",
+      source,
       status: "Applied",
     });
-    c.applications.push({ designation: c.designation, source: "QR Scan", outcome: "Applied" });
+    c.applications.push({ designation: c.designation, source, outcome: "Applied" });
     c.activities.push({ type: "created", message: "Registered by candidate via QR scan", byName: "Candidate (QR)", at: new Date() });
     await c.save();
     notifyTeam(req, {

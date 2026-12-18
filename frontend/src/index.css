@@ -4351,13 +4351,17 @@ select.client-status-off, select.client-status-off:focus, div.client-status-off,
 /* Candidate DB inline pills: neutralise global select styling */
 select.cdb-pill {
   background-color: transparent !important;
-  padding: 1px 6px !important;
-  font-size: 10.5px !important;
+  padding: 2px 6px !important;
+  background-image: none !important;
+  -webkit-appearance: none; appearance: none;
+  font-size: 11.5px !important;
   font-weight: 600 !important;
   color: inherit !important;
   cursor: pointer;
 }
 select.cdb-pill option { color: #1e293b; background: #fff; }
+.cdb-pill-wrap select.cdb-pill { padding-right: 20px !important; padding-left: 8px !important; }
+.cdb-pill-wrap.has-icon select.cdb-pill { padding-left: 24px !important; }
 
 /* Candidate DB fields: override global input/select styling */
 input.cdb-f, select.cdb-f, textarea.cdb-f {
