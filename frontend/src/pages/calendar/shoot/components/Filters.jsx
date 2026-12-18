@@ -99,7 +99,6 @@ function MonthlyPerformance({ kpis, loading, onSelect, selected = [] }) {
             <div className="text-sm font-semibold">{c.label}</div>
             {loading ? <Skeleton className="h-8 w-14" /> : <div className="text-3xl font-bold leading-tight">{fmtNum(c.value)}</div>}
             {c.sub && <div className="text-xs opacity-70">{c.sub}</div>}
-            {c.note && <div className="mt-1 border-t border-black/10 pt-1 text-[11px] leading-snug opacity-60">{c.note}</div>}
           </button>
         ))}
       </div>
