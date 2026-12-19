@@ -41,6 +41,7 @@ import {
 import { shootApi } from "./shootApi";
 import { useMediaQuery, useNow } from "./shootHooks";
 import { Banner, ConfirmDialog, Modal, Segmented } from "./components/ui";
+import OverallStatusModal from "./components/OverallStatusModal";
 import { ActiveFilterChips, FilterBar, KpiStrip } from "./components/Filters";
 import { MonthView, StatusLegend, WeekView } from "./components/CalendarViews";
 import { AgendaView, DeliverablesTableView, TableView } from "./components/ListViews";
@@ -299,6 +300,11 @@ export default function ShootCalendarPage() {
   );
   const filteredShoots = useMemo(() => applyFilters(fetchedShoots, deferredFilters), [fetchedShoots, deferredFilters]);
   const periodShoots = useMemo(() => filteredShoots.filter((shoot) => inRange(shootKey(shoot), period)), [filteredShoots, period]);
+  const [overallOpen, setOverallOpen] = useState(false);
+  const overallShoots = useMemo(
+    () => applyFilters(fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)), { ...filters, statuses: [] }),
+    [fetchedShoots, period, filters],
+  );
   const kpis = useMemo(() => {
     const base = fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period));
     return computeKpis(applyFilters(base, { ...filters, statuses: [] }));
@@ -686,6 +692,10 @@ export default function ShootCalendarPage() {
               ariaLabel="Calendar view"
               className={compact ? "sc-seg-fill" : ""}
             />
+            <button type="button" className="sc-btn sc-btn-sm" onClick={() => setOverallOpen(true)} title="Overall status of this period">
+              <LuClipboardCheck />
+              Overall status
+            </button>
             <button
               type="button"
               className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
@@ -705,6 +715,7 @@ export default function ShootCalendarPage() {
             )}
           </div>
         </header>
+        <OverallStatusModal open={overallOpen} onClose={() => setOverallOpen(false)} shoots={overallShoots} periodLabel={period.label} today={today} />
         <div className={`sc-loadbar ${loading ? "is-on" : ""}`} role="progressbar" aria-label="Loading shoots" aria-hidden={!loading} />
 
         <>

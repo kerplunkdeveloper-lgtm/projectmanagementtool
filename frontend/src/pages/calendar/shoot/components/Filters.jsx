@@ -80,7 +80,6 @@ function MonthlyPerformance({ kpis, loading, onSelect, selected = [] }) {
     { key: "completed", status: "Shoot Completed", label: "Completed", value: k.completed || 0 },
     { key: "post", status: "Post Production", label: "Editing Pending", value: k.post || 0 },
     { key: "closed", status: "Closed", label: "Delivered", value: (k.delivered || 0) + (k.closed || 0), statuses: ["Delivered", "Closed"] },
-    { key: "reshoot", status: "Reshoot Required", label: "Reshoot", value: k.reshoot || 0 },
     { key: "cancelled", status: "Cancelled", label: "Cancelled", value: k.cancelled || 0 },
   ];
   return (
