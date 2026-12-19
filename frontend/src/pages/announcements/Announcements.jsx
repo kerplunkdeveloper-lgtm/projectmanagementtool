@@ -46,6 +46,38 @@ const roleLabel = (r = "") =>
     team: "Team",
   })[String(r).toLowerCase()] || r;
 
+// Message text; long ones collapse behind "Show more"
+const MessageBody = ({ text = "", boxed = false }) => {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 220;
+  return (
+    <div
+      className={
+        boxed
+          ? "rounded-xl bg-slate-50 dark:bg-[#0c1526] border border-slate-100 dark:border-white/5 px-3 py-2.5"
+          : ""
+      }
+    >
+      <p
+        className={`text-[13px] leading-relaxed whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200 ${
+          long && !open ? "line-clamp-4" : ""
+        }`}
+      >
+        {text}
+      </p>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="mt-1 text-[10.5px] font-black theme-text-accent cursor-pointer"
+        >
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
+  );
+};
+
 // Per-recipient status table for one announcement
 const AckDetails = ({ a }) => {
   const [filter, setFilter] = useState("all");
@@ -65,7 +97,7 @@ const AckDetails = ({ a }) => {
     <button
       type="button"
       onClick={() => setFilter(key)}
-      className={`announce-tab px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors ${
+      className={`announce-tab px-2.5 py-1 rounded-lg text-[10.5px] font-black cursor-pointer transition-colors ${
         filter === key ? "is-active" : ""
       }`}
     >
@@ -86,7 +118,7 @@ const AckDetails = ({ a }) => {
               style={{ width: `${pct}%` }}
             />
           </div>
-          <span className="text-[11px] font-black text-slate-500 dark:text-slate-300">{pct}%</span>
+          <span className="text-[10.5px] font-black text-slate-500 dark:text-slate-300">{pct}%</span>
         </div>
       </div>
 
@@ -98,7 +130,7 @@ const AckDetails = ({ a }) => {
                 {["#", "User", "Department", "Status", "Watched at", "Response time"].map((h) => (
                   <th
                     key={h}
-                    className="py-2 px-3 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400"
+                    className="py-2 px-3 text-[9.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400"
                   >
                     {h}
                   </th>
@@ -108,36 +140,36 @@ const AckDetails = ({ a }) => {
             <tbody className="divide-y divide-slate-100 dark:divide-white/[0.07]">
               {shown.map((r, i) => (
                 <tr key={r._id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.04] transition-colors">
-                  <td className="py-2 px-3 text-[11px] font-bold text-slate-400">{i + 1}</td>
+                  <td className="py-2 px-3 text-[10.5px] font-bold text-slate-400">{i + 1}</td>
                   <td className="py-2 px-3">
-                    <p className="text-xs font-black text-slate-900 dark:text-slate-100">{r.name}</p>
-                    <p className="text-[10px] font-semibold text-slate-400">{roleLabel(r.role)}</p>
+                    <p className="text-[11.5px] font-black text-slate-900 dark:text-slate-100">{r.name}</p>
+                    <p className="text-[9.5px] font-semibold text-slate-400">{roleLabel(r.role)}</p>
                   </td>
-                  <td className="py-2 px-3 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <td className="py-2 px-3 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300">
                     {r.department || "—"}
                   </td>
                   <td className="py-2 px-3">
                     {r.done ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-black border bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30">
                         <FiCheck size={11} /> Watched
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-black border bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30">
                         <FiClock size={11} /> Pending
                       </span>
                     )}
                   </td>
-                  <td className="py-2 px-3 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <td className="py-2 px-3 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300">
                     {r.done ? fmtDateTime(r.at) : "—"}
                   </td>
-                  <td className="py-2 px-3 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  <td className="py-2 px-3 text-[10.5px] font-bold text-slate-600 dark:text-slate-300">
                     {r.done ? formatDuration(new Date(r.at) - new Date(a.createdAt)) : "—"}
                   </td>
                 </tr>
               ))}
               {!shown.length && (
                 <tr>
-                  <td colSpan={6} className="py-5 text-center text-xs font-semibold text-slate-400">
+                  <td colSpan={6} className="py-5 text-center text-[11.5px] font-semibold text-slate-400">
                     No users in this view
                   </td>
                 </tr>
@@ -174,22 +206,22 @@ const AckTable = ({ a, refreshKey }) => {
   return (
     <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 space-y-2.5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-600 dark:text-emerald-400">
+        <span className="inline-flex items-center gap-1 text-[10.5px] font-black text-emerald-600 dark:text-emerald-400">
           <FiCheck size={12} /> Watched {a.watchedCount}/{a.total}
         </span>
-        <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-600 dark:text-amber-400">
+        <span className="inline-flex items-center gap-1 text-[10.5px] font-black text-amber-600 dark:text-amber-400">
           <FiClock size={12} /> Pending {a.pendingCount}
         </span>
         <div className="flex items-center gap-2 flex-1 min-w-[120px]">
           <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
             <div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${pct}%` }} />
           </div>
-          <span className="text-[11px] font-black text-slate-500 dark:text-slate-300">{pct}%</span>
+          <span className="text-[10.5px] font-black text-slate-500 dark:text-slate-300">{pct}%</span>
         </div>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="announce-tab px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors"
+          className="announce-tab px-3 py-1 rounded-lg text-[10.5px] font-black cursor-pointer transition-colors"
         >
           {open ? "Hide details" : "View details"}
         </button>
@@ -198,7 +230,7 @@ const AckTable = ({ a, refreshKey }) => {
         (detail ? (
           <AckDetails a={{ ...a, watched: detail.watched, pending: detail.pending, total: detail.total }} />
         ) : (
-          <p className="py-4 text-center text-xs font-semibold text-slate-400">
+          <p className="py-4 text-center text-[11.5px] font-semibold text-slate-400">
             {loading ? "Loading..." : "No data"}
           </p>
         ))}
@@ -241,20 +273,60 @@ const AnnouncementsReadOnly = () => {
   return (
     <div className="w-full max-w-[1500px] mx-auto p-3 sm:p-5 space-y-5">
       <div className="flex items-center gap-3">
-        <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25">
-          <LuMegaphone size={22} />
+        <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25">
+          <LuMegaphone size={20} />
         </span>
         <div>
-          <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">
             Announcements
           </h1>
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <p className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
             Messages sent to you by Admin, Operation Manager and HR.
           </p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a30] shadow-sm overflow-hidden">
+      {/* Mobile: card list */}
+      <div className="md:hidden space-y-2.5">
+        {rows.map((r) => (
+          <div
+            key={r._id}
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a30] shadow-sm p-3.5 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-8 h-8 rounded-full theme-bg-accent text-white text-[10.5px] font-black flex items-center justify-center shrink-0">
+                  {(r.senderName || "U").split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-black text-slate-900 dark:text-slate-100 truncate">{r.senderName}</p>
+                  <p className="text-[9.5px] font-semibold text-slate-400">
+                    {roleLabel(r.senderRole)} · {fmtDateTime(r.createdAt)}
+                  </p>
+                </div>
+              </div>
+              {r.acknowledged ? (
+                <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-black border bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30">
+                  <FiCheck size={10} /> Watched
+                </span>
+              ) : (
+                <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-black border bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30">
+                  <FiClock size={10} /> Pending
+                </span>
+              )}
+            </div>
+            <MessageBody text={r.message} />
+          </div>
+        ))}
+        {!rows.length && (
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a30] py-12 text-center text-[11.5px] font-semibold text-slate-400">
+            {loading ? "Loading..." : "No announcements yet"}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop: table */}
+      <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a30] shadow-sm overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full text-left border-collapse min-w-[640px]">
             <thead>
@@ -262,7 +334,7 @@ const AnnouncementsReadOnly = () => {
                 {["#", "From", "Announcement", "Received", "Status"].map((h) => (
                   <th
                     key={h}
-                    className="py-3 px-4 text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400"
+                    className="py-3 px-4 text-[10.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400"
                   >
                     {h}
                   </th>
@@ -272,27 +344,27 @@ const AnnouncementsReadOnly = () => {
             <tbody className="divide-y divide-slate-100 dark:divide-white/[0.07]">
               {rows.map((r, i) => (
                 <tr key={r._id} className="align-top hover:bg-slate-50/80 dark:hover:bg-white/[0.04] transition-colors">
-                  <td className="py-3 px-4 text-[11px] font-bold text-slate-400">{i + 1}</td>
+                  <td className="py-3 px-4 text-[10.5px] font-bold text-slate-400">{i + 1}</td>
                   <td className="py-3 px-4">
-                    <p className="text-xs font-black text-slate-900 dark:text-slate-100">{r.senderName}</p>
-                    <p className="text-[10px] font-semibold text-slate-400">{roleLabel(r.senderRole)}</p>
+                    <p className="text-[11.5px] font-black text-slate-900 dark:text-slate-100">{r.senderName}</p>
+                    <p className="text-[9.5px] font-semibold text-slate-400">{roleLabel(r.senderRole)}</p>
                   </td>
-                  <td className="py-3 px-4 text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words max-w-xl">
+                  <td className="py-3 px-4 text-[13px] text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words max-w-xl">
                     {r.message}
                   </td>
-                  <td className="py-3 px-4 text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                  <td className="py-3 px-4 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
                     {fmtDateTime(r.createdAt)}
                   </td>
                   <td className="py-3 px-4">
                     {r.acknowledged ? (
                       <span
                         title={r.acknowledgedAt ? new Date(r.acknowledgedAt).toLocaleString() : ""}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-black border bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
                       >
                         <FiCheck size={11} /> Watched
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black border bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-black border bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30">
                         <FiClock size={11} /> Not acknowledged
                       </span>
                     )}
@@ -301,7 +373,7 @@ const AnnouncementsReadOnly = () => {
               ))}
               {!rows.length && (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-sm font-semibold text-slate-400">
+                  <td colSpan={5} className="py-12 text-center text-[13px] font-semibold text-slate-400">
                     {loading ? "Loading..." : "No announcements yet"}
                   </td>
                 </tr>
@@ -470,7 +542,7 @@ const AnnouncementsManager = () => {
   };
 
   const tabCls = (on) =>
-    `announce-tab flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-black transition-colors cursor-pointer ${
+    `announce-tab flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-[11.5px] font-black transition-colors cursor-pointer ${
       on ? "is-active" : ""
     }`;
 
@@ -489,14 +561,14 @@ const AnnouncementsManager = () => {
       {/* Page header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className="w-11 h-11 rounded-2xl theme-bg-accent text-white flex items-center justify-center shadow-lg">
-            <LuMegaphone size={22} />
+          <span className="w-10 h-10 rounded-2xl theme-bg-accent text-white flex items-center justify-center shadow-lg">
+            <LuMegaphone size={20} />
           </span>
           <div>
-            <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">
               Announcements
             </h1>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <p className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
               Broadcast a message and track who has seen it.
             </p>
           </div>
@@ -507,9 +579,9 @@ const AnnouncementsManager = () => {
             ["Watched", stats.watched, "text-emerald-600 dark:text-emerald-400"],
             ["Pending", stats.pending, "text-amber-600 dark:text-amber-400"],
           ].map(([label, value, tone]) => (
-            <div key={label} className={`${card} px-4 py-2 text-center min-w-[84px]`}>
-              <p className={`text-lg font-black leading-tight ${tone}`}>{value}</p>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
+            <div key={label} className={`${card} px-3 py-1.5 text-center min-w-[72px]`}>
+              <p className={`text-base font-black leading-tight ${tone}`}>{value}</p>
+              <p className="text-[9.5px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
             </div>
           ))}
         </div>
@@ -519,11 +591,11 @@ const AnnouncementsManager = () => {
         {/* Composer */}
         <form onSubmit={send} className={`${card} overflow-hidden xl:sticky xl:top-20`}>
           <div className="px-5 py-3.5 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-[#0c1526]">
-            <h2 className="text-sm font-black text-slate-900 dark:text-white">New announcement</h2>
+            <h2 className="text-[13px] font-black text-slate-900 dark:text-white">New announcement</h2>
           </div>
           <div className="p-5 space-y-4">
             <div>
-              <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+              <p className="mb-2 text-[10.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
                 Send to
               </p>
               <div className="flex gap-2">
@@ -549,10 +621,10 @@ const AnnouncementsManager = () => {
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search name or department..."
-                    className="announce-field w-full pl-8! pr-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! focus:outline-none focus:border-[var(--accent-color)]"
+                    className="announce-field w-full pl-8! pr-3 py-1.5 text-[11.5px] font-bold rounded-lg border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! focus:outline-none focus:border-[var(--accent-color)]"
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
                   <span>{selected.length} selected</span>
                   <span className="flex gap-3">
                     <button
@@ -577,7 +649,7 @@ const AnnouncementsManager = () => {
                         type="button"
                         key={u._id}
                         onClick={() => toggle(u._id)}
-                        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs font-bold border cursor-pointer transition-colors ${
+                        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[11.5px] font-bold border cursor-pointer transition-colors ${
                           on
                             ? "theme-bg-accent-subtle theme-border-accent theme-text-accent"
                             : "border-transparent hover:bg-white dark:hover:bg-white/5 text-slate-700 dark:text-slate-200"
@@ -592,7 +664,7 @@ const AnnouncementsManager = () => {
                         </span>
                         <span className="truncate">{u.name}</span>
                         {u.department && (
-                          <span className="ml-auto text-[10px] font-semibold text-slate-500 dark:text-slate-300 truncate max-w-[40%]">
+                          <span className="ml-auto text-[9.5px] font-semibold text-slate-500 dark:text-slate-300 truncate max-w-[40%]">
                             {u.department}
                           </span>
                         )}
@@ -600,14 +672,14 @@ const AnnouncementsManager = () => {
                     );
                   })}
                   {!visibleUsers.length && (
-                    <p className="text-xs text-slate-400 font-semibold p-2">No users found</p>
+                    <p className="text-[11.5px] text-slate-400 font-semibold p-2">No users found</p>
                   )}
                 </div>
               </div>
             )}
 
             <div>
-              <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+              <p className="mb-2 text-[10.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
                 When
               </p>
               <div className="flex gap-2">
@@ -625,9 +697,9 @@ const AnnouncementsManager = () => {
                     value={scheduledAt}
                     min={toLocalInput(new Date(Date.now() + 60 * 1000))}
                     onChange={(e) => setScheduledAt(e.target.value)}
-                    className="announce-field w-full rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-[var(--accent-color)]"
+                    className="announce-field w-full rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-[13px] focus:outline-none focus:border-[var(--accent-color)]"
                   />
-                  <p className="text-[11px] font-semibold text-slate-400">
+                  <p className="text-[10.5px] font-semibold text-slate-400">
                     Popup will appear to the audience at this time
                     {scheduledAt && !Number.isNaN(new Date(scheduledAt).getTime())
                       ? ` (${fmtDateTime(scheduledAt)})`
@@ -639,7 +711,7 @@ const AnnouncementsManager = () => {
             </div>
 
             <div>
-              <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+              <p className="mb-2 text-[10.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
                 Message
               </p>
               <textarea
@@ -647,9 +719,9 @@ const AnnouncementsManager = () => {
                 onChange={(e) => setMessage(e.target.value.slice(0, MAX))}
                 rows={6}
                 placeholder="Type your announcement..."
-                className="announce-field w-full resize-none rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-sm focus:outline-none focus:border-[var(--accent-color)]"
+                className="announce-field w-full resize-none rounded-xl border border-slate-200 dark:border-white/15! bg-white dark:bg-[#16223c]! text-slate-800 dark:text-slate-100! text-[13px] focus:outline-none focus:border-[var(--accent-color)]"
               />
-              <p className="mt-1 text-right text-[11px] font-bold text-slate-400">
+              <p className="mt-1 text-right text-[10.5px] font-bold text-slate-400">
                 {message.length}/{MAX}
               </p>
             </div>
@@ -657,7 +729,7 @@ const AnnouncementsManager = () => {
             <button
               type="submit"
               disabled={!message.trim() || sending}
-              className="announce-send w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-black cursor-pointer transition-colors"
+              className="announce-send w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-black cursor-pointer transition-colors"
             >
               <LuSend size={15} />
               {sending
@@ -673,27 +745,27 @@ const AnnouncementsManager = () => {
 
         {/* History */}
         <div className="space-y-3 min-w-0">
-          <h2 className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11.5px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
             Scheduled &amp; recent announcements
           </h2>
           {history.length === 0 ? (
             <div className={`${card} py-14 flex flex-col items-center text-slate-400`}>
               <LuMegaphone size={34} className="mb-2 opacity-40" />
-              <p className="text-sm font-black">No announcements yet</p>
+              <p className="text-[13px] font-black">No announcements yet</p>
             </div>
           ) : (
             history.map((a) => (
               <div key={a._id} className={`${card} p-4 space-y-3`}>
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-9 h-9 rounded-full theme-bg-accent text-white text-xs font-black flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-full theme-bg-accent text-white text-[11.5px] font-black flex items-center justify-center shrink-0">
                       {(a.senderName || "U").split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-black text-slate-900 dark:text-white truncate">
+                      <p className="text-[13px] font-black text-slate-900 dark:text-white truncate">
                         {a.senderName}
                       </p>
-                      <p className="text-[11px] font-semibold text-slate-400">
+                      <p className="text-[10.5px] font-semibold text-slate-400">
                         {a.status === "scheduled"
                           ? `Created by ${a.senderName}`
                           : new Date(a.createdAt).toLocaleString()}
@@ -702,7 +774,7 @@ const AnnouncementsManager = () => {
                   </div>
                   <div className="shrink-0 flex items-center gap-2">
                   <span
-                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black border ${
+                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9.5px] font-black border ${
                       a.audience === "all"
                         ? "theme-bg-accent-subtle theme-text-accent theme-border-accent"
                         : "bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30"
@@ -723,14 +795,14 @@ const AnnouncementsManager = () => {
                           type="button"
                           disabled={deletingId === a._id}
                           onClick={() => remove(a._id)}
-                          className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-[10px] font-black cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-[9.5px] font-black cursor-pointer"
                         >
                           {deletingId === a._id ? "Deleting..." : "Confirm"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmId(null)}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 text-[10px] font-black cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 text-[9.5px] font-black cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -748,11 +820,9 @@ const AnnouncementsManager = () => {
                     )}
                   </div>
                 </div>
-                <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200 rounded-xl bg-slate-50 dark:bg-[#0c1526] border border-slate-100 dark:border-white/5 px-3.5 py-3">
-                  {a.message}
-                </p>
+                <MessageBody text={a.message} boxed />
                 {a.status === "scheduled" ? (
-                  <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                  <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3.5 py-2.5 text-[11.5px] font-bold text-amber-700 dark:text-amber-300">
                     <LuCalendarClock size={15} />
                     Scheduled for {new Date(a.scheduledFor).toLocaleString()} — delete to cancel
                   </div>
@@ -767,7 +837,7 @@ const AnnouncementsManager = () => {
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="announce-tab w-full py-2.5 rounded-xl text-xs font-black cursor-pointer transition-colors disabled:opacity-60"
+              className="announce-tab w-full py-2.5 rounded-xl text-[11.5px] font-black cursor-pointer transition-colors disabled:opacity-60"
             >
               {loadingMore ? "Loading..." : "Load more"}
             </button>

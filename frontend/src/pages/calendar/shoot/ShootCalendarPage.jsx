@@ -2,10 +2,11 @@ import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import toast from "react-hot-toast";
-import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClapperboard, LuCheck, LuClipboardCheck } from "react-icons/lu";
+import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClapperboard, LuCheck, LuClipboardCheck, LuListChecks, LuX } from "react-icons/lu";
 import "./shoot.css";
 import { useSocketContext } from "../../../context/SocketContext";
 import { ChipDensityContext } from "./components/chipDensity";
+import { SelectionContext, canDeleteShoot } from "./components/selection";
 import { ALL_STATUSES, EMPTY_FILTERS, LIST_VIEWS, STORAGE_KEYS, VIEWS, statusLabel } from "./shootConfig";
 import {
   activeFilterCount,
@@ -606,6 +607,71 @@ export default function ShootCalendarPage() {
     changeStatus(shoot, target);
   };
 
+  /* Bulk select + delete -------------------------------------------------- */
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const exitSelect = useCallback(() => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    setBulkOpen(false);
+  }, []);
+
+  const toggleSelect = useCallback((shoot) => {
+    if (!canDeleteShoot(shoot)) {
+      toast("You don't have permission to delete this shoot", { icon: "🔒", id: "sel-locked" });
+      return;
+    }
+    const id = String(shoot._id);
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!selectMode) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape" && !bulkOpen && !panel) exitSelect();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectMode, bulkOpen, panel, exitSelect]);
+
+  const selectionValue = useMemo(() => ({ active: selectMode, ids: selectedIds }), [selectMode, selectedIds]);
+
+  const confirmBulkDelete = async () => {
+    const targets = data.shoots.filter((shoot) => selectedIds.has(String(shoot._id)) && canDeleteShoot(shoot));
+    if (!targets.length) return;
+    setBulkBusy(true);
+    const results = await Promise.allSettled(targets.map((shoot) => shootApi.remove(shoot._id)));
+    const removed = new Set();
+    let firstError = null;
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") removed.add(String(targets[index]._id));
+      else if (!firstError) firstError = result.reason;
+    });
+    if (removed.size) {
+      setData((current) => ({ ...current, shoots: current.shoots.filter((item) => !removed.has(String(item._id))) }));
+      setDetail((current) => (current && removed.has(current.id) ? null : current));
+      toast.success(`${removed.size} shoot${removed.size === 1 ? "" : "s"} deleted`);
+    }
+    const failed = targets.length - removed.size;
+    if (failed) {
+      toast.error(`${failed} could not be deleted — ${apiError(firstError, "try again")}`, { duration: 6000 });
+      setSelectedIds(new Set(targets.filter((shoot) => !removed.has(String(shoot._id))).map((shoot) => String(shoot._id))));
+      setBulkOpen(false);
+    } else {
+      exitSelect();
+    }
+    setBulkBusy(false);
+    scheduleRefresh(true);
+  };
+
   const confirmDelete = async () => {
     const shoot = panel?.shoot;
     if (!shoot) return;
@@ -642,13 +708,30 @@ export default function ShootCalendarPage() {
     hideLabelOnMobile: item.key !== view,
   }));
 
+  const deletableInView = periodShoots.filter(canDeleteShoot);
+  const allInViewSelected = deletableInView.length > 0 && deletableInView.every((shoot) => selectedIds.has(String(shoot._id)));
+  const toggleAllInView = () =>
+    setSelectedIds((current) => {
+      if (allInViewSelected) {
+        const next = new Set(current);
+        deletableInView.forEach((shoot) => next.delete(String(shoot._id)));
+        return next;
+      }
+      const next = new Set(current);
+      deletableInView.forEach((shoot) => next.add(String(shoot._id)));
+      return next;
+    });
+  const viewOpen = selectMode ? toggleSelect : openDetail;
+  const selectedShoots = data.shoots.filter((shoot) => selectedIds.has(String(shoot._id)));
+
   return (
     <ChipDensityContext.Provider value={density}>
-    <div className="shoot-ui">
+    <SelectionContext.Provider value={selectionValue}>
+    <div className={`shoot-ui ${selectMode ? "is-select-mode" : ""}`}>
       <div className="sc-page">
-        <header className="sc-card px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
-          {/* Left: Title + Period Navigation */}
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+        <header className="sc-card sc-head">
+          <div className="sc-head-top">
+            <div className="flex items-center gap-2.5 min-w-0">
             {showMenu && (
               <div className="lg:hidden shrink-0">
                 <button type="button" className="sc-btn sc-btn-icon" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
@@ -662,8 +745,43 @@ export default function ShootCalendarPage() {
               </span>
               <span className="sc-truncate">Shoot Calendar</span>
             </h1>
-            <span className="hidden sm:block h-4 w-px bg-[var(--s-border-strong)] shrink-0" aria-hidden="true" />
-            <div className="flex items-center gap-2 min-w-0">
+            </div>
+            <div className="sc-head-actions">
+            <button type="button" className="sc-btn sc-btn-sm" onClick={() => setOverallOpen(true)} title="Overall status of this period">
+              <LuClipboardCheck />
+              Overall status
+            </button>
+            <button
+              type="button"
+              className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
+              onClick={refreshNow}
+              aria-label="Refresh"
+              title={loading ? "Updating…" : "Refresh"}
+            >
+              <LuRefreshCw className={loading ? "sc-spin" : ""} />
+            </button>
+            <button
+              type="button"
+              className={`sc-btn sc-btn-sm ${selectMode ? "sc-btn-primary" : ""}`}
+              onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+              title={selectMode ? "Exit select mode (Esc)" : "Select multiple shoots to delete"}
+              aria-pressed={selectMode}
+            >
+              {selectMode ? <LuX /> : <LuListChecks />}
+              {selectMode ? "Done" : "Select"}
+            </button>
+            {canCreate && !selectMode && (
+              <div className="hidden md:block">
+                <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" title="Schedule a shoot (N)" onClick={() => openCreate({ date: createDate })}>
+                  <LuPlus />
+                  Schedule shoot
+                </button>
+              </div>
+            )}
+            </div>
+          </div>
+          <div className="sc-head-bar">
+            <div className="sc-head-nav">
               <div className="sc-nav-group shrink-0">
                 <button type="button" className="sc-btn sc-btn-icon" onClick={() => step(-1)} aria-label="Previous period" title="Previous (←)">
                   <LuChevronLeft />
@@ -680,10 +798,7 @@ export default function ShootCalendarPage() {
               </h2>
               {loading && data.shoots.length > 0 && <span className="sc-refresh-dot shrink-0" title="Updating" />}
             </div>
-          </div>
-
-          {/* Right: View Switcher + Refresh + Schedule Shoot */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
+            <div className="sc-head-views">
             <Segmented
               size="sm"
               options={viewOptions}
@@ -692,27 +807,7 @@ export default function ShootCalendarPage() {
               ariaLabel="Calendar view"
               className={compact ? "sc-seg-fill" : ""}
             />
-            <button type="button" className="sc-btn sc-btn-sm" onClick={() => setOverallOpen(true)} title="Overall status of this period">
-              <LuClipboardCheck />
-              Overall status
-            </button>
-            <button
-              type="button"
-              className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
-              onClick={refreshNow}
-              aria-label="Refresh"
-              title={loading ? "Updating…" : "Refresh"}
-            >
-              <LuRefreshCw className={loading ? "sc-spin" : ""} />
-            </button>
-            {canCreate && (
-              <div className="hidden md:block">
-                <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" title="Schedule a shoot (N)" onClick={() => openCreate({ date: createDate })}>
-                  <LuPlus />
-                  Schedule shoot
-                </button>
-              </div>
-            )}
+            </div>
           </div>
         </header>
         <OverallStatusModal open={overallOpen} onClose={() => setOverallOpen(false)} shoots={overallShoots} periodLabel={period.label} today={today} />
@@ -735,7 +830,7 @@ export default function ShootCalendarPage() {
               categoryCounts={categoryCounts}
             />
 
-            <div className="flex flex-col gap-2">
+            <div className="sc-card sc-filtercard">
               <div className="flex flex-wrap items-center gap-2">
               <div className="min-w-0 flex-1">
               <FilterBar
@@ -793,10 +888,10 @@ export default function ShootCalendarPage() {
                 shootsByDay={shootsByDay}
                 conflicts={conflicts}
                 today={today}
-                onOpen={openDetail}
+                onOpen={viewOpen}
                 onCreate={createOnDay}
-                onMoveShoot={moveShoot}
-                canCreate={canCreate}
+                onMoveShoot={selectMode ? undefined : moveShoot}
+                canCreate={canCreate && !selectMode}
                 compact={compact}
                 selectedDay={selectedDay}
                 onSelectDay={selectDay}
@@ -809,10 +904,10 @@ export default function ShootCalendarPage() {
                 shootsByDay={shootsByDay}
                 conflicts={conflicts}
                 today={today}
-                onOpen={openDetail}
+                onOpen={viewOpen}
                 onCreate={createOnSlot}
-                onMoveShoot={moveShoot}
-                canCreate={canCreate}
+                onMoveShoot={selectMode ? undefined : moveShoot}
+                canCreate={canCreate && !selectMode}
                 compact={compact}
                 selectedDay={selectedDay}
                 onSelectDay={selectDay}
@@ -820,14 +915,14 @@ export default function ShootCalendarPage() {
               />
             )}
             {view === "agenda" && (
-              <AgendaView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={openDetail} loading={loading} filtered={activeCount > 0} />
+              <AgendaView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={viewOpen} loading={loading} filtered={activeCount > 0} />
             )}
             {view === "table" && (
               <TableView
                 shoots={periodShoots}
                 conflicts={conflicts}
                 today={today}
-                onOpen={openDetail}
+                onOpen={viewOpen}
                 loading={loading}
                 compact={compact}
                 filtered={activeCount > 0}
@@ -835,14 +930,14 @@ export default function ShootCalendarPage() {
             )}
             {view === "board" && (
               <Suspense fallback={<div className="sc-card p-6 text-center sc-subtle">Loading board…</div>}>
-                <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={openDetail} onMove={requestStatus} access={access} loading={loading} />
+                <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={viewOpen} onMove={selectMode ? () => {} : requestStatus} access={access} loading={loading} />
               </Suspense>
             )}
             {view === "deliverables" && (
               <DeliverablesTableView
                 shoots={periodShoots}
                 today={today}
-                onOpen={openDetail}
+                onOpen={viewOpen}
                 loading={loading}
                 filtered={activeCount > 0}
               />
@@ -855,13 +950,35 @@ export default function ShootCalendarPage() {
 
         <ShootCalendarGuide isReadOnly={!canCreate} hasFab={canCreate} />
 
-        {canCreate && (
+        {canCreate && !selectMode && (
           <button type="button" className="sc-fab" onClick={() => openCreate({ date: createDate })}>
             <LuPlus />
             Schedule
           </button>
         )}
       </div>
+
+      {selectMode && (
+        <div className="sc-selbar" role="region" aria-label="Bulk selection">
+          <div className="sc-selbar-count">
+            <strong>{selectedIds.size}</strong>
+            <span>selected</span>
+          </div>
+          <button type="button" className="sc-btn sc-btn-sm" onClick={toggleAllInView} disabled={!deletableInView.length}>
+            {allInViewSelected ? "Unselect all" : `Select all (${deletableInView.length})`}
+          </button>
+          <button type="button" className="sc-btn sc-btn-sm" onClick={() => setSelectedIds(new Set())} disabled={!selectedIds.size}>
+            Clear
+          </button>
+          <button type="button" className="sc-btn sc-btn-sm sc-btn-danger-solid" onClick={() => setBulkOpen(true)} disabled={!selectedIds.size}>
+            <LuTrash2 />
+            Delete{selectedIds.size ? ` (${selectedIds.size})` : ""}
+          </button>
+          <button type="button" className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm" onClick={exitSelect} aria-label="Exit select mode" title="Exit (Esc)">
+            <LuX />
+          </button>
+        </div>
+      )}
 
       <Suspense fallback={null}>
         {detail && detailShoot && (
@@ -1018,6 +1135,27 @@ export default function ShootCalendarPage() {
         cancelLabel="Close"
       />
       <ConfirmDialog
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        onConfirm={confirmBulkDelete}
+        busy={bulkBusy}
+        danger
+        icon={LuTrash2}
+        title={`Delete ${selectedShoots.length} shoot${selectedShoots.length === 1 ? "" : "s"}?`}
+        confirmLabel={`Delete ${selectedShoots.length}`}
+        message="These shoots will be permanently deleted along with their schedule, team, and activity. This can't be undone."
+      >
+        <ul className="sc-selbar-list">
+          {selectedShoots.slice(0, 8).map((shoot) => (
+            <li key={shoot._id}>
+              <span className="sc-mono sc-muted">{shootCode(shoot)}</span>
+              <span className="sc-truncate">{clientName(shoot)} · {shootTitle(shoot)}</span>
+            </li>
+          ))}
+          {selectedShoots.length > 8 && <li className="sc-subtle">+ {selectedShoots.length - 8} more</li>}
+        </ul>
+      </ConfirmDialog>
+      <ConfirmDialog
         open={panel?.type === "delete"}
         onClose={() => setPanel(null)}
         onConfirm={confirmDelete}
@@ -1033,6 +1171,7 @@ export default function ShootCalendarPage() {
         }
       />
     </div>
+    </SelectionContext.Provider>
     </ChipDensityContext.Provider>
   );
 }

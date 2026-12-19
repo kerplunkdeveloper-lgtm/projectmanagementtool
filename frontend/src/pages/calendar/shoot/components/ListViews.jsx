@@ -32,6 +32,7 @@ import {
   weekdayOf,
 } from "../shootUtils";
 import { ShootCard } from "./ShootCard";
+import { SelectionContext, selClass } from "./selection";
 import { Avatar, AvatarStack, ClientMark, EmptyState, Pill, Skeleton, StatusPill } from "./ui";
 
 const PAGE = 60;
@@ -161,6 +162,7 @@ function SortHeader({ label, column, sort, onSort }) {
 }
 
 export function TableView({ shoots, conflicts, today, onOpen, loading, compact, filtered }) {
+  const sel = React.useContext(SelectionContext);
   const [sort, setSort] = useState({ key: "date", dir: "asc" });
   const [limit, setLimit] = useState(PAGE);
 
@@ -230,7 +232,7 @@ export function TableView({ shoots, conflicts, today, onOpen, loading, compact, 
               const confirmation = shoot.clientConfirmation?.status || "Pending";
               const rel = relativeDay(day, today);
               return (
-                <tr key={shoot._id} onClick={() => onOpen(shoot)} style={{ "--tone": statusTone(shoot.status) }}>
+                <tr key={shoot._id} className={selClass(sel, shoot)} onClick={() => onOpen(shoot)} style={{ "--tone": statusTone(shoot.status) }}>
                   <td>
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ClientMark client={clientOf(shoot)} size={1.75} />
@@ -388,6 +390,7 @@ function DeliverableCell({ summary, updatedAt }) {
 }
 
 export function DeliverablesTableView({ shoots, today, onOpen, loading, filtered }) {
+  const sel = React.useContext(SelectionContext);
   const [dateAsc, setDateAsc] = useState(true);
 
   const sorted = useMemo(() => {
@@ -483,7 +486,7 @@ export function DeliverablesTableView({ shoots, today, onOpen, loading, filtered
                 const nonComm = summarizeTaskBucket(shoot.nonCommitmentTasks);
                 const cObj = clientOf(shoot);
                 return (
-                  <tr key={shoot._id} onClick={() => onOpen(shoot)} style={{ "--tone": statusTone(shoot.status) }}>
+                  <tr key={shoot._id} className={selClass(sel, shoot)} onClick={() => onOpen(shoot)} style={{ "--tone": statusTone(shoot.status) }}>
                     <td className="whitespace-nowrap">
                       <p className="sc-strong font-semibold">
                         {fmtDate(day, { weekday: true, year: false })}

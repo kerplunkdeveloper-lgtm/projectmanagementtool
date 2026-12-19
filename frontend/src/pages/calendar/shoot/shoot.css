@@ -3467,3 +3467,97 @@
     conic-gradient(from var(--reshoot-angle), #f97316, #ec4899, #6366f1, #10b981, #f97316) border-box;
   animation: sc-reshoot-spin 2.8s linear infinite;
 }
+
+/* ── Bulk select mode ───────────────────────────────────────────────────── */
+.shoot-ui.is-select-mode .sc-chip,
+.shoot-ui.is-select-mode .sc-shoot-card,
+.shoot-ui.is-select-mode .sc-event { cursor: pointer; }
+
+.shoot-ui .is-selectable { position: relative; }
+.shoot-ui .sc-chip.is-selectable,
+.shoot-ui .sc-shoot-card.is-selectable,
+.shoot-ui .sc-event.is-selectable { padding-right: 1.5rem; }
+
+.shoot-ui .sc-chip.is-selectable::before,
+.shoot-ui .sc-shoot-card.is-selectable::before,
+.shoot-ui .sc-event.is-selectable::before {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  z-index: 2;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.3rem;
+  border: 2px solid var(--s-border-strong, #94a3b8);
+  background: var(--s-surface, #fff);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+}
+.shoot-ui .is-selectable.is-selected::before {
+  background: var(--s-danger, #dc2626) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center / 0.7rem no-repeat;
+  border-color: var(--s-danger, #dc2626);
+  transform: scale(1.1);
+}
+.shoot-ui .sc-chip.is-selected,
+.shoot-ui .sc-shoot-card.is-selected,
+.shoot-ui .sc-event.is-selected {
+  outline: 2px solid var(--s-danger, #dc2626);
+  outline-offset: 1px;
+  filter: saturate(1.1);
+}
+.shoot-ui .is-selectable.is-locked { opacity: 0.45; cursor: not-allowed !important; }
+.shoot-ui .is-selectable.is-locked::before { display: none; }
+
+.shoot-ui .sc-table tbody tr.is-selectable { cursor: pointer; }
+.shoot-ui .sc-table tbody tr.is-selectable td:first-child { box-shadow: inset 3px 0 0 var(--s-border-strong, #94a3b8); }
+.shoot-ui .sc-table tbody tr.is-selected td {
+  background: color-mix(in srgb, var(--s-danger, #dc2626) 9%, transparent);
+}
+.shoot-ui .sc-table tbody tr.is-selected td:first-child { box-shadow: inset 4px 0 0 var(--s-danger, #dc2626); }
+
+.sc-selbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.5rem 0.625rem 0.5rem 0.875rem;
+  border-radius: 999px;
+  background: var(--s-surface, #fff);
+  border: 1px solid var(--s-border-strong, #cbd5e1);
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.35);
+  animation: sc-selbar-in 0.18s ease-out;
+}
+.dark .sc-selbar { background: #1e293b; border-color: #334155; color: #f1f5f9; }
+.sc-selbar-count { display: flex; align-items: baseline; gap: 0.3rem; font-size: 0.8125rem; padding-right: 0.25rem; }
+.sc-selbar-count strong { font-size: 1.125rem; font-weight: 800; }
+@keyframes sc-selbar-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.sc-selbar-list { list-style: none; margin: 0.75rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; max-height: 12rem; overflow-y: auto; font-size: 0.8125rem; }
+.sc-selbar-list li { display: flex; gap: 0.5rem; align-items: center; min-width: 0; padding: 0.3rem 0.5rem; border-radius: 0.4rem; background: color-mix(in srgb, #ef4444 8%, transparent); }
+
+/* ── Header + filter card layout ────────────────────────────────────────── */
+.shoot-ui .sc-head { display: flex; flex-direction: column; padding: 0; overflow: visible; }
+.shoot-ui .sc-head-top,
+.shoot-ui .sc-head-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.5rem 0.75rem; padding: 0.625rem 0.875rem;
+}
+.shoot-ui .sc-head-bar { border-top: 1px solid var(--s-border); background: color-mix(in srgb, var(--s-border) 18%, transparent); border-radius: 0 0 var(--s-r-lg) var(--s-r-lg); }
+.shoot-ui .sc-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.shoot-ui .sc-head-nav { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
+.shoot-ui .sc-head-views { display: flex; align-items: center; margin-left: auto; max-width: 100%; }
+.shoot-ui .sc-filtercard { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.625rem 0.875rem; }
+.shoot-ui .sc-filtercard:not(:has(.sc-filter-chip)) > :last-child:empty { display: none; }
+@media (max-width: 640px) {
+  .shoot-ui .sc-head-top, .shoot-ui .sc-head-bar { padding: 0.5rem 0.625rem; }
+  .shoot-ui .sc-head-views { width: 100%; margin-left: 0; }
+  .shoot-ui .sc-head-views > * { width: 100%; }
+}

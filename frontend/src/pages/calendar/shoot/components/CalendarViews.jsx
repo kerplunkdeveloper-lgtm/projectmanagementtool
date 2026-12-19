@@ -24,6 +24,7 @@ import {
   fmtTime,
   dayLabel,
 } from "../shootUtils";
+import { SelectionContext, selClass } from "./selection";
 import { ShootCard, ShootChip, ShootTypeIcon, rescheduleSummary } from "./ShootCard";
 import { Dot, EmptyState, Popover, Skeleton } from "./ui";
 
@@ -318,6 +319,7 @@ const layoutDay = (shoots) => {
 };
 
 function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, nowMinutes }) {
+  const sel = useContext(SelectionContext);
   const days = useMemo(() => weekDays(cursor), [cursor]);
   const scrollRef = useRef(null);
   const [dragShoot, setDragShoot] = useState(null);
@@ -581,7 +583,7 @@ function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate,
                       key={shoot._id}
                       type="button"
                       draggable={draggable}
-                      className={`sc-event ${resched ? "is-rescheduled" : ""} ${shoot.reshootOf ? "is-reshoot" : ""} ${isDragging ? "is-dragging" : ""}`}
+                      className={`sc-event ${selClass(sel, shoot)} ${resched ? "is-rescheduled" : ""} ${shoot.reshootOf ? "is-reshoot" : ""} ${isDragging ? "is-dragging" : ""}`}
                       style={{
                         "--tone": statusTone(shoot.status),
                         top: `calc(var(--hour) * ${(start - startMinutes) / 60} + 1px)`,

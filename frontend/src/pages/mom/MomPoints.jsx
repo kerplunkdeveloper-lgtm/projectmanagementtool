@@ -1220,31 +1220,31 @@ const MomPoints = () => {
   return (
     <div className="space-y-4 w-full max-w-8xl mx-auto px-2 md:px-0 relative">
       {/* Top Header Banner with Navigation Tabs */}
-      <div className="flex flex-col theme-bg-accent text-white rounded-2xl shadow-md lg:flex-row lg:items-center lg:justify-between gap-4 p-3 sm:p-4">
+      <div className="flex flex-col theme-bg-accent text-white rounded-2xl shadow-md lg:flex-row lg:items-center lg:justify-between gap-3 p-2 sm:p-2.5">
         {/* Left Side: Tabs */}
-        <div className="flex items-center gap-1.5 bg-black/15 dark:bg-black/30 p-1.5 rounded-xl backdrop-blur-sm self-start sm:self-auto">
+        <div className="flex items-center gap-1 bg-black/15 dark:bg-black/30 p-1 rounded-lg backdrop-blur-sm self-start sm:self-auto">
           <button
             type="button"
             onClick={() => handleTabChange("mom")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
               activeTab === "mom"
                 ? "bg-white text-slate-900 shadow-sm"
                 : "text-white/80 hover:text-white hover:bg-white/10"
             }`}
           >
-            <LuStickyNote size={15} />
+            <LuStickyNote size={13} />
             <span>MOM Points</span>
           </button>
           <button
             type="button"
             onClick={() => handleTabChange("client-calls")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
               activeTab === "client-calls"
                 ? "bg-white text-slate-900 shadow-sm"
                 : "text-white/80 hover:text-white hover:bg-white/10"
             }`}
           >
-            <LuPhoneCall size={15} />
+            <LuPhoneCall size={13} />
             <span>Client Calls</span>
           </button>
         </div>
@@ -1256,18 +1256,18 @@ const MomPoints = () => {
               type="button"
               onClick={handleDownloadExcel}
               disabled={exporting}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 text-[12px] font-bold cursor-pointer transition-all shadow-sm hover:bg-emerald-100 active:scale-95 shrink-0 disabled:opacity-60 disabled:cursor-wait"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200 text-[11px] font-bold cursor-pointer transition-all shadow-sm hover:bg-emerald-100 active:scale-95 shrink-0 disabled:opacity-60 disabled:cursor-wait"
             >
-              <FiDownload size={14} className="stroke-[3]" />
+              <FiDownload size={12} className="stroke-[3]" />
               <span>{exporting ? "Preparing..." : "Download to Excel"}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setInlineAdding(true)}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white theme-text-primary text-[12px] font-bold cursor-pointer transition-all shadow-md shrink-0 hover:opacity-90 active:scale-95"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white theme-text-primary text-[11px] font-bold cursor-pointer transition-all shadow-md shrink-0 hover:opacity-90 active:scale-95"
             >
-              <FiPlus size={14} className="stroke-[3]" />
+              <FiPlus size={12} className="stroke-[3]" />
               <span>Add MOM Point</span>
             </button>
           </div>
@@ -1281,7 +1281,7 @@ const MomPoints = () => {
       ) : (
         <>
           {/* SEARCH & FILTERS BAR */}
-          <div className="flex flex-wrap items-center gap-2.5 p-2.5 sm:p-3 theme-bg-card border theme-border rounded-xl shadow-sm">
+          <div className="flex flex-wrap items-center gap-2 p-2 theme-bg-card border theme-border rounded-xl shadow-sm">
             {/* Quick Search */}
             <div className="relative flex-1 min-w-[180px] max-w-xs">
               
@@ -1290,7 +1290,7 @@ const MomPoints = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search title or client..."
-                className="w-full text-xs border theme-border rounded-lg pl-8 pr-7 py-1.5 theme-bg-element theme-text-primary outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                className="w-full text-[11px]! border theme-border rounded-md pl-8! pr-7! py-1! theme-bg-element theme-text-primary outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
               />
               {searchQuery && (
                 <button
@@ -1310,7 +1310,7 @@ const MomPoints = () => {
               <>
                 <div className="hidden sm:flex items-center gap-1.5 text-slate-400 pl-1">
                   <FiFilter size={13} />
-                  <span className="text-xs font-semibold theme-text-secondary">
+                  <span className="text-[11px] font-semibold theme-text-secondary">
                     Filters:
                   </span>
                 </div>
@@ -1318,7 +1318,7 @@ const MomPoints = () => {
                 <select
                   value={filterCreatedBy}
                   onChange={(e) => withPageReset(setFilterCreatedBy)(e.target.value)}
-                  className="text-xs border theme-border rounded-lg px-2.5 py-1.5 theme-bg-element theme-text-primary outline-none cursor-pointer"
+                  className="text-[11px]! border theme-border rounded-md px-2! py-1! theme-bg-element theme-text-primary outline-none cursor-pointer"
                 >
                   <option value="">All Creators</option>
                   {users.map((u) => (
@@ -1331,7 +1331,7 @@ const MomPoints = () => {
                 <select
                   value={filterAssignedTo}
                   onChange={(e) => withPageReset(setFilterAssignedTo)(e.target.value)}
-                  className="text-xs border theme-border rounded-lg px-2.5 py-1.5 theme-bg-element theme-text-primary outline-none cursor-pointer"
+                  className="text-[11px]! border theme-border rounded-md px-2! py-1! theme-bg-element theme-text-primary outline-none cursor-pointer"
                 >
                   <option value="">All Assignees</option>
                   {users.map((u) => (
@@ -1346,7 +1346,7 @@ const MomPoints = () => {
             <select
               value={filterStatus}
               onChange={(e) => withPageReset(setFilterStatus)(e.target.value)}
-              className="text-xs border theme-border rounded-lg px-2.5 py-1.5 theme-bg-element theme-text-primary outline-none cursor-pointer"
+              className="text-[11px]! border theme-border rounded-md px-2! py-1! theme-bg-element theme-text-primary outline-none cursor-pointer"
             >
               <option value="">All Statuses</option>
               {statuses.map((s) => (
@@ -1360,7 +1360,7 @@ const MomPoints = () => {
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="text-xs text-rose-500 hover:text-rose-600 font-semibold ml-auto px-2 py-1 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                className="text-[11px] text-rose-500 hover:text-rose-600 font-semibold ml-auto px-2 py-1 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
               >
                 Clear Filters
               </button>

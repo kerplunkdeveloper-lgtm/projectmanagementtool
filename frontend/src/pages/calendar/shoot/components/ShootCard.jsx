@@ -1,5 +1,6 @@
 import { memo, useContext } from "react";
 import { ChipDensityContext } from "./chipDensity";
+import { useSelClass } from "./selection";
 import { LuVideo, LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck, LuBeer } from "react-icons/lu";
 import { SHOOT_TYPE_ICONS, STATUS_ICONS, statusTone, statusLabel, INACTIVE_STATUSES } from "../shootConfig";
 import {
@@ -112,6 +113,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
   const client = clientOf(shoot);
   const detailed = useContext(ChipDensityContext) === "detailed";
   const StatusIcon = STATUS_ICONS[shoot.status];
+  const selCls = useSelClass(shoot);
   const resched = rescheduleSummary(shoot);
   const isReshoot = Boolean(shoot.reshootOf);
   if (!detailed) {
@@ -119,7 +121,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
       <button
         type="button"
         draggable={draggable}
-        className={`sc-chip is-compact ${resched ? "is-rescheduled" : ""} ${isReshoot ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+        className={`sc-chip is-compact ${selCls} ${resched ? "is-rescheduled" : ""} ${isReshoot ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
         style={{ "--tone": statusTone(shoot.status) }}
         onDragStart={draggable ? (event) => onDragStart?.(event, shoot) : undefined}
         onDragEnd={draggable ? onDragEnd : undefined}
@@ -159,7 +161,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
     <button
       type="button"
       draggable={draggable}
-      className={`sc-chip ${resched ? "is-rescheduled" : ""} ${isReshoot ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+      className={`sc-chip ${selCls} ${resched ? "is-rescheduled" : ""} ${isReshoot ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
       style={{ "--tone": statusTone(shoot.status) }}
       onDragStart={draggable ? (event) => onDragStart?.(event, shoot) : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
@@ -219,12 +221,13 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
   const muted = INACTIVE_STATUSES.includes(shoot.status);
   const day = shootKey(shoot);
   const rel = showDate ? relativeDay(day, today) : "";
+  const selCls = useSelClass(shoot);
 
   return (
     <div
       role="button"
       tabIndex={0}
-      className={`sc-shoot-card ${shoot.reshootOf ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+      className={`sc-shoot-card ${selCls} ${shoot.reshootOf ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
       style={{ "--tone": statusTone(shoot.status) }}
       onClick={() => onOpen(shoot)}
       onKeyDown={(event) => {
