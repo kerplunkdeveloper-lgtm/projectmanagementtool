@@ -172,6 +172,13 @@ const HorizontalSidebar = ({ role }) => {
       ).length
     : 0;
 
+  const unreadClientCallsCount = notifications
+    ? notifications.filter((n) => !n.isRead && n.type === "client_call_created").length
+    : 0;
+  // MOM / Client Calls is one merged menu item
+  const momBadgeCount = (name) =>
+    name === "MOM / Client Calls" ? unreadMomCount + unreadClientCallsCount : unreadMomCount;
+
   const unreadHrTasksCount = notifications
     ? notifications.filter(
         (n) =>
@@ -510,8 +517,12 @@ const HorizontalSidebar = ({ role }) => {
           deptLower.includes("social media executive") ||
           roleLower === "socialmediaexecutive" ||
           roleLower === "socialmediamanager";
+        const isHumanResource =
+          roleLower === "humanresource" ||
+          deptLower.includes("human resource") ||
+          deptLower === "hr";
 
-        if (!isAdmin && !isOperationManager && !isSocialMediaManager) {
+        if (!isAdmin && !isOperationManager && !isSocialMediaManager && !isHumanResource) {
           return false;
         }
       }
@@ -776,7 +787,7 @@ const HorizontalSidebar = ({ role }) => {
                   }
                   if ((item.name === "MOM Points" || item.name === "MOM / Client Calls") && notifications) {
                     notifications.forEach((n) => {
-                      if (!n.isRead && ["mom_created", "mom_assigned", "mom_updated", "mom_overdue"].includes(n.type)) {
+                      if (!n.isRead && ["mom_created", "mom_assigned", "mom_updated", "mom_overdue", ...(item.name === "MOM / Client Calls" ? ["client_call_created"] : [])].includes(n.type)) {
                         dispatch(markAsRead(n._id));
                       }
                     });
@@ -839,9 +850,9 @@ const HorizontalSidebar = ({ role }) => {
                         : 0}
                     </span>
                   )}
-                {(item.name === "MOM Points" || item.name === "MOM / Client Calls") && unreadMomCount > 0 && (
+                {(item.name === "MOM Points" || item.name === "MOM / Client Calls") && momBadgeCount(item.name) > 0 && (
                   <span className="ml-1 bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full flex items-center gap-0.5 justify-center animate-pulse shadow-sm">
-                    <span>{unreadMomCount > 99 ? "99+" : unreadMomCount}</span>
+                    <span>{momBadgeCount(item.name) > 99 ? "99+" : momBadgeCount(item.name)}</span>
                     <span className="text-[7.5px] uppercase tracking-wider">New</span>
                   </span>
                 )}

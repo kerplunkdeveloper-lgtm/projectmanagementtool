@@ -258,8 +258,27 @@ const ShootCalendarOverview = () => {
 
   // Calculate high-level metrics
   const metrics = useMemo(() => {
-    const total = allowedShoots.length;
-    const today = allowedShoots.filter((s) => {
+    // A continuous multi-day shoot counts once (first open day; else last day)
+    const counted = (() => {
+      const groups = new Map();
+      const rows = [];
+      allowedShoots.forEach((s) => {
+        if (!s.seriesId) return rows.push(s);
+        const id = String(s.seriesId);
+        if (!groups.has(id)) {
+          groups.set(id, []);
+          rows.push(id);
+        }
+        groups.get(id).push(s);
+      });
+      return rows.map((row) => {
+        if (typeof row !== "string") return row;
+        const days = groups.get(row).slice().sort((x, y) => String(x.schedule?.shootDate).localeCompare(String(y.schedule?.shootDate)));
+        return days.find((d) => !INACTIVE_STATUSES.includes(d.status)) || days[days.length - 1];
+      });
+    })();
+    const total = counted.length;
+    const today = counted.filter((s) => {
       if (!s.schedule?.shootDate) return false;
       try {
         return isToday(parseISO(s.schedule.shootDate));
@@ -268,7 +287,7 @@ const ShootCalendarOverview = () => {
       }
     }).length;
 
-    const upcoming = allowedShoots.filter((s) => {
+    const upcoming = counted.filter((s) => {
       if (!s.schedule?.shootDate) return false;
       try {
         const d = parseISO(s.schedule.shootDate);
@@ -279,7 +298,7 @@ const ShootCalendarOverview = () => {
     }).length;
 
     const countOf = (statuses) =>
-      allowedShoots.filter((s) => statuses.includes(s.status)).length;
+      counted.filter((s) => statuses.includes(s.status)).length;
 
     return {
       total,
@@ -378,7 +397,15 @@ const ShootCalendarOverview = () => {
       return (a.schedule?.startTime || "").localeCompare(b.schedule?.startTime || "");
     });
 
-    return list;
+    // A continuous multi-day shoot is one row (its nearest matching day)
+    const seen = new Set();
+    return list.filter((s) => {
+      if (!s.seriesId) return true;
+      const id = String(s.seriesId);
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
   }, [allowedShoots, activeTab, selectedClient, searchQuery]);
 
   // Always list every shoot of today; otherwise cap at 5 rows

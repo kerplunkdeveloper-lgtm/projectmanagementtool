@@ -16,6 +16,7 @@ import {
   applyFilters,
   clientName,
   computeKpis,
+  uniqueShoots,
   detectConflicts,
   endOfMonthKey,
   groupByDay,
@@ -316,8 +317,9 @@ export default function ShootCalendarPage() {
       fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)),
       { ...filters, statuses: [], shootType: "" },
     );
-    const phone = base.filter((shoot) => shoot.shootType === "Phone Shoot").length;
-    return { all: base.length, dslr: base.length - phone, phone };
+    const counted = uniqueShoots(base);
+    const phone = counted.filter((shoot) => shoot.shootType === "Phone Shoot").length;
+    return { all: counted.length, dslr: counted.length - phone, phone };
   }, [fetchedShoots, period, filters]);
   // Category counts ignore the category filter itself (but respect the device filter).
   const categoryCounts = useMemo(() => {
@@ -325,8 +327,9 @@ export default function ShootCalendarPage() {
       fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)),
       { ...filters, statuses: [], pubShoot: "" },
     );
-    const pub = base.filter((shoot) => shoot.pubShoot).length;
-    return { all: base.length, normal: base.length - pub, pub };
+    const counted = uniqueShoots(base);
+    const pub = counted.filter((shoot) => shoot.pubShoot).length;
+    return { all: counted.length, normal: counted.length - pub, pub };
   }, [fetchedShoots, period, filters]);
   const shootsByDay = useMemo(() => groupByDay(filteredShoots), [filteredShoots]);
   const conflicts = useMemo(() => detectConflicts(fetchedShoots), [fetchedShoots]);
@@ -843,7 +846,7 @@ export default function ShootCalendarPage() {
                 setRange={setRange}
                 activeCount={activeCount}
                 onClear={() => setFilters(EMPTY_FILTERS)}
-                resultCount={periodShoots.length}
+                resultCount={uniqueShoots(periodShoots).length}
                 currentUserId={currentUserId}
               />
               </div>

@@ -44,7 +44,23 @@ import {
   timeRange,
   to24,
   todayKey,
+  addDays,
+  parseKey,
 } from "../shootUtils";
+
+const MAX_SERIES_DAYS = 14;
+
+// Dates from `from` to `to` (inclusive), optionally skipping Sundays.
+const seriesDates = (from, to, skipSundays) => {
+  if (!isKey(from) || !isKey(to) || to < from) return [];
+  const dates = [];
+  let cursor = from;
+  while (cursor <= to && dates.length <= MAX_SERIES_DAYS) {
+    if (!(skipSundays && parseKey(cursor).getDay() === 0)) dates.push(cursor);
+    cursor = addDays(cursor, 1);
+  }
+  return dates;
+};
 import { shootApi } from "../shootApi";
 import { useDebouncedValue } from "../shootHooks";
 import { Avatar, Banner, ChoiceGroup, Combobox, Drawer, DrawerHeader, Field, Pill, Spinner } from "./ui";
@@ -74,6 +90,9 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
       shootType: shoot.shootType || "DSLR",
       pubShoot: !!shoot.pubShoot,
       date: shootKey(shoot),
+      multiDay: false,
+      endDate: "",
+      skipSundays: false,
       callTime: to24(shoot.schedule?.callTime),
       startTime: to24(shoot.schedule?.startTime),
       endTime: to24(shoot.schedule?.endTime),
@@ -101,6 +120,9 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
     shootType: source?.shootType || "DSLR",
     pubShoot: !!source?.pubShoot,
     date: initial?.date && isKey(initial.date) ? initial.date : todayKey(),
+    multiDay: false,
+    endDate: "",
+    skipSundays: false,
     callTime: initial?.callTime ? to24(initial.callTime) : "",
     startTime: start,
     endTime: initial?.endTime
@@ -125,6 +147,15 @@ const validate = (form, mode) => {
   if (!form.shootType) errors.shootType = "Choose a shoot type";
   if (mode === "create") {
     if (!isKey(form.date)) errors.date = "Select a shoot date";
+    if (form.multiDay) {
+      if (!isKey(form.endDate)) errors.endDate = "Select an end date";
+      else if (isKey(form.date) && form.endDate < form.date) errors.endDate = "End date must be on or after the start date";
+      else {
+        const days = seriesDates(form.date, form.endDate, form.skipSundays).length;
+        if (days > MAX_SERIES_DAYS) errors.endDate = `A continuous shoot can span at most ${MAX_SERIES_DAYS} days`;
+        else if (days === 0) errors.endDate = "No shoot days in this range";
+      }
+    }
     if (!form.startTime) errors.startTime = "Select a start time";
     const start = minutesOf(form.startTime);
     const end = minutesOf(form.endTime);
@@ -324,8 +355,9 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
       briefLink: form.briefLink.trim(),
       notes: form.notes.trim(),
     };
+    const times = { callTime: form.callTime, startTime: form.startTime, endTime: form.endTime };
     if (mode === "create") {
-      payload.schedule = { shootDate: form.date, callTime: form.callTime, startTime: form.startTime, endTime: form.endTime };
+      payload.schedule = { shootDate: form.date, ...times };
       if (form.smm) payload.smm = form.smm;
       if (initial?.reshootOf) payload.reshootOf = initial.reshootOf;
       if (initial?.continueOf) payload.continueOf = initial.continueOf;
@@ -335,6 +367,36 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
 
     setSaving(true);
     try {
+      if (mode === "create" && form.multiDay) {
+        // Continuous shoot: one shoot per day, chained into a series (Day 1, Day 2, …)
+        const dates = seriesDates(form.date, form.endDate, form.skipSundays);
+        let first = null;
+        let previous = null;
+        let created = 0;
+        try {
+          for (const date of dates) {
+            const body = { ...payload, schedule: { shootDate: date, ...times } };
+            if (previous) {
+              body.continueOf = previous._id;
+              delete body.reshootOf;
+            }
+            const saved = await shootApi.create(body);
+            created += 1;
+            first = first || saved;
+            previous = saved;
+          }
+        } catch (error) {
+          if (created > 0) {
+            toast.error(`${created} of ${dates.length} days scheduled. ${apiError(error, "The rest could not be created")}`);
+            onSaved?.(first, mode);
+            return;
+          }
+          throw error;
+        }
+        toast.success(`Continuous shoot scheduled · ${dates.length} days`);
+        onSaved?.(first, mode);
+        return;
+      }
       const saved = mode === "create" ? await shootApi.create(payload) : await shootApi.update(shoot._id, payload);
       toast.success(mode === "create" ? "Shoot scheduled" : "Shoot updated");
       onSaved?.(saved, mode);
@@ -344,6 +406,8 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
       setSaving(false);
     }
   };
+
+  const seriesList = form.multiDay ? seriesDates(form.date, form.endDate, form.skipSundays) : [];
 
   const lockedSchedule = mode === "edit";
   const canReschedule = lockedSchedule && !COMPLETED_STATUSES.includes(shoot?.status) && shoot?.status !== "Cancelled";
@@ -369,6 +433,12 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
             <Banner tone="#6366f1" icon={LuInfo}>
               Adding the <strong>next day</strong> of {initial?.copyFrom ? shootCode(initial.copyFrom) : "this shoot"}. Client, team, location and
               brief were copied over — just pick the date and time.
+            </Banner>
+          )}
+          {mode === "edit" && Number(shoot?.dayNumber) > 0 && (
+            <Banner tone="#6366f1" icon={LuInfo}>
+              This is part of a <strong>continuous shoot</strong>. Client details, team, location, brief and notes are shared — changes apply to
+              every open day. Date, time and status stay per day.
             </Banner>
           )}
           {isReshoot && (
@@ -466,10 +536,56 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Field label="Shoot date" required error={errors.date} className="col-span-2 sm:col-span-1">
-                  <input type="date" className={`sc-input ${errors.date ? "is-invalid" : ""}`} value={form.date} onChange={(event) => set("date", event.target.value)} />
-                </Field>
+              <>
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none text-[0.8125rem] sc-strong w-fit">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-indigo-600"
+                  checked={form.multiDay}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      multiDay: event.target.checked,
+                      endDate: event.target.checked ? current.endDate || addDays(current.date, 1) : "",
+                    }))
+                  }
+                />
+                Continuous shoot (multiple days)
+              </label>
+              <div className={`grid grid-cols-2 gap-3 ${form.multiDay ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+                {form.multiDay ? (
+                  <>
+                    <Field label="Start date" required error={errors.date}>
+                      <input
+                        type="date"
+                        className={`sc-input ${errors.date ? "is-invalid" : ""}`}
+                        value={form.date}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setForm((current) => ({
+                            ...current,
+                            date: value,
+                            endDate: isKey(value) && (!isKey(current.endDate) || current.endDate < value) ? value : current.endDate,
+                          }));
+                          if (errors.date || errors.endDate) setErrors((current) => ({ ...current, date: undefined, endDate: undefined }));
+                        }}
+                      />
+                    </Field>
+                    <Field label="End date" required error={errors.endDate}>
+                      <input
+                        type="date"
+                        min={isKey(form.date) ? form.date : undefined}
+                        className={`sc-input ${errors.endDate ? "is-invalid" : ""}`}
+                        value={form.endDate}
+                        onChange={(event) => set("endDate", event.target.value)}
+                      />
+                    </Field>
+                  </>
+                ) : (
+                  <Field label="Shoot date" required error={errors.date} className="col-span-2 sm:col-span-1">
+                    <input type="date" className={`sc-input ${errors.date ? "is-invalid" : ""}`} value={form.date} onChange={(event) => set("date", event.target.value)} />
+                  </Field>
+                )}
                 <Field label="Call time" error={errors.callTime}>
                   <input type="time" className={`sc-input ${errors.callTime ? "is-invalid" : ""}`} value={form.callTime} onChange={(event) => set("callTime", event.target.value)} />
                 </Field>
@@ -480,6 +596,34 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
                   <input type="time" className={`sc-input ${errors.endTime ? "is-invalid" : ""}`} value={form.endTime} onChange={(event) => set("endTime", event.target.value)} />
                 </Field>
               </div>
+              {form.multiDay && (
+                <div className="sc-panel p-3 flex flex-col gap-2">
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none text-[0.8125rem] w-fit">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-indigo-600"
+                      checked={form.skipSundays}
+                      onChange={(event) => set("skipSundays", event.target.checked)}
+                    />
+                    Skip Sundays
+                  </label>
+                  {seriesList.length > 0 && seriesList.length <= MAX_SERIES_DAYS ? (
+                    <>
+                      <p className="sc-subtle text-[0.75rem]">
+                        {seriesList.length} day{seriesList.length > 1 ? "s" : ""} · same call/start/end time every day, linked as Day 1–{seriesList.length}.
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {seriesList.map((date, index) => (
+                          <span key={date} className="sc-pill">
+                            Day {index + 1} · {fmtDate(date, { weekday: true, year: false })}
+                          </span>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              )}
+              </>
             )}
           </Section>
 
@@ -725,7 +869,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
         </button>
         <button type="button" className="sc-btn sc-btn-primary" onClick={submit} disabled={saving}>
           {saving && <Spinner />}
-          {mode === "create" ? "Schedule shoot" : "Save changes"}
+          {mode === "create" ? (seriesList.length > 1 ? `Schedule ${seriesList.length} days` : "Schedule shoot") : "Save changes"}
         </button>
       </div>
     </Drawer>

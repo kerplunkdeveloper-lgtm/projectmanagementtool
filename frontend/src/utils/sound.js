@@ -350,6 +350,51 @@ export const playNotificationSound = (type = "default") => {
 };
 
 /**
+ * Dedicated MOM point alert: a bell-like "ding-ding-dong" that is clearly different
+ * from the task / chat chimes. Overdue MOMs get an urgent double-pulse instead.
+ */
+const playMomSoundSynth = (overdue = false) => {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    // Bell timbre = fundamental + inharmonic partials with a fast attack and long decay
+    const bell = (freq, start, dur, vol) => {
+      [[1, 1], [2.76, 0.35], [5.4, 0.12]].forEach(([mult, amp]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq * mult, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(vol * amp, start + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.05);
+      });
+    };
+
+    const t = ctx.currentTime;
+    if (overdue) {
+      // urgent: two sharp high pulses, repeated
+      [0, 0.18, 0.5, 0.68].forEach((o) => bell(1760, t + o, 0.22, 0.28));
+    } else {
+      bell(784, t, 0.9, 0.3); // G5
+      bell(988, t + 0.16, 0.9, 0.3); // B5
+      bell(659, t + 0.34, 1.2, 0.34); // E5 (resolving "dong")
+    }
+  } catch (err) {
+    console.error("MOM notification audio error:", err);
+  }
+};
+
+export const playMomSound = (type = "") => {
+  if (!isSoundEnabled() || !canPlaySoundNow()) return;
+  playMomSoundSynth(type === "mom_overdue");
+};
+
+/**
  * Play drinkwater.mp3 (or custom water reminder sound) for Water Break Reminder Popup
  */
 export const playWaterReminderSound = () => {

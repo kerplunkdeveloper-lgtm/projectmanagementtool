@@ -50,6 +50,32 @@ const momTypes = [
   "Issue / Blocker",
 ];
 
+// HR department specific MOM types
+const hrMomTypes = [
+  "Recruitment / Hiring",
+  "Interview Feedback",
+  "Onboarding / Induction",
+  "Attendance & Leave",
+  "Payroll / Salary",
+  "Employee Grievance",
+  "Performance Review",
+  "Policy / Compliance",
+  "Training & Development",
+  "Exit / Resignation",
+  "Employee Engagement",
+];
+
+// Types HR users pick from (HR specific + generic ones that still make sense)
+const hrSelectableTypes = [
+  ...hrMomTypes,
+  "Task / Action",
+  "Follow-up",
+  "Discussion",
+  "Information",
+  "Approval / Decision",
+  "Issue / Blocker",
+];
+
 const statuses = [
   "Not Started",
   "Inprogress",
@@ -115,6 +141,9 @@ const getTypeColor = (t) => {
     case "Approval / Decision":
       return "bg-teal-100 text-teal-700 border-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/30";
     default:
+      if (hrMomTypes.includes(t)) {
+        return "bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30";
+      }
       return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-white/10 dark:text-slate-200 dark:border-white/20";
   }
 };
@@ -220,6 +249,8 @@ const MomRow = memo(
     isAssigneeDropdownOpen,
     clients,
     assignableUsers,
+    isHr,
+    showHrTypes,
     currentUserId,
     onUpdateField,
     onDelete,
@@ -227,6 +258,19 @@ const MomRow = memo(
     onToggleAssigneeDropdown,
     onCloseAssigneeDropdown,
   }) => {
+    const [assigneeSearch, setAssigneeSearch] = useState("");
+    useEffect(() => {
+      if (!isAssigneeDropdownOpen) setAssigneeSearch("");
+    }, [isAssigneeDropdownOpen]);
+    const filteredAssignees = useMemo(() => {
+      const q = assigneeSearch.trim().toLowerCase();
+      if (!q) return assignableUsers;
+      return assignableUsers.filter((u) =>
+        [u.name, formatDeptName(u.department), u.role]
+          .filter(Boolean)
+          .some((v) => v.toString().toLowerCase().includes(q))
+      );
+    }, [assignableUsers, assigneeSearch]);
     const branding = getClientBranding(mom.client);
     const { dateFormatted, timeFormatted } = formatCreatedTime(mom.createdAt);
     const createdByImg = getProfileImage(mom.createdBy);
@@ -371,7 +415,14 @@ const MomRow = memo(
               onChange={(e) => onUpdateField(mom._id, "momType", e.target.value)}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
             >
-              {momTypes.map((t) => (
+              {(isHr
+                ? hrSelectableTypes
+                : showHrTypes
+                  ? [...momTypes, ...hrMomTypes]
+                  : momTypes.includes(mom.momType) || !mom.momType
+                    ? momTypes
+                    : [...momTypes, mom.momType]
+              ).map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
@@ -477,9 +528,21 @@ const MomRow = memo(
                     isNearBottom ? "bottom-full mb-1" : "top-full mt-1"
                   }`}
                 >
+                  <div className="p-2 border-b border-slate-100 dark:border-white/5">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={assigneeSearch}
+                      onChange={(e) => setAssigneeSearch(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      placeholder="Search name / department..."
+                      className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 outline-none focus:border-indigo-400"
+                    />
+                  </div>
                   <div className="max-h-60 overflow-y-auto scrollbar-thin">
                     <div
                       onClick={() => {
+                        setAssigneeSearch("");
                         onUpdateField(mom._id, "assignedTo", "");
                         onCloseAssigneeDropdown();
                       }}
@@ -493,12 +556,18 @@ const MomRow = memo(
                       </span>
                     </div>
 
-                    {assignableUsers.map((u) => {
+                    {filteredAssignees.length === 0 && (
+                      <div className="px-3 py-3 text-[10.5px] text-slate-400 text-center">
+                        No users found
+                      </div>
+                    )}
+                    {filteredAssignees.map((u) => {
                       const uImg = getProfileImage(u);
                       return (
                         <div
                           key={u._id}
                           onClick={() => {
+                            setAssigneeSearch("");
                             onUpdateField(mom._id, "assignedTo", u._id);
                             onCloseAssigneeDropdown();
                           }}
@@ -931,15 +1000,25 @@ const MomPoints = () => {
     deptLower.includes("operation manager") ||
     isCurrentUserSocialMediaManager;
 
-  const isAuthorized = isCurrentUserAdminOrOp || isCurrentUserSocialMedia;
+  const isCurrentUserHr =
+    roleLower === "humanresource" ||
+    deptLower.includes("human resource") ||
+    deptLower === "hr";
+
+  const isAuthorized =
+    isCurrentUserAdminOrOp || isCurrentUserSocialMedia || isCurrentUserHr;
 
   const assignableUsers = useMemo(
     () =>
       users.filter(
         (u) =>
-          u.employmentStatus !== "relieved" && u.accountStatus !== "inactive"
+          u.employmentStatus !== "relieved" &&
+          u.accountStatus !== "inactive" &&
+          // HR can assign only to Admin / Operation Manager
+          (!isCurrentUserHr ||
+            ["admin", "operationmanager"].includes((u.role || "").toLowerCase()))
       ),
-    [users]
+    [users, isCurrentUserHr]
   );
 
   // O(1) lookup maps for optimistic updates & filtering
@@ -1535,6 +1614,8 @@ const MomPoints = () => {
                           }
                           clients={clients}
                           assignableUsers={assignableUsers}
+                          isHr={isCurrentUserHr}
+                          showHrTypes={isCurrentUserAdminOrOp}
                           currentUserId={currentUserId}
                           onUpdateField={handleUpdateField}
                           onDelete={handleDelete}

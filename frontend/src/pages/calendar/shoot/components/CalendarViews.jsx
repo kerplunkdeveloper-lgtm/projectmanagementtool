@@ -112,12 +112,120 @@ const ensureDayInRange = (selected, days, today) => {
 
 /* Month ------------------------------------------------------------------- */
 
+// Multi-day (series) shoots are drawn as one continuous bar across the days, like a
+// multi-day event in Google Calendar. Returns, per day, one slot per lane (bar piece or null spacer).
+const buildSeriesBars = (days, shootsByDay) => {
+  const bySeries = new Map();
+  days.forEach((day) =>
+    (shootsByDay.get(day) || []).forEach((shoot) => {
+      if (!shoot.seriesId) return;
+      const id = String(shoot.seriesId);
+      if (!bySeries.has(id)) bySeries.set(id, { id, byDay: new Map(), shoots: [], total: 0 });
+      const entry = bySeries.get(id);
+      entry.total = Math.max(entry.total, Number(shoot.seriesTotal) || 0);
+      entry.shoots.push(shoot);
+      if (!entry.byDay.has(day)) entry.byDay.set(day, shoot);
+    }),
+  );
+  const series = [...bySeries.values()].filter((item) => item.byDay.size > 1 || item.total > 1);
+  // One colour for the whole bar: the first day still open, otherwise the last day.
+  series.forEach((item) => {
+    const ordered = [...item.byDay.keys()].sort().map((key) => item.byDay.get(key));
+    const open = ordered.find((shoot) => !INACTIVE_STATUSES.includes(shoot.status) && !["Shoot Completed", "Post Production", "Delivered", "Closed"].includes(shoot.status));
+    item.status = (open || ordered[ordered.length - 1]).status;
+  });
+  const hidden = new Set();
+  series.forEach((item) => item.shoots.forEach((shoot) => hidden.add(String(shoot._id))));
+  const pieces = new Map();
+  for (let weekStart = 0; weekStart < days.length; weekStart += 7) {
+    const week = days.slice(weekStart, weekStart + 7);
+    const segments = [];
+    series.forEach((item) => {
+      const keys = [...item.byDay.keys()].sort();
+      const first = keys[0];
+      const last = keys[keys.length - 1];
+      const cols = week.map((day, col) => (day >= first && day <= last ? col : -1)).filter((col) => col >= 0);
+      if (!cols.length) return;
+      segments.push({ item, first, last, start: cols[0], end: cols[cols.length - 1] });
+    });
+    segments.sort((a, b) => a.start - b.start || b.end - a.end);
+    const laneEnds = [];
+    segments.forEach((segment) => {
+      let lane = laneEnds.findIndex((end) => end < segment.start);
+      if (lane === -1) lane = laneEnds.length;
+      laneEnds[lane] = segment.end;
+      segment.lane = lane;
+    });
+    week.forEach((day) => pieces.set(day, Array(laneEnds.length).fill(null)));
+    segments.forEach((segment) => {
+      const { item, first, last } = segment;
+      const span = segment.end - segment.start + 1;
+      for (let col = segment.start; col <= segment.end; col += 1) {
+        const day = week[col];
+        let anchor = item.byDay.get(day);
+        if (!anchor) {
+          // Day inside the range with no shoot (e.g. a skipped Sunday): borrow the previous day's shoot.
+          const earlier = [...item.byDay.keys()].filter((key) => key < day).sort();
+          anchor = item.byDay.get(earlier[earlier.length - 1]);
+        }
+        pieces.get(day)[segment.lane] = {
+          key: `${item.id}-${day}`,
+          shoot: anchor,
+          isGap: !item.byDay.has(day),
+          status: item.status,
+          joinLeft: col > segment.start,
+          joinRight: col < segment.end,
+          roundLeft: col === segment.start && segment.start >= 0 && week[segment.start] === first,
+          roundRight: col === segment.end && week[segment.end] === last,
+          showLabel: col === segment.start,
+          span,
+          total: item.total || item.byDay.size,
+        };
+      }
+    });
+  }
+  return { pieces, hidden };
+};
+
+function SeriesBar({ piece, onOpen }) {
+  const { shoot } = piece;
+  const muted = INACTIVE_STATUSES.includes(shoot.status);
+  const classes = [
+    "sc-span",
+    piece.joinLeft ? "join-left" : "",
+    piece.joinRight ? "join-right" : "",
+    piece.roundLeft ? "round-left" : "",
+    piece.roundRight ? "round-right" : "",
+    muted ? "is-muted" : "",
+  ].join(" ");
+  return (
+    <button
+      type="button"
+      className={classes}
+      style={{ "--tone": statusTone(piece.status), "--span": piece.span }}
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen(shoot);
+      }}
+      title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${piece.total} day shoot · ${timeRange(shoot.schedule)} · ${statusLabel(piece.status)}`}
+    >
+      {piece.showLabel && (
+        <span className={`sc-span-label ${piece.span > 1 ? "is-wide" : ""}`}>
+          {clientName(shoot)}
+          <em>{piece.total} days</em>
+        </span>
+      )}
+    </button>
+  );
+}
+
 function MonthViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, loading }) {
   const chipLimit = useContext(ChipDensityContext) === "detailed" ? 3 : Infinity;
   const days = useMemo(() => monthGrid(cursor), [cursor]);
   const monthDays = useMemo(() => days.filter((day) => sameMonth(day, cursor)), [days, cursor]);
   const [dragShoot, setDragShoot] = useState(null);
   const [dragOverDay, setDragOverDay] = useState("");
+  const seriesBars = useMemo(() => (compact ? null : buildSeriesBars(days, shootsByDay)), [compact, days, shootsByDay]);
 
   const shootsById = useMemo(() => {
     const map = new Map();
@@ -203,7 +311,8 @@ function MonthViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate
       </div>
       <div className="sc-month-grid">
         {days.map((day) => {
-          const list = shootsByDay.get(day) || [];
+          const list = (shootsByDay.get(day) || []).filter((shoot) => !seriesBars.hidden.has(String(shoot._id)));
+          const bars = seriesBars.pieces.get(day) || [];
           const outside = !sameMonth(day, cursor);
           const number = dayOfMonth(day);
           const sourceDay = dragShoot ? shootKey(dragShoot) : "";
@@ -250,6 +359,10 @@ function MonthViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate
                   </button>
                 )}
               </div>
+              {!loading &&
+                bars.map((piece, lane) =>
+                  piece ? <SeriesBar key={piece.key} piece={piece} onOpen={onOpen} /> : <span key={`gap-${lane}`} className="sc-span-gap" aria-hidden="true" />,
+                )}
               {loading && !outside ? (
                 // 0-2 placeholder chips, varied per day so the grid doesn't look uniform.
                 Array.from({ length: (number * 7) % 3 }, (_, index) => <Skeleton key={index} className="sc-skel-chip" />)
@@ -318,18 +431,26 @@ const layoutDay = (shoots) => {
   return placed;
 };
 
-function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, nowMinutes }) {
+function WeekViewBase({ cursor, shootsByDay: allByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, nowMinutes }) {
   const sel = useContext(SelectionContext);
   const days = useMemo(() => weekDays(cursor), [cursor]);
+  const seriesBars = useMemo(() => buildSeriesBars(days, allByDay), [days, allByDay]);
+  // Multi-day shoots live in the all-day bar row, not in the timed grid.
+  const shootsByDay = useMemo(() => {
+    const map = new Map();
+    days.forEach((day) => map.set(day, (allByDay.get(day) || []).filter((shoot) => !seriesBars.hidden.has(String(shoot._id)))));
+    return map;
+  }, [days, allByDay, seriesBars]);
+  const barLanes = Math.max(0, ...days.map((day) => (seriesBars.pieces.get(day) || []).length));
   const scrollRef = useRef(null);
   const [dragShoot, setDragShoot] = useState(null);
   const [dropSlot, setDropSlot] = useState(null);
 
   const shootsById = useMemo(() => {
     const map = new Map();
-    shootsByDay.forEach((list) => list.forEach((shoot) => map.set(String(shoot._id), shoot)));
+    allByDay.forEach((list) => list.forEach((shoot) => map.set(String(shoot._id), shoot)));
     return map;
-  }, [shootsByDay]);
+  }, [allByDay]);
 
   const clearDrag = useCallback(() => {
     setDragShoot(null);
@@ -477,6 +598,34 @@ function WeekViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate,
           </div>
         ))}
       </div>
+      {barLanes > 0 && (
+        <div className="sc-spanrow">
+          <div className="sc-spanrow-label">All day</div>
+          {days.map((day, col) =>
+            (seriesBars.pieces.get(day) || []).map((piece, lane) => {
+              if (!piece || !piece.showLabel) return null;
+              const endPiece = (seriesBars.pieces.get(days[col + piece.span - 1]) || [])[lane] || piece;
+              const { shoot } = piece;
+              return (
+                <button
+                  key={piece.key}
+                  type="button"
+                  className={`sc-span ${piece.roundLeft ? "round-left" : ""} ${endPiece.roundRight ? "round-right" : ""} ${INACTIVE_STATUSES.includes(shoot.status) ? "is-muted" : ""}`}
+                  style={{ "--tone": statusTone(piece.status), gridColumn: `${col + 2} / span ${piece.span}`, gridRow: lane + 1 }}
+                  onClick={() => onOpen(shoot)}
+                  title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${piece.total} day shoot · ${timeRange(shoot.schedule)} · ${statusLabel(piece.status)}`}
+                >
+                  <span className="sc-span-label">
+                    {clientName(shoot)}
+                    <em>{piece.total} days</em>
+                    {timeRange(shoot.schedule) && <em>{timeRange(shoot.schedule)}</em>}
+                  </span>
+                </button>
+              );
+            }),
+          )}
+        </div>
+      )}
       {hasUntimed && (
         <div className="sc-allday">
           <div>No time</div>

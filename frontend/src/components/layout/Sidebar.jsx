@@ -171,6 +171,10 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
   const unreadAnnouncements = useUnreadAnnouncements();
   const { unreadCounts = {}, totalUnreadCount: reduxTotalUnread = 0 } = useSelector((state) => state.chat);
 
+  // MOM / Client Calls is one merged menu item: it shows MOM + client call unread together
+  const momBadgeCount = (name) =>
+    name === "MOM / Client Calls" ? unreadMomCount + unreadClientCallsCount : unreadMomCount;
+
   // Single-pass computation for all badge counts (avoids 6+ full array iterations on each render)
   const {
     unreadCount,
@@ -643,8 +647,12 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
             deptLower.includes("social media") ||
             roleLower === "socialmediamanager" ||
             roleLower === "socialmediaexecutive";
+          const isHumanResource =
+            roleLower === "humanresource" ||
+            deptLower.includes("human resource") ||
+            deptLower === "hr";
 
-          if (!isAdmin && !isOperationManager && !isSocialMediaManager) {
+          if (!isAdmin && !isOperationManager && !isSocialMediaManager && !isHumanResource) {
             return false;
           }
         }
@@ -1014,7 +1022,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       if (itemName === "Chat") return totalUnreadChatCount;
       if (itemName === "Announcements") return unreadAnnouncements;
       if (itemName === "Client Calls") return unreadClientCallsCount;
-      if (itemName === "MOM Points" || itemName === "MOM / Client Calls") return unreadMomCount;
+      if (itemName === "MOM Points" || itemName === "MOM / Client Calls") return momBadgeCount(itemName);
       if (itemName === "HR Tasks" || itemName === "HR" || itemName === "Tasks") return unreadHrTasksCount;
       if (itemName === "Reports" && (role === "admin" || role === "operationmanager")) {
         return newReportsCount;
@@ -1129,7 +1137,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
     if (item.name === "MOM Points" || item.name === "MOM / Client Calls") {
       if (notifications) {
         notifications.forEach((n) => {
-          if (!n.isRead && ["mom_created", "mom_assigned", "mom_updated", "mom_overdue"].includes(n.type)) {
+          if (!n.isRead && ["mom_created", "mom_assigned", "mom_updated", "mom_overdue", ...(item.name === "MOM / Client Calls" ? ["client_call_created"] : [])].includes(n.type)) {
             dispatch(markAsRead(n._id));
           }
         });
@@ -2035,7 +2043,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                       if (item.name === "MOM Points" || item.name === "MOM / Client Calls") {
                         if (notifications) {
                           notifications.forEach((n) => {
-                            if (!n.isRead && ["mom_created", "mom_assigned", "mom_updated", "mom_overdue"].includes(n.type)) {
+                            if (!n.isRead && ["mom_created", "mom_assigned", "mom_updated", "mom_overdue", ...(item.name === "MOM / Client Calls" ? ["client_call_created"] : [])].includes(n.type)) {
                               dispatch(markAsRead(n._id));
                             }
                           });
@@ -2183,9 +2191,9 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                                 : 0}
                             </span>
                           )}
-                        {(item.name === "MOM Points" || item.name === "MOM / Client Calls") && unreadMomCount > 0 && (
+                        {(item.name === "MOM Points" || item.name === "MOM / Client Calls") && momBadgeCount(item.name) > 0 && (
                           <span className="flex h-[1rem] min-w-[1.4rem] items-center gap-0.5 justify-center rounded-full bg-rose-500 px-1 text-[0.5625rem] font-black text-white shadow-xs shrink-0 animate-pulse">
-                            <span>{unreadMomCount > 99 ? "99+" : unreadMomCount}</span>
+                            <span>{momBadgeCount(item.name) > 99 ? "99+" : momBadgeCount(item.name)}</span>
                             <span className="text-[0.45rem] uppercase tracking-wider">New</span>
                           </span>
                         )}
@@ -2220,7 +2228,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                           ) &&
                           !(
                             (item.name === "MOM Points" || item.name === "MOM / Client Calls") &&
-                            unreadMomCount > 0
+                            momBadgeCount(item.name) > 0
                           ) &&
                           !(
                             item.name === "Reports" &&

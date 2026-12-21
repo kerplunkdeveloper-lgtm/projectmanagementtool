@@ -22,6 +22,20 @@ const isSocialMediaHeadUser = (user) => {
   );
 };
 
+const isHrUser = (user) => {
+  if (!user) return false;
+  const dept = (user.department || '').toLowerCase();
+  const role = (user.role || '').toLowerCase();
+  return role === 'humanresource' || dept.includes('human resource') || dept === 'hr';
+};
+
+// HR can assign MOM points only to Admin / Operation Manager
+const hrAssigneeAllowed = async (assigneeId) => {
+  if (!assigneeId) return true;
+  const target = await User.findById(assigneeId).select('role').lean();
+  return !!target && ['admin', 'operationmanager'].includes((target.role || '').toLowerCase());
+};
+
 // Optimized non-blocking notification dispatcher
 const sendMomNotification = async (app, userId, mom, isNew) => {
   try {
@@ -254,6 +268,10 @@ exports.createMom = async (req, res, next) => {
       }
     }
 
+    if (isHrUser(req.user) && req.body.assignedTo && !(await hrAssigneeAllowed(req.body.assignedTo))) {
+      return res.status(403).json({ success: false, message: 'HR can assign MOM points only to Admin or Operation Manager' });
+    }
+
     if (req.body.assignedTo && req.body.assignedTo !== req.user.id) {
       req.body.isRead = false;
     }
@@ -327,6 +345,10 @@ exports.updateMom = async (req, res, next) => {
           return res.status(403).json({ success: false, message: 'Social Media Head can only assign MOM points to Chennai branch clients' });
         }
       }
+    }
+
+    if (isHrUser(req.user) && req.body.assignedTo && !(await hrAssigneeAllowed(req.body.assignedTo))) {
+      return res.status(403).json({ success: false, message: 'HR can assign MOM points only to Admin or Operation Manager' });
     }
 
     const oldAssignedTo = mom.assignedTo ? mom.assignedTo.toString() : null;

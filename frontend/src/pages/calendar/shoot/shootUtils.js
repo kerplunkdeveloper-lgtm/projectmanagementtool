@@ -463,7 +463,32 @@ export const detectConflicts = (shoots) => {
   return result;
 };
 
-export const computeKpis = (shoots) => {
+// A continuous (multi-day) shoot counts as ONE shoot: keep one representative per series —
+// the first day that is still open, otherwise the last day.
+export const uniqueShoots = (shoots) => {
+  const groups = new Map();
+  const out = [];
+  shoots.forEach((shoot) => {
+    if (!shoot.seriesId) {
+      out.push(shoot);
+      return;
+    }
+    const id = String(shoot.seriesId);
+    if (!groups.has(id)) {
+      groups.set(id, []);
+      out.push(id);
+    }
+    groups.get(id).push(shoot);
+  });
+  return out.map((item) => {
+    if (typeof item !== "string") return item;
+    const days = groups.get(item).slice().sort((x, y) => (shootKey(x) < shootKey(y) ? -1 : shootKey(x) > shootKey(y) ? 1 : 0));
+    return days.find((day) => !INACTIVE_STATUSES.includes(day.status) && !COMPLETED_STATUSES.includes(day.status)) || days[days.length - 1];
+  });
+};
+
+export const computeKpis = (allShoots) => {
+  const shoots = uniqueShoots(allShoots);
   const counts = { total: shoots.length };
   const byStatus = {};
   shoots.forEach((shoot) => {

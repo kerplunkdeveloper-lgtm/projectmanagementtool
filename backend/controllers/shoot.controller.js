@@ -819,6 +819,30 @@ exports.createShoot = async (req, res) => {
 // @desc    Update shoot details, team and confirmation (date/time changes use reschedule)
 // @route   PUT /api/shoot-calendar/:id
 // @access  Private
+// Continuous (multi-day) shoots behave as one shoot: a pre-completion status / client-confirmation change
+// moves every other open day that was in the same state. Completion stays per day.
+const syncSeriesState = async (req, shoot, { fromStatus, toStatus, confirmation, fromConfirmation }) => {
+  if (!shoot.seriesId) return;
+  const set = {};
+  const filter = { seriesId: shoot.seriesId, _id: { $ne: shoot._id }, status: { $nin: [...COMPLETED_STATUSES, 'Cancelled'] } };
+  const statusMoves = toStatus && toStatus !== fromStatus && !COMPLETED_STATUSES.includes(toStatus);
+  if (statusMoves) {
+    filter.status = fromStatus;
+    set.status = toStatus;
+    set.statusChangedAt = new Date();
+  }
+  if (confirmation && confirmation !== fromConfirmation) {
+    set.clientConfirmation = { status: confirmation, updatedAt: new Date(), updatedBy: req.user._id };
+    if (!statusMoves) filter['clientConfirmation.status'] = fromConfirmation;
+  }
+  if (!Object.keys(set).length) return;
+  set.updatedBy = req.user._id;
+  const siblings = await Shoot.find(filter).select('_id').lean();
+  if (!siblings.length) return;
+  await Shoot.updateMany({ _id: { $in: siblings.map((item) => item._id) } }, { $set: set });
+  siblings.forEach((item) => emitShootEvent(req, 'shoot_updated', item._id));
+};
+
 exports.updateShoot = async (req, res) => {
   try {
     const access = getShootAccess(req.user);
@@ -912,6 +936,38 @@ exports.updateShoot = async (req, res) => {
 
     shoot.updatedBy = req.user._id;
     await shoot.save();
+
+    // Continuous (multi-day) shoot: common details stay the same on every open day of the series.
+    // Date/time, status and client confirmation remain per day.
+    if (shoot.seriesId) {
+      const shared = {};
+      ['title', 'shootType', 'pubShoot', 'location', 'mapsLink', 'briefLink', 'plannedReels', 'plannedPhotos', 'notes'].forEach((key) => {
+        if (out[key] !== undefined) shared[key] = shoot[key];
+      });
+      if (out.smm !== undefined) shared.smm = shoot.smm;
+      if (teamTouched) {
+        shared.assignedTo = shoot.assignedTo || null;
+        shared.crew = shoot.crew;
+        shared.shootTeam = shoot.shootTeam;
+      }
+      if (Object.keys(shared).length) {
+        const closed = [...COMPLETED_STATUSES, 'Cancelled'];
+        const siblings = await Shoot.find({ seriesId: shoot.seriesId, _id: { $ne: shoot._id }, status: { $nin: closed } })
+          .select('_id assignedTo')
+          .lean();
+        if (siblings.length) {
+          await Shoot.updateMany({ _id: { $in: siblings.map((item) => item._id) } }, { $set: { ...shared, updatedBy: req.user._id } });
+          siblings.forEach((item) => emitShootEvent(req, 'shoot_updated', item._id));
+        }
+      }
+    }
+
+    await syncSeriesState(req, shoot, {
+      fromStatus: before.status,
+      toStatus: nextStatus,
+      confirmation,
+      fromConfirmation: before.confirmation,
+    });
 
     const populated = await populateShoot(Shoot.findById(shoot._id)).lean();
     const entries = [];
@@ -1043,6 +1099,7 @@ exports.updateShootStatus = async (req, res) => {
     shoot.statusChangedAt = new Date();
     shoot.updatedBy = req.user._id;
     await shoot.save();
+    await syncSeriesState(req, shoot, { fromStatus: current, toStatus: target });
 
     const populated = await populateShoot(Shoot.findById(shoot._id)).lean();
     await logShootActivity({

@@ -10,7 +10,7 @@ import toast from "react-hot-toast";
 import { FiBell, FiX, FiMessageSquare, FiArrowRight, FiFileText, FiBriefcase } from "react-icons/fi";
 import { useSocketContext } from "../context/SocketContext";
 
-import { playNotificationSound, playDirectMessageSound, setCustomSounds } from "../utils/sound";
+import { playNotificationSound, playDirectMessageSound, playMomSound, setCustomSounds } from "../utils/sound";
 import axiosInstance from "../services/axiosInstance";
 import { showDesktopNotification, isTabInBackground } from "../utils/desktopNotify";
 
@@ -453,8 +453,9 @@ const useSocket = (externalSocket) => {
             }
           );
         } else {
-          // Play notification chime
-          playNotificationSound();
+          // Play notification chime (MOM points get their own bell alert)
+          if (notification.type?.startsWith("mom_")) playMomSound(notification.type);
+          else playNotificationSound();
 
           // Sync local notification store and force RTK Query refetch so the Navbar bell updates instantly
           dispatch(addNotification(notification));
