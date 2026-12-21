@@ -264,8 +264,8 @@ function LeadTracking({ shoots }) {
 
 const BOARD = [
   { key: "completed", label: "Completed", color: "#059669", soft: "#ecfdf5", line: "#a7f3d0", statuses: ["Shoot Completed", "Post Production", "Closed", "Delivered"] },
-  { key: "scheduled", label: "Scheduled", color: "#2563eb", soft: "#eff6ff", line: "#bfdbfe", statuses: ["Confirmed"] },
-  { key: "pending", label: "Pending", color: "#ea580c", soft: "#fff7ed", line: "#fed7aa", statuses: ["Planning", "Postponed", "Reshoot Required"] },
+  { key: "scheduled", label: "Confirmed", color: "#2563eb", soft: "#eff6ff", line: "#bfdbfe", statuses: ["Confirmed"] },
+  { key: "pending", label: "Pending", color: "#dc2626", soft: "#fef2f2", line: "#fecaca", statuses: ["Planning", "Postponed", "Reshoot Required"] },
 ];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const longDay = (key) => `${MON[Number(String(key).slice(5, 7)) - 1]} ${Number(String(key).slice(8, 10))}`;
@@ -438,7 +438,7 @@ export function ShootDashboard({ shoots, periodLabel, loading, today, onOpen }) 
     <div className="flex min-w-0 flex-col gap-4">
         <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat label="Total shoots" value={stats.count} sub={periodLabel} tone="#4338ca" card={{ bg: "#eef2ff", border: "#c7d2fe" }} />
-          <Stat label="Pending" value={stats.pending} sub="Planning to in progress" tone="#c2410c" card={{ bg: "#fff7ed", border: "#fed7aa" }} />
+          <Stat label="Pending" value={stats.pending} sub="Planning to in progress" tone="#dc2626" card={{ bg: "#fef2f2", border: "#fecaca" }} />
           <Stat label="Confirmed" value={stats.confirmed} sub={`${pct(stats.confirmed, stats.count)}% of shoots`} tone="#0369a1" card={{ bg: "#f0f9ff", border: "#bae6fd" }} />
           <Stat label="Completed" value={stats.completed} sub={`${pct(stats.completed, stats.count)}% of shoots`} tone="#047857" card={{ bg: "#ecfdf5", border: "#a7f3d0" }} />
         </section>
