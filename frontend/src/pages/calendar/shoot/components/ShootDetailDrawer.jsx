@@ -1607,6 +1607,129 @@ function DeliverablesTab({ shoot, onSaved }) {
   return <TaskLists key={shoot._id} shoot={shoot} canEdit={Boolean(shoot._can?.production)} onSaved={onSaved} />;
 }
 
+/* Editing tasks (this shoot only) ------------------------------------------ */
+
+const EDIT_CAT = {
+  Photos: { icon: LuImage, cls: "bg-emerald-500/10 text-emerald-700" },
+  Carousel: { icon: LuImages, cls: "bg-sky-500/10 text-sky-700" },
+  Reels: { icon: LuFilm, cls: "bg-purple-500/10 text-purple-700" },
+};
+
+function EditingTab({ shoot, refreshToken }) {
+  const range = seriesRange(shoot);
+  const from = range?.start || shootKey(shoot);
+  const to = range?.end || shootKey(shoot);
+  const key = `${shoot._id}|${from}|${to}|${refreshToken}`;
+  const [state, setState] = useState({ key: "", list: [], error: "" });
+  const [filter, setFilter] = useState("all");
+  const [busy, setBusy] = useState(null);
+  const canTick = true; // server enforces view access
+
+  useEffect(() => {
+    let active = true;
+    shootApi
+      .editingTasks({ startDate: from, endDate: to })
+      .then((list) => {
+        if (!active) return;
+        const mine = (list || []).filter((item) => (shoot.seriesId ? String(item.series) === String(shoot.seriesId) : String(item.shoot) === String(shoot._id)));
+        setState({ key, list: mine, error: "" });
+      })
+      .catch((error) => active && setState({ key, list: [], error: apiError(error, "Could not load editing tasks") }));
+    return () => {
+      active = false;
+    };
+  }, [key, from, to, shoot._id, shoot.seriesId]);
+
+  const loading = state.key !== key;
+  const itemId = (item) => `${item.shoot}-${item.list}-${item.index}`;
+  const toggle = async (item) => {
+    const done = !item.editDone;
+    const id = itemId(item);
+    setBusy(id);
+    const patch = (value) => setState((current) => ({ ...current, list: current.list.map((entry) => (itemId(entry) === id ? { ...entry, editDone: value } : entry)) }));
+    patch(done);
+    try {
+      await shootApi.setEditingDone(item.shoot, { list: item.list, index: item.index, text: item.text, done });
+    } catch (error) {
+      patch(!done);
+      toast.error(apiError(error, "Could not update"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const total = state.list.length;
+  const edited = state.list.filter((item) => item.editDone).length;
+  const visible = state.list.filter((item) => (filter === "open" ? !item.editDone : filter === "done" ? item.editDone : true));
+
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-9 w-full" />
+        ))}
+      </div>
+    );
+  }
+  if (state.error) return <Banner tone="#ef4444">{state.error}</Banner>;
+  if (!total) {
+    return <EmptyState icon={LuListChecks} title="Nothing to edit yet" text="Complete photos / carousels / reels in the Deliverables tab — they will appear here for editing." />;
+  }
+
+  const ready = edited === total;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[0.8125rem] font-semibold sc-strong">
+          {edited} of {total} edited
+          <span className={`ml-2 rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${ready ? "bg-emerald-500/15 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>{ready ? "Ready to deliver" : `${total - edited} pending`}</span>
+        </span>
+        <div className="sc-seg sc-seg-xs" role="group" aria-label="Editing filter">
+          {[
+            ["all", `All (${total})`],
+            ["open", `Pending (${total - edited})`],
+            ["done", `Edited (${edited})`],
+          ].map(([value, label]) => (
+            <button key={value} type="button" className={`sc-seg-btn ${filter === value ? "is-active" : ""}`} onClick={() => setFilter(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-black/5">
+        <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${Math.round((edited / total) * 100)}%` }} />
+      </div>
+      <ul className="sc-card overflow-hidden">
+        {visible.length === 0 && <li className="px-4 py-5 text-center text-[0.8125rem] sc-muted">Nothing here for this filter.</li>}
+        {visible.map((item, index) => {
+          const meta = EDIT_CAT[item.category];
+          const Icon = meta?.icon;
+          return (
+            <li key={itemId(item)} className={`flex items-center gap-3 px-4 py-2.5 ${index ? "border-t" : ""}`} style={{ borderColor: "var(--s-border)" }}>
+              <input
+                type="checkbox"
+                className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-600"
+                checked={item.editDone}
+                disabled={!canTick || busy === itemId(item)}
+                onChange={() => toggle(item)}
+                aria-label={`Mark ${item.text} as edited`}
+              />
+              {Icon && (
+                <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-bold ${meta.cls}`}>
+                  <Icon className="h-3 w-3" />
+                  {item.category}
+                </span>
+              )}
+              <span className={`min-w-0 flex-1 text-[0.8125rem] ${item.editDone ? "sc-subtle line-through" : "sc-body"}`}>{item.text}</span>
+              {item.editDone && item.editDoneBy && <span className="shrink-0 text-[0.6875rem] sc-subtle">by {item.editDoneBy}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /* Updates ----------------------------------------------------------------- */
 
 function ChangeLine({ change }) {
@@ -1991,6 +2114,7 @@ export function ShootDetailDrawer({
     { key: "overview", label: "Overview", icon: LuLayoutDashboard },
     { key: "team", label: "Team", icon: LuUsers, count: teamOf(shoot).length || null },
     { key: "deliverables", label: "Deliverables", icon: LuListChecks },
+    { key: "editing", label: "Editing Tasks", icon: LuPencil },
     { key: "updates", label: "Updates", icon: LuHistory },
   ];
 
@@ -2142,6 +2266,7 @@ export function ShootDetailDrawer({
           <TeamTab shoot={shoot} access={access} currentUserId={currentUserId} onRespond={respond} onEdit={onEdit} saving={saving} />
         )}
         {tab === "deliverables" && <DeliverablesTab shoot={shoot} onSaved={(updated) => { setShoot(updated); onUpdated?.(updated); }} />}
+        {tab === "editing" && <EditingTab shoot={shoot} refreshToken={refreshToken} />}
         {tab === "updates" && <UpdatesTab shoot={shoot} refreshToken={refreshToken} />}
       </div>
     </Drawer>

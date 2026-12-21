@@ -267,13 +267,19 @@ const BOARD = [
   { key: "scheduled", label: "Scheduled", color: "#2563eb", soft: "#eff6ff", line: "#bfdbfe", statuses: ["Confirmed"] },
   { key: "pending", label: "Pending", color: "#ea580c", soft: "#fff7ed", line: "#fed7aa", statuses: ["Planning", "Postponed", "Reshoot Required"] },
 ];
-const ordinal = (n) => (n % 100 >= 11 && n % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const longDay = (key) => `${MON[Number(String(key).slice(5, 7)) - 1]} ${Number(String(key).slice(8, 10))}`;
+// "Dec 1 2026"; a continuous shoot reads "Dec 13 – Dec 14 2026"
 const dayText = (shoot) => {
   const range = seriesRange(shoot);
-  const day = (key) => Number(String(key).slice(8, 10));
-  if (range && range.start !== range.end) return `${day(range.start)} & ${day(range.end)}`;
-  const n = day(shootKey(shoot));
-  return `${n}${ordinal(n)}`;
+  const year = (key) => String(key).slice(0, 4);
+  if (range && range.start !== range.end) {
+    return year(range.start) === year(range.end)
+      ? `${longDay(range.start)} – ${longDay(range.end)} ${year(range.end)}`
+      : `${longDay(range.start)} ${year(range.start)} – ${longDay(range.end)} ${year(range.end)}`;
+  }
+  const key = shootKey(shoot);
+  return `${longDay(key)} ${year(key)}`;
 };
 
 function ShootOverviewTable({ shoots, today, onOpen }) {
@@ -486,7 +492,23 @@ export function EditingTasksTab({ period, refreshToken }) {
     }
   };
 
-  // One group per shoot (a continuous shoot's days are one group)
+  const [fClient, setFClient] = useState("");
+  const [fStatus, setFStatus] = useState("");
+  const [fCat, setFCat] = useState("");
+  const [fFrom, setFFrom] = useState("");
+  const [fTo, setFTo] = useState("");
+  const [q, setQ] = useState("");
+
+  const options = useMemo(() => {
+    const uniq = (list) => [...new Set(list.filter(Boolean))].sort((x, y) => x.localeCompare(y));
+    return {
+      clients: uniq(state.list.map((item) => item.client?.companyName)),
+      statuses: uniq(state.list.map((item) => item.shootStatus)),
+    };
+  }, [state.list]);
+
+  // One group per shoot (a continuous shoot's days are one group). Progress always counts the
+  // whole shoot; the filters only decide which items/groups are listed.
   const groups = useMemo(() => {
     const map = new Map();
     state.list.forEach((item) => {
@@ -494,13 +516,42 @@ export function EditingTasksTab({ period, refreshToken }) {
       if (!map.has(gid)) map.set(gid, { id: gid, client: item.client?.companyName || "—", title: item.shootTitle, date: item.shootDate, status: item.shootStatus, items: [] });
       map.get(gid).items.push(item);
     });
+    const needle = q.trim().toLowerCase();
     return [...map.values()]
-      .map((group) => ({ ...group, edited: group.items.filter((item) => item.editDone).length }))
-      .filter((group) => (filter === "open" ? group.edited < group.items.length : filter === "done" ? group.edited === group.items.length : true));
-  }, [state.list, filter]);
+      .map((group) => {
+        const day = group.date ? isoToKey(group.date) : "";
+        const groupOk =
+          (!fClient || group.client === fClient) &&
+          (!fStatus || group.status === fStatus) &&
+          (!fFrom || (day && day >= fFrom)) &&
+          (!fTo || (day && day <= fTo));
+        const visible = groupOk
+          ? group.items.filter(
+              (item) =>
+                (!fCat || item.category === fCat) &&
+                (filter === "open" ? !item.editDone : filter === "done" ? item.editDone : true) &&
+                (!needle || `${item.text} ${group.client} ${group.title}`.toLowerCase().includes(needle)),
+            )
+          : [];
+        return { ...group, visible, edited: group.items.filter((item) => item.editDone).length };
+      })
+      .filter((group) => group.visible.length);
+  }, [state.list, filter, fClient, fStatus, fCat, fFrom, fTo, q]);
 
   const total = state.list.length;
   const edited = state.list.filter((item) => item.editDone).length;
+  const shown = groups.reduce((sum, group) => sum + group.visible.length, 0);
+  const filtered = !!(fClient || fStatus || fCat || fFrom || fTo || q.trim() || filter !== "all");
+  const clear = () => {
+    setFClient("");
+    setFStatus("");
+    setFCat("");
+    setFFrom("");
+    setFTo("");
+    setQ("");
+    setFilter("all");
+  };
+  const sel = "sc-input sc-input-sm";
 
   return (
     <div className="flex flex-col gap-3">
@@ -511,19 +562,56 @@ export function EditingTasksTab({ period, refreshToken }) {
       </div>
 
       <div className="sc-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <p className="sc-section-title">Editing tasks · all clients</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+          <p className="sc-section-title">
+            Editing tasks <span className="ml-1 font-normal sc-subtle">{filtered ? `${shown} of ${total}` : total} items</span>
+          </p>
           <div className="sc-seg sc-seg-xs" role="group" aria-label="Editing filter">
             {[
-              ["all", "All"],
-              ["open", "Pending"],
-              ["done", "All edited"],
+              ["all", `All (${total})`],
+              ["open", `Pending (${total - edited})`],
+              ["done", `Edited (${edited})`],
             ].map(([value, label]) => (
               <button key={value} type="button" className={`sc-seg-btn ${filter === value ? "is-active" : ""}`} onClick={() => setFilter(value)}>
                 {label}
               </button>
             ))}
           </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+          <input type="search" className={sel} style={{ width: "13rem" }} placeholder="Search item, client…" value={q} onChange={(event) => setQ(event.target.value)} aria-label="Search" />
+          <select className={sel} style={{ width: "auto", minWidth: "10rem" }} value={fClient} onChange={(event) => setFClient(event.target.value)} aria-label="Filter by client">
+            <option value="">All clients</option>
+            {options.clients.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select className={sel} style={{ width: "auto", minWidth: "9rem" }} value={fStatus} onChange={(event) => setFStatus(event.target.value)} aria-label="Filter by shoot status">
+            <option value="">All statuses</option>
+            {options.statuses.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select className={sel} style={{ width: "auto", minWidth: "8.5rem" }} value={fCat} onChange={(event) => setFCat(event.target.value)} aria-label="Filter by type">
+            <option value="">All types</option>
+            {["Photos", "Carousel", "Reels"].map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <input type="date" className={sel} style={{ width: "auto" }} value={fFrom} max={fTo || undefined} onChange={(event) => setFFrom(event.target.value)} aria-label="From date" />
+          <span className="text-[0.75rem] sc-subtle">to</span>
+          <input type="date" className={sel} style={{ width: "auto" }} value={fTo} min={fFrom || undefined} onChange={(event) => setFTo(event.target.value)} aria-label="To date" />
+          {filtered && (
+            <button type="button" className="text-[0.75rem] font-medium text-indigo-600 hover:underline" onClick={clear}>
+              Clear
+            </button>
+          )}
         </div>
         <p className="px-4 pb-3 text-[0.75rem] sc-subtle">Tick a photo / carousel / reel once its editing is finished. When every item of a shoot is ticked, the shoot can be moved to Delivered.</p>
         {state.error && <Banner tone="#ef4444">{state.error}</Banner>}
@@ -554,7 +642,7 @@ export function EditingTasksTab({ period, refreshToken }) {
                   </span>
                 </div>
                 <ul>
-                  {group.items.map((item) => {
+                  {group.visible.map((item) => {
                     const meta = CAT_META[item.category];
                     const Icon = meta?.icon;
                     return (

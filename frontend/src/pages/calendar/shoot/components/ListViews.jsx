@@ -519,11 +519,11 @@ export function DeliverablesTableView({ shoots: allShoots, loading }) {
       </div>
 
       <div className="sc-card overflow-hidden">
-        <div className="sc-table-wrap">
+        <div className="sc-table-wrap sc-deliv">
           <table className="sc-table sc-table-plain">
             <thead>
               <tr>
-                <th style={{ minWidth: "15rem" }}>Shoot / Client</th>
+                <th style={{ minWidth: "14rem" }}>Shoot / Client</th>
                 <th>
                   <button type="button" className="sc-sort" onClick={() => setDateAsc((v) => !v)}>
                     Start / End

@@ -3718,3 +3718,33 @@
   .shoot-ui .sc-head.is-inline .sc-head-views { order: 3; margin-left: auto; }
   .shoot-ui .sc-head.is-inline .sc-head-actions { order: 4; flex-wrap: nowrap; }
 }
+
+
+/* All Month Deliverables: bounded scroll area, sticky header + first column, compact type */
+.shoot-ui .sc-table-wrap.sc-deliv {
+  max-height: calc(100vh - 13.5rem);
+  min-height: 18rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.shoot-ui .sc-deliv .sc-table { font-size: 0.6875rem; }
+.shoot-ui .sc-deliv .sc-table th {
+  top: 0;
+  z-index: 3;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.625rem !important;
+}
+.shoot-ui .sc-deliv .sc-table td { padding: 0.5rem 0.75rem; font-size: 0.6875rem; }
+.shoot-ui .sc-deliv .sc-table td [class*="text-["] { font-size: 0.6875rem; }
+.shoot-ui .sc-deliv .sc-table td [class*="text-[0.625rem]"] { font-size: 0.5938rem; }
+.shoot-ui .sc-deliv .sc-table th:first-child,
+.shoot-ui .sc-deliv .sc-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--s-surface, #fff) !important;
+}
+.shoot-ui .sc-deliv .sc-table th:first-child { z-index: 4; background: var(--s-raised) !important; }
+.shoot-ui .sc-deliv .sc-table tbody tr:hover td { background: #f8fafc !important; }
+.shoot-ui .sc-deliv .sc-table td:first-child { box-shadow: inset 3px 0 0 var(--tone, #64748b), 1px 0 0 var(--s-border); }
