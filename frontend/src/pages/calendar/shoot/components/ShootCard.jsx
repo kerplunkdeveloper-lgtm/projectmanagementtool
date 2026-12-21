@@ -17,6 +17,7 @@ import {
   timeRange,
   relativeDay,
   dayLabel,
+  seriesRangeText,
 } from "../shootUtils";
 import { AvatarStack, ClientMark, StatusPill, Pill } from "./ui";
 
@@ -129,7 +130,7 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
           event.stopPropagation();
           onOpen(shoot);
         }}
-        title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${statusLabel(shoot.status)}${shoot.assignedTo?.name ? ` · Lead: ${shoot.assignedTo.name}` : ""}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
+        title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${seriesRangeText(shoot) ? `${seriesRangeText(shoot)} · ` : ""}${timeRange(shoot.schedule)} · ${statusLabel(shoot.status)}${shoot.assignedTo?.name ? ` · Lead: ${shoot.assignedTo.name}` : ""}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
       >
         {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
         <span className="sc-chip-label sc-chip-client">{client?.companyName || shootTitle(shoot)}</span>
@@ -185,6 +186,11 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
         <span className="sc-chip-time">{fmtTime(shoot.schedule?.startTime).replace(":00", "")}</span>
         <span className="sc-chip-status">{statusLabel(shoot.status)}</span>
       </span>
+      {seriesRangeText(shoot) && (
+        <span className="sc-truncate text-[0.625rem] font-semibold text-indigo-600 dark:text-indigo-300" title="Start → End date">
+          {seriesRangeText(shoot)}
+        </span>
+      )}
       {resched && (
         <span
           className="inline-flex items-center gap-1 text-[0.625rem] font-semibold text-pink-600 dark:text-pink-400 sc-truncate"
@@ -229,7 +235,7 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
       tabIndex={0}
       className={`sc-shoot-card ${selCls} ${shoot.reshootOf ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
       style={{ "--tone": statusTone(shoot.status) }}
-      onClick={() => onOpen(shoot)}
+      data-shoot-id={shoot._id} onClick={() => onOpen(shoot)}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
@@ -248,6 +254,12 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
         {showDate && (
           <span className="sc-meta font-semibold" style={{ color: rel === "Today" ? "var(--s-accent-text)" : undefined }}>
             {rel || fmtDate(day, { weekday: true, year: false })}
+          </span>
+        )}
+        {seriesRangeText(shoot) && (
+          <span className="sc-meta font-semibold text-indigo-600 dark:text-indigo-300" title="Start → End date">
+            <LuCalendarClock />
+            {seriesRangeText(shoot)}
           </span>
         )}
         <span className="sc-meta">

@@ -14,6 +14,9 @@ export const shootApi = {
     axiosInstance.post(`${BASE}/${id}/completion-report`, payload).then((response) => response.data),
   respond: (id, response, note) =>
     axiosInstance.patch(`${BASE}/${id}/availability-response`, { response, note }).then(data),
+  editingTasks: (params) => axiosInstance.get(`${BASE}/editing-tasks`, { params }).then(data),
+  setEditingDone: (id, payload) => axiosInstance.post(`${BASE}/${id}/editing-done`, payload).then(data),
+  carryForward: (id, payload) => axiosInstance.post(`${BASE}/${id}/carry-forward`, payload).then(data),
   saveTaskLists: (id, payload) => axiosInstance.put(`${BASE}/${id}/task-lists`, payload).then(data),
   publicCommitment: (id) => axiosInstance.get(`${BASE}/public-commitment/${id}`).then(data),
   savePublicCommitment: (id, payload) => axiosInstance.put(`${BASE}/public-commitment/${id}`, payload).then(data),

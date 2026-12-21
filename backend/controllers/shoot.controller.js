@@ -125,11 +125,15 @@ const loadShootList = async (filter) => {
   if (seriesIds.length) {
     const totals = await Shoot.aggregate([
       { $match: { seriesId: { $in: seriesIds.map((value) => new mongoose.Types.ObjectId(value)) } } },
-      { $group: { _id: '$seriesId', total: { $sum: 1 } } },
+      { $group: { _id: '$seriesId', total: { $sum: 1 }, start: { $min: '$schedule.shootDate' }, end: { $max: '$schedule.shootDate' } } },
     ]);
-    const totalById = new Map(totals.map((row) => [String(row._id), row.total]));
+    const rowById = new Map(totals.map((row) => [String(row._id), row]));
     shoots.forEach((shoot) => {
-      if (shoot.seriesId) shoot.seriesTotal = totalById.get(String(shoot.seriesId)) || 1;
+      if (!shoot.seriesId) return;
+      const row = rowById.get(String(shoot.seriesId));
+      shoot.seriesTotal = row?.total || 1;
+      shoot.seriesStart = row?.start || null;
+      shoot.seriesEnd = row?.end || null;
     });
   }
   return shoots;
@@ -280,6 +284,23 @@ const notifyTeamAdditions = async (req, shoot, previousRoles = new Map()) => {
 const emitShootEvent = (req, event, shootId, extra = {}) => {
   const io = req.app.get('io');
   if (io) io.emit(event, { shootId, ...extra });
+};
+
+// Summary sent with the live event when the public QR form saves, so the calendar can toast + flash.
+const qrTaskSummary = (shoot, list, tasks, doneBefore = [], final = false) => {
+  const items = Array.isArray(tasks) ? tasks : [];
+  const done = items.filter((item) => item.done).length;
+  const newlyDone = items.filter((item, i) => item.done && !doneBefore[i]).length;
+  return {
+    source: 'qr',
+    final: Boolean(final),
+    list,
+    title: shoot.title || '',
+    by: shoot.assignedTo?.name || '',
+    newlyDone,
+    done,
+    total: items.length,
+  };
 };
 
 const resolveClientSmm = async (clientDoc) => {
@@ -476,6 +497,26 @@ const computeAvailability = async ({ day, schedule, location, excludeId, userIds
 };
 
 // Workflow guard shared by the status endpoint and the edit endpoint.
+// "Delivered" needs every completed photo / carousel / reel (all days of a continuous shoot) to be edited.
+const editingGate = async (shoot, target) => {
+  if (target !== 'Delivered') return '';
+  const days = shoot.seriesId
+    ? await Shoot.find({ seriesId: shoot.seriesId, status: { $ne: 'Cancelled' } }).select('commitmentTasks nonCommitmentTasks').lean()
+    : [shoot];
+  let total = 0;
+  let pending = 0;
+  days.forEach((day) =>
+    [...(day.commitmentTasks || []), ...(day.nonCommitmentTasks || [])].forEach((item) => {
+      if (!item.done) return;
+      total += 1;
+      if (!item.editDone) pending += 1;
+    }),
+  );
+  return pending
+    ? `Editing is not finished — ${pending} of ${total} completed deliverable${total === 1 ? '' : 's'} still need to be marked as edited (Editing Tasks tab)`
+    : '';
+};
+
 const checkTransition = ({ access, shoot, current, target }) => {
   const canEdit = canOnShoot(access, shoot, 'edit');
   const canProduce = canOnShoot(access, shoot, 'production');
@@ -560,8 +601,16 @@ exports.getShoots = async (req, res) => {
     const { startDate, endDate, status, shootType, client, smm, cinematographer, member } = req.query;
     const query = {};
 
-    const start = parseDateKey(startDate);
-    const end = parseDateKey(endDate);
+    // Shoots (any date) that carried deliverables into the given months (YYYY-MM, comma separated)
+    const carriedMonths = String(req.query.carriedTo || '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => /^\d{4}-\d{2}$/.test(item));
+    const start = carriedMonths.length ? null : parseDateKey(startDate);
+    const end = carriedMonths.length ? null : parseDateKey(endDate);
+    if (carriedMonths.length) {
+      query.$or = [{ 'commitmentTasks.carriedTo': { $in: carriedMonths } }, { 'nonCommitmentTasks.carriedTo': { $in: carriedMonths } }];
+    }
     if (start || end) {
       query['schedule.shootDate'] = {};
       if (start) query['schedule.shootDate'].$gte = start;
@@ -635,6 +684,9 @@ exports.getShoot = async (req, res) => {
         .sort({ dayNumber: 1 })
         .lean();
       data.seriesTotal = data.series.length;
+      const dates = data.series.map((day) => day.schedule?.shootDate).filter(Boolean).sort((x, y) => new Date(x) - new Date(y));
+      data.seriesStart = dates[0] || null;
+      data.seriesEnd = dates[dates.length - 1] || null;
     }
     res.status(200).json({ success: true, data });
   } catch (error) {
@@ -661,6 +713,7 @@ exports.createShoot = async (req, res) => {
     if (!clientDoc) return sendError(res, 400, 'The selected client was not found');
 
     const leadId = out.assignedTo || '';
+    if (!leadId) return sendError(res, 400, 'Lead cinematographer is required');
     const crewInput =
       req.body.crew !== undefined
         ? req.body.crew
@@ -863,6 +916,9 @@ exports.updateShoot = async (req, res) => {
 
     const { out, errors } = buildShootFields(req.body, { partial: true });
     if (errors.length) return sendError(res, 400, errors[0], { errors });
+    if (out.assignedTo !== undefined && !out.assignedTo) {
+      return sendError(res, 400, 'Lead cinematographer is required');
+    }
     if (out.client && String(out.client) !== String(shoot.client)) {
       const exists = await Client.exists({ _id: out.client });
       if (!exists) return sendError(res, 400, 'The selected client was not found');
@@ -926,6 +982,8 @@ exports.updateShoot = async (req, res) => {
       if (target !== before.status) {
         const check = checkTransition({ access, shoot, current: before.status, target });
         if (!check.ok) return sendError(res, check.code, check.message, { requiresReport: check.requiresReport });
+        const editingMessage = await editingGate(shoot, target);
+        if (editingMessage) return sendError(res, 400, editingMessage);
         nextStatus = target;
       }
     }
@@ -1084,6 +1142,8 @@ exports.updateShootStatus = async (req, res) => {
 
     const check = checkTransition({ access, shoot, current, target });
     if (!check.ok) return sendError(res, check.code, check.message, { requiresReport: check.requiresReport });
+    const editingMessage = await editingGate(shoot, target);
+    if (editingMessage) return sendError(res, 400, editingMessage);
 
     const reason = cleanText(req.body.reason, 500);
     if (target === 'Ready to Shoot' && req.body.readyToShootChecklist) {
@@ -1100,6 +1160,38 @@ exports.updateShootStatus = async (req, res) => {
     shoot.updatedBy = req.user._id;
     await shoot.save();
     await syncSeriesState(req, shoot, { fromStatus: current, toStatus: target });
+
+    // Continuous shoot: moving one day forward from "Shoot Completed" onwards moves every other day
+    // of the series that is still behind in the workflow together.
+    const targetIndex = SHOOT_PRIMARY_STATUSES.indexOf(target);
+    if (targetIndex >= SHOOT_PRIMARY_STATUSES.indexOf('Shoot Completed') && shoot.seriesId) {
+      const behind = SHOOT_PRIMARY_STATUSES.slice(0, targetIndex);
+      const siblings = await Shoot.find({
+        seriesId: shoot.seriesId,
+        _id: { $ne: shoot._id },
+        status: { $in: behind },
+      })
+        .select('_id')
+        .lean();
+      if (siblings.length) {
+        const doneAt = new Date();
+        await Shoot.updateMany(
+          { _id: { $in: siblings.map((item) => item._id) } },
+          { $set: { status: target, statusChangedAt: doneAt, updatedBy: req.user._id } },
+        );
+        await logShootActivity(
+          siblings.map((item) => ({
+            shoot: item._id,
+            client: shoot.client,
+            type: statusActivityType(target),
+            actor: req.user._id,
+            message: `Status changed to ${target} - continuous shoot moved together`,
+            changes: [{ field: 'status', label: 'Status', to: target }],
+          })),
+        );
+        siblings.forEach((item) => emitShootEvent(req, 'shoot_updated', item._id));
+      }
+    }
 
     const populated = await populateShoot(Shoot.findById(shoot._id)).lean();
     await logShootActivity({
@@ -1342,8 +1434,12 @@ exports.updatePublicCommitment = async (req, res) => {
     }
     const shoot = await Shoot.findById(req.params.id).populate('assignedTo', 'name');
     if (!shoot) return sendError(res, 404, 'Shoot not found');
+    const beforeCommitment = (shoot.commitmentTasks || []).map((item) => Boolean(item.done));
     if (req.body?.commitmentTasks !== undefined) {
-      shoot.commitmentTasks = cleanTaskItems(req.body.commitmentTasks, shoot.commitmentTasks, shoot.assignedTo?.name);
+      shoot.commitmentTasks = keepRemovedItems(
+        shoot.commitmentTasks,
+        cleanTaskItems(req.body.commitmentTasks, shoot.commitmentTasks, shoot.assignedTo?.name),
+      );
     } else if (req.body?.commitmentDeliverables !== undefined) {
       shoot.commitmentDeliverables = normalizeCommitmentDeliverables(
         req.body.commitmentDeliverables,
@@ -1352,7 +1448,7 @@ exports.updatePublicCommitment = async (req, res) => {
     }
     shoot.commitmentUpdatedAt = new Date();
     await shoot.save();
-    emitShootEvent(req, 'shoot_updated', shoot._id);
+    emitShootEvent(req, 'shoot_updated', shoot._id, qrTaskSummary(shoot, 'commitment', shoot.commitmentTasks, beforeCommitment, req.body?.finalSubmit));
     const updated = await Shoot.findById(shoot._id)
       .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo commitmentTasks commitmentUpdatedAt')
       .populate('client', 'companyName color icon posts reels')
@@ -1375,6 +1471,14 @@ const cleanTaskItems = (list, existing = [], doneByName = '') => {
       if (!doneBefore.has(item.text)) doneBefore.set(item.text, prev);
     }
   });
+  const editedBefore = new Map();
+  existing.forEach((item) => {
+    if (item.editDone) editedBefore.set(`${item.category || ''}::${item.text}`, { at: item.editDoneAt, by: item.editDoneBy || '' });
+  });
+  const carriedBefore = new Map();
+  existing.forEach((item) => {
+    if (item.carriedTo) carriedBefore.set(`${item.category || ''}::${item.text}`, item.carriedTo);
+  });
   return (Array.isArray(list) ? list : [])
     .map((item) => {
       const category = TASK_CATEGORIES.includes(item?.category) ? item.category : '';
@@ -1390,10 +1494,48 @@ const cleanTaskItems = (list, existing = [], doneByName = '') => {
         doneBy: done ? (prev ? prev.by : cleanText(doneByName, 120)) : '',
         pendingReason,
         extra: Boolean(item?.extra),
+        // Editing state is only changed through the editing tracker; un-doing a deliverable resets it
+        editDone: done && editedBefore.has(`${category}::${text}`),
+        editDoneAt: done ? editedBefore.get(`${category}::${text}`)?.at || null : null,
+        editDoneBy: done ? editedBefore.get(`${category}::${text}`)?.by || '' : '',
+        carriedTo: done
+          ? ''
+          : /^\d{4}-\d{2}$/.test(item?.carriedTo || '')
+            ? item.carriedTo
+            : carriedBefore.get(`${category}::${text}`) || '',
       };
     })
     .filter((item) => item.text)
     .slice(0, 200);
+};
+
+// Public QR forms may tick, add pending reasons and add extra points, but never delete:
+// any existing item missing from the submitted list is put back (at its old position).
+const keepRemovedItems = (existing = [], cleaned = []) => {
+  const keyOf = (item) => `${item.category || ''}::${item.text}`;
+  const counts = new Map();
+  cleaned.forEach((item) => counts.set(keyOf(item), (counts.get(keyOf(item)) || 0) + 1));
+  const result = [...cleaned];
+  (Array.isArray(existing) ? existing : []).forEach((raw, index) => {
+    const item = typeof raw?.toObject === 'function' ? raw.toObject() : raw;
+    if (!item || !item.text) return;
+    const key = keyOf(item);
+    const left = counts.get(key) || 0;
+    if (left > 0) {
+      counts.set(key, left - 1);
+      return;
+    }
+    result.splice(Math.min(index, result.length), 0, {
+      category: item.category || '',
+      text: item.text,
+      done: Boolean(item.done),
+      doneAt: item.doneAt || null,
+      doneBy: item.doneBy || '',
+      pendingReason: item.pendingReason || '',
+      extra: Boolean(item.extra),
+    });
+  });
+  return result.slice(0, 200);
 };
 
 const formatPublicNonCommitmentShoot = (shoot) => ({
@@ -1442,12 +1584,21 @@ exports.updatePublicNonCommitment = async (req, res) => {
     }
     const shoot = await Shoot.findById(req.params.id).populate('assignedTo', 'name');
     if (!shoot) return sendError(res, 404, 'Shoot not found');
+    const beforeNonCommitment = (shoot.nonCommitmentTasks || []).map((item) => Boolean(item.done));
     if (req.body?.nonCommitmentTasks !== undefined) {
-      shoot.nonCommitmentTasks = cleanTaskItems(req.body.nonCommitmentTasks, shoot.nonCommitmentTasks, shoot.assignedTo?.name);
+      shoot.nonCommitmentTasks = keepRemovedItems(
+        shoot.nonCommitmentTasks,
+        cleanTaskItems(req.body.nonCommitmentTasks, shoot.nonCommitmentTasks, shoot.assignedTo?.name),
+      );
     }
     shoot.nonCommitmentUpdatedAt = new Date();
     await shoot.save();
-    emitShootEvent(req, 'shoot_updated', shoot._id);
+    emitShootEvent(
+      req,
+      'shoot_updated',
+      shoot._id,
+      qrTaskSummary(shoot, 'nonCommitment', shoot.nonCommitmentTasks, beforeNonCommitment, req.body?.finalSubmit),
+    );
     const updated = await Shoot.findById(shoot._id)
       .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo nonCommitmentTasks nonCommitmentUpdatedAt')
       .populate('client', 'companyName color icon')
@@ -1487,6 +1638,51 @@ exports.updateTaskLists = async (req, res) => {
     return sendShoot(res, shoot._id, access);
   } catch (error) {
     handleError(res, error, 'Failed to save the task list');
+  }
+};
+
+// @desc    Carry pending deliverables (photo / carousel / reel) to next month (no calendar entry is created)
+// @route   POST /api/shoot-calendar/:id/carry-forward
+// @access  Private (production team, SMM, managers)
+// body: { items: [{ list: 'commitmentTasks'|'nonCommitmentTasks', index }], clear?: boolean }
+exports.carryForwardTasks = async (req, res) => {
+  try {
+    const access = getShootAccess(req.user);
+    const shoot = await Shoot.findById(req.params.id);
+    if (!shoot) return sendError(res, 404, 'Shoot not found');
+    if (!canOnShoot(access, shoot, 'production')) {
+      return sendError(res, 403, 'You do not have permission to update this shoot');
+    }
+    const day = dateKey(shoot.schedule?.shootDate);
+    if (!day) return sendError(res, 400, 'This shoot has no date');
+    const [year, month] = day.split('-').map(Number);
+    const next = new Date(Date.UTC(year, month, 1));
+    const nextMonth = req.body?.clear ? '' : `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`;
+
+    const now = new Date();
+    let changed = 0;
+    ['commitmentTasks', 'nonCommitmentTasks'].forEach((list) => {
+      const indexes = new Set(
+        (Array.isArray(req.body?.items) ? req.body.items : [])
+          .filter((entry) => entry?.list === list)
+          .map((entry) => Number(entry.index))
+          .filter((index) => Number.isInteger(index) && index >= 0),
+      );
+      if (!indexes.size) return;
+      (shoot[list] || []).forEach((item, index) => {
+        if (indexes.has(index) && !item.done) {
+          item.carriedTo = nextMonth;
+          changed += 1;
+        }
+      });
+      shoot[list === 'commitmentTasks' ? 'commitmentUpdatedAt' : 'nonCommitmentUpdatedAt'] = now;
+    });
+    if (!changed) return sendError(res, 400, 'Select at least one pending deliverable');
+    await shoot.save();
+    emitShootEvent(req, 'shoot_updated', shoot._id);
+    return sendShoot(res, shoot._id, access);
+  } catch (error) {
+    handleError(res, error, 'Failed to carry the deliverables forward');
   }
 };
 
@@ -1842,6 +2038,91 @@ exports.addActivityNote = async (req, res) => {
     res.status(201).json({ success: true, data: populated });
   } catch (error) {
     handleError(res, error, 'Failed to add update');
+  }
+};
+
+// @desc    Editing tracker: every completed photo / carousel / reel of all clients, with its "edited" tick
+// @route   GET /api/shoot-calendar/editing-tasks?startDate=&endDate=
+// @access  Private
+exports.getEditingTasks = async (req, res) => {
+  try {
+    const access = getShootAccess(req.user);
+    const query = { status: { $ne: 'Cancelled' } };
+    const start = parseDateKey(req.query.startDate);
+    const end = parseDateKey(req.query.endDate);
+    if (start || end) {
+      query['schedule.shootDate'] = {};
+      if (start) query['schedule.shootDate'].$gte = start;
+      if (end) query['schedule.shootDate'].$lte = new Date(end.getTime() + 86399999);
+    }
+    const conditions = [query];
+    if (access.smExecutive) conditions.push({ client: { $in: await assignedClientIds(req.user._id) } });
+    else if (!access.readAll) conditions.push(memberShootFilter(req.user._id));
+
+    const shoots = await Shoot.find({ $and: conditions })
+      .select('title client status seriesId dayNumber schedule.shootDate commitmentTasks nonCommitmentTasks')
+      .populate('client', 'companyName')
+      .sort({ 'schedule.shootDate': 1 })
+      .lean();
+
+    const data = [];
+    shoots.forEach((shoot) => {
+      [['commitmentTasks', shoot.commitmentTasks], ['nonCommitmentTasks', shoot.nonCommitmentTasks]].forEach(([list, items]) =>
+        (items || []).forEach((item, index) => {
+          if (!item.done) return;
+          data.push({
+            shoot: String(shoot._id),
+            series: shoot.seriesId ? String(shoot.seriesId) : '',
+            dayNumber: shoot.dayNumber || 0,
+            shootTitle: shoot.title || '',
+            shootStatus: shoot.status,
+            shootDate: shoot.schedule?.shootDate || null,
+            client: shoot.client ? { _id: shoot.client._id, companyName: shoot.client.companyName } : null,
+            list,
+            index,
+            category: item.category || '',
+            text: item.text,
+            editDone: Boolean(item.editDone),
+            editDoneAt: item.editDoneAt || null,
+            editDoneBy: item.editDoneBy || '',
+          });
+        }),
+      );
+    });
+    res.status(200).json({ success: true, count: data.length, data });
+  } catch (error) {
+    handleError(res, error, 'Failed to load editing tasks');
+  }
+};
+
+// @desc    Tick / untick a completed deliverable as "edited"
+// @route   POST /api/shoot-calendar/:id/editing-done
+// @access  Private
+// body: { list, index, text, done }
+exports.setEditingDone = async (req, res) => {
+  try {
+    const access = getShootAccess(req.user);
+    const shoot = await Shoot.findById(req.params.id);
+    if (!shoot) return sendError(res, 404, 'Shoot not found');
+    if (!canOnShoot(access, shoot, 'view')) return sendError(res, 403, 'You do not have permission to update this shoot');
+    const list = ['commitmentTasks', 'nonCommitmentTasks'].includes(req.body?.list) ? req.body.list : null;
+    if (!list) return sendError(res, 400, 'Invalid list');
+    const items = shoot[list] || [];
+    const text = String(req.body?.text || '');
+    let item = items[Number(req.body?.index)];
+    if (!item || item.text !== text) item = items.find((entry) => entry.text === text && entry.done);
+    if (!item) return sendError(res, 404, 'Deliverable not found');
+    if (!item.done) return sendError(res, 400, 'Only completed deliverables can be marked as edited');
+    const value = Boolean(req.body?.done);
+    item.editDone = value;
+    item.editDoneAt = value ? new Date() : null;
+    item.editDoneBy = value ? cleanText(req.user?.name, 120) : '';
+    shoot.markModified(list);
+    await shoot.save();
+    emitShootEvent(req, 'shoot_updated', shoot._id);
+    res.status(200).json({ success: true, data: { editDone: item.editDone, editDoneAt: item.editDoneAt, editDoneBy: item.editDoneBy } });
+  } catch (error) {
+    handleError(res, error, 'Failed to update editing status');
   }
 };
 

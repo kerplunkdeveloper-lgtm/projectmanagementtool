@@ -16,7 +16,6 @@ import {
   LuPencil,
   LuPlus,
   LuSave,
-  LuTrash2,
   LuTriangleAlert,
 } from "react-icons/lu";
 import { shootApi } from "./shootApi";
@@ -165,6 +164,7 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
               ...item,
               done: !item.done,
               doneAt: item.done ? null : new Date().toISOString(),
+              doneBy: item.done ? "" : shoot?.assignedTo?.name || "",
               pendingReason: !item.done ? "" : item.pendingReason || "",
             }
           : item,
@@ -177,11 +177,6 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
     setItems((prev) =>
       prev.map((item, i) => (i === idx ? { ...item, pendingReason: reason.slice(0, 300) } : item)),
     );
-  };
-
-  const removeItem = (idx) => {
-    setItems((prev) => prev.filter((_, i) => i !== idx));
-    if (openReasonIdx === idx) setOpenReasonIdx(null);
   };
 
   // Auto-save a draft on this device whenever the list differs from the saved version
@@ -204,6 +199,24 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
     return () => clearTimeout(timer);
   }, [items, loading, shoot, draftKey, lastUpdated]);
 
+  // Live sync: push every tick / pending reason to the server right away (no need to press Submit),
+  // so the Shoot Calendar updates in real time. Submit remains the final confirmation.
+  useEffect(() => {
+    if (loading || !shoot || baseJsonRef.current === null || items.length === 0) return undefined;
+    if (JSON.stringify(items) === baseJsonRef.current) return undefined;
+    const snapshot = items;
+    const timer = setTimeout(async () => {
+      try {
+        if (isCommitment) await shootApi.savePublicCommitment(id, { commitmentTasks: snapshot });
+        else await shootApi.savePublicNonCommitment(id, { nonCommitmentTasks: snapshot });
+        baseJsonRef.current = JSON.stringify(snapshot);
+      } catch {
+        /* offline / server error: the draft + Submit button still work */
+      }
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [items, loading, shoot, id, isCommitment]);
+
   const saveDraft = () => {
     if (!items.length) return;
     const savedAt = new Date().toISOString();
@@ -223,8 +236,8 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
     setSaving(true);
     try {
       const updated = isCommitment
-        ? await shootApi.savePublicCommitment(id, { commitmentTasks: items })
-        : await shootApi.savePublicNonCommitment(id, { nonCommitmentTasks: items });
+        ? await shootApi.savePublicCommitment(id, { commitmentTasks: items, finalSubmit: true })
+        : await shootApi.savePublicNonCommitment(id, { nonCommitmentTasks: items, finalSubmit: true });
       setShoot(updated);
       const list = isCommitment ? updated?.commitmentTasks : updated?.nonCommitmentTasks;
       setItems(Array.isArray(list) ? list : []);
@@ -602,15 +615,6 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                                   </span>
                                 )}
                               </span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => removeItem(idx)}
-                              aria-label={`Remove ${cat.label} step ${stepIdx + 1}`}
-                              className="flex w-12 shrink-0 items-center justify-center rounded-r-xl text-slate-400 active:bg-rose-50 hover:text-rose-600 dark:active:bg-rose-950/40"
-                            >
-                              <LuTrash2 className="h-5 w-5" />
                             </button>
                           </div>
 

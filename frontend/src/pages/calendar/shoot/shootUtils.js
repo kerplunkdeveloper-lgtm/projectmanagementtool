@@ -288,6 +288,19 @@ export const shootKey = (shoot) => isoToKey(shoot?.schedule?.shootDate || shoot?
 export const dayLabel = (shoot) =>
   Number(shoot?.dayNumber) > 0 ? `Day ${shoot.dayNumber}${shoot.seriesTotal ? `/${shoot.seriesTotal}` : ""}` : "";
 
+// First and last date of a continuous (multi-day) shoot: { start, end } day keys, or null for a single day
+export const seriesRange = (shoot) => {
+  const start = isoToKey(shoot?.seriesStart);
+  const end = isoToKey(shoot?.seriesEnd);
+  return start && end && start !== end ? { start, end } : null;
+};
+
+// "1 Dec → 3 Dec" for continuous shoots, "" otherwise
+export const seriesRangeText = (shoot) => {
+  const range = seriesRange(shoot);
+  return range ? `${fmtDate(range.start, { year: false })} → ${fmtDate(range.end, { year: false })}` : "";
+};
+
 export const shootCode = (shoot) => `SH-${idOf(shoot).slice(-6).toUpperCase()}`;
 
 export const shootTitle = (shoot) => String(shoot?.title || "").trim() || `${shoot?.shootType || "Client"} shoot`;

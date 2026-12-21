@@ -8,6 +8,7 @@ import {
   LuCalendarClock,
   LuBeer,
   LuClapperboard,
+  LuCheck,
   LuImage,
   LuImages,
   LuFilm,
@@ -20,7 +21,6 @@ import {
   compareShoots,
   dayOfMonth,
   fmtDate,
-  fmtDateTime,
   groupByDay,
   monthLabel,
   relativeDay,
@@ -30,6 +30,8 @@ import {
   teamOf,
   timeRange,
   weekdayOf,
+  fmtTime,
+  seriesRange,
 } from "../shootUtils";
 import { ShootCard } from "./ShootCard";
 import { SelectionContext, selClass } from "./selection";
@@ -232,7 +234,7 @@ export function TableView({ shoots, conflicts, today, onOpen, loading, compact, 
               const confirmation = shoot.clientConfirmation?.status || "Pending";
               const rel = relativeDay(day, today);
               return (
-                <tr key={shoot._id} className={selClass(sel, shoot)} onClick={() => onOpen(shoot)} style={{ "--tone": statusTone(shoot.status) }}>
+                <tr key={shoot._id} className={selClass(sel, shoot)} data-shoot-id={shoot._id} onClick={() => onOpen(shoot)} style={{ "--tone": statusTone(shoot.status) }}>
                   <td>
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ClientMark client={clientOf(shoot)} size={1.75} />
@@ -333,90 +335,145 @@ export function TableView({ shoots, conflicts, today, onOpen, loading, compact, 
 
 /* Deliverables table view ------------------------------------------------ */
 
-const summarizeTaskBucket = (tasks = []) => {
-  const list = Array.isArray(tasks) ? tasks : [];
-  const count = (cat) => {
-    const group = list.filter((t) => (t.category || "") === cat);
-    return { total: group.length, done: group.filter((t) => t.done).length };
-  };
-  return {
-    total: list.length,
-    done: list.filter((t) => t.done).length,
-    photos: count("Photos"),
-    carousel: count("Carousel"),
-    reels: count("Reels"),
-  };
+const CATEGORY_COLS = [
+  { key: "Photos", label: "Photos", icon: LuImage, tone: "#059669", soft: "rgba(16,185,129,0.12)" },
+  { key: "Carousel", label: "Carousel", icon: LuImages, tone: "#0284c7", soft: "rgba(14,165,233,0.12)" },
+  { key: "Reels", label: "Reels", icon: LuFilm, tone: "#7c3aed", soft: "rgba(139,92,246,0.12)" },
+];
+
+const monthLabelOf = (key) => new Date(`${key}-01T00:00:00`).toLocaleString(undefined, { month: "short", year: "numeric" });
+
+// Per shoot: regular Photos / Carousel / Reels (with names), extras and what is carried forward.
+const summarizeShoot = (shoot) => {
+  const all = [...(shoot.commitmentTasks || []), ...(shoot.nonCommitmentTasks || [])];
+  const regular = Object.fromEntries(CATEGORY_COLS.map((col) => [col.key, { done: 0, total: 0, names: [] }]));
+  const extras = [];
+  all.forEach((item) => {
+    const bucket = !item.extra && regular[item.category];
+    if (bucket) {
+      bucket.total += 1;
+      if (item.done) bucket.done += 1;
+      bucket.names.push({ text: item.text, done: Boolean(item.done), carriedTo: !item.done ? item.carriedTo || "" : "" });
+    }
+    const carried = !item.done && item.carriedTo;
+    if (item.extra || carried) extras.push({ category: item.category, text: item.text, done: item.done, extra: Boolean(item.extra), carriedTo: carried ? item.carriedTo : "" });
+  });
+  return { regular, extras };
 };
 
-function DeliverableCell({ summary, updatedAt }) {
-  if (!summary.total) {
-    return <span className="sc-muted text-[0.75rem]">No items</span>;
+const pctOf = (done, total) => (total ? Math.round((done / total) * 100) : 0);
+
+function ItemChip({ item }) {
+  const base = "inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[0.75rem] font-medium leading-snug";
+  if (item.done) {
+    return (
+      <span className={`${base} border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300`}>
+        <LuCheck className="h-3 w-3 shrink-0" strokeWidth={3} />
+        <span className="truncate">{item.text}</span>
+      </span>
+    );
   }
-  const allDone = summary.done === summary.total;
+  if (item.carriedTo) {
+    return (
+      <span className={`${base} border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300`} title={`Carried to ${monthLabelOf(item.carriedTo)}`}>
+        <span className="truncate">{item.text}</span>
+        <span className="shrink-0 font-bold">→ {monthLabelOf(item.carriedTo)}</span>
+      </span>
+    );
+  }
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5">
-        <span className={`text-[0.75rem] font-bold tabular-nums ${allDone ? "text-emerald-600 dark:text-emerald-400" : "sc-strong"}`}>
-          {summary.done}/{summary.total} done
+    <span className={`${base} border-dashed sc-body`} style={{ borderColor: "var(--s-border-strong)" }}>
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" />
+      <span className="truncate">{item.text}</span>
+    </span>
+  );
+}
+
+function CategoryCell({ value, col }) {
+  if (!value.total) return <span className="sc-muted">—</span>;
+  const allDone = value.done === value.total;
+  const tone = allDone ? "#059669" : col.tone;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <span className="rounded-md px-1.5 py-0.5 text-[0.8125rem] font-black tabular-nums" style={{ background: allDone ? "rgba(16,185,129,0.15)" : col.soft, color: tone }}>
+          {value.done}/{value.total}
         </span>
-        {updatedAt && (
-          <span className="text-[0.625rem] sc-subtle" title={`Updated ${fmtDateTime(updatedAt)}`}>
-            · {fmtDateTime(updatedAt)}
-          </span>
-        )}
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/5 dark:bg-white/10" style={{ minWidth: "3rem" }}>
+          <div className="h-full rounded-full transition-all" style={{ width: `${pctOf(value.done, value.total)}%`, background: tone }} />
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 text-[0.6875rem]">
-        {summary.photos.total > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
-            <LuImage className="h-3 w-3" />
-            {summary.photos.done}/{summary.photos.total}
-          </span>
-        )}
-        {summary.carousel.total > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-sky-500/10 px-1.5 py-0.5 font-semibold text-sky-700 dark:text-sky-300 tabular-nums">
-            <LuImages className="h-3 w-3" />
-            {summary.carousel.done}/{summary.carousel.total}
-          </span>
-        )}
-        {summary.reels.total > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-purple-500/10 px-1.5 py-0.5 font-semibold text-purple-700 dark:text-purple-300 tabular-nums">
-            <LuFilm className="h-3 w-3" />
-            {summary.reels.done}/{summary.reels.total}
-          </span>
-        )}
+      <div className="flex flex-wrap gap-1.5">
+        {value.names.map((item, index) => (
+          <ItemChip key={index} item={item} />
+        ))}
       </div>
     </div>
   );
 }
 
-export function DeliverablesTableView({ shoots, today, onOpen, loading, filtered }) {
+export function DeliverablesTableView({ shoots: allShoots, loading }) {
   const sel = React.useContext(SelectionContext);
   const [dateAsc, setDateAsc] = useState(true);
+  const [clientFilter, setClientFilter] = useState("");
+  const [leadFilter, setLeadFilter] = useState("");
 
-  const sorted = useMemo(() => {
-    return [...shoots].sort((a, b) => {
-      const cmp = `${shootKey(a)} ${a.schedule?.startTime || ""}`.localeCompare(`${shootKey(b)} ${b.schedule?.startTime || ""}`);
-      return dateAsc ? cmp : -cmp;
+  const clientOptions = useMemo(() => {
+    const map = new Map();
+    allShoots.forEach((shoot) => {
+      const id = String(clientOf(shoot)?._id || "");
+      if (id) map.set(id, clientName(shoot));
     });
-  }, [shoots, dateAsc]);
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [allShoots]);
+  const leadOptions = useMemo(() => {
+    const map = new Map();
+    allShoots.forEach((shoot) => {
+      if (shoot.assignedTo?._id) map.set(String(shoot.assignedTo._id), shoot.assignedTo.name || "Unnamed");
+    });
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [allShoots]);
+  const shoots = useMemo(
+    () =>
+      allShoots.filter(
+        (shoot) =>
+          (!clientFilter || String(clientOf(shoot)?._id || "") === clientFilter) &&
+          (!leadFilter || String(shoot.assignedTo?._id || "") === leadFilter),
+      ),
+    [allShoots, clientFilter, leadFilter],
+  );
 
-  const totals = useMemo(() => {
-    let commTotal = 0;
-    let commDone = 0;
-    let nonCommTotal = 0;
-    let nonCommDone = 0;
-    for (const s of sorted) {
-      const c = summarizeTaskBucket(s.commitmentTasks);
-      const n = summarizeTaskBucket(s.nonCommitmentTasks);
-      commTotal += c.total;
-      commDone += c.done;
-      nonCommTotal += n.total;
-      nonCommDone += n.done;
-    }
-    return { commTotal, commDone, nonCommTotal, nonCommDone };
-  }, [sorted]);
+  // A continuous (multi-day) shoot is one row: deliverables of every day are added together.
+  const merged = useMemo(() => {
+    const groups = new Map();
+    shoots.forEach((shoot) => {
+      const key = shoot.seriesId ? `s-${shoot.seriesId}` : `o-${shoot._id}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(shoot);
+    });
+    return [...groups.values()].map((days) => {
+      if (days.length === 1) return days[0];
+      const ordered = [...days].sort((x, y) => shootKey(x).localeCompare(shootKey(y)));
+      return {
+        ...ordered[0],
+        commitmentTasks: ordered.flatMap((day) => day.commitmentTasks || []),
+        nonCommitmentTasks: ordered.flatMap((day) => day.nonCommitmentTasks || []),
+      };
+    });
+  }, [shoots]);
 
-  if (loading && !shoots.length) {
+  const rows = useMemo(
+    () =>
+      merged
+        .map((shoot) => ({ shoot, ...summarizeShoot(shoot) }))
+        .sort((a, b) => {
+          const cmp = `${shootKey(a.shoot)} ${a.shoot.schedule?.startTime || ""}`.localeCompare(`${shootKey(b.shoot)} ${b.shoot.schedule?.startTime || ""}`);
+          return dateAsc ? cmp : -cmp;
+        }),
+    [merged, dateAsc],
+  );
+
+  if (loading && !allShoots.length) {
     return (
       <div className="sc-card p-4 flex flex-col gap-3">
         {Array.from({ length: 6 }, (_, index) => (
@@ -426,113 +483,144 @@ export function DeliverablesTableView({ shoots, today, onOpen, loading, filtered
     );
   }
 
-  if (!shoots.length) {
+  if (!allShoots.length) {
     return (
       <div className="sc-card">
-        <EmptyState
-          icon={LuListChecks}
-          title={filtered ? "No shoots match these filters" : "No shoots in this period"}
-          text={filtered ? "Clear one of the filters to see deliverables." : "Scheduled shoots and their deliverables will appear here."}
-        />
+        <EmptyState icon={LuListChecks} title="No shoots yet" text="Scheduled shoots and their deliverables will appear here." />
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <div className="sc-card p-3 flex items-center justify-between">
-          <span className="text-xs font-semibold sc-subtle">Shoots in view</span>
-          <span className="text-lg font-black sc-strong tabular-nums">{sorted.length}</span>
-        </div>
-        <div className="sc-card p-3 flex items-center justify-between">
-          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Commitment completed</span>
-          <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
-            {totals.commDone} <span className="text-xs font-semibold sc-subtle">/ {totals.commTotal}</span>
-          </span>
-        </div>
-        <div className="sc-card p-3 flex items-center justify-between">
-          <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Non-commitment completed</span>
-          <span className="text-lg font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
-            {totals.nonCommDone} <span className="text-xs font-semibold sc-subtle">/ {totals.nonCommTotal}</span>
-          </span>
-        </div>
+      <div className="sc-card flex flex-wrap items-center gap-2.5 p-3">
+        <select className="sc-input sc-input-sm" style={{ minWidth: "12rem", width: "auto" }} value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} aria-label="Filter by client">
+          <option value="">All clients</option>
+          {clientOptions.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select className="sc-input sc-input-sm" style={{ minWidth: "12rem", width: "auto" }} value={leadFilter} onChange={(event) => setLeadFilter(event.target.value)} aria-label="Filter by lead cinematographer">
+          <option value="">All lead cinematographers</option>
+          {leadOptions.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+        {(clientFilter || leadFilter) && (
+          <button type="button" className="sc-btn sc-btn-ghost sc-btn-sm" onClick={() => { setClientFilter(""); setLeadFilter(""); }}>
+            Clear
+          </button>
+        )}
+        <span className="ml-auto text-[0.75rem] sc-subtle">{rows.length} shoot{rows.length === 1 ? "" : "s"}</span>
       </div>
 
       <div className="sc-card overflow-hidden">
         <div className="sc-table-wrap">
-          <table className="sc-table">
+          <table className="sc-table sc-table-plain">
             <thead>
               <tr>
+                <th style={{ minWidth: "15rem" }}>Shoot / Client</th>
                 <th>
                   <button type="button" className="sc-sort" onClick={() => setDateAsc((v) => !v)}>
-                    Date &amp; time
+                    Start / End
                     {dateAsc ? <LuArrowUp className="h-3.5 w-3.5" /> : <LuArrowDown className="h-3.5 w-3.5" />}
                   </button>
                 </th>
-                <th style={{ minWidth: "14rem" }}>Shoot / Client</th>
-                <th>Lead</th>
-                <th style={{ minWidth: "14rem" }}>Commitment</th>
-                <th style={{ minWidth: "14rem" }}>Non-commitment</th>
-                <th>Client Target</th>
-                <th>Status</th>
+                {CATEGORY_COLS.map((col) => {
+                  const Icon = col.icon;
+                  return (
+                    <th key={col.key} style={{ minWidth: "13rem" }}>
+                      <span className="inline-flex items-center gap-1.5" style={{ color: col.tone }}>
+                        <Icon className="h-3.5 w-3.5" />
+                        {col.label}
+                      </span>
+                    </th>
+                  );
+                })}
+                <th style={{ minWidth: "14rem" }}>Extra / Carried</th>
               </tr>
             </thead>
             <tbody>
-              {sorted.map((shoot) => {
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center sc-muted">
+                    No shoots match these filters.
+                  </td>
+                </tr>
+              )}
+              {rows.map(({ shoot, regular, extras }) => {
                 const day = shootKey(shoot);
-                const rel = relativeDay(day, today);
-                const comm = summarizeTaskBucket(shoot.commitmentTasks);
-                const nonComm = summarizeTaskBucket(shoot.nonCommitmentTasks);
+                const range = seriesRange(shoot);
                 const cObj = clientOf(shoot);
                 return (
-                  <tr key={shoot._id} className={selClass(sel, shoot)} onClick={() => onOpen(shoot)} style={{ "--tone": statusTone(shoot.status) }}>
-                    <td className="whitespace-nowrap">
-                      <p className="sc-strong font-semibold">
-                        {fmtDate(day, { weekday: true, year: false })}
-                        {rel && <span className="sc-accent-text text-[0.6875rem] font-bold ml-1.5">{rel}</span>}
-                      </p>
-                      <p className="sc-subtle text-[0.75rem]">{timeRange(shoot.schedule) || "—"}</p>
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <ClientMark client={cObj} size={1.75} />
+                  <tr key={shoot._id} className={selClass(sel, shoot)} data-shoot-id={shoot._id} style={{ "--tone": statusTone(shoot.status) }}>
+                    <td className="align-top">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <ClientMark client={cObj} size={2} />
                         <div className="min-w-0">
-                          <p className="sc-strong font-semibold sc-truncate" style={{ maxWidth: "16rem" }}>
-                            {shootTitle(shoot)}
+                          <p className="sc-strong font-bold sc-truncate" style={{ maxWidth: "15rem" }}>
+                            {clientName(shoot)}
                           </p>
-                          <p className="sc-subtle text-[0.75rem] sc-truncate" style={{ maxWidth: "16rem" }}>
-                            {clientName(shoot)} · <span className="sc-mono">{shootCode(shoot)}</span>
+                          <p className="sc-subtle text-[0.75rem] sc-truncate" style={{ maxWidth: "15rem" }}>
+                            {shootTitle(shoot)} · <span className="sc-mono">{shootCode(shoot)}</span>
                           </p>
+                          {shoot.assignedTo && (
+                            <span className="mt-1.5 inline-flex items-center gap-1.5 text-[0.75rem] sc-subtle">
+                              <Avatar user={shoot.assignedTo} size={1.25} />
+                              {shoot.assignedTo.name}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap">
-                      {shoot.assignedTo ? (
-                        <span className="inline-flex items-center gap-2">
-                          <Avatar user={shoot.assignedTo} size={1.5} />
-                          <span className="sc-truncate" style={{ maxWidth: "8rem" }}>
-                            {shoot.assignedTo.name}
-                          </span>
-                        </span>
+                    <td className="align-top whitespace-nowrap">
+                      <p className="text-[0.8125rem] font-bold sc-strong">
+                        {fmtDate(range?.start || day, { weekday: true, year: false })}
+                        {range && (
+                          <>
+                            <span className="mx-1 sc-muted">→</span>
+                            {fmtDate(range.end, { weekday: true, year: false })}
+                          </>
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-[0.75rem] sc-subtle">
+                        {fmtTime(shoot.schedule?.startTime) || "—"} – {fmtTime(shoot.schedule?.endTime) || "—"}
+                        {range && shoot.seriesTotal ? <span className="ml-1.5 rounded-full bg-indigo-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-indigo-600">{shoot.seriesTotal} days</span> : null}
+                      </p>
+                    </td>
+                    {CATEGORY_COLS.map((col) => (
+                      <td key={col.key} className="align-top">
+                        <CategoryCell value={regular[col.key]} col={col} />
+                      </td>
+                    ))}
+                    <td className="align-top">
+                      {extras.length ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {extras.map((entry, index) => {
+                            const col = CATEGORY_COLS.find((item) => item.key === entry.category);
+                            const Icon = col?.icon;
+                            return (
+                              <span
+                                key={index}
+                                className={`inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[0.75rem] font-medium ${
+                                  entry.carriedTo ? "border-sky-500/30 bg-sky-500/10 text-sky-800" : "border-amber-500/30 bg-amber-500/10 text-amber-900"
+                                } ${entry.done ? "line-through opacity-70" : ""}`}
+                              >
+                                {Icon && <Icon className="h-3 w-3 shrink-0" />}
+                                <span className="truncate">{entry.text}</span>
+                                {entry.extra && <span className="shrink-0 text-[0.625rem] font-black uppercase">Extra</span>}
+                                {entry.carriedTo && <span className="shrink-0 font-bold">→ {monthLabelOf(entry.carriedTo)}</span>}
+                              </span>
+                            );
+                          })}
+                        </div>
                       ) : (
-                        <span className="sc-muted">Unassigned</span>
+                        <span className="sc-muted">—</span>
                       )}
-                    </td>
-                    <td>
-                      <DeliverableCell summary={comm} updatedAt={shoot.commitmentUpdatedAt} />
-                    </td>
-                    <td>
-                      <DeliverableCell summary={nonComm} updatedAt={shoot.nonCommitmentUpdatedAt} />
-                    </td>
-                    <td className="whitespace-nowrap text-[0.75rem]">
-                      <span className="sc-strong font-semibold">{Number(cObj?.posts) || 0}</span>{" "}
-                      <span className="sc-subtle">posts · </span>
-                      <span className="sc-strong font-semibold">{Number(cObj?.reels) || 0}</span>{" "}
-                      <span className="sc-subtle">reels</span>
-                    </td>
-                    <td>
-                      <StatusPill status={shoot.status} />
                     </td>
                   </tr>
                 );

@@ -145,6 +145,7 @@ const validate = (form, mode) => {
   const errors = {};
   if (!form.client) errors.client = "Select a client";
   if (!form.shootType) errors.shootType = "Choose a shoot type";
+  if (!form.assignedTo) errors.assignedTo = "Select a lead cinematographer";
   if (mode === "create") {
     if (!isKey(form.date)) errors.date = "Select a shoot date";
     if (form.multiDay) {
@@ -417,7 +418,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
   const isReshoot = Boolean(initial?.reshootOf);
 
   return (
-    <Drawer open onClose={saving ? () => {} : onClose} width="42rem" label={mode === "create" ? "Schedule a shoot" : "Edit shoot"}>
+    <Drawer open onClose={saving ? () => {} : onClose} width="56rem" label={mode === "create" ? "Schedule a shoot" : "Edit shoot"}>
       <DrawerHeader
         onClose={onClose}
         title={mode === "create" ? (isReshoot ? "Schedule a reshoot" : "Schedule a shoot") : "Edit shoot"}
@@ -710,7 +711,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
                   );
                 })()}
               </Field>
-              <Field label="Lead cinematographer" aside={<AvailabilityBadge entry={form.assignedTo ? entryFor(form.assignedTo) : null} />}>
+              <Field label="Lead cinematographer" required error={errors.assignedTo} aside={<AvailabilityBadge entry={form.assignedTo ? entryFor(form.assignedTo) : null} />}>
                 <Combobox
                   value={form.assignedTo}
                   onChange={(value) =>
@@ -721,9 +722,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
                     }))
                   }
                   options={leadOptions}
-                  placeholder="Assign later"
-                  clearable
-                  clearLabel="Not assigned"
+                  placeholder="Select lead cinematographer"
                   ariaLabel="Lead cinematographer"
                 />
               </Field>

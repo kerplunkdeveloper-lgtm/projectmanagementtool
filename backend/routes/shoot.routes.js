@@ -14,6 +14,9 @@ const {
   addActivityNote,
   getDeliverables,
   updateTaskLists,
+  carryForwardTasks,
+  getEditingTasks,
+  setEditingDone,
   getPublicCommitment,
   updatePublicCommitment,
   getPublicNonCommitment,
@@ -35,6 +38,7 @@ router.route('/').post(createShoot).get(getShoots);
 
 // Static routes must stay above the /:id routes.
 router.get('/availability', getAvailability);
+router.get('/editing-tasks', getEditingTasks);
 
 router.patch('/:id/status', updateShootStatus);
 router.post('/:id/reschedule', rescheduleShoot);
@@ -43,6 +47,8 @@ router.patch('/:id/availability-response', respondAvailability);
 router.route('/:id/activity').get(getActivity).post(addActivityNote);
 router.get('/:id/deliverables', getDeliverables);
 router.put('/:id/task-lists', updateTaskLists);
+router.post('/:id/carry-forward', carryForwardTasks);
+router.post('/:id/editing-done', setEditingDone);
 
 router.route('/:id').get(getShoot).put(updateShoot).delete(deleteShoot);
 

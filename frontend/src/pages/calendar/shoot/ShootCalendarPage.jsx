@@ -48,6 +48,7 @@ import { ActiveFilterChips, FilterBar, KpiStrip } from "./components/Filters";
 import { MonthView, StatusLegend, WeekView } from "./components/CalendarViews";
 import { AgendaView, DeliverablesTableView, TableView } from "./components/ListViews";
 import { ShootCalendarGuide } from "./components/ShootCalendarGuide";
+import { EditingTasksTab, PageTabBar, ShootDashboard } from "./components/PageTabs";
 
 const BoardView = lazy(() => import("./components/BoardView").then((m) => ({ default: m.BoardView })));
 const ScheduleDrawer = lazy(() => import("./components/ScheduleDrawer").then((m) => ({ default: m.ScheduleDrawer })));
@@ -87,10 +88,21 @@ export default function ShootCalendarPage() {
   const authUser = useSelector((state) => state.auth?.user);
   const compact = !useMediaQuery("(min-width: 768px)");
 
-  const [view, setViewState] = useState(() => {
+  const [viewRaw, setViewState] = useState(() => {
     const stored = readStored(STORAGE_KEYS.view, "");
     return VIEW_KEYS.includes(stored) ? stored : "month";
   });
+  const [pageTab, setPageTab] = useState(() => {
+    const stored = readStored("shoot-calendar-page-tab", "calendar");
+    return ["dashboard", "calendar", "deliverables", "editing"].includes(stored) ? stored : "calendar";
+  });
+  const changePageTab = (next) => {
+    setPageTab(next);
+    writeStored("shoot-calendar-page-tab", next);
+  };
+  // Dashboard / Editing tabs page by month, "All Month Deliverables" is the deliverables list view.
+  const view =
+    pageTab === "deliverables" ? "deliverables" : pageTab !== "calendar" ? "month" : ["deliverables", "table"].includes(viewRaw) ? "month" : viewRaw;
   const now = useNow(view === "week" ? 60000 : 0);
   const nowDate = new Date(now);
   const today = toKey(nowDate);
@@ -228,6 +240,21 @@ export default function ShootCalendarPage() {
     };
   }, []);
 
+  // "All Month Deliverables" shows every shoot, not just the month being viewed
+  const [allShoots, setAllShoots] = useState({ key: "", shoots: [] });
+  const allKey = `${reload}`;
+  useEffect(() => {
+    if (pageTab !== "deliverables") return undefined;
+    let active = true;
+    shootApi
+      .list({})
+      .then((response) => active && setAllShoots({ key: allKey, shoots: response?.data || [] }))
+      .catch(() => active && setAllShoots({ key: allKey, shoots: [] }));
+    return () => {
+      active = false;
+    };
+  }, [pageTab, allKey]);
+
   const loading = data.key !== fetchKey;
   const access = data.access;
   const canCreate = Boolean(access?.create);
@@ -246,6 +273,26 @@ export default function ShootCalendarPage() {
   useEffect(() => {
     if (!socket) return undefined;
     const onShoot = (payload) => {
+      if (payload?.source === "qr" && payload.shootId && (payload.newlyDone > 0 || payload.final)) {
+        const label = payload.list === "nonCommitment" ? "Non-commitment" : "Commitment";
+        const who = payload.by ? `${payload.by} · ` : "";
+        const gained = payload.final ? "submitted" : `${payload.newlyDone} task${payload.newlyDone === 1 ? "" : "s"} checked`;
+        toast.success(`${who}${label} ${gained} — ${payload.title || "Shoot"} (${payload.done}/${payload.total})`, {
+          id: `qr-${payload.shootId}`,
+          duration: 5000,
+        });
+        // Flash the shoot everywhere it is visible once the refetch has re-rendered it.
+        const shootId = String(payload.shootId);
+        setTimeout(() => {
+          const nodes = document.querySelectorAll(`[data-shoot-id="${shootId}"]`);
+          nodes.forEach((node) => {
+            node.classList.remove("sc-flash");
+            void node.offsetWidth;
+            node.classList.add("sc-flash");
+            setTimeout(() => node.classList.remove("sc-flash"), 3600);
+          });
+        }, 700);
+      }
       if (payload?.deleted && payload.shootId) {
         setDetail((current) => {
           if (current && current.id === String(payload.shootId)) {
@@ -377,7 +424,7 @@ export default function ShootCalendarPage() {
   /* Navigation ------------------------------------------------------------- */
 
   const setView = (next) => {
-    if (next === view) return;
+    if (next === viewRaw) return;
     if (next === "week") {
       if (selectedDay && sameMonth(selectedDay, cursor)) setCursor(selectedDay);
       else if (sameMonth(today, cursor)) setCursor(today);
@@ -597,7 +644,8 @@ export default function ShootCalendarPage() {
       const comm = Array.isArray(shoot?.commitmentTasks) ? shoot.commitmentTasks : [];
       const nonComm = Array.isArray(shoot?.nonCommitmentTasks) ? shoot.nonCommitmentTasks : [];
       const hasCompleted = comm.some((t) => t.done) || nonComm.some((t) => t.done);
-      const hasPending = comm.some((t) => !t.done) || nonComm.some((t) => !t.done);
+      // Items carried to next month no longer block completion
+      const hasPending = comm.some((t) => !t.done && !t.carriedTo) || nonComm.some((t) => !t.done && !t.carriedTo);
       if (!hasCompleted || hasPending) {
         openPanel({ type: "completeDeliverablesRequired", shoot });
         return;
@@ -703,7 +751,7 @@ export default function ShootCalendarPage() {
 
   const detailShoot = detail ? data.shoots.find((shoot) => String(shoot._id) === detail.id) || detail.shoot : null;
   const showMenu = Boolean(setSidebarOpen) && NAVBAR_HIDDEN_PATH.test(location.pathname);
-  const viewOptions = VIEWS.map((item) => ({
+  const viewOptions = VIEWS.filter((item) => !["deliverables", "table"].includes(item.key)).map((item) => ({
     value: item.key,
     label: item.label,
     icon: item.icon,
@@ -732,9 +780,12 @@ export default function ShootCalendarPage() {
     <SelectionContext.Provider value={selectionValue}>
     <div className={`shoot-ui ${selectMode ? "is-select-mode" : ""}`}>
       <div className="sc-page">
-        <header className="sc-card sc-head">
+        <PageTabBar value={pageTab} onChange={changePageTab} />
+        {pageTab !== "deliverables" && (
+        <header className={`sc-card sc-head ${pageTab === "calendar" ? "is-inline" : ""}`}>
+          {pageTab !== "deliverables" && pageTab !== "dashboard" && (
           <div className="sc-head-top">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="sc-head-title flex items-center gap-2.5 min-w-0">
             {showMenu && (
               <div className="lg:hidden shrink-0">
                 <button type="button" className="sc-btn sc-btn-icon" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
@@ -750,10 +801,7 @@ export default function ShootCalendarPage() {
             </h1>
             </div>
             <div className="sc-head-actions">
-            <button type="button" className="sc-btn sc-btn-sm" onClick={() => setOverallOpen(true)} title="Overall status of this period">
-              <LuClipboardCheck />
-              Overall status
-            </button>
+
             <button
               type="button"
               className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
@@ -762,16 +810,6 @@ export default function ShootCalendarPage() {
               title={loading ? "Updating…" : "Refresh"}
             >
               <LuRefreshCw className={loading ? "sc-spin" : ""} />
-            </button>
-            <button
-              type="button"
-              className={`sc-btn sc-btn-sm ${selectMode ? "sc-btn-primary" : ""}`}
-              onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
-              title={selectMode ? "Exit select mode (Esc)" : "Select multiple shoots to delete"}
-              aria-pressed={selectMode}
-            >
-              {selectMode ? <LuX /> : <LuListChecks />}
-              {selectMode ? "Done" : "Select"}
             </button>
             {canCreate && !selectMode && (
               <div className="hidden md:block">
@@ -783,6 +821,7 @@ export default function ShootCalendarPage() {
             )}
             </div>
           </div>
+          )}
           <div className="sc-head-bar">
             <div className="sc-head-nav">
               <div className="sc-nav-group shrink-0">
@@ -801,6 +840,7 @@ export default function ShootCalendarPage() {
               </h2>
               {loading && data.shoots.length > 0 && <span className="sc-refresh-dot shrink-0" title="Updating" />}
             </div>
+            {pageTab === "calendar" && (
             <div className="sc-head-views">
             <Segmented
               size="sm"
@@ -811,12 +851,15 @@ export default function ShootCalendarPage() {
               className={compact ? "sc-seg-fill" : ""}
             />
             </div>
+            )}
           </div>
         </header>
+        )}
         <OverallStatusModal open={overallOpen} onClose={() => setOverallOpen(false)} shoots={overallShoots} periodLabel={period.label} today={today} />
         <div className={`sc-loadbar ${loading ? "is-on" : ""}`} role="progressbar" aria-label="Loading shoots" aria-hidden={!loading} />
 
         <>
+            {pageTab === "calendar" && (
             <KpiStrip
               kpis={kpis}
               statuses={filters.statuses}
@@ -832,7 +875,9 @@ export default function ShootCalendarPage() {
               onPubShoot={(value) => setFilters((current) => ({ ...current, pubShoot: value }))}
               categoryCounts={categoryCounts}
             />
+            )}
 
+            {pageTab === "calendar" && (
             <div className="sc-card sc-filtercard">
               <div className="flex flex-wrap items-center gap-2">
               <div className="min-w-0 flex-1">
@@ -850,11 +895,22 @@ export default function ShootCalendarPage() {
                 currentUserId={currentUserId}
               />
               </div>
-              {(view === "month" || view === "week") && (
+              <div className="shrink-0 ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  className={`sc-btn sc-btn-sm ${selectMode ? "sc-btn-primary" : ""}`}
+                  onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+                  title={selectMode ? "Exit select mode (Esc)" : "Select multiple shoots to delete"}
+                  aria-pressed={selectMode}
+                >
+                  {selectMode ? <LuX /> : <LuListChecks />}
+                  {selectMode ? "Done" : "Select"}
+                </button>
+              {pageTab === "calendar" && (view === "month" || view === "week") && (
                 <Segmented
                   size="sm"
                   ariaLabel="Calendar detail level"
-                  className="shrink-0 ml-auto sc-seg-xs"
+                  className="shrink-0 sc-seg-xs"
                   value={density}
                   onChange={(value) => {
                     setDensity(value);
@@ -867,8 +923,10 @@ export default function ShootCalendarPage() {
                 />
               )}
               </div>
+              </div>
               <ActiveFilterChips filters={filters} setFilters={setFilters} options={filterOptions} />
             </div>
+            )}
 
             {data.error && (
               <Banner
@@ -884,8 +942,20 @@ export default function ShootCalendarPage() {
               </Banner>
             )}
 
-            <div key={view} className="sc-view-enter">
-            {view === "month" && (
+            <div key={`${pageTab}-${view}`} className="sc-view-enter">
+            {pageTab === "dashboard" && (
+              <ShootDashboard
+                shoots={uniqueShoots(fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)))}
+                periodLabel={period.label}
+                loading={loading}
+                today={today}
+                onOpen={openDetail}
+              />
+            )}
+            {pageTab === "editing" && (
+              <EditingTasksTab period={period} refreshToken={refreshToken} />
+            )}
+            {pageTab === "calendar" && view === "month" && (
               <MonthView
                 cursor={cursor}
                 shootsByDay={shootsByDay}
@@ -901,7 +971,7 @@ export default function ShootCalendarPage() {
                 loading={loading && data.shoots.length === 0}
               />
             )}
-            {view === "week" && (
+            {pageTab === "calendar" && view === "week" && (
               <WeekView
                 cursor={cursor}
                 shootsByDay={shootsByDay}
@@ -917,10 +987,10 @@ export default function ShootCalendarPage() {
                 nowMinutes={nowMinutes}
               />
             )}
-            {view === "agenda" && (
+            {pageTab === "calendar" && view === "agenda" && (
               <AgendaView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={viewOpen} loading={loading} filtered={activeCount > 0} />
             )}
-            {view === "table" && (
+            {pageTab === "calendar" && view === "table" && (
               <TableView
                 shoots={periodShoots}
                 conflicts={conflicts}
@@ -931,24 +1001,18 @@ export default function ShootCalendarPage() {
                 filtered={activeCount > 0}
               />
             )}
-            {view === "board" && (
+            {pageTab === "calendar" && view === "board" && (
               <Suspense fallback={<div className="sc-card p-6 text-center sc-subtle">Loading board…</div>}>
                 <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={viewOpen} onMove={selectMode ? () => {} : requestStatus} access={access} loading={loading} />
               </Suspense>
             )}
             {view === "deliverables" && (
-              <DeliverablesTableView
-                shoots={periodShoots}
-                today={today}
-                onOpen={viewOpen}
-                loading={loading}
-                filtered={activeCount > 0}
-              />
+              <DeliverablesTableView shoots={allShoots.shoots} loading={allShoots.key !== allKey} />
             )}
 
             </div>
 
-            {!compact && (view === "month" || view === "week") && legendStatuses.length > 0 && <StatusLegend statuses={legendStatuses} />}
+            {!compact && pageTab === "calendar" && (view === "month" || view === "week") && legendStatuses.length > 0 && <StatusLegend statuses={legendStatuses} />}
         </>
 
         <ShootCalendarGuide isReadOnly={!canCreate} hasFab={canCreate} />
@@ -1053,7 +1117,7 @@ export default function ShootCalendarPage() {
           { label: "Commitment", tasks: Array.isArray(target?.commitmentTasks) ? target.commitmentTasks : [] },
           { label: "Non-commitment", tasks: Array.isArray(target?.nonCommitmentTasks) ? target.nonCommitmentTasks : [] },
         ];
-        const all = buckets.flatMap((b) => b.tasks);
+        const all = buckets.flatMap((b) => b.tasks).filter((t) => t.done || !t.carriedTo);
         const doneTotal = all.filter((t) => t.done).length;
         const pendingTotal = all.length - doneTotal;
         const openDeliverables = () => {
@@ -1085,7 +1149,7 @@ export default function ShootCalendarPage() {
                   {doneTotal === 0 ? " — complete at least one before finishing the shoot." : "."}
                 </p>
                 {buckets.map(({ label, tasks }) => {
-                  const pending = tasks.filter((t) => !t.done);
+                  const pending = tasks.filter((t) => !t.done && !t.carriedTo);
                   if (!pending.length) return null;
                   return (
                     <div key={label}>

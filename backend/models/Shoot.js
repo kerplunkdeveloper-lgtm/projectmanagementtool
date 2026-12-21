@@ -108,6 +108,12 @@ const taskItemSchema = new mongoose.Schema(
     pendingReason: { type: String, trim: true, maxlength: 300, default: '' },
     // Added from the QR page (shown as "Extra")
     extra: { type: Boolean, default: false },
+    // Not finished on this shoot: counted in this month (YYYY-MM) of the deliverables table instead
+    carriedTo: { type: String, trim: true, match: /^\d{4}-\d{2}$/, default: '' },
+    // Editing tracker: the finished photo / carousel / reel has been edited
+    editDone: { type: Boolean, default: false },
+    editDoneAt: { type: Date, default: null },
+    editDoneBy: { type: String, trim: true, maxlength: 120, default: '' },
   },
   { _id: false },
 );

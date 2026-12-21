@@ -180,12 +180,16 @@ const buildSeriesBars = (days, shootsByDay) => {
           showLabel: col === segment.start,
           span,
           total: item.total || item.byDay.size,
+          first,
+          last,
         };
       }
     });
   }
   return { pieces, hidden };
 };
+
+const pieceRange = (piece) => `${fmtDate(piece.first, { year: false })} → ${fmtDate(piece.last, { year: false })}`;
 
 function SeriesBar({ piece, onOpen }) {
   const { shoot } = piece;
@@ -207,12 +211,12 @@ function SeriesBar({ piece, onOpen }) {
         event.stopPropagation();
         onOpen(shoot);
       }}
-      title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${piece.total} day shoot · ${timeRange(shoot.schedule)} · ${statusLabel(piece.status)}`}
+      title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${pieceRange(piece)} · ${piece.total} day shoot · ${timeRange(shoot.schedule)} · ${statusLabel(piece.status)}`}
     >
       {piece.showLabel && (
         <span className={`sc-span-label ${piece.span > 1 ? "is-wide" : ""}`}>
           {clientName(shoot)}
-          <em>{piece.total} days</em>
+          <em>{pieceRange(piece)}</em>
         </span>
       )}
     </button>
@@ -612,12 +616,12 @@ function WeekViewBase({ cursor, shootsByDay: allByDay, conflicts, today, onOpen,
                   type="button"
                   className={`sc-span ${piece.roundLeft ? "round-left" : ""} ${endPiece.roundRight ? "round-right" : ""} ${INACTIVE_STATUSES.includes(shoot.status) ? "is-muted" : ""}`}
                   style={{ "--tone": statusTone(piece.status), gridColumn: `${col + 2} / span ${piece.span}`, gridRow: lane + 1 }}
-                  onClick={() => onOpen(shoot)}
-                  title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${piece.total} day shoot · ${timeRange(shoot.schedule)} · ${statusLabel(piece.status)}`}
+                  data-shoot-id={shoot._id} onClick={() => onOpen(shoot)}
+                  title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${pieceRange(piece)} · ${piece.total} day shoot · ${timeRange(shoot.schedule)} · ${statusLabel(piece.status)}`}
                 >
                   <span className="sc-span-label">
                     {clientName(shoot)}
-                    <em>{piece.total} days</em>
+                    <em>{pieceRange(piece)}</em>
                     {timeRange(shoot.schedule) && <em>{timeRange(shoot.schedule)}</em>}
                   </span>
                 </button>
@@ -752,7 +756,7 @@ function WeekViewBase({ cursor, shootsByDay: allByDay, conflicts, today, onOpen,
                           : undefined
                       }
                       onDragEnd={draggable ? clearDrag : undefined}
-                      onClick={() => onOpen(shoot)}
+                      data-shoot-id={shoot._id} onClick={() => onOpen(shoot)}
                       title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${timeRange(shoot.schedule)} · ${statusLabel(shoot.status)}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
                     >
                       <span className="sc-event-title flex items-center gap-1 min-w-0" style={muted ? { textDecoration: "line-through" } : undefined}>

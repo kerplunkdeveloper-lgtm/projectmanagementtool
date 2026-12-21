@@ -69,6 +69,7 @@ import {
   myResponse,
   personSubtitle,
   relativeDay,
+  seriesRange,
   shootCode,
   shootKey,
   shootTitle,
@@ -77,7 +78,6 @@ import {
   timeAgo,
   timeRange,
   todayKey,
-  dayLabel,
 } from "../shootUtils";
 import { shootApi } from "../shootApi";
 import {
@@ -371,32 +371,25 @@ function OverviewTab({ shoot, today, access, onUpdate, onStatus, onEdit, onRepor
       {Number(shoot.dayNumber) > 0 && (
         <section className="sc-card p-3 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[0.8125rem] font-bold sc-strong">Multi-day shoot · {dayLabel(shoot)}</p>
+            <p className="text-[0.8125rem] font-bold sc-strong">
+              Multi-day shoot · {shoot.seriesTotal || shoot.series?.length || ""} days{seriesRange(shoot) ? ` · ${seriesRange(shoot).start ? fmtDate(seriesRange(shoot).start, { year: false }) : ""} → ${fmtDate(seriesRange(shoot).end, { year: false })}` : ""}
+            </p>
           </div>
-          {Array.isArray(shoot.series) && shoot.series.length > 0 && (
-            <ol className="flex flex-wrap items-center gap-1.5">
-              {shoot.series.map((day) => {
-                const current = String(day._id) === String(shoot._id);
-                return (
-                  <li key={day._id}>
-                    <button
-                      type="button"
-                      disabled={current || !onOpenShoot}
-                      aria-current={current ? "true" : undefined}
-                      onClick={() => onOpenShoot?.(day)}
-                      className={`rounded-lg border px-2.5 py-1.5 text-left text-[0.6875rem] font-semibold transition ${current ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 cursor-default" : "sc-subtle hover:border-indigo-300 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 cursor-pointer"}`}
-                      style={current ? undefined : { borderColor: "var(--s-border)" }}
-                    >
-                      Day {day.dayNumber}
-                      <span className="block font-medium opacity-80">
-                        {day.schedule?.shootDate ? fmtDate(isoToKey(day.schedule.shootDate), { weekday: true, year: false }) : "—"} · {statusLabel(day.status)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+          {Array.isArray(shoot.series) && shoot.series.length > 0 && (() => {
+            const counts = new Map();
+            shoot.series.forEach((day) => counts.set(day.status, (counts.get(day.status) || 0) + 1));
+            return (
+              <div className="flex flex-wrap items-center gap-2">
+                {[...counts.entries()].map(([status, count]) => (
+                  <span key={status} className="inline-flex items-center gap-1.5">
+                    <StatusPill status={status} />
+                    {counts.size > 1 && <span className="text-[0.75rem] font-semibold sc-subtle">{count}/{shoot.series.length} days</span>}
+                  </span>
+                ))}
+                {counts.size === 1 && <span className="text-[0.75rem] font-semibold sc-subtle">All {shoot.series.length} days</span>}
+              </div>
+            );
+          })()}
         </section>
       )}
 
@@ -1164,12 +1157,33 @@ function TaskLists({ shoot, canEdit, onSaved }) {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [moving, setMoving] = useState(false);
 
+  // Rows that became "done" from outside (e.g. the QR form) flash briefly.
+  const [flashKeys, setFlashKeys] = useState(() => new Set());
+  const listsRef = useRef(lists);
   useEffect(() => {
-    setLists({
+    listsRef.current = lists;
+  });
+  useEffect(() => {
+    const incoming = {
       commitmentTasks: shoot.commitmentTasks || [],
       nonCommitmentTasks: shoot.nonCommitmentTasks || [],
+    };
+    const fresh = new Set();
+    Object.keys(incoming).forEach((key) => {
+      incoming[key].forEach((item, i) => {
+        const local = listsRef.current[key]?.[i];
+        if (item.done && local && local.text === item.text && !local.done) fresh.add(`${key}:${i}`);
+      });
     });
+    setLists(incoming);
+    if (fresh.size) {
+      setFlashKeys(fresh);
+      const timer = setTimeout(() => setFlashKeys(new Set()), 3600);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
   }, [shoot.commitmentTasks, shoot.nonCommitmentTasks]);
 
   const isCommitment = tab === "commitmentTasks";
@@ -1230,6 +1244,24 @@ function TaskLists({ shoot, canEdit, onSaved }) {
       return next;
     });
   const allSelected = items.length > 0 && selected.size === items.length;
+  const selectedPending = [...selected].filter((index) => items[index] && !items[index].done);
+  // Carry pending items to next month's deliverables (nothing is added to the calendar).
+  const carryNextMonth = async (indexes, clear = false) => {
+    setMoving(true);
+    try {
+      const updated = await shootApi.carryForward(shoot._id, { items: indexes.map((index) => ({ list: tab, index })), clear });
+      if (updated) {
+        setLists({ commitmentTasks: updated.commitmentTasks || [], nonCommitmentTasks: updated.nonCommitmentTasks || [] });
+        onSaved?.(updated);
+      }
+      toast.success(clear ? "Moved back to this month" : `${indexes.length} deliverable${indexes.length === 1 ? "" : "s"} carried to next month`);
+      exitSelect();
+    } catch (error) {
+      toast.error(apiError(error, "Could not move the deliverables"));
+    } finally {
+      setMoving(false);
+    }
+  };
   const removeSelected = async () => {
     setConfirmDelete(false);
     await persist({ ...lists, [tab]: items.filter((_, i) => !selected.has(i)) });
@@ -1384,6 +1416,14 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                 </button>
                 <button
                   type="button"
+                  className="sc-btn sc-btn-soft sc-btn-sm"
+                  onClick={() => carryNextMonth(selectedPending)}
+                  disabled={!selectedPending.length || saving || moving}
+                >
+                  <LuCalendarClock /> Next month{selectedPending.length ? ` (${selectedPending.length})` : ""}
+                </button>
+                <button
+                  type="button"
                   className="sc-btn sc-btn-danger-solid sc-btn-sm"
                   onClick={() => setConfirmDelete(true)}
                   disabled={!selected.size || saving}
@@ -1413,7 +1453,7 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                 </div>
                 <ol className="sc-list border-t" style={{ borderColor: "var(--s-border)" }}>
                   {group.map(({ item, index }, stepIdx) => (
-                    <li key={`${index}-${item.text}`} className="sc-list-row">
+                    <li key={`${index}-${item.text}`} className={`sc-list-row ${flashKeys.has(`${tab}:${index}`) ? "sc-flash" : ""}`}>
                       <span className="w-6 shrink-0 text-right text-[0.75rem] font-semibold sc-subtle">{stepIdx + 1}.</span>
                       {selectMode ? (
                         <SquareTick
@@ -1436,6 +1476,16 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                             Extra
                           </span>
                         )}
+                        {!item.done && item.carriedTo && (
+                          <span className="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-sky-100/90 dark:bg-sky-950/60 px-2 py-0.5 text-[0.6875rem] font-semibold text-sky-700 dark:text-sky-300">
+                            Carried to {new Date(`${item.carriedTo}-01T00:00:00`).toLocaleString(undefined, { month: "short", year: "numeric" })}
+                            {canEdit && (
+                              <button type="button" className="underline" onClick={() => carryNextMonth([index], true)} disabled={saving || moving}>
+                                Undo
+                              </button>
+                            )}
+                          </span>
+                        )}
                         {!item.done && item.pendingReason && (
                           <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-amber-100/90 dark:bg-amber-950/60 px-2 py-0.5 text-[0.6875rem] font-semibold text-amber-700 dark:text-amber-300">
                             Pending: {item.pendingReason}
@@ -1451,6 +1501,18 @@ function TaskLists({ shoot, canEdit, onSaved }) {
                             </span>
                           ) : null}
                         </span>
+                      )}
+                      {canEdit && !selectMode && !item.done && !item.carriedTo && (
+                        <button
+                          type="button"
+                          className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
+                          title="Carry to next month"
+                          aria-label={`Carry ${cat.label} step ${stepIdx + 1} to next month`}
+                          onClick={() => carryNextMonth([index])}
+                          disabled={saving || moving}
+                        >
+                          <LuCalendarClock />
+                        </button>
                       )}
                       {canEdit && !selectMode && (
                         <button
@@ -1933,7 +1995,7 @@ export function ShootDetailDrawer({
   ];
 
   return (
-    <Drawer open onClose={onClose} width="46rem" label={`Shoot ${shootCode(shoot)}`}>
+    <Drawer open onClose={onClose} width="60rem" label={`Shoot ${shootCode(shoot)}`}>
       <div className="sc-drawer-head flex-col gap-3" style={{ paddingBottom: 0, borderBottom: 0 }}>
         <div className="flex w-full items-center gap-2.5">
           <ClientMark client={client} size={2} />
@@ -1988,7 +2050,9 @@ export function ShootDetailDrawer({
           )}
           <span className="sc-tag">
             <LuCalendarDays />
-            {fmtDate(shootKey(shoot), { weekday: true, year: false })}
+            {seriesRange(shoot)
+              ? `${fmtDate(seriesRange(shoot).start, { year: false })} → ${fmtDate(seriesRange(shoot).end, { year: false })}`
+              : fmtDate(shootKey(shoot), { weekday: true, year: false })}
           </span>
           {timeRange(shoot.schedule) && (
             <span className="sc-tag">

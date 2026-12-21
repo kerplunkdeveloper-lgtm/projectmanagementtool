@@ -6,7 +6,7 @@ import { clientName, parseKey, shootKey, shootTitle } from "../shootUtils";
 import { statusLabel } from "../shootConfig";
 
 // Which shoot-calendar statuses fall under each overall column
-const OVERALL_GROUPS = [
+export const OVERALL_GROUPS = [
   { key: "pending", label: "Pending", hint: "Planning · Rescheduled", color: "#dc2626", soft: "#fef2f2", statuses: ["Planning", "Postponed", "Reshoot Required"] },
   { key: "scheduled", label: "Scheduled", hint: "Confirmed", color: "#2563eb", soft: "#eff6ff", statuses: ["Confirmed", "Ready to Shoot"] },
   { key: "progress", label: "In Progress", hint: "Shoot running", color: "#ea580c", soft: "#fff7ed", statuses: ["In Progress"] },
@@ -23,7 +23,7 @@ const dateText = (key) => {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
 
-const buildGroup = (shoots, group) =>
+export const buildGroup = (shoots, group) =>
   shoots
     .filter((shoot) => group.statuses.includes(shoot.status))
     .sort((a, b) => shootKey(a).localeCompare(shootKey(b)))
@@ -46,7 +46,7 @@ const COLS = [
   { label: "Type", w: 110, align: "center" },
   { label: "Date", w: 100, align: "center" },
 ];
-const renderCanvas = (groups, today) => {
+export const renderCanvas = (groups, today) => {
   const scale = 2;
   const rowH = 34;
   const bandH = 38;
@@ -107,7 +107,7 @@ const renderCanvas = (groups, today) => {
   return canvas;
 };
 
-const toBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+export const toBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 
 export default function OverallStatusModal({ open, onClose, shoots, periodLabel, today }) {
   const groups = useMemo(() => OVERALL_GROUPS.map((group) => ({ ...group, rows: buildGroup(shoots || [], group) })), [shoots]);
