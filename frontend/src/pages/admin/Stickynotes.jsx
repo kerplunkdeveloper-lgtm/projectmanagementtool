@@ -11,6 +11,11 @@ import {
   FiItalic,
   FiUnderline,
   FiList,
+  FiSmile,
+  FiCopy,
+  FiLayers,
+  FiClipboard,
+  FiCheck,
   FiImage,
   FiPlus,
   FiTrash2,
@@ -18,7 +23,7 @@ import {
   FiMove,
   FiRotateCcw,
 } from "react-icons/fi";
-import { BiStrikethrough } from "react-icons/bi";
+import { BiStrikethrough, BiListOl } from "react-icons/bi";
 import toast from "react-hot-toast";
 
 const COLORS = [
@@ -118,6 +123,11 @@ const FORMAT_BUTTONS = [
   { cmd: "strikeThrough", Icon: BiStrikethrough, size: 16, label: "Strikethrough" },
 ];
 
+const SYMBOL_GROUPS = [
+  { key: "symbols", label: "Symbols", Icon: null, items: "• ◦ ▪ ■ ● ○ ◆ ◇ ★ ☆ ✓ ✔ ✗ ✘ ✕ ✖ ☐ ☑ ☒ → ← ↑ ↓ ⇒ ⇐ ➜ ➤ » « — – … † ‡ § ¶ © ® ™ ° ± × ÷ ≠ ≈ ≤ ≥ ∞ π √ ∑ µ ₹ $ € £ ¥ ¢ % # @ & ✱ ※ ♠ ♣ ♥ ♦ ♪ ♫".split(" ") },
+  { key: "emojis", label: "Emojis", Icon: FiSmile, items: "😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😅 😢 😭 😡 😴 🙌 👍 👎 👏 🙏 💪 👀 🔥 ✨ ⭐ 🌟 💡 🎯 🚀 🎉 🎊 ✅ ❌ ⚠️ ❗ ❓ 📌 📍 📎 📝 📅 ⏰ ⏳ 📞 📧 💬 📢 🔔 💰 📈 📉 📊 🏆 🎁 ❤️ 💙 💚 💛 🧡 💜 🖤 🤝 👉 👈 👆 👇 🔴 🟢 🟡 🔵 ⚡ 🚨 🔒 🔑 🛠️ 💻 📱 📷 🎥 🌈 ☀️ ☕ 🍕".split(" ") },
+];
+
 /**
  * The editor is uncontrolled: typing never re-renders React. Edits are batched into
  * one save after a short pause, on blur, and when the note unmounts (leaving the page).
@@ -126,6 +136,7 @@ const StickyNoteEditor = memo(({
   note,
   onSave,
   onDelete,
+  onDuplicate,
   fallbackAuthor,
   autoFocus,
   freeMove,
@@ -141,6 +152,7 @@ const StickyNoteEditor = memo(({
   const pendingRef = useRef({}); // fields changed since the last save
   const saveTimerRef = useRef(null);
   const [previewColor, setPreviewColor] = useState(null); // live colour while picking
+  const [picker, setPicker] = useState(null); // "symbols" | "emojis" | null
   const color = previewColor ?? note.color ?? "yellow";
   const isCustom = isHexColor(color);
   const theme = getNoteTheme(color);
@@ -212,6 +224,61 @@ const StickyNoteEditor = memo(({
     markContentChanged();
   };
 
+  const handleCopy = async () => {
+    const el = editorRef.current;
+    if (!el) return;
+    const text = el.innerText.trim();
+    if (!text) return toast.error("Note is empty");
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Note copied!");
+    } catch {
+      toast.error("Couldn't copy");
+    }
+  };
+
+  const insertPlain = (text) => {
+    if (!text) return;
+    editorRef.current?.focus();
+    document.execCommand("insertText", false, text);
+    markContentChanged();
+  };
+
+  const handlePasteButton = async () => {
+    try {
+      insertPlain(await navigator.clipboard.readText());
+    } catch {
+      toast.error("Allow clipboard access, or press Ctrl+V");
+    }
+  };
+
+  // Paste as plain text so outside styles/HTML never leak into the note
+  const handlePaste = (e) => {
+    e.preventDefault();
+    insertPlain(e.clipboardData.getData("text/plain"));
+  };
+
+  const handleInsert = (text) => {
+    editorRef.current?.focus();
+    document.execCommand("insertText", false, text);
+    markContentChanged();
+  };
+
+  // Close the symbol/emoji panel on outside click or Escape
+  useEffect(() => {
+    if (!picker) return;
+    const onDown = (e) => {
+      if (!e.target.closest?.("[data-picker]")) setPicker(null);
+    };
+    const onKey = (e) => e.key === "Escape" && setPicker(null);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [picker]);
+
   const handlePresetColor = (name) => {
     if (name === color) return;
     setPreviewColor(name);
@@ -264,17 +331,17 @@ const StickyNoteEditor = memo(({
               }
             : undefined
         }
-        className={`flex items-center justify-between gap-2 px-3 py-2 border-b border-black/5 dark:border-white/5 bg-black/5 dark:bg-white/5 ${
+        className={`flex items-center justify-between gap-2 px-3 h-10 shrink-0 border-b border-black/5 dark:border-white/5 bg-black/5 dark:bg-white/5 ${
           freeMove ? "cursor-grab active:cursor-grabbing select-none touch-none" : ""
         }`}
       >
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           {COLORS.map((c) => (
             <button
               key={c.name}
               type="button"
               onClick={() => handlePresetColor(c.name)}
-              className={`w-5 h-5 shrink-0 rounded-full cursor-pointer transition-transform hover:scale-110 ${
+              className={`w-4 h-4 shrink-0 rounded-full cursor-pointer transition-transform hover:scale-110 ${
                 color === c.name ? "ring-2 ring-black/50 dark:ring-white/50 ring-offset-1" : ""
               }`}
               style={{
@@ -289,12 +356,12 @@ const StickyNoteEditor = memo(({
           {/* Custom colour: opens the system colour picker */}
           <label
             title={isCustom ? `Custom color ${color}` : "Custom color"}
-            className={`relative w-5 h-5 shrink-0 rounded-full cursor-pointer transition-transform hover:scale-110 border border-black/10 flex items-center justify-center ${
+            className={`relative w-4 h-4 shrink-0 rounded-full cursor-pointer transition-transform hover:scale-110 border border-black/10 flex items-center justify-center ${
               isCustom ? "ring-2 ring-black/50 dark:ring-white/50 ring-offset-1" : ""
             }`}
             style={{ background: isCustom ? color : RAINBOW }}
           >
-            {!isCustom && <FiPlus size={11} className="text-[#fff] drop-shadow pointer-events-none" />}
+            {!isCustom && <FiPlus size={9} className="text-[#fff] drop-shadow pointer-events-none" />}
             <input
               type="color"
               value={isCustom ? color : "#fde68a"}
@@ -304,12 +371,12 @@ const StickyNoteEditor = memo(({
             />
           </label>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center shrink-0 -mr-1.5">
           {freeMove && (
             <button
               type="button"
               onPointerDown={(e) => onDragStart?.(noteId, e)}
-              className={`p-1 hover:bg-black/10 dark:hover:bg-white/10 rounded cursor-grab active:cursor-grabbing touch-none ${theme.icon}`}
+              className={`w-7 h-7 flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-md cursor-grab active:cursor-grabbing touch-none ${theme.icon}`}
               title="Drag to move note"
               aria-label="Drag to move note"
             >
@@ -318,8 +385,24 @@ const StickyNoteEditor = memo(({
           )}
           <button
             type="button"
+            onClick={handleCopy}
+            className={`w-7 h-7 flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-md cursor-pointer transition-colors ${theme.icon}`}
+            title="Copy note text"
+          >
+            <FiCopy size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onDuplicate?.({ content: editorRef.current?.innerHTML || "", color })}
+            className={`w-7 h-7 flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-md cursor-pointer transition-colors ${theme.icon}`}
+            title="Duplicate note"
+          >
+            <FiLayers size={14} />
+          </button>
+          <button
+            type="button"
             onClick={() => onDelete(noteId)}
-            className={`p-1 hover:bg-black/10 dark:hover:bg-white/10 rounded cursor-pointer ${theme.icon}`}
+            className={`w-7 h-7 flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-md cursor-pointer transition-colors ${theme.icon}`}
             title="Delete note"
           >
             <FiTrash2 size={14} />
@@ -331,13 +414,14 @@ const StickyNoteEditor = memo(({
       <div
         ref={editorRef}
         contentEditable
-        className={`flex-1 p-4 min-h-[160px] max-h-[300px] overflow-y-auto focus:outline-none text-sm ${theme.text}`}
+        className={`flex-1 p-4 min-h-[160px] max-h-[300px] overflow-y-auto focus:outline-none text-sm [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5 ${theme.text}`}
         onInput={markContentChanged}
+        onPaste={handlePaste}
         onBlur={flushSave}
         suppressContentEditableWarning={true}
       />
       <div
-        className={`absolute top-[52px] left-4 text-sm pointer-events-none hidden group-data-[empty=true]:block ${theme.placeholder}`}
+        className={`absolute top-[56px] left-4 text-sm pointer-events-none hidden group-data-[empty=true]:block ${theme.placeholder}`}
       >
         Take a note...
       </div>
@@ -346,39 +430,105 @@ const StickyNoteEditor = memo(({
       <div className="px-4 pb-2 pt-1">
         <div className={`text-[10px] font-medium flex justify-between ${theme.muted}`}>
           <span>By {creatorName}</span>
-          <span>{dateFormatted}</span>
+          <span className="inline-flex items-center gap-1">
+            {dateFormatted}
+            <FiCheck size={11} title="Autosaved" aria-label="Autosaved" />
+          </span>
         </div>
       </div>
 
+      {/* Symbol / emoji panel */}
+      {picker && (
+        <div
+          data-picker
+          className="absolute left-2 right-2 bottom-[44px] z-20 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#1e293b] shadow-xl p-2"
+        >
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1 px-1">
+            {SYMBOL_GROUPS.find((g) => g.key === picker)?.label}
+          </div>
+          <div className="grid grid-cols-8 gap-0.5 max-h-[132px] overflow-y-auto">
+            {SYMBOL_GROUPS.find((g) => g.key === picker)?.items.map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                onMouseDown={keepEditorSelection}
+                onClick={() => handleInsert(ch)}
+                className="h-7 rounded text-base leading-none text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Formatting Bar (Bottom) */}
-      <div className="flex items-center justify-between px-3 py-2 border-t border-black/5 dark:border-white/5 bg-black/5 dark:bg-white/5">
-        <div className={`flex items-center gap-1 ${theme.icon}`}>
-          {FORMAT_BUTTONS.map(({ cmd, Icon, size, label }) => (
-            <button
-              key={cmd}
-              type="button"
-              onMouseDown={keepEditorSelection}
-              onClick={() => handleCommand(cmd)}
-              className="p-1.5 hover:bg-black/10 dark:hover:bg-white/10 rounded cursor-pointer"
-              title={label}
-            >
-              <Icon size={size} />
-            </button>
-          ))}
-          <div className="w-px h-4 bg-black/10 dark:bg-white/10 mx-1"></div>
+      <div className={`flex items-center gap-0.5 px-3 h-10 shrink-0 border-t border-black/5 dark:border-white/5 bg-black/5 dark:bg-white/5 ${theme.icon}`}>
+        {FORMAT_BUTTONS.map(({ cmd, Icon, size, label }) => (
           <button
+            key={cmd}
             type="button"
             onMouseDown={keepEditorSelection}
-            onClick={() => handleCommand("insertUnorderedList")}
-            className="p-1.5 hover:bg-black/10 dark:hover:bg-white/10 rounded cursor-pointer"
-            title="Bullet list"
+            onClick={() => handleCommand(cmd)}
+            className="w-6 h-6 flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-md cursor-pointer transition-colors"
+            title={label}
           >
-            <FiList size={15} />
+            <Icon size={size - 1} />
           </button>
-        </div>
-        <div className={`text-[10px] italic pr-2 ${theme.muted}`}>
-          Autosaved
-        </div>
+        ))}
+        <div className="w-px h-4 bg-black/10 dark:bg-white/10 mx-1.5"></div>
+        <button
+          type="button"
+          onMouseDown={keepEditorSelection}
+          onClick={() => handleCommand("insertUnorderedList")}
+          className="w-6 h-6 flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-md cursor-pointer transition-colors"
+          title="Bullet list"
+        >
+          <FiList size={14} />
+        </button>
+        <button
+          type="button"
+          onMouseDown={keepEditorSelection}
+          onClick={() => handleCommand("insertOrderedList")}
+          className="w-6 h-6 flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-md cursor-pointer transition-colors"
+          title="Numbered list"
+        >
+          <BiListOl size={16} />
+        </button>
+        <div className="w-px h-4 bg-black/10 dark:bg-white/10 mx-1.5"></div>
+        <button
+          type="button"
+          data-picker
+          onMouseDown={keepEditorSelection}
+          onClick={() => setPicker((p) => (p === "symbols" ? null : "symbols"))}
+          className={`w-6 h-6 flex items-center justify-center rounded-md cursor-pointer transition-colors text-[14px] font-semibold hover:bg-black/10 dark:hover:bg-white/10 ${
+            picker === "symbols" ? "bg-black/15 dark:bg-white/15" : ""
+          }`}
+          title="Symbols"
+        >
+          Ω
+        </button>
+        <button
+          type="button"
+          data-picker
+          onMouseDown={keepEditorSelection}
+          onClick={() => setPicker((p) => (p === "emojis" ? null : "emojis"))}
+          className={`w-6 h-6 flex items-center justify-center rounded-md cursor-pointer transition-colors hover:bg-black/10 dark:hover:bg-white/10 ${
+            picker === "emojis" ? "bg-black/15 dark:bg-white/15" : ""
+          }`}
+          title="Emojis"
+        >
+          <FiSmile size={14} />
+        </button>
+        <button
+          type="button"
+          onMouseDown={keepEditorSelection}
+          onClick={handlePasteButton}
+          className="w-6 h-6 flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-md cursor-pointer transition-colors"
+          title="Paste"
+        >
+          <FiClipboard size={14} />
+        </button>
       </div>
     </div>
   );
@@ -574,6 +724,18 @@ const Stickynotes = () => {
     }
   }, [dispatch]);
 
+  const handleDuplicate = useCallback(
+    async ({ content, color }) => {
+      const res = await dispatch(createStickyNote({ content: content || " ", color: color || "yellow" }));
+      if (createStickyNote.fulfilled.match(res)) {
+        toast.success("Note duplicated!");
+      } else if (!res.meta.condition) {
+        toast.error(res.payload || "Couldn't duplicate the note");
+      }
+    },
+    [dispatch],
+  );
+
   const handleSave = useCallback(
     (id, changes) => {
       dispatch(updateStickyNote({ id, stickyNoteData: changes })).then((res) => {
@@ -686,6 +848,7 @@ const Stickynotes = () => {
                 note={note}
                 onSave={handleSave}
                 onDelete={handleDelete}
+                onDuplicate={handleDuplicate}
                 fallbackAuthor={userName}
                 autoFocus={note._id === newNoteId}
                 freeMove
@@ -704,6 +867,7 @@ const Stickynotes = () => {
                 note={note}
                 onSave={handleSave}
                 onDelete={handleDelete}
+                onDuplicate={handleDuplicate}
                 fallbackAuthor={userName}
                 autoFocus={note._id === newNoteId}
               />
