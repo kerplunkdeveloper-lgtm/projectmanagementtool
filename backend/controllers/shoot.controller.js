@@ -80,8 +80,14 @@ const blockedForExecutive = async (access, user, shoot) => {
   return !clientIds.includes(String(shoot?.client?._id || shoot?.client));
 };
 
-const loadShootList = async (filter) => {
-  const shoots = await Shoot.find(filter)
+// Only what the deliverables table needs (plus the fields permissions are computed from)
+const LITE_FIELDS =
+  'title shootType pubShoot status schedule client assignedTo smm shootTeam crew createdBy seriesId dayNumber commitmentTasks nonCommitmentTasks';
+
+const loadShootList = async (filter, { lite = false } = {}) => {
+  const query = Shoot.find(filter);
+  if (lite) query.select(LITE_FIELDS);
+  const shoots = await query
     .populate('client', 'companyName color icon reels posts story')
     .populate('reshootOf', 'title schedule.shootDate')
     .sort({ 'schedule.shootDate': 1, createdAt: 1 })
@@ -639,7 +645,7 @@ exports.getShoots = async (req, res) => {
     const finalQuery = conditions.length > 1 ? { $and: conditions } : query;
 
     const startedAt = Date.now();
-    const shoots = await loadShootList(finalQuery);
+    const shoots = await loadShootList(finalQuery, { lite: req.query.lite === '1' });
     const elapsed = Date.now() - startedAt;
     if (elapsed > 1000) console.warn(`[ShootCalendar] slow list: ${shoots.length} shoots in ${elapsed}ms`);
 

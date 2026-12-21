@@ -370,6 +370,7 @@ shootSchema.index({ 'crew.user': 1 });
 shootSchema.index({ 'schedule.shootDate': 1, status: 1 });
 shootSchema.index({ assignedTo: 1, 'schedule.shootDate': 1 });
 shootSchema.index({ client: 1, 'schedule.shootDate': -1 });
+shootSchema.index({ seriesId: 1, dayNumber: 1 });
 
 const Shoot = mongoose.model('Shoot', shootSchema);
 

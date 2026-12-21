@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { LuLayoutDashboard, LuCalendarDays, LuListChecks, LuScissors, LuCopy, LuDownload, LuImage, LuImages, LuFilm } from "react-icons/lu";
-import { apiError, clientName, fmtDate, isoToKey, seriesRangeText, shootKey, shootTitle, timeRange } from "../shootUtils";
+import { apiError, clientName, fmtDate, isoToKey, seriesRange, shootKey, shootTitle, timeRange } from "../shootUtils";
 import toast from "react-hot-toast";
 import { OVERALL_GROUPS, buildGroup, renderCanvas, toBlob } from "./OverallStatusModal";
 import { shootApi } from "../shootApi";
@@ -52,9 +52,12 @@ function Bar({ value, tone = "#10b981" }) {
   );
 }
 
-function Stat({ label, value, sub, tone }) {
+function Stat({ label, value, sub, tone, card }) {
   return (
-    <div className="flex flex-col gap-1 px-5 py-4">
+    <div
+      className={`flex flex-col gap-1 px-5 py-4${card ? " rounded-2xl border" : ""}`}
+      style={card ? { background: card.bg, borderColor: card.border } : undefined}
+    >
       <span className="text-[0.75rem] font-medium sc-subtle">{label}</span>
       <span className="text-[1.625rem] font-semibold leading-none tabular-nums sc-strong" style={tone ? { color: tone } : undefined}>
         {value}
@@ -162,7 +165,15 @@ function LeadTracking({ shoots }) {
     return [...map.values()].sort((a, b) => b.total - a.total);
   }, [shoots]);
 
+  const max = Math.max(1, ...rows.map((row) => row.total));
+  const SEG = [
+    ["upcoming", "Upcoming", "#2563eb"],
+    ["progress", "In progress", "#ea580c"],
+    ["completed", "Completed", "#16a34a"],
+  ];
+
   return (
+    <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2">
     <section className="sc-card overflow-hidden">
       <SectionHead title="Lead cinematographers" note={`${rows.filter((row) => row.user).length} leads`} />
       <div className="overflow-x-auto">
@@ -215,71 +226,178 @@ function LeadTracking({ shoots }) {
         </table>
       </div>
     </section>
+    <section className="sc-card overflow-hidden">
+      <SectionHead title="Shoots by lead" note="chart" />
+      <div className="flex flex-wrap gap-x-4 gap-y-1 px-5 pb-2 text-[0.75rem] sc-subtle">
+        {SEG.map(([key, label, color]) => (
+          <span key={key} className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+            {label}
+          </span>
+        ))}
+      </div>
+      <div className="flex flex-col gap-3 px-5 pb-5 pt-1">
+        {rows.length === 0 && <p className="py-4 text-center text-[0.8125rem] sc-muted">No shoots this month</p>}
+        {rows.map((row) => (
+          <div key={row.key} className="flex items-center gap-3">
+            <span className="w-24 shrink-0 truncate text-[0.8125rem] sc-body" title={row.name}>
+              {row.name}
+            </span>
+            <div className="flex h-5 min-w-0 flex-1 overflow-hidden rounded-md" style={{ background: "var(--s-border)" }}>
+              <div className="flex h-full" style={{ width: `${(row.total / max) * 100}%` }}>
+                {SEG.map(([key, label, color]) =>
+                  row[key] ? <div key={key} title={`${label}: ${row[key]}`} style={{ width: `${(row[key] / row.total) * 100}%`, background: color }} /> : null,
+                )}
+                {row.total - row.upcoming - row.progress - row.completed > 0 && <div className="flex-1" style={{ background: "#cbd5e1" }} />}
+              </div>
+            </div>
+            <span className="w-7 shrink-0 text-right text-[0.8125rem] font-semibold tabular-nums sc-strong">{row.total}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+    </div>
   );
 }
 
 /* Shoot calendar overview */
 
+const BOARD = [
+  { key: "completed", label: "Completed", color: "#059669", soft: "#ecfdf5", line: "#a7f3d0", statuses: ["Shoot Completed", "Post Production", "Closed", "Delivered"] },
+  { key: "scheduled", label: "Scheduled", color: "#2563eb", soft: "#eff6ff", line: "#bfdbfe", statuses: ["Confirmed"] },
+  { key: "pending", label: "Pending", color: "#ea580c", soft: "#fff7ed", line: "#fed7aa", statuses: ["Planning", "Postponed", "Reshoot Required"] },
+];
+const ordinal = (n) => (n % 100 >= 11 && n % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
+const dayText = (shoot) => {
+  const range = seriesRange(shoot);
+  const day = (key) => Number(String(key).slice(8, 10));
+  if (range && range.start !== range.end) return `${day(range.start)} & ${day(range.end)}`;
+  const n = day(shootKey(shoot));
+  return `${n}${ordinal(n)}`;
+};
+
 function ShootOverviewTable({ shoots, today, onOpen }) {
-  const rows = useMemo(() => [...shoots].sort((a, b) => shootKey(a).localeCompare(shootKey(b))), [shoots]);
+  const [fStatus, setFStatus] = useState("");
+  const [fClient, setFClient] = useState("");
+  const [fLead, setFLead] = useState("");
+  const [fFrom, setFFrom] = useState("");
+  const [fTo, setFTo] = useState("");
+  const sorted = useMemo(() => [...shoots].sort((a, b) => shootKey(a).localeCompare(shootKey(b))), [shoots]);
+  const options = useMemo(() => {
+    const uniq = (list) => [...new Set(list.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    return {
+      statuses: uniq(shoots.map((shoot) => shoot.status)),
+      clients: uniq(shoots.map((shoot) => clientName(shoot))),
+      leads: uniq(shoots.map((shoot) => shoot.assignedTo?.name)),
+    };
+  }, [shoots]);
+  const rows = useMemo(
+    () =>
+      sorted.filter((shoot) => {
+        const day = shootKey(shoot);
+        if (fStatus && shoot.status !== fStatus) return false;
+        if (fClient && clientName(shoot) !== fClient) return false;
+        if (fLead && (fLead === "__none" ? !!shoot.assignedTo?.name : shoot.assignedTo?.name !== fLead)) return false;
+        if (fFrom && day < fFrom) return false;
+        if (fTo && day > fTo) return false;
+        return true;
+      }),
+    [sorted, fStatus, fClient, fLead, fFrom, fTo],
+  );
+  const filtered = !!(fStatus || fClient || fLead || fFrom || fTo);
+  const clear = () => {
+    setFStatus("");
+    setFClient("");
+    setFLead("");
+    setFFrom("");
+    setFTo("");
+  };
+  const sel = "sc-input sc-input-sm";
   return (
     <section className="sc-card overflow-hidden">
-      <SectionHead title="Shoot overview" note={`${rows.length} shoots`} />
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-[0.8125rem]">
-          <thead>
-            <tr>
-              <th className={`${TH} pl-5`}>Date</th>
-              <th className={TH}>Client / Shoot</th>
-              <th className={TH}>Lead</th>
-              <th className={TH} style={{ width: "9rem" }}>Deliverables</th>
-              <th className={`${TH} pr-5`}>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr className="border-t">
-                <td className="px-5 py-6 text-center sc-muted" colSpan={5}>
-                  No shoots this month
-                </td>
-              </tr>
-            )}
-            {rows.map((shoot) => {
-              const tasks = tasksOf(shoot);
-              const done = tasks.filter((task) => task.done).length;
-              const day = shootKey(shoot);
-              const late = day < today && !DONE.includes(shoot.status) && shoot.status !== "Cancelled";
-              return (
-                <tr key={shoot._id} className={`${ROW} cursor-pointer`} style={{ borderColor: "var(--s-border)" }} onClick={() => onOpen?.(shoot)}>
-                  <td className="whitespace-nowrap py-2.5 pl-5 pr-3">
-                    <span className={`font-medium ${late ? "text-red-600" : "sc-strong"}`}>{seriesRangeText(shoot) || fmtDate(day, { weekday: true, year: false })}</span>
-                    <span className="block text-[0.6875rem] sc-subtle">{timeRange(shoot.schedule) || "—"}</span>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <span className="block sc-truncate font-medium sc-strong" style={{ maxWidth: "18rem" }}>{clientName(shoot)}</span>
-                    <span className="block sc-truncate text-[0.6875rem] sc-subtle" style={{ maxWidth: "18rem" }}>{shootTitle(shoot)}</span>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 sc-body">{shoot.assignedTo?.name || <span className="sc-muted">Unassigned</span>}</td>
-                  <td className="px-3 py-2.5">
-                    {tasks.length ? (
-                      <div className="flex items-center gap-2">
-                        <span className="w-9 text-[0.75rem] tabular-nums sc-subtle">
-                          {done}/{tasks.length}
+      <SectionHead title="Shoot overview" note={filtered ? `${rows.length} of ${shoots.length} shoots` : `${rows.length} shoots`} />
+      <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
+        <select className={sel} style={{ width: "auto", minWidth: "9rem" }} value={fStatus} onChange={(event) => setFStatus(event.target.value)} aria-label="Filter by status">
+          <option value="">All statuses</option>
+          {options.statuses.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select className={sel} style={{ width: "auto", minWidth: "10rem" }} value={fClient} onChange={(event) => setFClient(event.target.value)} aria-label="Filter by client">
+          <option value="">All clients</option>
+          {options.clients.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select className={sel} style={{ width: "auto", minWidth: "10rem" }} value={fLead} onChange={(event) => setFLead(event.target.value)} aria-label="Filter by lead">
+          <option value="">All leads</option>
+          {options.leads.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+          <option value="__none">Unassigned</option>
+        </select>
+        <input type="date" className={sel} style={{ width: "auto" }} value={fFrom} max={fTo || undefined} onChange={(event) => setFFrom(event.target.value)} aria-label="From date" />
+        <span className="text-[0.75rem] sc-subtle">to</span>
+        <input type="date" className={sel} style={{ width: "auto" }} value={fTo} min={fFrom || undefined} onChange={(event) => setFTo(event.target.value)} aria-label="To date" />
+        {filtered && (
+          <button type="button" className="text-[0.75rem] font-medium text-indigo-600 hover:underline" onClick={clear}>
+            Clear
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-4 px-5 pb-5 lg:grid-cols-3">
+        {BOARD.map((col) => {
+          const items = rows.filter((shoot) => col.statuses.includes(shoot.status));
+          return (
+            <div key={col.key} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border" style={{ borderColor: col.line, background: "#fff" }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ background: col.soft, borderBottom: `1px solid ${col.line}` }}>
+                <span className="inline-flex items-center gap-2 text-[0.9375rem] font-semibold" style={{ color: col.color }}>
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: col.color }} />
+                  {col.label}
+                </span>
+                <span className="rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold tabular-nums text-white" style={{ background: col.color }}>
+                  {items.length}
+                </span>
+              </div>
+              {items.length === 0 ? (
+                <p className="px-4 py-8 text-center text-[0.8125rem] sc-muted">{filtered ? "No match" : "No shoots"}</p>
+              ) : (
+                <div className="flex max-h-[26rem] flex-col overflow-y-auto">
+                  {items.map((shoot) => {
+                    const late = shootKey(shoot) < today && !DONE.includes(shoot.status) && shoot.status !== "Cancelled";
+                    return (
+                      <button
+                        key={shoot._id}
+                        type="button"
+                        title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${shoot.status}`}
+                        onClick={() => onOpen?.(shoot)}
+                        className="flex w-full items-center justify-between gap-3 border-b px-4 py-2.5 text-left transition-colors last:border-b-0 hover:bg-slate-50"
+                        style={{ borderColor: "var(--s-border)" }}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-[0.8125rem] font-medium sc-strong">{clientName(shoot)}</span>
+                          {shoot.assignedTo?.name && <span className="block truncate text-[0.6875rem] sc-subtle">{shoot.assignedTo.name}</span>}
                         </span>
-                        <Bar value={pct(done, tasks.length)} />
-                      </div>
-                    ) : (
-                      <span className="sc-muted">—</span>
-                    )}
-                  </td>
-                  <td className="py-2.5 pl-3 pr-5">
-                    <StatusPill status={shoot.status} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                        <span
+                          className="shrink-0 rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold tabular-nums"
+                          style={late ? { background: "#fef2f2", color: "#dc2626" } : { background: col.soft, color: col.color }}
+                        >
+                          {dayText(shoot)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -299,7 +417,8 @@ export function ShootDashboard({ shoots, periodLabel, loading, today, onOpen }) 
     return {
       count: live.length,
       completed: live.filter((shoot) => DONE.includes(shoot.status)).length,
-      editing: live.filter((shoot) => shoot.status === "Post Production").length,
+      confirmed: live.filter((shoot) => shoot.status === "Confirmed").length,
+      pending: live.filter((shoot) => ["Planning", "Confirmed", "Ready to Shoot", "In Progress", "Reshoot Required"].includes(shoot.status)).length,
       done,
       total,
     };
@@ -311,13 +430,12 @@ export function ShootDashboard({ shoots, periodLabel, loading, today, onOpen }) 
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-        <section className="sc-card grid grid-cols-2 divide-x divide-y md:grid-cols-4 md:divide-y-0" style={{ borderColor: "var(--s-border)" }}>
-          <Stat label="Total shoots" value={stats.count} sub={periodLabel} />
-          <Stat label="Completed" value={stats.completed} sub={`${pct(stats.completed, stats.count)}% of shoots`} />
-          <Stat label="Deliverables" value={`${stats.done}/${stats.total}`} sub={`${stats.total - stats.done} pending`} />
-          <Stat label="Editing pending" value={stats.editing} sub="Post production" />
+        <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label="Total shoots" value={stats.count} sub={periodLabel} tone="#4338ca" card={{ bg: "#eef2ff", border: "#c7d2fe" }} />
+          <Stat label="Pending" value={stats.pending} sub="Planning to in progress" tone="#c2410c" card={{ bg: "#fff7ed", border: "#fed7aa" }} />
+          <Stat label="Confirmed" value={stats.confirmed} sub={`${pct(stats.confirmed, stats.count)}% of shoots`} tone="#0369a1" card={{ bg: "#f0f9ff", border: "#bae6fd" }} />
+          <Stat label="Completed" value={stats.completed} sub={`${pct(stats.completed, stats.count)}% of shoots`} tone="#047857" card={{ bg: "#ecfdf5", border: "#a7f3d0" }} />
         </section>
-        <OverallStatusBoard shoots={shoots} today={today} periodLabel={periodLabel} />
         <LeadTracking shoots={shoots} />
         <ShootOverviewTable shoots={shoots} today={today} onOpen={onOpen} />
     </div>

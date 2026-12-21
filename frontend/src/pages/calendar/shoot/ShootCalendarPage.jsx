@@ -159,6 +159,7 @@ export default function ShootCalendarPage() {
   const cached = store[fetchKey];
   const data = dataState.range !== rangeKey && cached ? { ...dataState, shoots: cached.shoots, access: cached.access || dataState.access } : dataState;
   useEffect(() => {
+    if (pageTab === "deliverables") return undefined;
     let active = true;
     const [startDate, endDate] = fetchKey.split("|");
     shootApi
@@ -176,7 +177,7 @@ export default function ShootCalendarPage() {
     return () => {
       active = false;
     };
-  }, [fetchKey]);
+  }, [fetchKey, pageTab]);
 
   // The full client and user directories are heavy and only feed filters/forms, so
   // they load after the first shoot list has arrived instead of competing with it.
@@ -200,7 +201,7 @@ export default function ShootCalendarPage() {
 
   // Warm the neighbouring months while the browser is idle so paging is instant.
   useEffect(() => {
-    if (view !== "month" || dataState.key !== fetchKey) return undefined;
+    if (pageTab !== "calendar" || view !== "month" || dataState.key !== fetchKey) return undefined;
     let cancelled = false;
     const run = () =>
       [-1, 1].forEach((direction) => {
@@ -223,7 +224,7 @@ export default function ShootCalendarPage() {
       if ("cancelIdleCallback" in window) window.cancelIdleCallback(handle);
       else clearTimeout(handle);
     };
-  }, [view, cursor, fetchKey, reload, dataState.key]);
+  }, [pageTab, view, cursor, fetchKey, reload, dataState.key]);
 
   // Pre-load the drawers/board once the calendar is on screen so they open instantly.
   useEffect(() => {
@@ -247,7 +248,7 @@ export default function ShootCalendarPage() {
     if (pageTab !== "deliverables") return undefined;
     let active = true;
     shootApi
-      .list({})
+      .list({ lite: 1 })
       .then((response) => active && setAllShoots({ key: allKey, shoots: response?.data || [] }))
       .catch(() => active && setAllShoots({ key: allKey, shoots: [] }));
     return () => {
