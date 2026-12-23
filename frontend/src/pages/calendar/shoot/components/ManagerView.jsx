@@ -127,9 +127,9 @@ function ShootOverviewTable({ shoots, today, onOpen }) {
                 </span>
               </div>
               {items.length === 0 ? (
-                <p className="px-4 py-8 text-center text-[0.8125rem] sc-muted">{filtered ? "No match" : "No shoots"}</p>
+                <p className="px-4 py-8 text-center text-[0.8125rem] sc-muted" style={{ height: "28rem" }}>{filtered ? "No match" : "No shoots"}</p>
               ) : (
-                <div className="flex flex-col">
+                <div className="flex flex-col overflow-y-auto" style={{ height: "28rem" }}>
                   {items.map((shoot) => {
                     const late = shootKey(shoot) < today && !DONE.includes(shoot.status) && shoot.status !== "Cancelled";
                     return (

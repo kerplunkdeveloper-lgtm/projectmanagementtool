@@ -596,7 +596,6 @@ export function ProductionOverview({ shoots, people, cursor, today, loading, can
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex min-w-0 flex-col gap-4">
             <ProductionSummary shoots={rawMonth} loading={loading && !shoots.length} />
-            <ManagerView shoots={monthShoots} today={today} onOpen={onOpen} />
           </div>
           <AttentionPanel
             items={attention}
@@ -608,6 +607,7 @@ export function ProductionOverview({ shoots, people, cursor, today, loading, can
           />
         </div>
       )}
+      {tab === "manager" && <ManagerView shoots={monthShoots} today={today} onOpen={onOpen} />}
 
       {tab === "planner" && (
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
