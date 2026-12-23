@@ -207,11 +207,9 @@ const Login = () => {
                 className="h-10 sm:h-11 w-auto object-contain mb-5"
                 draggable="false"
               />
-              <h1 className="text-[24px] sm:text-[26px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                Welcome back
-              </h1>
-              <p className="text-[14px] text-slate-700 font-medium mt-2">
-                Sign in to manage your projects, tasks &amp; team
+             
+              <p className="text-[14px] text-slate-700 font-bold mt-2">
+                Sign in 
               </p>
             </motion.div>
 

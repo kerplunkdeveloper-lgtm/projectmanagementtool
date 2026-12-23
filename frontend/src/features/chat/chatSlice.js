@@ -165,10 +165,10 @@ export const deleteRoomAction = createAsyncThunk(
 
 export const deleteMessageAction = createAsyncThunk(
   "chat/deleteMessageAction",
-  async (messageId, thunkAPI) => {
+  async ({ messageId, scope = "everyone" }, thunkAPI) => {
     try {
-      await axiosInstance.delete(`/messages/${messageId}`);
-      return messageId;
+      const res = await axiosInstance.delete(`/messages/${messageId}`, { params: { scope } });
+      return { messageId, scope, deletedAt: res.data?.data?.deletedAt };
     } catch (error) {
       return thunkAPI.rejectWithValue(error.response?.data?.message || "Failed to delete message");
     }
@@ -195,6 +195,30 @@ export const toggleReactionAction = createAsyncThunk(
       return response.data.data;
     } catch (error) {
       return thunkAPI.rejectWithValue(error.response?.data?.message || "Failed to update reaction");
+    }
+  }
+);
+
+export const votePollAction = createAsyncThunk(
+  "chat/votePollAction",
+  async ({ messageId, optionId }, thunkAPI) => {
+    try {
+      const response = await axiosInstance.post(`/messages/${messageId}/poll/vote`, { optionId });
+      return response.data.data;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(error.response?.data?.message || "Failed to vote");
+    }
+  }
+);
+
+export const closePollAction = createAsyncThunk(
+  "chat/closePollAction",
+  async (messageId, thunkAPI) => {
+    try {
+      const response = await axiosInstance.post(`/messages/${messageId}/poll/close`);
+      return response.data.data;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(error.response?.data?.message || "Failed to end poll");
     }
   }
 );
@@ -245,12 +269,28 @@ const writeCache = (state, key, data, hasMore, fetchedAt = 0) => {
 // back to a chat never shows stale reactions / read receipts.
 const patchMessage = (state, messageId, patch) => {
   const id = String(messageId);
+  Object.values(state.lastMessages).forEach((lm) => {
+    if (lm && String(lm._id) === id) patch(lm);
+  });
   const live = state.messages.find((m) => String(m._id) === id);
   if (live) patch(live);
   Object.values(state.messageCache).forEach((entry) => {
     const cached = entry.data.find((m) => String(m._id) === id);
     if (cached) patch(cached);
   });
+};
+
+// "Delete for everyone": the bubble stays as a "This message was deleted" placeholder
+const markDeleted = (msg, deletedAt) => {
+  msg.deletedForEveryone = true;
+  msg.deletedAt = deletedAt || new Date().toISOString();
+  msg.text = "";
+  msg.sticker = "";
+  msg.reactions = [];
+  msg.mentions = [];
+  msg.replyTo = null;
+  delete msg.file;
+  delete msg.poll;
 };
 
 // Keep messages that arrived over the socket while a (slower, older) page request was in flight
@@ -419,6 +459,17 @@ const chatSlice = createSlice({
       delete state.lastMessages[otherUserId];
       delete state.messageCache[otherUserId];
     },
+    markMessageDeleted: (state, action) => {
+      const { messageId, deletedAt } = action.payload || {};
+      if (messageId) patchMessage(state, messageId, (msg) => markDeleted(msg, deletedAt));
+    },
+    updateMessagePoll: (state, action) => {
+      const { messageId, poll } = action.payload || {};
+      if (!messageId || !poll) return;
+      patchMessage(state, messageId, (msg) => {
+        msg.poll = poll;
+      });
+    },
     updateMessageReaction: (state, action) => {
       const { messageId, reactions } = action.payload;
       patchMessage(state, messageId, (msg) => {
@@ -581,14 +632,27 @@ const chatSlice = createSlice({
         state.rooms = state.rooms.filter((r) => r._id !== action.payload);
       })
       .addCase(deleteMessageAction.fulfilled, (state, action) => {
-        state.messages = state.messages.filter((m) => m._id !== action.payload);
-        dropFromCaches(state, action.payload);
+        const { messageId, scope, deletedAt } = action.payload;
+        if (scope === "me") {
+          state.messages = state.messages.filter((m) => m._id !== messageId);
+          dropFromCaches(state, messageId);
+        } else {
+          patchMessage(state, messageId, (msg) => markDeleted(msg, deletedAt));
+        }
       })
       .addCase(toggleReactionAction.fulfilled, (state, action) => {
         const { messageId, reactions } = action.payload;
         patchMessage(state, messageId, (msg) => {
           msg.reactions = reactions;
         });
+      })
+      .addCase(votePollAction.fulfilled, (state, action) => {
+        const { messageId, poll } = action.payload || {};
+        if (messageId && poll) patchMessage(state, messageId, (msg) => { msg.poll = poll; });
+      })
+      .addCase(closePollAction.fulfilled, (state, action) => {
+        const { messageId, poll } = action.payload || {};
+        if (messageId && poll) patchMessage(state, messageId, (msg) => { msg.poll = poll; });
       })
       .addCase(fetchUnreadChatCounts.fulfilled, (state, action) => {
         state.unreadCounts = action.payload?.unreadByChat || {};
@@ -621,5 +685,7 @@ export const {
   incrementUnreadCount,
   updateMessageSeen,
   updateMessageReaction,
+  updateMessagePoll,
+  markMessageDeleted,
 } = chatSlice.actions;
 export default chatSlice.reducer;

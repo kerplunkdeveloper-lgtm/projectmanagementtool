@@ -70,6 +70,9 @@ export const formatLastMessageText = (msg, currentUserId) => {
   const isMe = senderId && myId && senderId === myId;
   const prefix = isMe ? "You: " : "";
 
+  if (msg.deletedForEveryone)
+    return isMe ? "🚫 You deleted this message" : "🚫 This message was deleted";
+  if (msg.messageType === "poll") return `${prefix}📊 ${msg.poll?.question || "Poll"}`;
   if (msg.messageType === "sticker") return `${prefix}🎨 Sticker`;
   if (msg.messageType === "file")
     return `${prefix}📁 ${msg.file?.filename || "Attachment"}`;

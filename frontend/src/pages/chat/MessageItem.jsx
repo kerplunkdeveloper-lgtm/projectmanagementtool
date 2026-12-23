@@ -21,6 +21,9 @@ import {
   formatDateSeparator,
   renderMessageContentWithMentions,
 } from "./chatHelpers";
+import PollCard from "./PollCard";
+import DeleteMessageModal from "./DeleteMessageModal";
+import { FiSlash } from "react-icons/fi";
 import { getImageSticker, stickerLabel } from "./stickerPacks";
 
 // WhatsApp-style delivery ticks
@@ -64,10 +67,13 @@ const MessageItem = memo(
     onToggleOptionsDropdown,
     onShareExternal,
     onDeleteMessage,
+    onVotePoll,
+    onClosePoll,
     observeSeenNode,
     unobserveSeenNode,
   }) => {
     const rowRef = useRef(null);
+    const [showDelete, setShowDelete] = useState(false);
     // Messages created in the last few seconds animate in (pop for mine, pop + blink for incoming)
     const [isFresh] = useState(
       () => m.createdAt && Date.now() - new Date(m.createdAt).getTime() < 4000
@@ -226,7 +232,29 @@ const MessageItem = memo(
               className={`max-w-[85%] md:max-w-[65%] flex flex-col ${isMe ? "items-end" : ""}`}
             >
               <div className="relative group/msg-bubble max-w-full">
-                {m.messageType === "sticker" && getImageSticker(m.sticker) ? (
+                {m.deletedForEveryone ? (
+                  <div className={`${bubbleCls} wa-deleted`}>
+                    {groupName}
+                    <span className="wa-text">
+                      <FiSlash size={12} className="wa-deleted-ic" />
+                      {isMe ? "You deleted this message" : "This message was deleted"}
+                    </span>
+                    {renderMeta()}
+                  </div>
+                ) : m.messageType === "poll" && m.poll ? (
+                  <div className={`${bubbleCls} wa-bubble-poll`}>
+                    {groupName}
+                    <PollCard
+                      m={m}
+                      isMe={isMe}
+                      currentUserId={currentUserId}
+                      canEnd={isMe || isAdmin}
+                      onVote={onVotePoll}
+                      onClose={onClosePoll}
+                      renderMeta={renderMeta}
+                    />
+                  </div>
+                ) : m.messageType === "sticker" && getImageSticker(m.sticker) ? (
                   <div className="relative">
                     <img
                       src={getImageSticker(m.sticker).src}
@@ -375,8 +403,8 @@ const MessageItem = memo(
             {/* Message Options Hover Action Bar */}
             <div
               className={`flex items-center gap-1 transition-opacity self-center shrink-0 ${
-                isMe ? "flex-row-reverse" : ""
-              } ${
+                m.deletedForEveryone ? "hidden" : ""
+              } ${isMe ? "flex-row-reverse" : ""} ${
                 isOptionsOpen || isReactionPickerOpen
                   ? "opacity-100"
                   : "opacity-0 md:group-hover:opacity-100"
@@ -473,6 +501,18 @@ const MessageItem = memo(
                 <FiArrowRight size={11} />
               </button>
 
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowDelete(true);
+                }}
+                className="p-1 rounded-lg theme-bg-main hover:!bg-rose-50 dark:hover:!bg-rose-950/40 theme-text-secondary hover:!text-rose-500 border theme-border cursor-pointer transition-colors"
+                title="Delete"
+              >
+                <FiTrash2 size={11} />
+              </button>
+
               <div className="relative">
                 <button
                   type="button"
@@ -539,28 +579,18 @@ const MessageItem = memo(
                       Share Email
                     </button>
 
-                    {(isMe || isAdmin) && (
-                      <>
-                        <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteMessage(m._id);
-                            onToggleOptionsDropdown(null);
-                          }}
-                          className="w-full px-3 py-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-left text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer transition-colors"
-                        >
-                          <FiTrash2 size={12} className="text-rose-500" />
-                          Delete
-                        </button>
-                      </>
-                    )}
                   </div>
                 )}
               </div>
             </div>
           </div>
+        )}
+        {showDelete && (
+          <DeleteMessageModal
+            canDeleteForEveryone={isMe || isAdmin}
+            onClose={() => setShowDelete(false)}
+            onConfirm={(scope) => onDeleteMessage(m._id, scope)}
+          />
         )}
       </>
     );

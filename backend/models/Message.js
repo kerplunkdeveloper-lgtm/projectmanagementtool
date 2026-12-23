@@ -28,7 +28,7 @@ const MessageSchema = new mongoose.Schema(
     },
     messageType: {
       type: String,
-      enum: ["text", "sticker", "call", "file"],
+      enum: ["text", "sticker", "call", "file", "poll"],
       default: "text",
     },
     file: {
@@ -37,6 +37,29 @@ const MessageSchema = new mongoose.Schema(
       filename: { type: String },
       fileType: { type: String }, // "image", "video", "audio", "document"
       size: { type: Number },
+    },
+    // Poll (messageType === "poll"). Every vote keeps who voted and when.
+    deletedForEveryone: { type: Boolean, default: false },
+  deletedAt: { type: Date, default: null },
+  deletedFor: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  poll: {
+      question: { type: String, trim: true },
+      allowMultiple: { type: Boolean, default: false },
+      closesAt: { type: Date, default: null },
+      closed: { type: Boolean, default: false },
+      closedAt: { type: Date, default: null },
+      options: [
+        {
+          text: { type: String, trim: true, required: true },
+          votes: [
+            {
+              userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+              name: { type: String },
+              votedAt: { type: Date, default: Date.now },
+            },
+          ],
+        },
+      ],
     },
     callStatus: {
       type: String, // 'started', 'missed', 'ended'

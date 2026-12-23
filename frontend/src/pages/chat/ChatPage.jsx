@@ -24,6 +24,10 @@ import {
   updateMessageSeen,
   toggleReactionAction,
   updateMessageReaction,
+  updateMessagePoll,
+  markMessageDeleted,
+  votePollAction,
+  closePollAction,
   prefetchChatMessages,
 } from "../../features/chat/chatSlice";
 import {
@@ -49,6 +53,8 @@ import {
   FiDownload,
   FiFileText,
   FiPaperclip,
+  FiBarChart2,
+  FiImage,
   FiCornerUpLeft,
   FiArrowRight,
   FiShare2,
@@ -68,6 +74,7 @@ import grouplogo from "../../assets/grouplogo.png";
 import { playDirectMessageSound, playGroupMessageSound, playMessageSentSound } from "../../utils/sound";
 import ChatSidebar from "./ChatSidebar";
 import MessageList from "./MessageList";
+import CreatePollModal from "./CreatePollModal";
 import GroupAvatarPicker, { GroupAvatarImg } from "./GroupAvatar";
 import { IMAGE_STICKERS, stickerCode, stickerLabel } from "./stickerPacks";
 import PresenceDot from "../../components/common/PresenceDot";
@@ -270,6 +277,8 @@ const ChatPage = () => {
   const [replyingToMessage, setReplyingToMessage] = useState(null);
   const [forwardingMessage, setForwardingMessage] = useState(null);
   const [showForwardModal, setShowForwardModal] = useState(false);
+  const [showPollModal, setShowPollModal] = useState(false);
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [forwardSearchTerm, setForwardSearchTerm] = useState("");
   const [showShareMenu, setShowShareMenu] = useState(null);
   const [sharingMessage, setSharingMessage] = useState(null);
@@ -629,6 +638,8 @@ const ChatPage = () => {
     const onChatCleared = ({ otherUserId }) => dispatch(clearChatLocal(otherUserId));
     const onMessageSeen = (data) => dispatch(updateMessageSeen(data));
     const onMessageReaction = (data) => dispatch(updateMessageReaction(data));
+    const onMessageDeletedEveryone = (data) => dispatch(markMessageDeleted(data));
+    const onMessagePoll = (data) => dispatch(updateMessagePoll(data));
     const onRoomUpdated = ({ room }) => dispatch(roomUpserted({ room, currentUserId }));
 
     // Messages that arrived while the tab was hidden are read once the user comes back
@@ -645,6 +656,8 @@ const ChatPage = () => {
     ctxSocket.on("chat_cleared",      onChatCleared);
     ctxSocket.on("message:seen:update", onMessageSeen);
     ctxSocket.on("message:reaction",  onMessageReaction);
+    ctxSocket.on("message:poll", onMessagePoll);
+    ctxSocket.on("message:deleted-everyone", onMessageDeletedEveryone);
     ctxSocket.on("room_updated",      onRoomUpdated);
 
     return () => {
@@ -657,6 +670,8 @@ const ChatPage = () => {
       ctxSocket.off("chat_cleared",      onChatCleared);
       ctxSocket.off("message:seen:update", onMessageSeen);
       ctxSocket.off("message:reaction",  onMessageReaction);
+      ctxSocket.off("message:poll", onMessagePoll);
+      ctxSocket.off("message:deleted-everyone", onMessageDeletedEveryone);
       ctxSocket.off("room_updated",      onRoomUpdated);
       socketRef.current = null;
     };
@@ -923,13 +938,53 @@ const ChatPage = () => {
     [dispatch],
   );
 
-  const handleDeleteMessage = useCallback(
+  const handleVotePoll = useCallback(
+    async (messageId, optionId) => {
+      try {
+        await dispatch(votePollAction({ messageId, optionId })).unwrap();
+      } catch (err) {
+        toast.error(typeof err === "string" ? err : "Failed to vote");
+      }
+    },
+    [dispatch],
+  );
+
+  const handleClosePoll = useCallback(
     async (messageId) => {
       try {
-        await dispatch(deleteMessageAction(messageId)).unwrap();
-        toast.success("Message deleted");
+        await dispatch(closePollAction(messageId)).unwrap();
+        toast.success("Poll ended");
       } catch (err) {
-        toast.error(err || "Failed to delete message");
+        toast.error(typeof err === "string" ? err : "Failed to end poll");
+      }
+    },
+    [dispatch],
+  );
+
+  const handleCreatePoll = async (poll) => {
+    try {
+      await dispatch(
+        sendMessageAction({
+          recipient: isGroupType ? null : activeChat,
+          chatRoom: isGroupType ? activeChat : "direct",
+          messageType: "poll",
+          poll,
+        }),
+      ).unwrap();
+      playMessageSentSound();
+    } catch (err) {
+      toast.error(typeof err === "string" ? err : "Failed to create poll");
+      throw err;
+    }
+  };
+
+  const handleDeleteMessage = useCallback(
+    async (messageId, scope = "everyone") => {
+      try {
+        await dispatch(deleteMessageAction({ messageId, scope })).unwrap();
+        toast.success(scope === "me" ? "Message deleted for you" : "Message deleted for everyone");
+      } catch (err) {
+        toast.error(typeof err === "string" ? err : "Failed to delete message");
       }
     },
     [dispatch],
@@ -946,6 +1001,18 @@ const ChatPage = () => {
       sticker: forwardingMessage.sticker,
       file: forwardingMessage.file,
     };
+
+    // A forwarded poll is sent as a fresh poll (same question/options, zero votes)
+    if (forwardingMessage.messageType === "poll" && forwardingMessage.poll) {
+      const src = forwardingMessage.poll;
+      payload.poll = {
+        question: src.question,
+        options: src.options.map((o) => o.text),
+        allowMultiple: !!src.allowMultiple,
+        closesAt: null,
+      };
+      delete payload.text;
+    }
 
     try {
       await dispatch(sendMessageAction(payload)).unwrap();
@@ -1518,6 +1585,8 @@ const ChatPage = () => {
               onToggleOptionsDropdown={handleToggleOptionsDropdown}
               onShareExternal={handleShareExternal}
               onDeleteMessage={handleDeleteMessage}
+              onVotePoll={handleVotePoll}
+              onClosePoll={handleClosePoll}
               observeSeenNode={observeSeenNode}
               unobserveSeenNode={unobserveSeenNode}
             />
@@ -1739,22 +1808,49 @@ const ChatPage = () => {
               className="hidden"
             />
 
-            <button
-              type="button"
-              disabled={uploadingFile}
-              onClick={() => fileInputRef.current?.click()}
-              className={`wa-icon-btn transition-all ${
-                uploadingFile
-                  ? "opacity-50 cursor-not-allowed"
-                  : "cursor-pointer"
-              }`}
-              title="Attach files, photo, video"
-            >
-              <FiPaperclip
-                size={16}
-                className={uploadingFile ? "animate-pulse" : ""}
-              />
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                disabled={uploadingFile}
+                onClick={() => setShowAttachMenu((v) => !v)}
+                className={`wa-icon-btn transition-all ${
+                  uploadingFile ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+                } ${showAttachMenu ? "!bg-[rgba(134,150,160,0.25)]" : ""}`}
+                title="Attach"
+              >
+                <FiPaperclip size={16} className={uploadingFile ? "animate-pulse" : ""} />
+              </button>
+              {showAttachMenu && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setShowAttachMenu(false)} />
+                  <div className="wa-attach-menu">
+                    {[
+                      { k: "doc", label: "Document", icon: FiFileText, color: "#7c6cf5", accept: "" },
+                      { k: "media", label: "Photos & videos", icon: FiImage, color: "#2f8bff", accept: "image/*,video/*" },
+                      { k: "poll", label: "Poll", icon: FiBarChart2, color: "#f5b301" },
+                    ].map(({ k, label, icon: Icon, color, accept }) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className="wa-attach-item btn-secondary"
+                        disabled={k === "poll" && isWaitingForRooms}
+                        onClick={() => {
+                          setShowAttachMenu(false);
+                          if (k === "poll") return setShowPollModal(true);
+                          if (fileInputRef.current) {
+                            fileInputRef.current.accept = accept;
+                            fileInputRef.current.click();
+                          }
+                        }}
+                      >
+                        <Icon size={18} style={{ color }} />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
 
             <button
               type="button"
@@ -1792,6 +1888,10 @@ const ChatPage = () => {
           </form>
         </div>
       </div>
+
+      {showPollModal && (
+        <CreatePollModal onClose={() => setShowPollModal(false)} onCreate={handleCreatePoll} />
+      )}
 
       {/* FORWARD MESSAGE MODAL */}
       {showForwardModal && forwardingMessage && (

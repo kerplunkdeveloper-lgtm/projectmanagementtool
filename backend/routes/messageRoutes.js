@@ -12,6 +12,8 @@ const {
   getLastMessages,
   clearDirectMessages,
   toggleReaction,
+  votePoll,
+  closePoll,
 } = require("../controllers/messageController");
 const { protect } = require("../middleware/auth");
 const chatUpload = require("../middleware/chatUpload");
@@ -27,6 +29,8 @@ router.get("/group/:roomId?", getGroupMessages);
 router.get("/direct/:userId", getDirectMessages);
 router.delete("/direct/:userId", clearDirectMessages);
 router.post("/:messageId/reaction", toggleReaction);
+router.post("/:messageId/poll/vote", votePoll);
+router.post("/:messageId/poll/close", closePoll);
 router.delete("/:messageId", deleteMessage);
 
 // Custom Group Chat Room Routes

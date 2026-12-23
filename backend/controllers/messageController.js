@@ -34,7 +34,7 @@ const ROOM_MEMBERS_POPULATE = {
   populate: { path: "profile", select: "profileImage" },
 };
 // Sidebar previews never show read receipts, reactions or mentions
-const LAST_MESSAGE_EXCLUDE = "-seenBy -reactions -mentions";
+const LAST_MESSAGE_EXCLUDE = "-seenBy -reactions -mentions -poll";
 
 // @desc    Get direct messages between logged in user and another user
 // @route   GET /api/messages/direct/:userId
@@ -52,6 +52,7 @@ exports.getDirectMessages = async (req, res) => {
         { sender: req.user.id, recipient: otherUserId, chatRoom: "direct", ...cursor },
         { sender: otherUserId, recipient: req.user.id, chatRoom: "direct", ...cursor },
       ],
+      deletedFor: { $ne: req.user.id },
     })
       .sort({ createdAt: -1 })
       .limit(limit)
@@ -94,7 +95,7 @@ exports.getGroupMessages = async (req, res) => {
       }
     }
 
-    const query = { chatRoom: roomId };
+    const query = { chatRoom: roomId, deletedFor: { $ne: req.user.id } };
     if (before) {
       query.createdAt = { $lt: before };
     }
@@ -126,7 +127,35 @@ exports.getGroupMessages = async (req, res) => {
 // @access  Private
 exports.sendMessage = async (req, res) => {
   try {
-    const { recipient, chatRoom, text, sticker, messageType, file, callStatus, callDuration, replyTo, mentions } = req.body;
+    const { recipient, chatRoom, sticker, messageType, file, callStatus, callDuration, replyTo, mentions, poll: pollInput } = req.body;
+    let text = req.body.text;
+
+    // Poll: validate + normalise, and use "📊 question" as the text so previews/notifications work
+    let pollData;
+    if (messageType === "poll") {
+      const question = String(pollInput?.question || "").trim().slice(0, 250);
+      const optionTexts = (Array.isArray(pollInput?.options) ? pollInput.options : [])
+        .map((o) => String(typeof o === "string" ? o : o?.text || "").trim().slice(0, 100))
+        .filter(Boolean);
+      const uniqueOptions = [...new Set(optionTexts)];
+      if (!question) return res.status(400).json({ success: false, message: "Poll question is required" });
+      if (uniqueOptions.length < 2) return res.status(400).json({ success: false, message: "A poll needs at least 2 different options" });
+      if (uniqueOptions.length > 12) return res.status(400).json({ success: false, message: "A poll can have at most 12 options" });
+      let closesAt = null;
+      if (pollInput?.closesAt) {
+        closesAt = new Date(pollInput.closesAt);
+        if (Number.isNaN(closesAt.getTime()) || closesAt <= new Date()) {
+          return res.status(400).json({ success: false, message: "Poll end time must be in the future" });
+        }
+      }
+      pollData = {
+        question,
+        allowMultiple: !!pollInput?.allowMultiple,
+        closesAt,
+        options: uniqueOptions.map((t) => ({ text: t, votes: [] })),
+      };
+      text = `📊 ${question}`;
+    }
 
     let validMentions = [];
     const isMentionAll =
@@ -188,6 +217,7 @@ exports.sendMessage = async (req, res) => {
       sticker,
       messageType: messageType || "text",
       file,
+      ...(pollData ? { poll: pollData } : {}),
       callStatus,
       callDuration,
       replyTo,
@@ -213,7 +243,7 @@ exports.sendMessage = async (req, res) => {
     try {
       const io = req.app.get("io");
       const mentionedUserIds = new Set(validMentions.filter((m) => m.userId).map((m) => m.userId.toString()));
-      const notificationText = text || (messageType === 'sticker' ? 'Sent a sticker' : messageType === 'file' ? `Sent a file: ${file?.filename || 'Attachment'}` : 'Call log');
+      const notificationText = messageType === 'poll' ? `📊 Poll: ${pollData?.question}` : text || (messageType === 'sticker' ? 'Sent a sticker' : messageType === 'file' ? `Sent a file: ${file?.filename || 'Attachment'}` : 'Call log');
 
       if (chatRoom === "group") {
         if (io) {
@@ -572,7 +602,16 @@ exports.deleteMessage = async (req, res) => {
       return res.status(404).json({ success: false, message: "Message not found" });
     }
 
-    // Only sender can delete their message
+    const scope = req.query.scope === "me" ? "me" : "everyone";
+    const messageId = message._id;
+
+    // "Delete for me": hide it only for the requesting user
+    if (scope === "me") {
+      await Message.updateOne({ _id: messageId }, { $addToSet: { deletedFor: req.user.id } });
+      return res.status(200).json({ success: true, data: { messageId, scope: "me" } });
+    }
+
+    // "Delete for everyone": only the sender (or an admin)
     if (message.sender.toString() !== req.user.id.toString() && req.user.role !== "admin") {
       return res.status(403).json({ success: false, message: "Not authorized to delete this message" });
     }
@@ -580,30 +619,46 @@ exports.deleteMessage = async (req, res) => {
     const chatRoom = message.chatRoom;
     const senderId = message.sender;
     const recipientId = message.recipient;
-    const messageId = message._id;
 
-    await message.deleteOne();
+    if (!message.deletedForEveryone) {
+      await Message.updateOne(
+        { _id: messageId },
+        {
+          $set: {
+            deletedForEveryone: true,
+            deletedAt: new Date(),
+            text: "",
+            sticker: "",
+            reactions: [],
+            mentions: [],
+            replyTo: null,
+          },
+          $unset: { file: "", poll: "" },
+        }
+      );
+    }
 
     const io = req.app.get("io");
     if (io) {
+      const payload = { messageId, deletedAt: new Date() };
       if (chatRoom === "group") {
-        io.to("group_chat").emit("message_deleted", { messageId });
+        io.to("group_chat").emit("message:deleted-everyone", payload);
       } else if (chatRoom !== "direct") {
         const room = await ChatRoom.findById(chatRoom).select("members").lean();
         if (room) {
           room.members.forEach((memberId) => {
-            io.to(memberId.toString()).emit("message_deleted", { messageId });
+            io.to(memberId.toString()).emit("message:deleted-everyone", payload);
           });
         }
       } else {
-        io.to(senderId.toString()).emit("message_deleted", { messageId });
+        io.to(senderId.toString()).emit("message:deleted-everyone", payload);
         if (recipientId) {
-          io.to(recipientId.toString()).emit("message_deleted", { messageId });
+          io.to(recipientId.toString()).emit("message:deleted-everyone", payload);
         }
       }
     }
 
-    res.status(200).json({ success: true, message: "Message deleted successfully", data: messageId });
+    res.status(200).json({ success: true, data: { messageId, scope: "everyone", deletedAt: new Date() } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -626,6 +681,7 @@ exports.getLastMessages = async (req, res) => {
           $match: {
             chatRoom: "direct",
             recipient: { $ne: null },
+            deletedFor: { $ne: userObjectId },
             $or: [{ sender: userObjectId }, { recipient: userObjectId }],
           },
         },
@@ -648,7 +704,7 @@ exports.getLastMessages = async (req, res) => {
     const roomIds = [...userRooms.map((r) => r._id.toString()), "group"];
     const roomLast = await Promise.all(
       roomIds.map((roomId) =>
-        Message.findOne({ chatRoom: roomId })
+        Message.findOne({ chatRoom: roomId, deletedFor: { $ne: userObjectId } })
           .sort({ createdAt: -1 })
           .select(LAST_MESSAGE_EXCLUDE)
           .lean()
@@ -847,3 +903,102 @@ exports.toggleReaction = async (req, res) => {
 };
 
 
+
+
+// ---------------------------------------------------------------------------
+// Polls
+// ---------------------------------------------------------------------------
+
+// Who may see / vote on a message (same rule as reactions)
+const canAccessMessage = async (message, user) => {
+  if (message.chatRoom === "direct") {
+    return [String(message.sender), String(message.recipient)].includes(String(user.id));
+  }
+  if (message.chatRoom === "group") return true;
+  const room = await ChatRoom.findById(message.chatRoom).select("members").lean();
+  return !!room && (room.members.some((m) => m.toString() === user.id.toString()) || user.role === "admin");
+};
+
+// Push an updated poll to everybody who can see the message
+const emitPollUpdate = async (req, message) => {
+  const io = req.app.get("io");
+  if (!io) return;
+  const payload = { messageId: message._id.toString(), poll: message.poll, chatRoom: message.chatRoom };
+  if (message.chatRoom === "group") {
+    io.to("group_chat").emit("message:poll", payload);
+  } else if (message.chatRoom !== "direct") {
+    const room = await ChatRoom.findById(message.chatRoom).select("members").lean();
+    room?.members.forEach((id) => io.to(id.toString()).emit("message:poll", payload));
+  } else {
+    io.to(message.sender.toString()).emit("message:poll", payload);
+    if (message.recipient) io.to(message.recipient.toString()).emit("message:poll", payload);
+  }
+};
+
+const isPollClosed = (poll) =>
+  !!poll && (poll.closed || (poll.closesAt && new Date(poll.closesAt) <= new Date()));
+
+// @desc    Vote (or un-vote) on a poll option
+// @route   POST /api/messages/:messageId/poll/vote   body: { optionId }
+exports.votePoll = async (req, res) => {
+  try {
+    const { messageId } = req.params;
+    const { optionId } = req.body;
+    const message = await Message.findById(messageId);
+    if (!message || message.messageType !== "poll" || !message.poll) {
+      return res.status(404).json({ success: false, message: "Poll not found" });
+    }
+    if (!(await canAccessMessage(message, req.user))) {
+      return res.status(403).json({ success: false, message: "Not authorized" });
+    }
+    if (isPollClosed(message.poll)) {
+      return res.status(400).json({ success: false, message: "This poll is closed" });
+    }
+    const option = message.poll.options.id(optionId);
+    if (!option) return res.status(404).json({ success: false, message: "Option not found" });
+
+    const uid = req.user.id.toString();
+    const idx = option.votes.findIndex((v) => v.userId && v.userId.toString() === uid);
+    if (idx > -1) {
+      option.votes.splice(idx, 1); // tap again = remove my vote
+    } else {
+      if (!message.poll.allowMultiple) {
+        // single choice: moving to a new option removes the earlier vote
+        message.poll.options.forEach((o) => {
+          o.votes = o.votes.filter((v) => !(v.userId && v.userId.toString() === uid));
+        });
+      }
+      option.votes.push({ userId: req.user.id, name: req.user.name, votedAt: new Date() });
+    }
+    message.markModified("poll");
+    await message.save();
+
+    await emitPollUpdate(req, message);
+    res.status(200).json({ success: true, data: { messageId: message._id, poll: message.poll } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    End a poll early (poll creator or admin)
+// @route   POST /api/messages/:messageId/poll/close
+exports.closePoll = async (req, res) => {
+  try {
+    const message = await Message.findById(req.params.messageId);
+    if (!message || message.messageType !== "poll" || !message.poll) {
+      return res.status(404).json({ success: false, message: "Poll not found" });
+    }
+    if (String(message.sender) !== String(req.user.id) && req.user.role !== "admin") {
+      return res.status(403).json({ success: false, message: "Only the poll creator can end it" });
+    }
+    if (!message.poll.closed) {
+      message.poll.closed = true;
+      message.poll.closedAt = new Date();
+      await message.save();
+      await emitPollUpdate(req, message);
+    }
+    res.status(200).json({ success: true, data: { messageId: message._id, poll: message.poll } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
