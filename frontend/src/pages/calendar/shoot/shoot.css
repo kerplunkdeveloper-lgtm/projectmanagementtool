@@ -4005,3 +4005,23 @@
 .shoot-ui .sc-po-tab.is-on { background: var(--s-card); color: var(--s-strong); box-shadow: var(--s-shadow-sm); }
 .shoot-ui .sc-chip-status { font-weight: 700; }
 .dark .shoot-ui .sc-chip-status { color: var(--tone) !important; filter: brightness(1.25); }
+
+/* Dashboard: smaller fonts */
+.shoot-ui .sc-po { font-size: 0.75rem; }
+.shoot-ui .sc-po [class*="text-[1.5rem]"] { font-size: 1.1875rem; }
+.shoot-ui .sc-po [class*="text-[0.9375rem]"] { font-size: 0.8125rem; }
+.shoot-ui .sc-po [class*="text-[0.875rem]"] { font-size: 0.78125rem; }
+.shoot-ui .sc-po [class*="text-[0.8125rem]"] { font-size: 0.71875rem; }
+.shoot-ui .sc-po [class*="text-[0.75rem]"] { font-size: 0.65625rem; }
+.shoot-ui .sc-po [class*="text-[0.6875rem]"] { font-size: 0.59375rem; }
+.shoot-ui .sc-po .sc-po-table { font-size: 0.6875rem; }
+.shoot-ui .sc-po .sc-po-table th { font-size: 0.625rem; }
+.shoot-ui .sc-po .sc-po-tl-name, .shoot-ui .sc-po .sc-po-wk-day, .shoot-ui .sc-po .sc-po-hours span { font-size: 0.65625rem; }
+.shoot-ui .sc-po .sc-po-blk { font-size: 0.625rem; }
+.shoot-ui .sc-po .sc-po-chip { font-size: 0.5625rem; }
+.shoot-ui .sc-po .sc-po-legend, .shoot-ui .sc-po .sc-po-un-name, .shoot-ui .sc-po .sc-po-opt, .shoot-ui .sc-po .sc-po-more { font-size: 0.65625rem; }
+.shoot-ui .sc-po .sc-po-tab { font-size: 0.6875rem; }
+.shoot-ui .sc-po .sc-po-warn, .shoot-ui .sc-po .sc-po-field > span { font-size: 0.625rem; }
+.shoot-ui .sc-po .sc-attn-name { font-size: 0.71875rem; }
+.shoot-ui .sc-po .sc-attn-action, .shoot-ui .sc-po .sc-attn-sub { font-size: 0.625rem; }
+.shoot-ui .sc-po .sc-input, .shoot-ui .sc-po .sc-btn-sm { font-size: 0.6875rem; }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { StatusPill } from "./ui";
 import { LuClock, LuCircleCheck, LuFilm, LuLayers, LuScissors, LuVideo } from "react-icons/lu";
 import { clientName, seriesRange, shootKey, shootTitle } from "../shootUtils";
 
@@ -18,8 +19,9 @@ const SectionHead = ({ title, note, children }) => (
 /* Shoot calendar overview */
 
 const BOARD = [
+  { key: "all", label: "Total Shoots", color: "#4338ca", soft: "#eef2ff", line: "#c7d2fe", statuses: null },
   { key: "completed", label: "Shoot Completed", color: "#059669", soft: "#ecfdf5", line: "#a7f3d0", statuses: ["Shoot Completed", "Post Production", "Closed", "Delivered"] },
-  { key: "scheduled", label: "Client Confirmed", color: "#2563eb", soft: "#eff6ff", line: "#bfdbfe", statuses: ["Confirmed"] },
+  { key: "scheduled", label: "Client Confirmed", color: "#ca8a04", soft: "#fefce8", line: "#fde68a", statuses: ["Confirmed"] },
   { key: "pending", label: "Shoot Pending", color: "#dc2626", soft: "#fef2f2", line: "#fecaca", statuses: ["Planning", "Postponed", "Reshoot Required"] },
 ];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -75,7 +77,7 @@ function ShootOverviewTable({ shoots, today, onOpen }) {
   };
   const sel = "sc-input sc-input-sm";
   return (
-    <section className="sc-card overflow-hidden">
+    <section id="sc-shoot-overview" className="sc-card overflow-hidden" style={{ scrollMarginTop: "0.75rem" }}>
       <SectionHead title="Shoot overview" note={filtered ? `${rows.length} of ${shoots.length} shoots` : `${rows.length} shoots`} />
       <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
         <select className={sel} style={{ width: "auto", minWidth: "9rem" }} value={fStatus} onChange={(event) => setFStatus(event.target.value)} aria-label="Filter by status">
@@ -112,9 +114,9 @@ function ShootOverviewTable({ shoots, today, onOpen }) {
           </button>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-4 px-5 pb-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 px-5 pb-5 md:grid-cols-2 2xl:grid-cols-4">
         {BOARD.map((col) => {
-          const items = rows.filter((shoot) => col.statuses.includes(shoot.status));
+          const items = col.statuses ? rows.filter((shoot) => col.statuses.includes(shoot.status)) : rows.filter((shoot) => shoot.status !== "Cancelled");
           return (
             <div key={col.key} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border" style={{ borderColor: col.line, background: "#fff" }}>
               <div className="flex items-center justify-between px-4 py-3" style={{ background: col.soft, borderBottom: `1px solid ${col.line}` }}>
@@ -143,7 +145,14 @@ function ShootOverviewTable({ shoots, today, onOpen }) {
                       >
                         <span className="min-w-0">
                           <span className="block truncate text-[0.8125rem] font-medium sc-strong">{clientName(shoot)}</span>
-                          {shoot.assignedTo?.name && <span className="block truncate text-[0.6875rem] sc-subtle">{shoot.assignedTo.name}</span>}
+                          {col.key === "all" ? (
+                            <span className="mt-0.5 flex items-center gap-1.5">
+                              <StatusPill status={shoot.status} />
+                              {shoot.assignedTo?.name && <span className="truncate text-[0.6875rem] sc-subtle">{shoot.assignedTo.name}</span>}
+                            </span>
+                          ) : (
+                            shoot.assignedTo?.name && <span className="block truncate text-[0.6875rem] sc-subtle">{shoot.assignedTo.name}</span>
+                          )}
                         </span>
                         <span
                           className="shrink-0 rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold tabular-nums"

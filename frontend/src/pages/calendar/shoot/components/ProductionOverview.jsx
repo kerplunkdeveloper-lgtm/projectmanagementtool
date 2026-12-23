@@ -22,6 +22,7 @@ import {
   idOf,
   isCinematographer,
   isActiveUser,
+  isSmmUser,
   isUnassigned,
   isUpcoming,
   minutesOf,
@@ -133,16 +134,16 @@ const dayLoad = (list = []) => {
 const PERF = [
   ["Total shoots", "total", LuVideo, "#4338ca", "#eef2ff", "#c7d2fe"],
   ["Shoot Completed", "completed", LuCircleCheck, "#059669", "#ecfdf5", "#a7f3d0"],
-  ["Client Confirmed", "confirmed", LuCircleCheck, "#0369a1", "#f0f9ff", "#bae6fd"],
+  ["Client Confirmed", "confirmed", LuCircleCheck, "#ca8a04", "#fefce8", "#fde68a"],
   ["Shoot Pending", "pending", LuClock, "#dc2626", "#fef2f2", "#fecaca"],
 ];
 const BAR = [
   ["Shoot Completed", "completed", "#059669"],
-  ["Client Confirmed", "confirmed", "#2563eb"],
+  ["Client Confirmed", "confirmed", "#eab308"],
   ["Shoot Pending", "pending", "#dc2626"],
 ];
 
-function MonthlyPerformance({ kpis, loading, children }) {
+function MonthlyPerformance({ kpis, loading, onCard, children }) {
   const total = kpis.total || 0;
   return (
     <section className="sc-card px-4 py-3">
@@ -152,7 +153,16 @@ function MonthlyPerformance({ kpis, loading, children }) {
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {PERF.map(([label, key, Icon, tone, bg, line]) => (
-          <div key={key} className="flex items-center gap-3 rounded-xl border px-4 py-2.5" style={{ background: bg, borderColor: line }}>
+          <div
+            key={key}
+            className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 ${onCard ? "cursor-pointer transition-shadow hover:shadow-md" : ""}`}
+            style={{ background: bg, borderColor: line }}
+            role={onCard ? "button" : undefined}
+            tabIndex={onCard ? 0 : undefined}
+            title={onCard ? "View in Shoot overview" : undefined}
+            onClick={onCard}
+            onKeyDown={onCard ? (event) => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), onCard()) : undefined}
+          >
             <Icon className="h-5 w-5 shrink-0" style={{ color: tone }} />
             <span className="min-w-0">
               <span className="block text-[0.75rem] font-medium" style={{ color: "#334155" }}>
@@ -539,7 +549,7 @@ export function ProductionOverview({ shoots, people, cursor, today, loading, can
   // Cinematographers = the people directory plus anyone already leading/crewing a visible shoot.
   const cinematographers = useMemo(() => {
     const map = new Map();
-    people.filter((user) => isCinematographer(user) && isActiveUser(user)).forEach((user) => map.set(idOf(user), user));
+    people.filter((user) => isCinematographer(user) && isActiveUser(user) && !isSmmUser(user)).forEach((user) => map.set(idOf(user), user));
     return map;
   }, [people]);
 
@@ -553,7 +563,7 @@ export function ProductionOverview({ shoots, people, cursor, today, loading, can
       if (!wanted.includes(shootKey(shoot)) || SKIP.includes(shoot.status)) return;
       teamOf(shoot).forEach((member) => {
         const id = idOf(member.user);
-        if (member.key !== "smm" && id && !map.has(id) && typeof member.user === "object") map.set(id, member.user);
+        if (member.key !== "smm" && id && !map.has(id) && typeof member.user === "object" && !isSmmUser(member.user) && isCinematographer(member.user)) map.set(id, member.user);
       });
     });
     return [...map.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -581,7 +591,7 @@ export function ProductionOverview({ shoots, people, cursor, today, loading, can
         ))}
       </div>
 
-      <MonthlyPerformance kpis={kpis} loading={loading && !shoots.length}>
+      <MonthlyPerformance kpis={kpis} loading={loading && !shoots.length} onCard={tab === "manager" ? () => document.getElementById("sc-shoot-overview")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined}>
         <MonthPicker value={month} onChange={pickMonth} />
         {canCreate && (
           <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" onClick={onCreate}>
