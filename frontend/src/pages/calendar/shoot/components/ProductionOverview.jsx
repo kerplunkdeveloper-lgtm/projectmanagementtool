@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
-  LuArrowRight,
   LuCalendarClock,
   LuCalendarDays,
   LuChevronLeft,
@@ -424,8 +423,6 @@ function AssignPanel({ shoot, people, shoots, onClose, onAssigned }) {
 }
 
 function UnassignedPanel({ list, canAssign, activeId, onAssign, onOpen }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? list : list.slice(0, 1);
   const label = (shoot) => {
     const time = minutesOf(shoot.schedule?.startTime);
     return `${clientName(shoot)} · ${fmtDate(shootKey(shoot), { year: false })} · ${time === null ? "time TBD" : h12(time)}`;
@@ -437,7 +434,7 @@ function UnassignedPanel({ list, canAssign, activeId, onAssign, onOpen }) {
         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-emerald-700">{list.length} upcoming</span>
       </div>
       {!list.length && <p className="m-0 border-t px-4 py-5 text-center text-[0.75rem] sc-muted" style={{ borderColor: "var(--s-border)" }}>Every upcoming shoot has a lead</p>}
-      {shown.map((shoot) => (
+      {list.map((shoot) => (
         <div key={shoot._id} className={`sc-po-un ${activeId === String(shoot._id) ? "is-on" : ""}`}>
           <button type="button" className="sc-po-un-name" onClick={() => onOpen(shoot)} title="Open shoot">
             <LuClapperboard />
@@ -450,12 +447,6 @@ function UnassignedPanel({ list, canAssign, activeId, onAssign, onOpen }) {
           )}
         </div>
       ))}
-      {list.length > 1 && (
-        <button type="button" className="sc-po-more" onClick={() => setAll((value) => !value)}>
-          {all ? "Show less" : "Other unassigned shoots"}
-          <LuArrowRight className={all ? "-rotate-90" : ""} />
-        </button>
-      )}
     </section>
   );
 }
