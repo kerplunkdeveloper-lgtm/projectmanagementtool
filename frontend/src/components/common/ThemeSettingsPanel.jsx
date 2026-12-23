@@ -7,6 +7,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { FiDroplet, FiArrowRight, FiSettings, FiX, FiMoon, FiSun, FiMonitor, FiLayout, FiSidebar } from "react-icons/fi";
 import { useTheme } from "../../context/ThemeContext";
 
+const SHOW_SIDEBAR_LAYOUT = false;
+
 const ThemeSettingsPanel = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -121,7 +123,7 @@ const ThemeSettingsPanel = () => {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="fixed right-0 top-0 bottom-0 w-80 bg-white/80 dark:bg-[#0b1120]/80 backdrop-blur-3xl border-l border-white/50 dark:border-white/10 z-50 shadow-2xl flex flex-col"
+            className="fixed right-0 top-0 bottom-0 w-[26rem] max-w-[94vw] bg-white/80 dark:bg-[#0b1120]/80 backdrop-blur-3xl border-l border-white/50 dark:border-white/10 z-50 shadow-2xl flex flex-col"
           >
             {/* Header */}
             <div className="flex items-center justify-between gap-2 p-4 border-b border-slate-100 dark:border-white/5">
@@ -226,7 +228,8 @@ const ThemeSettingsPanel = () => {
                 </span>
               </button>
 
-              {/* Sidebar Layout */}
+              {/* Sidebar Layout (hidden for now — set SHOW_SIDEBAR_LAYOUT to true to bring it back) */}
+              {SHOW_SIDEBAR_LAYOUT && (
               <div className="space-y-3">
                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Sidebar Layout</label>
                 <div className="grid grid-cols-2 gap-2">
@@ -249,6 +252,7 @@ const ThemeSettingsPanel = () => {
                   ))}
                 </div>
               </div>
+              )}
 
 
 
@@ -256,7 +260,7 @@ const ThemeSettingsPanel = () => {
               {/* Typography */}
               <div className="space-y-3">
                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Typography</label>
-                <div className="grid grid-cols-1 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {fonts.map((f) => (
                     <button
                       key={f.id}

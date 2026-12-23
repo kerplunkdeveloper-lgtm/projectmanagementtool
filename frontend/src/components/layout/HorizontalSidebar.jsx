@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { createPortal } from "react-dom";
-import { FiUsers, FiX, FiSearch, FiArrowLeft, FiChevronDown } from "react-icons/fi";
+import { FiUsers, FiX, FiSearch, FiArrowLeft, FiChevronDown, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { sidebarConfig } from "../../config/sidebarConfig";
 import { isFullStackDeveloper, isCinematographerUser, canAccessSeo } from "../../utils/userDepartment";
 import { useSocketContext } from "../../context/SocketContext";
 import useUnreadAnnouncements from "../../hooks/useUnreadAnnouncements";
-import { markAllChatAsRead } from "../../features/notifications/notificationSlice";
+import { markAllChatAsRead, markAsRead } from "../../features/notifications/notificationSlice";
 import { clearAllUnreadCounts } from "../../features/chat/chatSlice";
 import {
   impersonateUser,
@@ -38,20 +38,77 @@ const HorizontalSidebar = ({ role }) => {
 
   const [activeDropdown, setActiveDropdown] = useState(null);
   const dropdownRef = useRef(null);
+  const menuRef = useRef(null);
+  const scrollerRef = useRef(null);
+  const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0 });
+  const [scrollEdges, setScrollEdges] = useState({ left: false, right: false });
 
+  // Dropdown menus render in a portal (so the scrolling nav can't clip them):
+  // close on outside click, Escape, resize or when the nav scrolls.
   useEffect(() => {
+    if (!activeDropdown) return undefined;
+    const scroller = scrollerRef.current;
     const handleOutsideClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setActiveDropdown(null);
-      }
+      const inTrigger = dropdownRef.current?.contains(e.target);
+      const inMenu = menuRef.current?.contains(e.target);
+      if (!inTrigger && !inMenu) setActiveDropdown(null);
     };
-    if (activeDropdown) {
-      document.addEventListener("mousedown", handleOutsideClick);
-    }
+    const close = () => setActiveDropdown(null);
+    const onKey = (e) => e.key === "Escape" && close();
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", close);
+    scroller?.addEventListener("scroll", close, { passive: true });
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", close);
+      scroller?.removeEventListener("scroll", close);
     };
   }, [activeDropdown]);
+
+  // Show fade + arrow when the menu overflows horizontally
+  const updateEdges = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setScrollEdges({
+      left: el.scrollLeft > 4,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return undefined;
+    updateEdges();
+    const ro = new ResizeObserver(updateEdges);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    el.addEventListener("scroll", updateEdges, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", updateEdges);
+    };
+  }, [updateEdges]);
+
+  // Keep the current page's tab visible after navigation
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return undefined;
+    const t = setTimeout(() => {
+      const active = el.querySelector('[aria-current="page"], .sidebar-group-active');
+      if (!active) return;
+      const er = el.getBoundingClientRect();
+      const ar = active.getBoundingClientRect();
+      if (ar.left < er.left + 40 || ar.right > er.right - 40) {
+        el.scrollTo({
+          left: el.scrollLeft + (ar.left + ar.width / 2) - (er.left + er.width / 2),
+          behavior: "smooth",
+        });
+      }
+    }, 80);
+    return () => clearTimeout(t);
+  }, [location.pathname]);
 
   const [showSwitchDropdown, setShowSwitchDropdown] = useState(false);
   const [switchSearch, setSwitchSearch] = useState("");
@@ -658,9 +715,44 @@ const HorizontalSidebar = ({ role }) => {
   };
 
   return (
-    <div className="max-w-7xl mt-3 fixed left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] p-2.5   rounded-full z-40 px-4 backdrop-blur-md border border-slate-200/50 dark:border-white/10 shadow-sm">
-      <div className="flex items-center w-full overflow-x-auto px-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">
-        <div className="flex items-center gap-1.5 mx-auto">
+    <div className="relative mx-auto w-full max-w-[1800px] rounded-2xl p-1.5 bg-white/80 dark:bg-[#0f1218]/80 backdrop-blur-xl border border-slate-200/70 dark:border-white/10 shadow-sm">
+      {scrollEdges.left && (
+        <>
+          <div className="pointer-events-none absolute left-1.5 top-1.5 bottom-1.5 w-14 rounded-l-xl z-10 bg-gradient-to-r from-white dark:from-[#0f1218] to-transparent" />
+          <button
+            type="button"
+            aria-label="Scroll menu left"
+            onClick={() => scrollerRef.current?.scrollBy({ left: -300, behavior: "smooth" })}
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full flex items-center justify-center bg-white dark:bg-[#1b1f29] border border-slate-200 dark:border-white/10 shadow-sm text-slate-600 dark:text-slate-300 hover:theme-text-accent cursor-pointer"
+          >
+            <FiChevronLeft size={14} />
+          </button>
+        </>
+      )}
+      {scrollEdges.right && (
+        <>
+          <div className="pointer-events-none absolute right-1.5 top-1.5 bottom-1.5 w-14 rounded-r-xl z-10 bg-gradient-to-l from-white dark:from-[#0f1218] to-transparent" />
+          <button
+            type="button"
+            aria-label="Scroll menu right"
+            onClick={() => scrollerRef.current?.scrollBy({ left: 300, behavior: "smooth" })}
+            className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full flex items-center justify-center bg-white dark:bg-[#1b1f29] border border-slate-200 dark:border-white/10 shadow-sm text-slate-600 dark:text-slate-300 hover:theme-text-accent cursor-pointer"
+          >
+            <FiChevronRight size={14} />
+          </button>
+        </>
+      )}
+      <div
+        ref={scrollerRef}
+        onWheel={(e) => {
+          const el = e.currentTarget;
+          if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            el.scrollLeft += e.deltaY;
+          }
+        }}
+        className="flex items-center w-full overflow-x-auto scroll-smooth px-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']"
+      >
+        <div className="flex items-center gap-1 w-max mx-auto">
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isChat = item.name.toLowerCase() === "chat";
@@ -689,7 +781,14 @@ const HorizontalSidebar = ({ role }) => {
                 <div key={item.name} ref={isDropdownOpen ? dropdownRef : null} className="relative">
                   <button
                     type="button"
-                    onClick={() => setActiveDropdown((prev) => (prev === item.name ? null : item.name))}
+                    onClick={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      setDropdownPos({
+                        top: r.bottom + 8,
+                        left: Math.max(8, Math.min(r.left, window.innerWidth - 230)),
+                      });
+                      setActiveDropdown((prev) => (prev === item.name ? null : item.name));
+                    }}
                     className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all group relative cursor-pointer border ${
                       isAnyChildActive
                         ? "sidebar-group-active theme-text-accent shadow-sm"
@@ -710,8 +809,12 @@ const HorizontalSidebar = ({ role }) => {
                     />
                   </button>
 
-                  {isDropdownOpen && (
-                    <div className="absolute top-full left-0 mt-2 min-w-[190px] bg-white dark:bg-[#151518] border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-xl p-1.5 z-50 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150">
+                  {isDropdownOpen && createPortal(
+                    <div
+                      ref={menuRef}
+                      style={{ position: "fixed", top: dropdownPos.top, left: dropdownPos.left, zIndex: 99999 }}
+                      className="min-w-[210px] max-h-[70vh] overflow-y-auto bg-white/95 dark:bg-[#151518]/95 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-2xl p-1.5 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150"
+                    >
                       {item.children.map((subItem) => {
                         const SubIcon = subItem.icon;
                         const isSubActive = isChildActive(subItem.path);
@@ -762,7 +865,8 @@ const HorizontalSidebar = ({ role }) => {
                           </NavLink>
                         );
                       })}
-                    </div>
+                    </div>,
+                    document.body,
                   )}
                 </div>
               );

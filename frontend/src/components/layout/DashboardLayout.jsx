@@ -229,7 +229,7 @@ const DashboardLayoutInner = ({ role }) => {
 
         {/* HORIZONTAL SIDEBAR */}
         {sidebarLayout === "horizontal" && (
-          <div className="hidden lg:block sticky top-0 z-40 bg-white pb-2 shrink-0">
+          <div className="hidden lg:block sticky top-0 z-40 shrink-0 px-3 pt-2 pb-1">
             <HorizontalSidebar role={role} />
           </div>
         )}
@@ -243,7 +243,7 @@ const DashboardLayoutInner = ({ role }) => {
               isChatPage
                 ? "h-full theme-bg-card"
                 : `min-h-full ${
-                    sidebarLayout === "horizontal" ? "max-w-8xl mt-20  " : "max-w-8xl "
+                    "max-w-8xl "
                   } mx-auto w-full dark:shadow-none p-2 sm:p-3 md:p-2`
             }
           >
