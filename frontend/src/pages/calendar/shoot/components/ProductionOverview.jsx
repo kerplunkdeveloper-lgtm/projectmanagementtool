@@ -35,7 +35,7 @@ import {
   WEEKDAYS_SHORT,
 } from "../shootUtils";
 import { MonthPicker } from "./MonthlyDeliverables";
-import { Skeleton } from "./ui";
+import { Avatar, Skeleton } from "./ui";
 
 /* Planner rules ------------------------------------------------------------
    Working day 9 AM – 6 PM with a fixed 1 – 2 PM lunch break. A cinematographer is "booked"
@@ -187,9 +187,7 @@ function DayTimeline({ rows, bookings, day, onOpen }) {
           const lanes = Math.max(1, laneEnds.length);
           return (
             <div key={idOf(person)} className="sc-po-tl-row" style={{ minHeight: `${Math.max(2.75, lanes * 2.5)}rem` }}>
-              <span className="sc-po-tl-name is-person" title={person.name}>
-                {person.name}
-              </span>
+              <span className="sc-po-tl-name is-person" title={person.name}><Avatar user={person} size={1.5} /><span className="sc-truncate">{person.name}</span></span>
               <div className="sc-po-track">
                 {BREAK[0] >= start && BREAK[1] <= end && (
                   <div className="sc-po-blk is-break" style={{ ...pos(BREAK[0], BREAK[1]), top: 0, height: "100%" }}>
@@ -241,9 +239,7 @@ function WeekGrid({ rows, shoots, days, today, onOpen, onDay }) {
         </div>
         {rows.map((person) => (
           <div key={idOf(person)} className="sc-po-wk-row">
-            <span className="sc-po-tl-name is-person" title={person.name}>
-              {person.name}
-            </span>
+            <span className="sc-po-tl-name is-person" title={person.name}><Avatar user={person} size={1.5} /><span className="sc-truncate">{person.name}</span></span>
             {days.map((day, index) => {
               const list = (byDay[index].get(idOf(person)) || []).sort((a, b) => a.from - b.from);
               return (
@@ -295,7 +291,7 @@ function Workload({ rows, bookings, title }) {
               const bookedRanges = mergeIv(list.filter((item) => item.kind !== "unavailable").map((item) => [item.from, item.to]));
               return (
                 <tr key={idOf(person)}>
-                  <td className="font-semibold sc-strong">{person.name}</td>
+                  <td className="font-semibold sc-strong"><span className="inline-flex items-center gap-2"><Avatar user={person} size={1.5} />{person.name}</span></td>
                   <td>
                     {hoursText(booked)}
                     {booked > 0 && <span className="sc-subtle"> ({bookedRanges.map(([a, b]) => span(a, b)).join(", ")})</span>}
