@@ -62,6 +62,13 @@ const ACCENT_NAVBAR_MAP = {
     badge: "bg-[#00f721]/15 text-[#009e15] dark:text-[#00f721] border-[#00f721]/30",
     hoverText: "group-hover:text-[#00b018] dark:group-hover:text-[#00f721]",
   },
+  volt: {
+    hoverBorder: "hover:border-[#a3c921]/60",
+    dot: "bg-[#a3c921] dark:bg-[#ccf141]",
+    ping: "bg-[#ccf141]",
+    badge: "bg-[#ccf141]/30 text-[#567500] dark:bg-[#ccf141]/15 dark:text-[#ccf141] border-[#a3c921]/40 dark:border-[#ccf141]/30",
+    hoverText: "group-hover:text-[#567500] dark:group-hover:text-[#ccf141]",
+  },
   default: {
     hoverBorder: "hover:border-blue-500/50",
     dot: "bg-blue-500",
@@ -199,8 +206,8 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
   }, [onlineUserIds, teamActivitySummary]);
   const { profile, loading: profileLoading } = useSelector((state) => state.profile);
   const { clients = [], loading: clientsLoading } = useSelector((state) => state.clients);
-  const { theme, setTheme, sidebarLayout, accentColor = "emerald" } = useTheme();
-  const activeAccent = ACCENT_NAVBAR_MAP[accentColor] || ACCENT_NAVBAR_MAP.emerald;
+  const { theme, setTheme, sidebarLayout, accentColor = "neon-green" } = useTheme();
+  const activeAccent = ACCENT_NAVBAR_MAP[accentColor] || ACCENT_NAVBAR_MAP["neon-green"];
 
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");

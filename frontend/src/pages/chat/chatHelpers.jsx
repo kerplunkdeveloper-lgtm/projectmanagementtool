@@ -96,6 +96,33 @@ export const formatRelativeTime = (dateStr) => {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
 
+const URL_REGEX = /(https?:\/\/[^\s<]+)/gi;
+
+// Turn plain text into text + clickable links
+const linkify = (text, keyPrefix) =>
+  text.split(URL_REGEX).map((chunk, i) => {
+    if (/^https?:\/\//i.test(chunk)) {
+      // keep trailing punctuation out of the link
+      const trail = chunk.match(/[.,;:!?)\]]+$/)?.[0] || "";
+      const href = trail ? chunk.slice(0, -trail.length) : chunk;
+      return (
+        <React.Fragment key={`${keyPrefix}-${i}`}>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="wa-link"
+          >
+            {href}
+          </a>
+          {trail}
+        </React.Fragment>
+      );
+    }
+    return chunk;
+  });
+
 export const renderMessageContentWithMentions = (text, messageMentions) => {
   if (!text) return null;
   const allMentions = messageMentions || [];
@@ -119,11 +146,8 @@ export const renderMessageContentWithMentions = (text, messageMentions) => {
         lowerPart === "@channel"
       ) {
         return (
-          <span
-            key={i}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-black text-amber-900 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-950/70 border border-amber-300/80 dark:border-amber-700/60 text-[10px] mx-0.5 select-none shadow-2xs"
-          >
-            📢 {part}
+          <span key={i} className="wa-mention wa-mention-all select-none">
+            {part}
           </span>
         );
       }
@@ -131,16 +155,13 @@ export const renderMessageContentWithMentions = (text, messageMentions) => {
       const cleanName = part.slice(1).trim().toLowerCase();
       if (mentionNames.some((n) => n.toLowerCase() === cleanName)) {
         return (
-          <span
-            key={i}
-            className="inline-flex items-center px-1.5 py-0.5 rounded-md font-bold text-blue-600 dark:text-[#3b82f6] bg-blue-50/80 dark:bg-[#3b82f6]/15 text-[11px] mx-0.5 select-none"
-          >
+          <span key={i} className="wa-mention select-none">
             {part}
           </span>
         );
       }
     }
-    return part;
+    return <React.Fragment key={i}>{linkify(part, i)}</React.Fragment>;
   });
 };
 

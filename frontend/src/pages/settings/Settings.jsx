@@ -57,6 +57,12 @@ const colors = [
     darkGradient: "linear-gradient(135deg, #00f721, #52ff6b)",
   },
   {
+    id: "volt",
+    name: "Volt Lime",
+    lightGradient: "linear-gradient(135deg, #ccf141, #b4d92a)",
+    darkGradient: "linear-gradient(135deg, #ccf141, #dcfb77)",
+  },
+  {
     id: "violet",
     name: "Royal Purple",
     lightGradient: "linear-gradient(135deg, #7c3aed, #a78bfa)",

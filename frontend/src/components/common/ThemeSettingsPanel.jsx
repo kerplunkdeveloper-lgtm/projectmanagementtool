@@ -62,6 +62,7 @@ const ThemeSettingsPanel = () => {
     { id: "default", hex: "#3b82f6", name: "Ocean Blue" },
     { id: "emerald", hex: "#10b981", name: "Emerald Green" },
     { id: "neon-green", hex: "#00f721", name: "Cyber Neon Green" },
+    { id: "volt", hex: "#ccf141", name: "Volt Lime" },
     { id: "violet", hex: "#7c3aed", name: "Royal Purple" },
     { id: "amber", hex: "#f59e0b", name: "Sunset Orange" },
     { id: "rose", hex: "#f43f5e", name: "Hot Pink" },
@@ -75,12 +76,16 @@ const ThemeSettingsPanel = () => {
   ];
 
   const fonts = [
-    { id: "inter", name: "Inter", class: "font-inter" },
-    { id: "poppins", name: "Poppins", class: "font-poppins" },
-    { id: "roboto", name: "Roboto", class: "font-roboto" },
-    { id: "outfit", name: "Outfit", class: "font-outfit" },
-    { id: "jakarta", name: "Plus Jakarta", class: "font-jakarta" },
-    { id: "fira", name: "Fira Sans", class: "font-fira" },
+    { id: "inter", name: "Inter", class: "fp-inter" },
+    { id: "poppins", name: "Poppins", class: "fp-poppins" },
+    { id: "roboto", name: "Roboto", class: "fp-roboto" },
+    { id: "outfit", name: "Outfit", class: "fp-outfit" },
+    { id: "jakarta", name: "Plus Jakarta", class: "fp-jakarta" },
+    { id: "fira", name: "Fira Sans", class: "fp-fira" },
+    { id: "geist", name: "Geist", class: "fp-geist" },
+    { id: "satoshi", name: "Satoshi", class: "fp-satoshi" },
+    { id: "manrope", name: "Manrope", class: "fp-manrope" },
+    { id: "plex", name: "IBM Plex Sans", class: "fp-plex" },
   ];
 
   return (
@@ -191,7 +196,7 @@ const ThemeSettingsPanel = () => {
                       {accentColor === c.id && (
                         <div
                           className={`w-2.5 h-2.5 rounded-full shadow-sm ${
-                            c.hex === "#00f721" ? "bg-slate-950" : "bg-white"
+                            c.hex === "#00f721" || c.hex === "#ccf141" ? "bg-slate-950" : "bg-white"
                           }`}
                         />
                       )}

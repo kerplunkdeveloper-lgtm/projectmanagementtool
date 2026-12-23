@@ -16,6 +16,7 @@ import {
 import { useGetTeamActivityQuery } from "../../features/api/apiSlice";
 import { useSocketContext } from "../../context/SocketContext";
 import { useTheme } from "../../context/ThemeContext";
+import PresenceDot from "./PresenceDot";
 
 // Theme Accent Color Configurations
 const ACCENT_STYLES = {
@@ -42,6 +43,18 @@ const ACCENT_STYLES = {
     ring: "focus:ring-[#00f721]/40 focus:border-[#00f721]/70",
     badge: "bg-[#00f721]/15 text-[#009214] dark:text-[#00f721] border-[#00f721]/30",
     bar: "bg-[#00f721]",
+  },
+  volt: {
+    name: "Volt Lime",
+    hex: "#ccf141",
+    primary: "bg-[#ccf141] hover:bg-[#bde52c] text-slate-900 shadow-[#ccf141]/40",
+    text: "text-[#567500] dark:text-[#ccf141]",
+    bgSoft: "bg-[#ccf141]/25 dark:bg-[#ccf141]/10",
+    border: "border-[#a3c921]/40 dark:border-[#ccf141]/25",
+    dot: "bg-[#a3c921] dark:bg-[#ccf141]",
+    ring: "focus:ring-[#a3c921]/40 focus:border-[#a3c921]/80",
+    badge: "bg-[#ccf141]/30 text-[#567500] dark:bg-[#ccf141]/15 dark:text-[#ccf141] border-[#a3c921]/40 dark:border-[#ccf141]/30",
+    bar: "bg-[#ccf141]",
   },
   default: {
     name: "Ocean Blue",
@@ -156,6 +169,7 @@ const ACCENT_STYLES = {
 const THEME_COLOR_LIST = [
   { id: "emerald", hex: "#10b981", name: "Emerald" },
   { id: "neon-green", hex: "#00f721", name: "Neon Green" },
+  { id: "volt", hex: "#ccf141", name: "Volt Lime" },
   { id: "default", hex: "#3b82f6", name: "Blue" },
   { id: "violet", hex: "#7c3aed", name: "Purple" },
   { id: "amber", hex: "#f59e0b", name: "Orange" },
@@ -180,8 +194,8 @@ const getInitials = (name) => {
 const TeamActiveDrawer = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const { user: currentUser } = useSelector((state) => state.auth);
-  const { accentColor = "emerald", setAccentColor } = useTheme();
-  const activeStyle = ACCENT_STYLES[accentColor] || ACCENT_STYLES.emerald;
+  const { accentColor = "neon-green", setAccentColor } = useTheme();
+  const activeStyle = ACCENT_STYLES[accentColor] || ACCENT_STYLES["neon-green"];
 
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -582,7 +596,7 @@ const TeamActiveDrawer = ({ isOpen, onClose }) => {
                               }`}
                               style={{ backgroundColor: c.hex, color: c.hex }}
                             >
-                              {isCurrent && <FiCheck className="text-white text-[10px]" />}
+                              {isCurrent && <FiCheck className={`${c.id === "volt" || c.id === "neon-green" ? "text-slate-900" : "text-white"} text-[10px]`} />}
                             </button>
                           );
                         })}
@@ -721,12 +735,7 @@ const TeamActiveDrawer = ({ isOpen, onClose }) => {
             </div>
 
             {/* Bottom-right Status Dot with white border using active color */}
-            <span
-              className={`
-                absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#11131a]
-                ${user.isOnline ? activeStyle.dot : "bg-slate-400"}
-              `}
-            />
+            <PresenceDot online={user.isOnline} size={14} />
           </div>
 
           {/* Text Details */}
@@ -754,14 +763,10 @@ const TeamActiveDrawer = ({ isOpen, onClose }) => {
             {/* Online / Offline Status & Worked Hours */}
             <div className="flex items-center gap-2 text-xs mt-1 flex-wrap">
               <div className="flex items-center gap-1.5">
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${
-                    user.isOnline ? `${activeStyle.dot} animate-pulse` : "bg-slate-400"
-                  }`}
-                />
+                <PresenceDot online={user.isOnline} size={8} floating={false} className="[&>span]:border-0" />
                 <span
                   className={`font-semibold ${
-                    user.isOnline ? activeStyle.text : "text-slate-500 dark:text-slate-400"
+                    user.isOnline ? "text-[#22c55e]" : "text-[#ef4444]"
                   }`}
                 >
                   {user.isOnline ? "Online" : "Offline"}

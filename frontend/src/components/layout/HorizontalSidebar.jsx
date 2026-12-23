@@ -1014,7 +1014,7 @@ const HorizontalSidebar = ({ role }) => {
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800/80 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700/60"
                           title="Offline"
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] shadow-[0_0_4px_rgba(239,68,68,0.6)]" />
                           <span>Offline</span>
                         </span>
                       )}

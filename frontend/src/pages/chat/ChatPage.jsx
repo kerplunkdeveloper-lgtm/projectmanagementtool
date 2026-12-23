@@ -70,6 +70,7 @@ import ChatSidebar from "./ChatSidebar";
 import MessageList from "./MessageList";
 import GroupAvatarPicker, { GroupAvatarImg } from "./GroupAvatar";
 import { IMAGE_STICKERS, stickerCode, stickerLabel } from "./stickerPacks";
+import PresenceDot from "../../components/common/PresenceDot";
 import {
   isDifferentDay,
   displayRole,
@@ -1320,7 +1321,7 @@ const ChatPage = () => {
         }`}
       >
         {/* HEADER */}
-        <div className="px-4 py-3 theme-bg-card border-b theme-border dark:border-0 flex items-center justify-between shrink-0 transition-colors duration-300">
+        <div className="wa-bar px-4 py-3 theme-bg-card border-b theme-border dark:border-0 flex items-center justify-between shrink-0 transition-colors duration-300">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => setShowChatWindowMobile(false)}
@@ -1410,17 +1411,9 @@ const ChatPage = () => {
                     </div>
                   )}
                   {/* Online / Offline dot on header */}
-                  <span
-                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-slate-900 shadow-sm transition-colors duration-300 ${
-                      onlineUsers.includes(activeChatUser._id)
-                        ? "bg-emerald-500"
-                        : "bg-slate-400 dark:bg-slate-600"
-                    }`}
-                    title={
-                      onlineUsers.includes(activeChatUser._id)
-                        ? "Online"
-                        : "Offline"
-                    }
+                  <PresenceDot
+                    online={onlineUsers.includes(activeChatUser._id)}
+                    size={14}
                   />
                 </div>
                 <div className="min-w-0">
@@ -1431,15 +1424,14 @@ const ChatPage = () => {
                     className={`text-[9px] font-bold capitalize mt-0.5 leading-none truncate max-w-[120px] sm:max-w-xs flex items-center gap-1 ${
                       onlineUsers.includes(activeChatUser._id)
                         ? "text-emerald-500"
-                        : "theme-text-secondary"
+                        : "text-red-500"
                     }`}
                   >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full inline-block ${
-                        onlineUsers.includes(activeChatUser._id)
-                          ? "bg-emerald-500"
-                          : "bg-slate-400 dark:bg-slate-600"
-                      }`}
+                    <PresenceDot
+                      online={onlineUsers.includes(activeChatUser._id)}
+                      size={8}
+                      floating={false}
+                      className="[&>span]:border-0"
                     />
                     {onlineUsers.includes(activeChatUser._id)
                       ? "Online"
@@ -1487,7 +1479,7 @@ const ChatPage = () => {
         <div
           ref={messagesContainerRef}
           onScroll={handleScroll}
-          className="flex-1 overflow-y-auto p-2 sm:p-4 space-y-2 sm:space-y-3.5 scrollbar-thin bg-chat-wallpaper"
+          className="flex-1 overflow-y-auto px-2 sm:px-6 lg:px-[6%] py-3 scrollbar-thin bg-chat-wallpaper"
         >
           {loadingOlder && (
             <div className="flex justify-center py-2">
@@ -1534,7 +1526,7 @@ const ChatPage = () => {
         </div>
 
         {/* INPUT FORM CONTAINER */}
-        <div className="px-2 sm:px-4 py-2.5 sm:py-3 theme-bg-card border-t theme-border dark:border-0 relative shrink-0 transition-colors duration-300">
+        <div className="wa-bar wa-composer px-2 sm:px-4 py-2.5 sm:py-3 theme-bg-card border-t theme-border dark:border-0 relative shrink-0 transition-colors duration-300">
           {/* @Mention Suggestion Popup (GROUP CHAT ONLY) */}
           {isGroupType &&
             mentionQuery !== null &&
@@ -1587,13 +1579,7 @@ const ChatPage = () => {
                                 {m.name?.charAt(0) || "U"}
                               </div>
                             )}
-                            <span
-                              className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${
-                                isOnline
-                                  ? "bg-emerald-500"
-                                  : "bg-slate-400 dark:bg-slate-600"
-                              }`}
-                            />
+                            <PresenceDot online={isOnline} size={11} className="-mb-0.5 -mr-0.5" />
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
@@ -1621,7 +1607,7 @@ const ChatPage = () => {
                               ? "text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60"
                               : isOnline
                                 ? "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30"
-                                : "text-slate-400 dark:text-slate-500"
+                                : "text-red-500 dark:text-red-400"
                           }`}
                         >
                           {m.isAll
@@ -1757,7 +1743,7 @@ const ChatPage = () => {
               type="button"
               disabled={uploadingFile}
               onClick={() => fileInputRef.current?.click()}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-all theme-bg-main theme-border theme-text-secondary hover:theme-text-primary shrink-0 ${
+              className={`wa-icon-btn transition-all ${
                 uploadingFile
                   ? "opacity-50 cursor-not-allowed"
                   : "cursor-pointer"
@@ -1773,10 +1759,8 @@ const ChatPage = () => {
             <button
               type="button"
               onClick={() => setShowStickerPicker(!showStickerPicker)}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-all shrink-0 cursor-pointer ${
-                showStickerPicker
-                  ? "bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-900 text-indigo-600 dark:text-indigo-400"
-                  : "theme-bg-main theme-border theme-text-secondary hover:theme-text-primary"
+              className={`wa-icon-btn cursor-pointer ${
+                showStickerPicker ? "!bg-[rgba(134,150,160,0.25)]" : ""
               }`}
               title="Stickers"
             >
@@ -1788,19 +1772,20 @@ const ChatPage = () => {
               type="text"
               placeholder={
                 isGroupType
-                  ? "Type message, reply, or @ to mention..."
-                  : "Type message or reply..."
+                  ? "Type a message, or @ to mention"
+                  : "Type a message"
               }
               value={inputText}
               onChange={handleInputChange}
               onKeyDown={handleInputKeyDown}
-              className="flex-1 theme-bg-main border theme-border rounded-xl px-4 py-2 text-xs outline-none focus:border-blue-600 dark:focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-600/20 dark:focus:ring-[#3b82f6]/20 transition-all theme-text-primary placeholder:theme-text-secondary"
+              className="wa-input"
             />
 
             <button
               type="submit"
+              title="Send"
               disabled={!inputText.trim() || isWaitingForRooms}
-              className="w-9 h-9 bg-blue-600 text-white dark:bg-[#3b82f6] dark:text-black rounded-xl flex items-center justify-center hover:bg-blue-700 dark:hover:bg-[#d4ec00] transition-all shadow-md shadow-blue-100 dark:shadow-[#3b82f6]/10 active:scale-95 disabled:opacity-50 disabled:shadow-none shrink-0 cursor-pointer"
+              className="wa-send btn-secondary cursor-pointer"
             >
               <FiSend size={14} />
             </button>
@@ -2444,14 +2429,7 @@ const ChatPage = () => {
                               {m.name?.charAt(0) || "U"}
                             </div>
                           )}
-                          <span
-                            className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-slate-900 ${
-                              isOnline
-                                ? "bg-emerald-500"
-                                : "bg-slate-400 dark:bg-slate-600"
-                            }`}
-                            title={isOnline ? "Online" : "Offline"}
-                          />
+                          <PresenceDot online={isOnline} size={14} />
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-800 dark:text-white truncate flex items-center gap-1.5">
@@ -2469,10 +2447,10 @@ const ChatPage = () => {
                             className={`text-[9px] font-semibold mt-0.5 ${
                               isOnline
                                 ? "text-emerald-500"
-                                : "text-slate-400 dark:text-slate-500"
+                                : "text-red-500"
                             }`}
                           >
-                            {isOnline ? "🟢 Online" : `⚪ ${lastSeenText}`}
+                            {isOnline ? "🟢 Online" : `🔴 ${lastSeenText}`}
                           </p>
                         </div>
                       </div>

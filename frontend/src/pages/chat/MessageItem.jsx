@@ -1,11 +1,9 @@
 import React, { memo, useEffect, useRef, useState } from "react";
 import {
-  FiCalendar,
   FiVideo,
   FiPhone,
   FiDownload,
   FiFileText,
-  FiCheck,
   FiEye,
   FiSmile,
   FiPlus,
@@ -25,6 +23,26 @@ import {
 } from "./chatHelpers";
 import { getImageSticker, stickerLabel } from "./stickerPacks";
 
+// WhatsApp-style delivery ticks
+const SingleTick = () => (
+  <svg viewBox="0 0 16 11" width="16" height="11" fill="currentColor" aria-hidden="true">
+    <path d="M11.07.65a.5.5 0 0 0-.7.06L4.9 7.37 2.64 5.1a.5.5 0 0 0-.7.7l2.64 2.65a.5.5 0 0 0 .75-.05l5.8-6.8a.5.5 0 0 0-.06-.95z" />
+  </svg>
+);
+const DoubleTick = () => (
+  <svg viewBox="0 0 16 11" width="16" height="11" fill="currentColor" aria-hidden="true">
+    <path d="M11.07.65a.5.5 0 0 0-.7.06L4.9 7.37 2.64 5.1a.5.5 0 0 0-.7.7l2.64 2.65a.5.5 0 0 0 .75-.05l5.8-6.8a.5.5 0 0 0-.06-.95z" />
+    <path d="M14.97.65a.5.5 0 0 0-.7.06L8.8 7.37l-.35-.35-.7.7.7.7a.5.5 0 0 0 .75-.05l5.8-6.8a.5.5 0 0 0-.03-.92z" />
+  </svg>
+);
+
+// Stable per-sender colour for names in group chats
+const senderTone = (name = "") => {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return h % 8;
+};
+
 const MessageItem = memo(
   ({
     m,
@@ -32,6 +50,7 @@ const MessageItem = memo(
     currentUserId,
     isAdmin,
     isGroupType,
+    isFirstInGroup,
     isReactionPickerOpen,
     isOptionsOpen,
     onToggleMessageMenu,
@@ -77,26 +96,57 @@ const MessageItem = memo(
       };
     }, [m._id, isMe, hasSeen, isCallMsg, observeSeenNode, unobserveSeenNode]);
 
-    const renderReplyPreview = (replyTo) => (
-      <div
-        className={`mb-2 p-2 rounded-lg border-l-[3px] text-[9px] text-left transition-all ${
-          isMe
-            ? "bg-black/30 text-white border-white/80"
-            : "bg-slate-200/80 dark:bg-[#0f172a] text-slate-800 dark:text-slate-100 border-[var(--accent-color)]"
-        }`}
+    const timeText = new Date(m.createdAt).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const senderName = m.sender?.name || "User";
+    const nameTone = `wa-n${senderTone(senderName)}`;
+    const hasSeenByOthers = m.seenBy && m.seenBy.length > 0;
+    const hasReactions = m.reactions && m.reactions.length > 0;
+
+    // Time + delivery ticks (WhatsApp style, sits inside the bubble)
+    const renderMeta = ({ overlay = false, flat = false } = {}) => (
+      <span
+        className={`wa-meta ${overlay ? "wa-meta-overlay" : ""} ${flat ? "wa-meta-flat" : ""}`}
       >
-        <div
-          className={`font-black text-[9px] mb-0.5 uppercase tracking-wider ${
-            isMe ? "text-white" : "text-[var(--accent-color)]"
-          }`}
-        >
-          ↩ Replying to {replyTo.sender?.name || "User"}
+        <span>{timeText}</span>
+        {isMe &&
+          (isGroupType && hasSeenByOthers ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSetSeenModalMessage(m);
+              }}
+              className="wa-tick read inline-flex items-center gap-0.5 cursor-pointer"
+              title={`Seen by ${m.seenBy.length} — click for details`}
+            >
+              <DoubleTick />
+              <span className="text-[9px] font-semibold">{m.seenBy.length}</span>
+            </button>
+          ) : !isGroupType && hasSeenByOthers ? (
+            <span className="wa-tick read" title="Seen">
+              <DoubleTick />
+            </span>
+          ) : isGroupType ? (
+            <span className="wa-tick" title="Sent to group">
+              <SingleTick />
+            </span>
+          ) : (
+            <span className="wa-tick" title="Delivered">
+              <DoubleTick />
+            </span>
+          ))}
+      </span>
+    );
+
+    const renderReplyPreview = (replyTo) => (
+      <div className={`wa-reply wa-n${senderTone(replyTo.sender?.name || "User")}-bar`}>
+        <div className={`wa-reply-name wa-n${senderTone(replyTo.sender?.name || "User")}`}>
+          {replyTo.sender?._id === currentUserId ? "You" : replyTo.sender?.name || "User"}
         </div>
-        <div
-          className={`truncate font-semibold text-[9px] ${
-            isMe ? "text-white/90" : "text-slate-700 dark:text-slate-200"
-          }`}
-        >
+        <div className="wa-reply-text">
           {replyTo.messageType === "file"
             ? `📁 ${replyTo.file?.filename || "Attachment"}`
             : replyTo.messageType === "sticker"
@@ -106,22 +156,23 @@ const MessageItem = memo(
       </div>
     );
 
+    const bubbleCls = `wa-bubble ${isMe ? "wa-out" : "wa-in"} ${isFirstInGroup ? "wa-tail" : ""}`;
+    const groupName =
+      !isMe && isGroupType && isFirstInGroup ? (
+        <div className={`wa-sender ${nameTone}`}>{senderName}</div>
+      ) : null;
+
     return (
       <>
         {showDateSeparator && dateLabel && (
-          <div className="flex items-center justify-center my-3.5 select-none sticky top-2 z-20">
-            <div className="bg-white dark:bg-[#0f172a] text-slate-900 dark:text-white border border-slate-200 dark:border-0 px-4 py-1.5 rounded-full text-[10px] font-extrabold tracking-widest uppercase shadow-md flex items-center gap-2">
-              <FiCalendar size={12} style={{ color: "var(--accent-color)" }} />
-              <span className="text-slate-900 dark:text-white font-extrabold">
-                {dateLabel}
-              </span>
-            </div>
+          <div className="flex items-center justify-center my-3 select-none sticky top-2 z-20">
+            <div className="wa-pill">{dateLabel}</div>
           </div>
         )}
 
         {isCallMsg ? (
           <div className="flex justify-center my-2">
-            <div className="theme-bg-main border theme-border dark:border-0 rounded-full px-4 py-1.5 flex items-center gap-2 text-[10px] font-bold theme-text-secondary shadow-sm">
+            <div className="wa-pill flex items-center gap-2">
               {m.text.includes("Video") ? (
                 <FiVideo size={12} />
               ) : (
@@ -135,71 +186,72 @@ const MessageItem = memo(
             ref={rowRef}
             data-msg-id={m._id}
             onClick={() => onToggleMessageMenu(m._id)}
-            className={`flex items-start gap-2.5 ${isMe ? "flex-row-reverse" : ""} group cursor-pointer ${
+            className={`flex items-start gap-2 ${isMe ? "flex-row-reverse" : ""} group cursor-pointer ${
+              isFirstInGroup ? "wa-row-first" : "wa-row"
+            } ${hasReactions ? "mb-3" : ""} ${
               isFresh ? (isMe ? "msg-pop-me" : "msg-pop-in msg-blink") : ""
             }`}
           >
-            {!isMe &&
-              (m.sender?.profile?.profileImage?.url ? (
-                <img
-                  src={m.sender.profile.profileImage.url}
-                  alt="profile"
-                  loading="lazy"
-                  decoding="async"
-                  className="w-7 h-7 rounded-lg object-cover border border-slate-300 dark:border-0 shrink-0 cursor-pointer hover:scale-110 active:scale-90 transition-transform duration-200"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSetProfileModalUser(m.sender);
-                  }}
-                />
+            {isGroupType &&
+              !isMe &&
+              (isFirstInGroup ? (
+                m.sender?.profile?.profileImage?.url ? (
+                  <img
+                    src={m.sender.profile.profileImage.url}
+                    alt="profile"
+                    loading="lazy"
+                    decoding="async"
+                    className="w-8 h-8 rounded-full object-cover shrink-0 cursor-pointer hover:scale-110 active:scale-90 transition-transform duration-200"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSetProfileModalUser(m.sender);
+                    }}
+                  />
+                ) : (
+                  <div
+                    className="w-8 h-8 rounded-full bg-[#6b7c85] text-[12px] font-bold text-white flex items-center justify-center shrink-0 cursor-pointer hover:scale-110 active:scale-90 transition-transform duration-200"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSetProfileModalUser(m.sender);
+                    }}
+                  >
+                    {senderInitial}
+                  </div>
+                )
               ) : (
-                <div
-                  className="w-7 h-7 rounded-lg bg-blue-300 dark:bg-[#3b82f6] text-[10px] font-black text-slate-900 dark:text-slate-900 flex items-center justify-center shrink-0 cursor-pointer hover:scale-110 active:scale-90 transition-transform duration-200"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSetProfileModalUser(m.sender);
-                  }}
-                >
-                  {senderInitial}
-                </div>
+                <div className="w-8 shrink-0" />
               ))}
 
             <div
-              className={`max-w-[85%] md:max-w-[70%] flex flex-col ${isMe ? "items-end" : ""}`}
+              className={`max-w-[85%] md:max-w-[65%] flex flex-col ${isMe ? "items-end" : ""}`}
             >
-              {!isMe && (
-                <span className="text-[9px] text-[#38bdf8] font-black uppercase tracking-wider mb-0.5 ml-1">
-                  {m.sender?.name} ({m.sender?.role})
-                </span>
-              )}
-
-              <div className="relative group/msg-bubble">
+              <div className="relative group/msg-bubble max-w-full">
                 {m.messageType === "sticker" && getImageSticker(m.sticker) ? (
-                  <img
-                    src={getImageSticker(m.sticker).src}
-                    alt={getImageSticker(m.sticker).label}
-                    title={getImageSticker(m.sticker).label}
-                    loading="lazy"
-                    draggable={false}
-                    className="w-40 sm:w-44 h-auto select-none py-1 transform active:scale-95 transition-transform"
-                  />
+                  <div className="relative">
+                    <img
+                      src={getImageSticker(m.sticker).src}
+                      alt={getImageSticker(m.sticker).label}
+                      title={getImageSticker(m.sticker).label}
+                      loading="lazy"
+                      draggable={false}
+                      className="w-40 sm:w-44 h-auto select-none py-1 transform active:scale-95 transition-transform"
+                    />
+                    {renderMeta({ overlay: true })}
+                  </div>
                 ) : m.messageType === "sticker" ? (
-                  <div className="text-5xl select-none py-1 filter drop-shadow-md transform active:scale-90 transition-transform">
-                    {m.sticker}
+                  <div className="relative">
+                    <div className="text-5xl select-none py-1 pb-5 filter drop-shadow-md transform active:scale-90 transition-transform">
+                      {m.sticker}
+                    </div>
+                    {renderMeta({ overlay: true })}
                   </div>
                 ) : m.messageType === "file" && m.file ? (
                   <div
-                    className={`rounded-[1.25rem] overflow-hidden shadow-sm border dark:border-0 max-w-xs md:max-w-sm ${
-                      isMe
-                        ? "chat-bubble-me rounded-tr-none"
-                        : "theme-bg-card theme-text-primary theme-border rounded-tl-none"
-                    }`}
+                    className={`${bubbleCls} ${m.file.fileType === "image" ? "wa-bubble-media" : ""} w-full`}
+                    style={{ minWidth: m.file.fileType === "image" ? undefined : 260 }}
                   >
-                    {m.replyTo && (
-                      <div className="p-2 pb-1">
-                        {renderReplyPreview(m.replyTo)}
-                      </div>
-                    )}
+                    {groupName}
+                    {m.replyTo && renderReplyPreview(m.replyTo)}
                     {m.file.fileType === "image" ? (
                       <a
                         href={m.file.url}
@@ -207,96 +259,80 @@ const MessageItem = memo(
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
                         className="block relative group cursor-pointer"
+                        title={m.file.filename}
                       >
                         <img
                           src={m.file.url}
                           alt={m.file.filename}
                           loading="lazy"
                           decoding="async"
-                          className="max-h-60 w-full object-cover rounded-t-[1.25rem]"
+                          className="max-h-72 w-full object-cover rounded-md"
                         />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[11px] font-bold gap-1.5">
+                        <div className="absolute inset-0 rounded-md bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[12px] font-semibold gap-1.5">
                           <FiDownload size={14} /> Open Photo
                         </div>
-                        <div className="p-3 bg-black/5 dark:bg-white/5 border-t border-slate-200/10 text-xs font-semibold truncate flex items-center gap-1.5 justify-between">
-                          <span className="truncate">{m.file.filename}</span>
-                          <span className="text-[9px] opacity-60 font-medium shrink-0">
-                            {(m.file.size / 1024 / 1024).toFixed(2)} MB
-                          </span>
-                        </div>
+                        {renderMeta({ overlay: true })}
                       </a>
                     ) : m.file.fileType === "video" ? (
-                      <div className="p-1" onClick={(e) => e.stopPropagation()}>
+                      <div onClick={(e) => e.stopPropagation()}>
                         <video
                           src={m.file.url}
                           controls
                           preload="metadata"
-                          className="w-full max-h-60 rounded-[1rem] object-cover bg-black"
+                          className="w-full max-h-72 rounded-md object-cover bg-black"
                         />
-                        <div className="p-2 text-xs font-semibold truncate flex items-center gap-1.5 justify-between">
-                          <span className="truncate">{m.file.filename}</span>
-                          <span className="text-[9px] opacity-60 font-medium shrink-0">
-                            {(m.file.size / 1024 / 1024).toFixed(2)} MB
-                          </span>
-                        </div>
+                        <div className="flex justify-end">{renderMeta({ flat: true })}</div>
                       </div>
                     ) : m.file.fileType === "audio" ? (
-                      <div className="p-3 w-64" onClick={(e) => e.stopPropagation()}>
-                        <div className="text-xs font-bold truncate mb-2">
+                      <div onClick={(e) => e.stopPropagation()}>
+                        <div className="text-[12px] font-medium truncate mb-1.5">
                           {m.file.filename}
                         </div>
-                        <audio src={m.file.url} controls preload="metadata" className="w-full h-8" />
+                        <audio src={m.file.url} controls preload="metadata" className="w-full h-9" />
+                        <div className="flex justify-end">{renderMeta({ flat: true })}</div>
                       </div>
                     ) : (
-                      <a
-                        href={m.file.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={m.file.filename}
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-3 p-4 hover:bg-black/5 dark:hover:bg-white/5 transition-all text-xs cursor-pointer"
-                      >
-                        <div className="w-9 h-9 rounded-xl theme-bg-main theme-text-primary border theme-border flex items-center justify-center shrink-0">
-                          <FiFileText size={18} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="font-bold truncate leading-tight">
-                            {m.file.filename}
+                      <div onClick={(e) => e.stopPropagation()}>
+                        <div className="wa-doc">
+                          <div className="wa-doc-icon">
+                            <FiFileText size={20} />
                           </div>
-                          <div className="text-[9px] opacity-60 mt-0.5">
-                            {(m.file.size / 1024 / 1024).toFixed(2)} MB • File
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[12.5px] font-medium truncate leading-tight">
+                              {m.file.filename}
+                            </div>
+                            <div className="wa-doc-sub">
+                              {(m.file.size / 1024 / 1024).toFixed(2)} MB •{" "}
+                              {(m.file.filename?.split(".").pop() || "file").toUpperCase()}
+                            </div>
                           </div>
                         </div>
-                        <div className="w-7 h-7 rounded-lg bg-black/5 dark:bg-white/10 theme-text-secondary flex items-center justify-center shrink-0">
-                          <FiDownload size={12} />
+                        <div className="flex justify-end">{renderMeta({ flat: true })}</div>
+                        <div className="wa-actions">
+                          <a href={m.file.url} target="_blank" rel="noopener noreferrer">
+                            View
+                          </a>
+                          <a href={m.file.url} download={m.file.filename} target="_blank" rel="noopener noreferrer">
+                            Save as...
+                          </a>
                         </div>
-                      </a>
+                      </div>
                     )}
                   </div>
                 ) : (
-                  <div
-                    className={`px-3.5 py-2 rounded-[1.1rem] text-[11px] font-medium leading-snug break-words shadow-sm border dark:border-0 ${
-                      isMe
-                        ? "text-white font-semibold rounded-tr-none border-white/20"
-                        : "bg-slate-100 dark:bg-[#1e293b] text-slate-900 dark:text-white border-slate-200 rounded-tl-none"
-                    }`}
-                    style={
-                      isMe
-                        ? {
-                            backgroundColor: "var(--accent-color)",
-                            color: "#ffffff",
-                          }
-                        : {}
-                    }
-                  >
+                  <div className={bubbleCls}>
+                    {groupName}
                     {m.replyTo && renderReplyPreview(m.replyTo)}
                     {/* Calls were removed from chat — old call invites now show as plain text */}
-                    {renderMessageContentWithMentions(m.text, m.mentions)}
+                    <span className="wa-text">
+                      {renderMessageContentWithMentions(m.text, m.mentions)}
+                    </span>
+                    {renderMeta()}
                   </div>
                 )}
 
-                {m.reactions && m.reactions.length > 0 && (
-                  <div className="absolute -bottom-3 right-2 z-10 flex items-center gap-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-slate-200/90 dark:border-0 shadow-md transition-all hover:scale-105 select-none">
+                {hasReactions && (
+                  <div className={`wa-reactions absolute -bottom-3.5 ${isMe ? "right-2" : "left-2"} z-10 flex items-center gap-1 select-none`}>
                     {m.reactions.map((r, rIdx) => {
                       const hasReacted = r.users?.some(
                         (u) =>
@@ -319,16 +355,12 @@ const MessageItem = memo(
                             e.stopPropagation();
                             onToggleReaction(m._id, r.emoji);
                           }}
-                          className={`flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full transition-all cursor-pointer ${
-                            hasReacted
-                              ? "bg-blue-100/90 dark:bg-blue-900/60 text-blue-700 dark:text-[#3b82f6] font-bold ring-1 ring-blue-500/40"
-                              : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
-                          }`}
+                          className={`wa-reaction ${hasReacted ? "mine" : ""}`}
                           title={`Reacted by: ${userNames}`}
                         >
                           <span>{r.emoji}</span>
                           {r.users?.length > 1 && (
-                            <span className="text-[9px] font-black opacity-90">
+                            <span className="text-[10px] font-semibold">
                               {r.users.length}
                             </span>
                           )}
@@ -336,101 +368,6 @@ const MessageItem = memo(
                       );
                     })}
                   </div>
-                )}
-              </div>
-
-              <div
-                className={`flex items-center gap-1.5 ${
-                  m.reactions && m.reactions.length > 0 ? "mt-2.5" : "mt-1"
-                } px-1 flex-wrap ${isMe ? "justify-end" : "justify-start"}`}
-              >
-                <span className="text-[9px] text-slate-400 dark:text-slate-500 font-semibold">
-                  {new Date(m.createdAt).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-
-                {isGroupType ? (
-                  m.seenBy && m.seenBy.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSetSeenModalMessage(m);
-                      }}
-                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border dark:border-0 transition-all cursor-pointer select-none ${
-                        isMe
-                          ? "bg-blue-50/90 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 border-blue-200/80 text-blue-700 dark:text-[#3b82f6]"
-                          : "bg-slate-100/90 dark:bg-slate-800/70 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 border-slate-200 text-slate-600 dark:text-slate-300"
-                      }`}
-                      title="Click to view who read this message"
-                    >
-                      <span className="flex items-center text-blue-600 dark:text-[#3b82f6]">
-                        <FiCheck size={11} className="stroke-[3]" />
-                        <FiCheck size={11} className="-ml-1.5 stroke-[3]" />
-                      </span>
-                      <div className="flex -space-x-1.5 overflow-hidden py-0.5 items-center">
-                        {m.seenBy.slice(0, 3).map((reader, idx) => {
-                          const rUser = reader.userId || reader;
-                          const rProfileImg = rUser?.profile?.profileImage?.url;
-                          const rName = rUser?.name || "Member";
-                          return rProfileImg ? (
-                            <img
-                              key={reader._id || idx}
-                              src={rProfileImg}
-                              alt={rName}
-                              loading="lazy"
-                              decoding="async"
-                              className="inline-block h-3.5 w-3.5 rounded-full ring-1.5 ring-white dark:ring-slate-900 object-cover shadow-2xs"
-                            />
-                          ) : (
-                            <div
-                              key={reader._id || idx}
-                              className="inline-flex h-3.5 w-3.5 rounded-full ring-1.5 ring-white dark:ring-slate-900 bg-gradient-to-tr from-blue-500 to-indigo-600 text-white text-[7px] font-black items-center justify-center shadow-2xs"
-                            >
-                              {rName.charAt(0).toUpperCase()}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <span className="text-[9px] font-extrabold">
-                        Seen by {m.seenBy.length}
-                      </span>
-                    </button>
-                  ) : isMe ? (
-                    <span
-                      className="inline-flex items-center gap-0.5 text-[9px] text-slate-400 dark:text-slate-500 font-bold px-1.5 py-0.5 rounded-full bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200/50 dark:border-slate-800/50 select-none"
-                      title="Sent to group"
-                    >
-                      <FiCheck size={10} className="stroke-[2.5]" /> Sent
-                    </span>
-                  ) : null
-                ) : (
-                  isMe &&
-                  (m.seenBy && m.seenBy.length > 0 ? (
-                    <span
-                      className="inline-flex items-center gap-0.5 text-[9px] text-blue-500 font-bold px-1.5 py-0.5 rounded-full select-none"
-                      title="Seen"
-                    >
-                      <span className="flex items-center text-blue-500">
-                        <FiCheck size={11} className="stroke-[3]" />
-                        <FiCheck size={11} className="-ml-1.5 stroke-[3]" />
-                      </span>
-                      Seen
-                    </span>
-                  ) : (
-                    <span
-                      className="inline-flex items-center gap-0.5 text-[9px] text-slate-400 dark:text-slate-500 font-bold px-1.5 py-0.5 rounded-full select-none"
-                      title="Delivered"
-                    >
-                      <span className="flex items-center">
-                        <FiCheck size={11} className="stroke-[3]" />
-                        <FiCheck size={11} className="-ml-1.5 stroke-[3]" />
-                      </span>
-                      Delivered
-                    </span>
-                  ))
                 )}
               </div>
             </div>

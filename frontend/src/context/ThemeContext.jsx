@@ -6,9 +6,14 @@ import React, {
   useRef,
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import toast from "react-hot-toast";
 import { updateUser } from "../features/users/userSlice";
 
 const ThemeContext = createContext();
+
+// App-wide defaults for users who never picked a theme
+export const DEFAULT_ACCENT = "neon-green";
+export const DEFAULT_FONT = "roboto";
 
 // Helper: apply preferences object to localStorage + state setters
 const applyPrefs = (prefs, setters) => {
@@ -25,7 +30,7 @@ const applyPrefs = (prefs, setters) => {
     localStorage.setItem("theme", prefs.themePreference);
   }
   if (prefs.accentColor) {
-    const safeColor = (prefs.accentColor === "mauve" || prefs.accentColor === "lavender") ? "emerald" : prefs.accentColor;
+    const safeColor = (prefs.accentColor === "mauve" || prefs.accentColor === "lavender") ? DEFAULT_ACCENT : prefs.accentColor;
     setAccentColorState(safeColor);
     localStorage.setItem("accentColor", safeColor);
   }
@@ -53,8 +58,8 @@ export const ThemeProvider = ({ children }) => {
 
   const [accentColor, setAccentColorState] = useState(() => {
     const saved = localStorage.getItem("accentColor");
-    if (saved === "mauve" || saved === "lavender") return "emerald";
-    return saved || "emerald";
+    if (saved === "mauve" || saved === "lavender") return DEFAULT_ACCENT;
+    return saved || DEFAULT_ACCENT;
   });
 
   const [soundEnabled, setSoundEnabledState] = useState(() => {
@@ -63,7 +68,7 @@ export const ThemeProvider = ({ children }) => {
   });
 
   const [fontFamily, setFontFamilyState] = useState(() => {
-    return localStorage.getItem("fontFamily") || "inter";
+    return localStorage.getItem("fontFamily") || DEFAULT_FONT;
   });
 
   const [sidebarLayout, setSidebarLayoutState] = useState(() => {
@@ -117,10 +122,13 @@ export const ThemeProvider = ({ children }) => {
   }, [user, originalAdminUser]);
 
   // Save preferences back to the CURRENTLY ACTIVE user's account
+  // The UI updates instantly (optimistic); the choice is then saved to the user's DB record.
+  // If saving fails the user is told, and the choice still applies on this device.
   const updateUserPreferences = (preferences) => {
-    if (user) {
-      dispatch(updateUser({ id: "me", userData: preferences }));
-    }
+    if (!user) return;
+    dispatch(updateUser({ id: "me", userData: preferences }))
+      .unwrap()
+      .catch(() => toast.error("Couldn't save your theme to your account. Please try again."));
   };
 
   const setTheme = (newTheme) => {

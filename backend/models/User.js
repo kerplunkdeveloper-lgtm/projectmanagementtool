@@ -96,7 +96,7 @@ const userSchema = new mongoose.Schema({
 
   accentColor: {
     type: String,
-    default: 'emerald',
+    default: 'neon-green',
   },
 
   themePreference: {
@@ -111,7 +111,7 @@ const userSchema = new mongoose.Schema({
 
   fontFamily: {
     type: String,
-    default: 'inter',
+    default: 'roboto',
   },
 
   sidebarLayout: {

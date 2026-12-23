@@ -7,7 +7,7 @@ import { logoutUser } from "../features/auth/authSlice";
 import { apiSlice } from "../features/api/apiSlice";
 import { incrementUnreadCount, receiveMessage } from "../features/chat/chatSlice";
 import toast from "react-hot-toast";
-import { FiBell, FiX, FiMessageSquare, FiArrowRight, FiFileText, FiBriefcase } from "react-icons/fi";
+import { FiBell, FiX, FiMessageSquare, FiFileText, FiBriefcase } from "react-icons/fi";
 import { useSocketContext } from "../context/SocketContext";
 
 import { playNotificationSound, playDirectMessageSound, playMomSound, setCustomSounds } from "../utils/sound";
@@ -330,125 +330,86 @@ const useSocket = (externalSocket) => {
               ),
           });
 
-          // Render High-End SaaS Floating Notification Popup Card
+          // macOS-style glass notification card (top-right)
+          const openChat = () =>
+            navigate(
+              `/${userRole || "team"}/chat?id=${notification.chatRoomId || ""}${
+                notification.messageId ? `&messageId=${notification.messageId}` : ""
+              }`
+            );
+          const subtitle = isReaction
+            ? "Reacted to your message"
+            : isMention
+            ? `Mentioned you${isGroup ? ` in ${roomName}` : ""}`
+            : isGroup
+            ? roomName
+            : "";
+
           toast.custom(
             (t) => (
               <div
-                className={`${
-                  t.visible ? "animate-enter" : "animate-leave"
-                } max-w-[380px] w-full bg-white/95 dark:bg-[#0c1222]/95 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.18)] dark:shadow-[0_25px_60px_rgba(0,0,0,0.6)] rounded-2xl pointer-events-auto border ${
-                  isReaction
-                    ? "border-amber-400/50 dark:border-amber-500/30"
-                    : isMention
-                    ? "border-amber-500/60 dark:border-amber-400/40"
-                    : "border-slate-200/90 dark:border-slate-800/90 hover:border-indigo-400/50 dark:hover:border-indigo-500/40"
-                } p-3.5 transition-all duration-200 hover:scale-[1.01] cursor-pointer relative group overflow-hidden`}
+                role="status"
+                className={`mac-toast ${t.visible ? "mac-toast-in" : "mac-toast-out"}`}
                 onClick={() => {
                   toast.dismiss(t.id);
-                  const targetUrl = `/${userRole || "team"}/chat?id=${notification.chatRoomId || ""}${
-                    notification.messageId ? `&messageId=${notification.messageId}` : ""
-                  }`;
-                  navigate(targetUrl);
+                  openChat();
                 }}
               >
-                {/* Top Subtle Ambient Glow */}
-                <div
-                  className={`absolute top-0 left-0 right-0 h-[2.5px] ${
-                    isReaction
-                      ? "bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400"
-                      : isMention
-                      ? "bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 animate-pulse"
-                      : "bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"
-                  }`}
-                />
-
                 <div className="flex items-start gap-3">
-                  {/* Sender Avatar with live status */}
-                  <div className="relative shrink-0 pt-0.5">
-                    {senderAvatar ? (
+                  {/* Avatar — always a perfect circle, falls back to initial if the image fails */}
+                  <div className="mac-toast-avatar-wrap">
+                    {senderAvatar && (
                       <img
                         src={senderAvatar}
                         alt={senderName}
-                        className="w-11 h-11 rounded-full object-cover ring-2 ring-indigo-500/20 dark:ring-white/10 shadow-sm"
+                        className="mac-toast-avatar"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                          if (e.currentTarget.nextSibling) e.currentTarget.nextSibling.style.display = "flex";
+                        }}
                       />
-                    ) : (
-                      <div
-                        className={`w-11 h-11 rounded-full ${
-                          isReaction
-                            ? "bg-gradient-to-tr from-amber-400 to-orange-500"
-                            : isMention
-                            ? "bg-gradient-to-tr from-amber-500 to-orange-600"
-                            : "bg-gradient-to-tr from-indigo-600 to-purple-600"
-                        } flex items-center justify-center text-white text-sm font-black shadow-inner`}
-                      >
-                        {senderName.charAt(0).toUpperCase()}
-                      </div>
                     )}
-                    {/* Glowing Online Ring */}
-                    <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1222] shadow-xs" />
+                    <div
+                      className="mac-toast-avatar mac-toast-initial"
+                      style={senderAvatar ? { display: "none" } : undefined}
+                    >
+                      {senderName.charAt(0).toUpperCase()}
+                    </div>
+                    <span className={`mac-toast-badge ${isMention || isReaction ? "warn" : ""}`}>
+                      {isReaction ? "♥" : isMention ? "@" : <FiMessageSquare size={9} />}
+                    </span>
                   </div>
 
-                  {/* Body Content */}
-                  <div className="flex-1 min-w-0 pr-5">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[13px] font-black text-slate-900 dark:text-white truncate max-w-[140px]">
-                        {senderName}
-                      </span>
-
-                      {isReaction ? (
-                        <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 border border-amber-300/40">
-                          Reacted
-                        </span>
-                      ) : isMention ? (
-                        <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/25 border border-amber-400/50 animate-pulse">
-                          📢 @Mention
-                        </span>
-                      ) : isGroup ? (
-                        <span className="text-[9px] font-bold tracking-wide px-2 py-0.5 rounded-full text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/50 dark:border-indigo-800/50 truncate max-w-[110px]">
-                          {roomName}
-                        </span>
-                      ) : (
-                        <span className="text-[9px] font-bold tracking-wide px-2 py-0.5 rounded-full text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/50 dark:border-emerald-800/50">
-                          Direct
-                        </span>
-                      )}
-
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium ml-auto">
-                        Just now
-                      </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-baseline gap-2">
+                      <span className="mac-toast-title truncate">{senderName}</span>
+                      <span className="mac-toast-time">now</span>
                     </div>
-
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed line-clamp-2">
-                      {displayMessage}
-                    </p>
-
-                    <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/60 text-[11px]">
-                      <span className="text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                        <FiMessageSquare size={12} />
-                        Open Conversation
-                        <FiArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
-                      </span>
-                      <span className="text-[10px] text-slate-400">Click to reply</span>
-                    </div>
+                    {subtitle && (
+                      <div className={`mac-toast-sub truncate ${isMention || isReaction ? "warn" : ""}`}>
+                        {subtitle}
+                      </div>
+                    )}
+                    <p className="mac-toast-body">{displayMessage}</p>
                   </div>
                 </div>
 
-                {/* Dismiss Button */}
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     toast.dismiss(t.id);
                   }}
-                  className="absolute top-3 right-3 w-6 h-6 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors"
+                  className="mac-toast-close"
                   title="Dismiss"
                 >
-                  <FiX size={13} />
+                  <FiX size={11} />
                 </button>
               </div>
             ),
             {
               duration: 5000,
-              position: "top-center",
+              position: "top-right",
               id: `chat-${notification._id || Date.now()}`,
             }
           );
@@ -504,8 +465,8 @@ const useSocket = (externalSocket) => {
               return (
                 <div
                   className={`${
-                    t.visible ? "animate-enter" : "animate-leave"
-                  } max-w-[360px] w-full bg-white dark:bg-[#0f172a] shadow-xl border border-slate-200/80 dark:border-slate-800/90 rounded-xl pointer-events-auto flex items-start p-3 pr-8 relative cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors`}
+                    t.visible ? "mac-toast-in" : "mac-toast-out"
+                  } mac-toast !flex items-start !pr-9`}
                   onClick={() => {
                     toast.dismiss(t.id);
                     if (
@@ -613,7 +574,7 @@ const useSocket = (externalSocket) => {
             },
             {
               duration: 3000,
-              position: "top-center",
+              position: "top-right",
             },
           );
         }

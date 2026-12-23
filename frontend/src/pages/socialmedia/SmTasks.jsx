@@ -592,8 +592,8 @@ const SmTasks = () => {
   const setSidebarOpen = outletContext?.setSidebarOpen;
   const { user } = useSelector((state) => state.auth);
   const role = user?.role || "admin";
-  const { theme, accentColor = "emerald" } = useTheme();
-  const isLightAccent = ["neon-green", "lime"].includes(accentColor);
+  const { theme, accentColor = "neon-green" } = useTheme();
+  const isLightAccent = ["neon-green", "lime", "volt"].includes(accentColor);
 
   const { tasks, loading, tasksKey, pageMeta, mutationVersion, error: tasksError } = useSelector(
     (state) => state.socialmediaTasks

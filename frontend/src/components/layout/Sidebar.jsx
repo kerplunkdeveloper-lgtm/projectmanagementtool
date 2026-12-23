@@ -42,6 +42,7 @@ import { useSocketContext } from "../../context/SocketContext";
 import useUnreadAnnouncements from "../../hooks/useUnreadAnnouncements";
 import sortedLogo from "../../assets/sorted.png";
 import darkSortedLogo from "../../assets/darksorted.png";
+import PresenceDot from "../common/PresenceDot";
 
 const projectColors = [
   "bg-fuchsia-300 text-fuchsia-900 dark:bg-fuchsia-400 dark:text-fuchsia-950",
@@ -2619,13 +2620,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                                             )}
                                           </div>
                                           {/* Online / Offline dot on avatar */}
-                                          <span
-                                            className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-[#0b1324] transition-colors ${
-                                              userIsOnline
-                                                ? "bg-emerald-500 animate-pulse shadow-[0_0_6px_rgba(16,185,129,0.7)]"
-                                                : "bg-slate-400 dark:bg-slate-500"
-                                            }`}
-                                          />
+                                          <PresenceDot online={userIsOnline} size={12} className="-mb-0.5 -mr-0.5" />
                                         </div>
                                         <div className="min-w-0 flex-1">
                                           <div className="flex items-center gap-1.5 min-w-0">
@@ -2665,7 +2660,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                                             className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-[#1a2333] dark:text-[#94a3b8] border border-slate-200/80 dark:border-slate-700/60"
                                             title="Offline"
                                           >
-                                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] shadow-[0_0_4px_rgba(239,68,68,0.6)]" />
                                             <span>Offline</span>
                                           </span>
                                         )}
@@ -2939,7 +2934,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                                 className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-[#1a2333] dark:text-[#94a3b8] border border-slate-200/80 dark:border-slate-700/60"
                                 title="Offline"
                               >
-                                <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] shadow-[0_0_4px_rgba(239,68,68,0.6)]" />
                                 <span>Offline</span>
                               </span>
                             )}

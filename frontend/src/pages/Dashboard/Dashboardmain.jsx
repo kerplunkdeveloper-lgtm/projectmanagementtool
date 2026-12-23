@@ -96,6 +96,7 @@ const ACCENT_COLOR_MAP = {
   cyan: "bg-cyan-600 dark:bg-cyan-500",
   lime: "bg-lime-600 dark:bg-lime-500",
   "neon-green": "bg-[#00b018] dark:bg-[#00f721]",
+  volt: "bg-[#a3c921] dark:bg-[#ccf141]",
   fuchsia: "bg-fuchsia-600 dark:bg-fuchsia-500",
   teal: "bg-teal-600 dark:bg-teal-500",
   red: "bg-red-600 dark:bg-red-500",

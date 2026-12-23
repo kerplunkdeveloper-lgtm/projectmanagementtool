@@ -21,6 +21,11 @@ const MessageList = memo(
       {messages.map((m, index) => {
         const prevMsg = index > 0 ? messages[index - 1] : null;
         const showDateSeparator = !prevMsg || isDifferentDay(m?.createdAt, prevMsg?.createdAt);
+        const isFirstInGroup =
+          !prevMsg ||
+          showDateSeparator ||
+          prevMsg.messageType === "call" ||
+          (prevMsg.sender?._id || prevMsg.sender) !== (m.sender?._id || m.sender);
         return (
           <MessageItem
             key={m._id || index}
@@ -29,6 +34,7 @@ const MessageList = memo(
             currentUserId={currentUserId}
             isAdmin={isAdmin}
             isGroupType={isGroupType}
+            isFirstInGroup={isFirstInGroup}
             isReactionPickerOpen={reactionPickerMessage === m._id}
             isOptionsOpen={activeOptionsDropdown === m._id}
             {...handlers}

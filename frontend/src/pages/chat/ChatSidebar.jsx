@@ -2,6 +2,7 @@ import React, { memo, useCallback, useEffect, useRef } from "react";
 import { FiPlus, FiUsers, FiUser } from "react-icons/fi";
 import { GroupAvatarImg } from "./GroupAvatar";
 import grouplogo from "../../assets/grouplogo.png";
+import PresenceDot from "../../components/common/PresenceDot";
 import {
   displayRole,
   formatLastMessageText,
@@ -230,16 +231,7 @@ const DirectChatRow = memo(
               {u.name.charAt(0).toUpperCase()}
             </div>
           )}
-          <span
-            className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 shadow-sm transition-colors duration-300 ${
-              isUserOnline ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600"
-            } ${
-              isActive || hasUnread
-                ? "border-white dark:border-slate-900 ring-1 ring-emerald-500/20"
-                : "border-white dark:border-slate-900"
-            }`}
-            title={isUserOnline ? "Online" : "Offline"}
-          />
+          <PresenceDot online={isUserOnline} size={14} />
           {hasUnread && (
             <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 pointer-events-none">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>

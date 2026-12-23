@@ -6,6 +6,19 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Apply saved (or default) accent / font / theme before first paint so there is no colour flash -->
+    <script>
+      (function () {
+        try {
+          var d = document.documentElement, ls = localStorage;
+          d.setAttribute("data-accent", ls.getItem("accentColor") || "neon-green");
+          d.setAttribute("data-font", ls.getItem("fontFamily") || "roboto");
+          var t = ls.getItem("theme") || "light";
+          if (t === "dark" || (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)) d.classList.add("dark");
+        } catch (e) {}
+      })();
+    </script>
+
     <title>Sorted -Project Maanagement tool By KMP </title>
 
     <!-- Prevent browser from caching index.html -->

@@ -20,8 +20,8 @@
   --s-accent: var(--accent-color, #059669);
   --s-accent-hover: color-mix(in srgb, var(--s-accent) 86%, #000000);
   --s-accent-soft: color-mix(in srgb, var(--s-accent) 10%, transparent);
-  --s-accent-text: color-mix(in srgb, var(--s-accent) 82%, #000000);
-  --s-on-accent: #ffffff;
+  --s-accent-text: var(--accent-ink, color-mix(in srgb, var(--s-accent) 82%, #000000));
+  --s-on-accent: var(--accent-on, #ffffff);
   --s-danger: #dc2626;
   --s-warning: #d97706;
   --s-success: #059669;

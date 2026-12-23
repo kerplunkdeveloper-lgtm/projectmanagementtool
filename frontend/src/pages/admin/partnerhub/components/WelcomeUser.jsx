@@ -26,7 +26,7 @@ const WelcomeUser = () => {
     (theme === "system" &&
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches);
-  const isBrightAccent = accentColor === "neon-green" || accentColor === "lime";
+  const isBrightAccent = accentColor === "neon-green" || accentColor === "lime" || accentColor === "volt";
 
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -451,7 +451,7 @@ const WelcomeUser = () => {
                     style={
                       isSelected
                         ? {
-                            background: "var(--color-brand-primary)",
+                            background: "var(--accent-fill)",
                             boxShadow: "0 3px 10px var(--btn-glow-shadow)",
                             color: isBrightAccent ? "#020617" : "#ffffff",
                           }

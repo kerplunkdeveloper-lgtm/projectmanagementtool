@@ -345,7 +345,7 @@ const ClientSplit = () => {
 
   // Light accent colors need dark text on the gradient for readable contrast
   const { accentColor } = useTheme();
-  const onAccent = ["neon-green", "lime"].includes(accentColor) ? "text-slate-900" : "text-white";
+  const onAccent = ["neon-green", "lime", "volt"].includes(accentColor) ? "text-slate-900" : "text-white";
 
   const rowCount = Math.max(0, ...columns.map((c) => c.shown.length));
   const totalClients = columns.reduce((n, c) => n + c.clients.length, 0);
@@ -435,7 +435,7 @@ const ClientSplit = () => {
                   onClick={() => setHistoryOrder(o.key)}
                   className={`px-3 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-all ${
                     historyOrder === o.key
-                      ? `bg-[var(--color-brand-primary)] ${onAccent}`
+                      ? `bg-[var(--accent-fill)] ${onAccent}`
                       : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
@@ -605,7 +605,7 @@ const ClientSplit = () => {
               onClick={() => setBranchFilter(b.key)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-all border ${
                 activeBranch === b.key
-                  ? `bg-[var(--color-brand-primary)] border-transparent ${onAccent}`
+                  ? `bg-[var(--accent-fill)] border-transparent ${onAccent}`
                   : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[var(--color-brand-primary)]"
               }`}
             >
