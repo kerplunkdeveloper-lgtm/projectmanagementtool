@@ -3985,3 +3985,21 @@
 .dark .shoot-ui .sc-po-table th { background: var(--s-raised); color: var(--s-strong); border-color: rgba(255, 255, 255, 0.08); }
 .dark .shoot-ui .sc-po-table td { background: transparent; border-color: rgba(255, 255, 255, 0.07); color: var(--s-body); }
 .dark .shoot-ui .sc-po-table tr { background: transparent; }
+
+/* Calendar toolbar: compact + aligned */
+.shoot-ui .sc-cal-toolbar { gap: 0.625rem; padding: 0.625rem 0.875rem; }
+.shoot-ui .sc-cal-toolbar .sc-cal-filters { padding-top: 0.625rem; align-items: center; }
+.shoot-ui .sc-cal-toolbar h3 { font-size: 0.8125rem; }
+.shoot-ui .sc-cal-toolbar button.sc-lw-chip { font-size: 0.65625rem; padding: 0.125rem 0.4375rem; line-height: 1.25rem; }
+.shoot-ui .sc-cal-toolbar .sc-seg-btn { font-size: 0.65625rem; padding-top: 0.1875rem; padding-bottom: 0.1875rem; }
+.shoot-ui .sc-cal-toolbar .sc-input, .shoot-ui .sc-cal-toolbar .sc-combo { height: 1.875rem; font-size: 0.75rem; }
+.shoot-ui .sc-attn-min { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 0; border-radius: 0.375rem; background: transparent; color: var(--s-subtle); cursor: pointer; }
+.shoot-ui .sc-attn-min:hover { background: var(--s-hover); color: var(--s-strong); }
+.shoot-ui .sc-attn-title { width: 100%; }
+.shoot-ui .sc-attn-group { margin-top: 0.625rem; }
+.shoot-ui .sc-attn-sub-title { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.125rem; padding-top: 0.5rem; border-top: 1px solid var(--s-border); font-size: 0.75rem; font-weight: 700; color: var(--s-strong); }
+.shoot-ui .sc-attn-group:last-child .sc-attn-sub-title { color: #b91c1c; }
+.shoot-ui .sc-po-tabs { display: inline-flex; align-self: flex-start; gap: 0.25rem; padding: 0.1875rem; border: 1px solid var(--s-border); border-radius: 0.625rem; background: var(--s-raised); }
+.shoot-ui .sc-po-tab { padding: 0.3125rem 0.875rem; border: 0; border-radius: 0.4375rem; background: transparent; font-size: 0.75rem; font-weight: 600; color: var(--s-subtle); cursor: pointer; }
+.shoot-ui .sc-po-tab:hover { color: var(--s-strong); }
+.shoot-ui .sc-po-tab.is-on { background: var(--s-card); color: var(--s-strong); box-shadow: var(--s-shadow-sm); }

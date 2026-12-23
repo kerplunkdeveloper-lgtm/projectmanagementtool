@@ -427,12 +427,12 @@ export function LiveWorkflow({ kpis, statuses, onSelect, loading, children }) {
             <button
               key={st.key}
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold cursor-pointer"
+              className="sc-lw-chip inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold cursor-pointer"
               style={{
-                color: gray ? "#475569" : tone,
-                background: gray ? "#eceef1" : `${tone}14`,
-                border: `${on ? 2 : 1}px solid ${on ? tone : `${tone}40`}`,
-                boxShadow: on ? `0 0 0 2px ${tone}22` : "none",
+                color: gray ? "#1e293b" : `color-mix(in srgb, ${tone} 72%, #000)`,
+                background: gray ? "#dde1e7" : `color-mix(in srgb, ${tone} ${on ? 30 : 20}%, #fff)`,
+                border: `1px solid ${on ? tone : `color-mix(in srgb, ${tone} 55%, transparent)`}`,
+                boxShadow: on ? `0 0 0 2px color-mix(in srgb, ${tone} 28%, transparent)` : "none",
               }}
               aria-pressed={on}
               onClick={() => onSelect({ statuses: list })}

@@ -1,14 +1,13 @@
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
-  LuCalendarClock,
   LuCalendarDays,
   LuChevronLeft,
   LuChevronRight,
   LuCircleCheck,
-  LuCircleX,
   LuClapperboard,
-  LuHourglass,
+  LuClock,
+  LuVideo,
   LuPlus,
   LuTriangleAlert,
   LuX,
@@ -16,6 +15,7 @@ import {
 import { shootApi } from "../shootApi";
 import {
   addDays,
+  attentionItems,
   apiError,
   clientName,
   fmtDate,
@@ -33,6 +33,8 @@ import {
   weekDays,
   WEEKDAYS_SHORT,
 } from "../shootUtils";
+import { ManagerView, ProductionSummary } from "./ManagerView";
+import { AttentionPanel } from "./AttentionPanel";
 import { MonthPicker } from "./MonthlyDeliverables";
 import { Avatar, Skeleton } from "./ui";
 
@@ -48,7 +50,7 @@ const WORK_PARTS = [
   [WORK_START, BREAK[0]],
   [BREAK[1], WORK_END],
 ];
-const DONE = ["Shoot Completed", "Post Production", "Delivered", "Closed"];
+const DONE = ["Shoot Completed", "Post Production", "Delivered", "Closed", "Completed"];
 const SKIP = ["Cancelled", "Postponed"];
 
 const h12 = (total) => {
@@ -128,21 +130,66 @@ const dayLoad = (list = []) => {
 
 /* Shared bits --------------------------------------------------------------- */
 
-const KPI_STYLE = { color: "var(--s-body)" };
+const PERF = [
+  ["Total shoots", "total", LuVideo, "#4338ca", "#eef2ff", "#c7d2fe"],
+  ["Shoot Completed", "completed", LuCircleCheck, "#059669", "#ecfdf5", "#a7f3d0"],
+  ["Client Confirmed", "confirmed", LuCircleCheck, "#0369a1", "#f0f9ff", "#bae6fd"],
+  ["Shoot Pending", "pending", LuClock, "#dc2626", "#fef2f2", "#fecaca"],
+];
+const BAR = [
+  ["Shoot Completed", "completed", "#059669"],
+  ["Client Confirmed", "confirmed", "#2563eb"],
+  ["Shoot Pending", "pending", "#dc2626"],
+];
 
-function Kpi({ icon: Icon, label, value, tone, loading }) {
+function MonthlyPerformance({ kpis, loading, children }) {
+  const total = kpis.total || 0;
   return (
-    <div className="sc-card flex items-center gap-3 px-4 py-3">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border" style={{ borderColor: "var(--s-border)", color: tone }}>
-        <Icon className="h-[1.125rem] w-[1.125rem]" />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[0.75rem] sc-subtle" style={KPI_STYLE}>
-          {label}
-        </span>
-        <span className="block text-[1.375rem] font-bold leading-tight tabular-nums sc-strong">{loading ? "–" : value}</span>
-      </span>
-    </div>
+    <section className="sc-card px-4 py-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-[0.9375rem] font-semibold sc-strong">Monthly Shoot Performance</h3>
+        <div className="flex flex-wrap items-center gap-2">{children}</div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {PERF.map(([label, key, Icon, tone, bg, line]) => (
+          <div key={key} className="flex items-center gap-3 rounded-xl border px-4 py-2.5" style={{ background: bg, borderColor: line }}>
+            <Icon className="h-5 w-5 shrink-0" style={{ color: tone }} />
+            <span className="min-w-0">
+              <span className="block text-[0.75rem] font-medium" style={{ color: "#334155" }}>
+                {label}
+              </span>
+              <span className="block text-[1.5rem] font-bold leading-tight tabular-nums" style={{ color: "#0f172a" }}>
+                {loading ? "–" : kpis[key]}
+              </span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <div className="flex h-6 min-w-[12rem] flex-1 overflow-hidden rounded-md" style={{ background: "var(--s-border)" }}>
+          {BAR.map(([label, key, color]) =>
+            kpis[key] ? (
+              <div
+                key={key}
+                className="grid place-items-center text-[0.6875rem] font-bold text-white tabular-nums transition-[width] duration-500"
+                style={{ width: `${(kpis[key] / total) * 100}%`, background: color, color: "#fff" }}
+                title={`${label}: ${kpis[key]}`}
+              >
+                {kpis[key]}
+              </div>
+            ) : null,
+          )}
+        </div>
+        <div className="flex flex-col gap-0.5 text-[0.6875rem] sc-body">
+          {BAR.map(([label, key, color]) => (
+            <span key={key} className="inline-flex items-center gap-1.5">
+              <i className="h-2.5 w-2.5 rounded-[0.1875rem]" style={{ background: color }} />
+              {label}: <b>{kpis[key]}</b>
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -455,17 +502,32 @@ function UnassignedPanel({ list, canAssign, activeId, onAssign, onOpen }) {
 
 export function ProductionOverview({ shoots, people, cursor, today, loading, canCreate, canAssign, onCursor, onCreate, onOpen, onAssigned }) {
   const [mode, setMode] = useState("day");
+  const [tab, setTab] = useState(() => (typeof localStorage !== "undefined" && localStorage.getItem("shoot-overview-tab") === "planner" ? "planner" : "manager"));
+  const changeTab = (value) => {
+    setTab(value);
+    try {
+      localStorage.setItem("shoot-overview-tab", value);
+    } catch {
+      /* storage unavailable */
+    }
+  };
   const [assigning, setAssigning] = useState(null);
 
   const scoped = shoots;
 
   const month = cursor.slice(0, 7);
   const kpis = useMemo(() => {
-    const inMonth = uniqueShoots(scoped.filter((shoot) => shootKey(shoot).slice(0, 7) === month));
-    const cancelled = inMonth.filter((shoot) => shoot.status === "Cancelled").length;
-    const completed = inMonth.filter((shoot) => DONE.includes(shoot.status)).length;
-    return { total: inMonth.length, completed, cancelled, pending: inMonth.length - completed - cancelled };
+    const live = uniqueShoots(scoped.filter((shoot) => shootKey(shoot).slice(0, 7) === month)).filter((shoot) => shoot.status !== "Cancelled");
+    return {
+      total: live.length,
+      completed: live.filter((shoot) => DONE.includes(shoot.status)).length,
+      confirmed: live.filter((shoot) => shoot.status === "Confirmed").length,
+      pending: live.filter((shoot) => ["Planning", "Postponed", "Reshoot Required"].includes(shoot.status)).length,
+    };
   }, [scoped, month]);
+
+  const rawMonth = useMemo(() => scoped.filter((shoot) => shootKey(shoot).slice(0, 7) === month), [scoped, month]);
+  const attention = useMemo(() => attentionItems(scoped, today), [scoped, today]);
 
   const unassigned = useMemo(
     () =>
@@ -502,33 +564,52 @@ export function ProductionOverview({ shoots, people, cursor, today, loading, can
   const step = (direction) => goto(addDays(cursor, direction * (mode === "week" ? 7 : 1)));
   const pickMonth = (value) => goto(value === today.slice(0, 7) ? today : `${value}-01`);
   const first = loading && !shoots.length;
+  const monthShoots = useMemo(() => uniqueShoots(scoped.filter((shoot) => shootKey(shoot).slice(0, 7) === month)), [scoped, month]);
 
   if (first) return <Skeleton className="h-40 w-full rounded-2xl" />;
 
   const dayTitle = cursor === today ? "Workload today" : `Workload · ${fmtDate(cursor, { weekday: true })}`;
   return (
     <div className="sc-po flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="m-0 text-[1.375rem] font-bold sc-strong">Production overview</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <MonthPicker value={month} onChange={pickMonth} />
-          {canCreate && (
-            <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" onClick={onCreate}>
-              <LuPlus />
-              Schedule shoot
-            </button>
-          )}
-        </div>
+      <div className="sc-po-tabs" role="tablist" aria-label="Dashboard view">
+        {[
+          ["manager", "Manager View"],
+          ["planner", "Cinematographer Planner"],
+        ].map(([value, label]) => (
+          <button key={value} type="button" role="tab" aria-selected={tab === value} className={`sc-po-tab ${tab === value ? "is-on" : ""}`} onClick={() => changeTab(value)}>
+            {label}
+          </button>
+        ))}
       </div>
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Kpi icon={LuClapperboard} label="Total shoots" value={kpis.total} tone="#475569" />
-        <Kpi icon={LuCircleCheck} label="Completed" value={kpis.completed} tone="#059669" />
-        <Kpi icon={LuHourglass} label="Pending" value={kpis.pending} tone="#d97706" />
-        <Kpi icon={LuCircleX} label="Cancelled" value={kpis.cancelled} tone="#dc2626" />
-        <Kpi icon={LuCalendarClock} label="Unassigned upcoming" value={unassigned.length} tone="#2563eb" />
-      </section>
+      <MonthlyPerformance kpis={kpis} loading={loading && !shoots.length}>
+        <MonthPicker value={month} onChange={pickMonth} />
+        {canCreate && (
+          <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" onClick={onCreate}>
+            <LuPlus />
+            Schedule shoot
+          </button>
+        )}
+      </MonthlyPerformance>
 
+      {tab === "manager" && (
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <ProductionSummary shoots={rawMonth} loading={loading && !shoots.length} />
+            <ManagerView shoots={monthShoots} today={today} onOpen={onOpen} />
+          </div>
+          <AttentionPanel
+            items={attention}
+            unassignedCount={unassigned.length}
+            active={false}
+            onUnassigned={() => changeTab("planner")}
+            onOpen={onOpen}
+            loading={loading && !shoots.length}
+          />
+        </div>
+      )}
+
+      {tab === "planner" && (
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <section className="sc-card overflow-hidden">
@@ -590,6 +671,7 @@ export function ProductionOverview({ shoots, people, cursor, today, loading, can
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

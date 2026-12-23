@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import toast from "react-hot-toast";
-import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClipboardCheck } from "react-icons/lu";
+import { LuMenu, LuFlag, LuChevronLeft, LuChevronRight, LuPlus, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClipboardCheck } from "react-icons/lu";
 import "./shoot.css";
 import { useSocketContext } from "../../../context/SocketContext";
 import { EMPTY_FILTERS, LIST_VIEWS, STORAGE_KEYS, VIEWS, statusLabel } from "./shootConfig";
@@ -176,6 +176,11 @@ export default function ShootCalendarPage() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [quick, setQuick] = useState("");
   const [density, setDensity] = useState(() => (readStored(STORAGE_KEYS.density, "detailed") === "normal" ? "normal" : "detailed"));
+  const [attnOpen, setAttnOpen] = useState(() => readStored("shoot-attn-open", "1") !== "0");
+  const toggleAttn = (value) => {
+    setAttnOpen(value);
+    writeStored("shoot-attn-open", value ? "1" : "0");
+  };
   const changeDensity = (value) => {
     setDensity(value);
     writeStored(STORAGE_KEYS.density, value);
@@ -948,6 +953,13 @@ export default function ShootCalendarPage() {
             </div>
             {pageTab === "calendar" && (
             <div className="sc-head-views">
+            {!attnOpen && (
+              <button type="button" className="sc-btn sc-btn-sm" onClick={() => toggleAttn(true)} title="Show upcoming & needs attention">
+                <LuFlag />
+                Needs attention
+                {attentionList.length > 0 && <span className="sc-quick-count">{attentionList.length}</span>}
+              </button>
+            )}
             <Segmented
               size="sm"
               options={viewOptions}
@@ -997,8 +1009,10 @@ export default function ShootCalendarPage() {
                   </section>
                   {viewContent}
                 </div>
+                {attnOpen && (
                 <div className="sc-cal-side">
                   <AttentionPanel
+                    onClose={() => toggleAttn(false)}
                     items={attentionList}
                     unassignedCount={quickTotals.unassigned || 0}
                     active={quick === "unassigned"}
@@ -1007,6 +1021,7 @@ export default function ShootCalendarPage() {
                     loading={attention.key !== attentionKey}
                   />
                 </div>
+                )}
               </div>
             ) : (
               viewContent

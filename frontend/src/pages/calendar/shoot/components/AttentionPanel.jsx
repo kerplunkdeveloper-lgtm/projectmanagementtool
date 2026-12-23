@@ -1,12 +1,17 @@
-import { LuCalendarDays, LuChevronRight, LuFlag, LuCamera, LuSmartphone, LuUsers } from "react-icons/lu";
+import { LuPanelRightClose, LuCalendarDays, LuChevronRight, LuFlag, LuCamera, LuSmartphone, LuUsers } from "react-icons/lu";
 import { clientName, fmtDate, shootKey } from "../shootUtils";
 
-export function AttentionPanel({ items, unassignedCount, active, onUnassigned, onOpen, loading }) {
+export function AttentionPanel({ onClose, items, unassignedCount, active, onUnassigned, onOpen, loading }) {
   return (
     <aside className="sc-card sc-attn" aria-label="Upcoming and needs attention">
       <h3 className="sc-attn-title">
         <LuCalendarDays />
-        Upcoming &amp; needs attention
+        <span className="flex-1">Upcoming &amp; needs attention</span>
+        {onClose && (
+          <button type="button" className="sc-attn-min" onClick={onClose} title="Minimise" aria-label="Minimise panel">
+            <LuPanelRightClose />
+          </button>
+        )}
       </h3>
       <button type="button" className={`sc-attn-unassigned ${active ? "is-active" : ""}`} aria-pressed={active} onClick={onUnassigned}>
         <LuUsers />
