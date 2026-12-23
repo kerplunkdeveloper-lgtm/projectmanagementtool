@@ -151,8 +151,8 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
       </span>
       {detailed && (
       <span className="sc-chip-sub sc-truncate">
-        {shoot.status === "Planning" && <span className="is-planning">Planning</span>}
-        {shoot.status === "Planning" && (lead || unassigned) && " · "}
+        <span className="sc-chip-status" style={{ color: "color-mix(in srgb, var(--tone) 70%, #000)" }}>{statusLabel(shoot.status)}</span>
+        {(lead || unassigned) && " · "}
         {lead ? lead : unassigned && <span className="is-warn">Unassigned</span>}
       </span>
       )}

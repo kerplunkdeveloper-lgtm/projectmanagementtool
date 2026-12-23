@@ -177,29 +177,34 @@ export function ManagerView({ shoots, today, onOpen }) {
 
 const TASKS = (shoot) => [...(shoot.commitmentTasks || []), ...(shoot.nonCommitmentTasks || [])];
 
-// Deliverables of the month's shoots. Items carried to another month are not counted here.
-const productionStats = (shoots) => {
-  const live = shoots.filter((shoot) => shoot.status !== "Cancelled");
+const CATS = ["Photos", "Carousel", "Reels"];
+
+// Same rule as "All Month Deliverables": an item counts in its shoot's month, or, if it was not
+// captured and was carried forward, in the month it was carried to.
+const productionStats = (shoots, month) => {
   let planned = 0;
   let captured = 0;
   let unedited = 0;
-  live.forEach((shoot) =>
+  shoots.forEach((shoot) => {
+    const shootMonth = shootKey(shoot).slice(0, 7);
     TASKS(shoot).forEach((task) => {
-      if (task.carriedTo) return;
+      if (!CATS.includes(task.category)) return;
+      if ((!task.done && task.carriedTo ? task.carriedTo : shootMonth) !== month) return;
       planned += 1;
       if (task.done) {
         captured += 1;
         if (!task.editDone) unedited += 1;
       }
-    }),
-  );
+    });
+  });
+  const inMonth = shoots.filter((shoot) => shootKey(shoot).slice(0, 7) === month && shoot.status !== "Cancelled");
   return {
     planned,
     captured,
     pending: planned - captured,
-    awaiting: live.filter((shoot) => shoot.status === "Post Production").length,
+    awaiting: inMonth.filter((shoot) => shoot.status === "Post Production").length,
     unedited,
-    delivered: live.filter((shoot) => ["Delivered", "Closed"].includes(shoot.status)).length,
+    delivered: inMonth.filter((shoot) => ["Delivered", "Closed"].includes(shoot.status)).length,
   };
 };
 
@@ -219,8 +224,8 @@ function MiniCard({ icon: Icon, label, value, tone, bg, line }) {
   );
 }
 
-export function ProductionSummary({ shoots, loading }) {
-  const stats = useMemo(() => productionStats(shoots), [shoots]);
+export function ProductionSummary({ shoots, month, loading }) {
+  const stats = useMemo(() => productionStats(shoots, month), [shoots, month]);
   const v = (value) => (loading ? "–" : value);
   const done = stats.planned ? (stats.captured / stats.planned) * 100 : 0;
   return (
