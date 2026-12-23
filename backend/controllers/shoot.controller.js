@@ -88,7 +88,7 @@ const loadShootList = async (filter, { lite = false } = {}) => {
   const query = Shoot.find(filter);
   if (lite) query.select(LITE_FIELDS);
   const shoots = await query
-    .populate('client', 'companyName color icon reels posts story')
+    .populate('client', 'companyName branch color icon reels posts story')
     .populate('reshootOf', 'title schedule.shootDate')
     .sort({ 'schedule.shootDate': 1, createdAt: 1 })
     .lean();
@@ -368,6 +368,7 @@ const buildShootFields = (body, { partial }) => {
     else out.shootType = type;
   }
   if (!partial || has('pubShoot')) out.pubShoot = body.pubShoot === true || body.pubShoot === 'true';
+  if (!partial || has('priority')) out.priority = body.priority === 'High' ? 'High' : 'Low';
   if (has('location')) out.location = cleanText(body.location, 240);
 
   [
@@ -934,6 +935,7 @@ exports.updateShoot = async (req, res) => {
       title: shoot.title,
       shootType: shoot.shootType,
       pubShoot: !!shoot.pubShoot,
+      priority: shoot.priority || 'Low',
       location: shoot.location || '',
       mapsLink: shoot.mapsLink || '',
       briefLink: shoot.briefLink || '',
@@ -1005,7 +1007,7 @@ exports.updateShoot = async (req, res) => {
     // Date/time, status and client confirmation remain per day.
     if (shoot.seriesId) {
       const shared = {};
-      ['title', 'shootType', 'pubShoot', 'location', 'mapsLink', 'briefLink', 'plannedReels', 'plannedPhotos', 'notes'].forEach((key) => {
+      ['title', 'shootType', 'pubShoot', 'priority', 'location', 'mapsLink', 'briefLink', 'plannedReels', 'plannedPhotos', 'notes'].forEach((key) => {
         if (out[key] !== undefined) shared[key] = shoot[key];
       });
       if (out.smm !== undefined) shared.smm = shoot.smm;
@@ -1039,6 +1041,7 @@ exports.updateShoot = async (req, res) => {
       title: 'Title',
       shootType: 'Shoot type',
       pubShoot: 'Pub shoot',
+      priority: 'Priority',
       location: 'Location',
       mapsLink: 'Google Maps link',
       plannedReels: 'Planned reels',
@@ -1162,6 +1165,7 @@ exports.updateShootStatus = async (req, res) => {
       };
     }
     shoot.status = target;
+    shoot.autoStatusFrom = '';
     shoot.statusChangedAt = new Date();
     shoot.updatedBy = req.user._id;
     await shoot.save();
@@ -1410,6 +1414,42 @@ const formatPublicCommitmentShoot = (shoot) => ({
   commitmentUpdatedAt: shoot.commitmentUpdatedAt || null,
 });
 
+// Deliverable-driven workflow: the first captured deliverable moves a shoot that has not started to
+// "In Progress"; once nothing is pending (items carried to next month don't block) it becomes "Shoot Completed".
+const autoAdvanceStatus = async (req, shoot) => {
+  try {
+    const items = [...(shoot.commitmentTasks || []), ...(shoot.nonCommitmentTasks || [])];
+    if (!items.length) return;
+    const current = canonicalStatus(shoot.status);
+    const notStarted = ['Planning', 'Confirmed', 'Ready to Shoot'];
+    const allSettled = items.every((item) => item.done || item.carriedTo);
+    const anyDone = items.some((item) => item.done);
+    const origin = shoot.autoStatusFrom || '';
+    let target = null;
+    if (anyDone && allSettled && [...notStarted, 'In Progress'].includes(current)) target = 'Shoot Completed';
+    else if (anyDone && notStarted.includes(current)) target = 'In Progress';
+    // Un-ticking steps the status back: Completed -> In Progress -> where it started.
+    else if (current === 'Shoot Completed' && !allSettled && !shoot.completionReport?.submittedAt) target = anyDone ? 'In Progress' : origin || 'In Progress';
+    else if (current === 'In Progress' && !anyDone && origin) target = origin;
+    if (!target) return;
+    if (notStarted.includes(current)) shoot.autoStatusFrom = current;
+    if (target === origin) shoot.autoStatusFrom = '';
+    shoot.status = target;
+    shoot.statusChangedAt = new Date();
+    if (req.user?._id) shoot.updatedBy = req.user._id;
+    await shoot.save();
+    await logShootActivity({
+      shoot,
+      type: statusActivityType(target),
+      actor: req.user?._id,
+      message: `Status changed to ${target} - automatically, from deliverables`,
+      changes: [{ field: 'status', label: 'Status', from: current, to: target }],
+    });
+  } catch (error) {
+    console.error('[ShootCalendar] auto status failed:', error.message);
+  }
+};
+
 // @desc    Get commitment details for a shoot (QR / mobile form)
 // @route   GET /api/shoot-calendar/public-commitment/:id
 // @access  Public (via shoot QR/link)
@@ -1454,6 +1494,7 @@ exports.updatePublicCommitment = async (req, res) => {
     }
     shoot.commitmentUpdatedAt = new Date();
     await shoot.save();
+    await autoAdvanceStatus(req, shoot);
     emitShootEvent(req, 'shoot_updated', shoot._id, qrTaskSummary(shoot, 'commitment', shoot.commitmentTasks, beforeCommitment, req.body?.finalSubmit));
     const updated = await Shoot.findById(shoot._id)
       .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo commitmentTasks commitmentUpdatedAt')
@@ -1599,6 +1640,7 @@ exports.updatePublicNonCommitment = async (req, res) => {
     }
     shoot.nonCommitmentUpdatedAt = new Date();
     await shoot.save();
+    await autoAdvanceStatus(req, shoot);
     emitShootEvent(
       req,
       'shoot_updated',
@@ -1640,6 +1682,7 @@ exports.updateTaskLists = async (req, res) => {
       shoot.commitmentDeliverables = normalizeCommitmentDeliverables(body.commitmentDeliverables, shoot.commitmentDeliverables);
     }
     await shoot.save();
+    await autoAdvanceStatus(req, shoot);
     emitShootEvent(req, 'shoot_updated', shoot._id);
     return sendShoot(res, shoot._id, access);
   } catch (error) {
@@ -1685,6 +1728,7 @@ exports.carryForwardTasks = async (req, res) => {
     });
     if (!changed) return sendError(res, 400, 'Select at least one pending deliverable');
     await shoot.save();
+    await autoAdvanceStatus(req, shoot);
     emitShootEvent(req, 'shoot_updated', shoot._id);
     return sendShoot(res, shoot._id, access);
   } catch (error) {
@@ -1921,14 +1965,23 @@ exports.deleteShoot = async (req, res) => {
       return sendError(res, 403, 'Permission denied: You do not have permission to delete this shoot');
     }
 
-    await shoot.deleteOne();
+    // Continuous (multi-day) shoot: ?series=1 removes every day, start date to end date.
+    let targets = [shoot];
+    if (shoot.seriesId && req.query.series === '1') {
+      targets = await Shoot.find({ seriesId: shoot.seriesId });
+      if (targets.some((day) => !canOnShoot(access, day, 'delete'))) {
+        return sendError(res, 403, 'Permission denied: You cannot delete every day of this continuous shoot');
+      }
+    }
+    const ids = targets.map((day) => day._id);
+    await Shoot.deleteMany({ _id: { $in: ids } });
     await Promise.all([
-      ShootActivity.deleteMany({ shoot: shoot._id }),
-      Task.updateMany({ shoot: shoot._id }, { $unset: { shoot: 1 } }),
+      ShootActivity.deleteMany({ shoot: { $in: ids } }),
+      Task.updateMany({ shoot: { $in: ids } }, { $unset: { shoot: 1 } }),
     ]);
-    emitShootEvent(req, 'shoot_updated', shoot._id, { deleted: true });
+    ids.forEach((id) => emitShootEvent(req, 'shoot_updated', id, { deleted: true }));
 
-    res.status(200).json({ success: true, data: {}, message: 'Shoot removed' });
+    res.status(200).json({ success: true, data: {}, message: ids.length > 1 ? `${ids.length} days removed` : 'Shoot removed' });
   } catch (error) {
     handleError(res, error, 'Failed to delete shoot');
   }

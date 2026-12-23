@@ -352,7 +352,8 @@ export const canRescheduleShoot = (shoot) =>
   Boolean(shoot?._can?.edit) && !["Shoot Completed", "Post Production", "Delivered", "Closed", "Cancelled"].includes(shoot?.status);
 
 // Status options the current user can move a shoot to (the API re-checks every move).
-export const statusTargets = (shoot, access = {}) => {
+export const statusTargets = (shoot, accessInfo) => {
+  const access = accessInfo || {};
   const can = shoot?._can || {};
   const current = shoot?.status;
   if (!can.production) return [];
@@ -412,6 +413,74 @@ export const applyFilters = (shoots, filters) => {
     return true;
   });
 };
+
+// Mirrors the server's deliverable-driven status (autoAdvanceStatus) so the UI can update instantly.
+export const predictStatus = (shoot) => {
+  const items = [...(shoot.commitmentTasks || []), ...(shoot.nonCommitmentTasks || [])];
+  if (!items.length) return shoot.status;
+  const current = shoot.status;
+  const notStarted = ["Planning", "Confirmed", "Ready to Shoot"];
+  const allSettled = items.every((item) => item.done || item.carriedTo);
+  const anyDone = items.some((item) => item.done);
+  const origin = shoot.autoStatusFrom || "";
+  if (anyDone && allSettled && [...notStarted, "In Progress"].includes(current)) return "Shoot Completed";
+  if (anyDone && notStarted.includes(current)) return "In Progress";
+  if (current === "Shoot Completed" && !allSettled && !shoot.completionReport?.submittedAt) return anyDone ? "In Progress" : origin || "In Progress";
+  if (current === "In Progress" && !anyDone && origin) return origin;
+  return current;
+};
+
+/* Quick filters + attention list ----------------------------------------- */
+
+const isOpenShoot = (shoot) => !INACTIVE_STATUSES.includes(shoot.status) && !COMPLETED_STATUSES.includes(shoot.status) && shoot.status !== "In Progress";
+
+export const isUpcoming = (shoot, today) => shootKey(shoot) >= today && isOpenShoot(shoot);
+export const isUnassigned = (shoot) => !shoot.assignedTo;
+// Date has passed but the shoot never moved past planning / confirmed / ready.
+export const isOverdue = (shoot, today) => shootKey(shoot) < today && isOpenShoot(shoot);
+
+export const QUICK_FILTERS = ["today", "next7", "awaiting", "unassigned", "overdue"];
+
+export const matchesQuick = (shoot, quick, today) => {
+  const day = shootKey(shoot);
+  switch (quick) {
+    case "today":
+      return day === today;
+    case "next7":
+      return day >= today && day <= addDays(today, 7) && !INACTIVE_STATUSES.includes(shoot.status);
+    case "awaiting":
+      return isUpcoming(shoot, today) && shoot.status === "Planning";
+    case "unassigned":
+      return isUpcoming(shoot, today) && isUnassigned(shoot);
+    case "overdue":
+      return isOverdue(shoot, today);
+    default:
+      return true;
+  }
+};
+
+export const quickCounts = (shoots, today) => {
+  const counted = uniqueShoots(shoots);
+  const result = {};
+  QUICK_FILTERS.forEach((quick) => {
+    result[quick] = counted.filter((shoot) => matchesQuick(shoot, quick, today)).length;
+  });
+  return result;
+};
+
+// Shoots that need a decision: overdue, still unconfirmed, or without a cinematographer.
+export const attentionItems = (shoots, today, limit = 6) =>
+  uniqueShoots(shoots)
+    .map((shoot) => {
+      if (isOverdue(shoot, today)) return { shoot, action: "Check status", flag: true };
+      if (!isUpcoming(shoot, today)) return null;
+      if (shoot.status === "Planning") return { shoot, action: "Confirm date", flag: true };
+      if (isUnassigned(shoot)) return { shoot, action: "View shoot", flag: false };
+      return null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => shootKey(a.shoot).localeCompare(shootKey(b.shoot)))
+    .slice(0, limit);
 
 export const compareShoots = (a, b) => {
   const day = shootKey(a).localeCompare(shootKey(b));

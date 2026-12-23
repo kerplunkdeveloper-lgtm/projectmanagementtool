@@ -1,8 +1,7 @@
 import { memo, useContext } from "react";
 import { ChipDensityContext } from "./chipDensity";
-import { useSelClass } from "./selection";
-import { LuVideo, LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck, LuBeer } from "react-icons/lu";
-import { SHOOT_TYPE_ICONS, STATUS_ICONS, statusTone, statusLabel, INACTIVE_STATUSES } from "../shootConfig";
+import { LuClock, LuMapPin, LuTriangleAlert, LuCalendarClock, LuHourglass, LuClipboardCheck, LuBeer, LuFlag } from "react-icons/lu";
+import { SHOOT_TYPE_ICONS, statusTone, statusLabel, INACTIVE_STATUSES } from "../shootConfig";
 import {
   clientName,
   clientOf,
@@ -18,6 +17,9 @@ import {
   relativeDay,
   dayLabel,
   seriesRangeText,
+  isOverdue,
+  isUpcoming,
+  todayKey,
 } from "../shootUtils";
 import { AvatarStack, ClientMark, StatusPill, Pill } from "./ui";
 
@@ -108,61 +110,24 @@ export function rescheduleSummary(shoot) {
   };
 }
 
-// Month-cell chip
+// Month-cell chip: type icon + client · time, then lead (or "Unassigned") underneath.
 export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, draggable = false, isDragging = false, onDragStart, onDragEnd }) {
   const muted = INACTIVE_STATUSES.includes(shoot.status);
   const client = clientOf(shoot);
-  const detailed = useContext(ChipDensityContext) === "detailed";
-  const StatusIcon = STATUS_ICONS[shoot.status];
-  const selCls = useSelClass(shoot);
   const resched = rescheduleSummary(shoot);
   const isReshoot = Boolean(shoot.reshootOf);
-  if (!detailed) {
-    return (
-      <button
-        type="button"
-        draggable={draggable}
-        className={`sc-chip is-compact ${selCls} ${resched ? "is-rescheduled" : ""} ${isReshoot ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
-        style={{ "--tone": statusTone(shoot.status) }}
-        onDragStart={draggable ? (event) => onDragStart?.(event, shoot) : undefined}
-        onDragEnd={draggable ? onDragEnd : undefined}
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpen(shoot);
-        }}
-        title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${seriesRangeText(shoot) ? `${seriesRangeText(shoot)} · ` : ""}${timeRange(shoot.schedule)} · ${statusLabel(shoot.status)}${shoot.assignedTo?.name ? ` · Lead: ${shoot.assignedTo.name}` : ""}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
-      >
-        {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
-        <span className="sc-chip-label sc-chip-client">{client?.companyName || shootTitle(shoot)}</span>
-        {dayLabel(shoot) && <span className="inline-flex items-center shrink-0 rounded-full bg-indigo-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-indigo-600 dark:text-indigo-300" title="Multi-day shoot">{dayLabel(shoot)}</span>}
-        {resched && (
-          <span
-            className="inline-flex items-center gap-1 shrink-0 rounded-full bg-pink-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-pink-600 dark:text-pink-400"
-            title={resched.tooltip}
-          >
-            <LuCalendarClock className="h-3 w-3 shrink-0" />
-            <span>Rescheduled{resched.count > 1 ? ` ×${resched.count}` : ""}</span>
-          </span>
-        )}
-        {!resched && shoot.rescheduleCount > 0 && (
-          <span
-            className="inline-flex items-center shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold"
-            style={{ color: statusTone(shoot.status), background: `color-mix(in srgb, ${statusTone(shoot.status)} 15%, transparent)` }}
-            title={`Status: ${statusLabel(shoot.status)}`}
-          >
-            {statusLabel(shoot.status)}
-          </span>
-        )}
-        {conflict && <LuTriangleAlert className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--s-warning)" }} />}
-        {shoot.assignedTo?.name && <span className="sc-chip-lead-right">{shoot.assignedTo.name}</span>}
-      </button>
-    );
-  }
+  const today = todayKey();
+  const needsAttention = isOverdue(shoot, today) || (isUpcoming(shoot, today) && shoot.status === "Planning");
+  const unassigned = isUpcoming(shoot, today) && !shoot.assignedTo;
+  const time = shoot.schedule?.startTime ? fmtTime(shoot.schedule.startTime) : "";
+  const lead = shoot.assignedTo?.name;
+  const high = shoot.priority === "High";
+  const detailed = useContext(ChipDensityContext) === "detailed";
   return (
     <button
       type="button"
       draggable={draggable}
-      className={`sc-chip ${selCls} ${resched ? "is-rescheduled" : ""} ${isReshoot ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+      className={`sc-chip ${resched ? "is-rescheduled" : ""} ${isReshoot ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
       style={{ "--tone": statusTone(shoot.status) }}
       onDragStart={draggable ? (event) => onDragStart?.(event, shoot) : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
@@ -170,51 +135,26 @@ export const ShootChip = memo(function ShootChip({ shoot, onOpen, conflict, drag
         event.stopPropagation();
         onOpen(shoot);
       }}
-      title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${timeRange(shoot.schedule)} · ${statusLabel(shoot.status)}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
+      title={`${shootTitle(shoot)} · ${clientName(shoot)} · ${seriesRangeText(shoot) ? `${seriesRangeText(shoot)} · ` : ""}${timeRange(shoot.schedule)} · ${statusLabel(shoot.status)}${lead ? ` · ${lead}` : ""}${resched ? ` · ${resched.tooltip}` : ""}${draggable ? " (drag to move)" : ""}`}
     >
-      <span className="sc-chip-label sc-chip-label-icon">
-        {StatusIcon && <StatusIcon className="sc-chip-status-icon" aria-hidden="true" />}
-        <span className="sc-truncate">{client?.companyName || shootTitle(shoot)}</span>
-        {dayLabel(shoot) && (
-          <span className="ml-auto inline-flex items-center shrink-0 rounded-full bg-indigo-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-indigo-600 dark:text-indigo-300" title="Multi-day shoot">
-            {dayLabel(shoot)}
-          </span>
-        )}
-      </span>
-      <span className="sc-chip-meta">
+      <span className="sc-chip-line">
         <ShootTypeIcon shoot={shoot} />
-        <span className="sc-chip-time">{fmtTime(shoot.schedule?.startTime).replace(":00", "")}</span>
-        <span className="sc-chip-status">{statusLabel(shoot.status)}</span>
+        <span className="sc-truncate">
+          {client?.companyName || shootTitle(shoot)}
+          {time && <span className="sc-chip-time"> · {time}</span>}
+        </span>
+        <span className={`sc-prio ${high ? "is-high" : "is-low"}`} title={`${high ? "High" : "Low"} priority`} aria-label={`${high ? "High" : "Low"} priority`} />
+        {dayLabel(shoot) && <span className="sc-chip-badge" title="Multi-day shoot">{dayLabel(shoot)}</span>}
+        {resched && <LuCalendarClock className="sc-chip-flag is-resched" title={resched.tooltip} />}
+        {conflict && <LuTriangleAlert className="sc-chip-flag" style={{ color: "var(--s-warning)" }} />}
+        {needsAttention && <LuFlag className="sc-chip-flag is-attn" aria-label="Needs attention" />}
       </span>
-      {seriesRangeText(shoot) && (
-        <span className="sc-truncate text-[0.625rem] font-semibold text-indigo-600 dark:text-indigo-300" title="Start → End date">
-          {seriesRangeText(shoot)}
-        </span>
-      )}
-      {resched && (
-        <span
-          className="inline-flex items-center gap-1 text-[0.625rem] font-semibold text-pink-600 dark:text-pink-400 sc-truncate"
-          title={resched.tooltip}
-        >
-          <LuCalendarClock className="h-3 w-3 shrink-0" />
-          <span className="sc-truncate">
-            Rescheduled{resched.count > 1 ? ` ×${resched.count}` : ""}
-            {resched.prevDate ? ` · from ${resched.prevDate}` : ""}
-          </span>
-        </span>
-      )}
-      {(shoot.assignedTo?.name || conflict) && (
-        <span className="sc-chip-foot">
-          {shoot.assignedTo?.name ? (
-            <span className="sc-chip-lead" title={`Lead cinematographer: ${shoot.assignedTo.name}`}>
-              <LuVideo />
-              <span className="sc-truncate">{shoot.assignedTo.name}</span>
-            </span>
-          ) : (
-            <span />
-          )}
-          {conflict && <LuTriangleAlert className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--s-warning)" }} />}
-        </span>
+      {detailed && (
+      <span className="sc-chip-sub sc-truncate">
+        {shoot.status === "Planning" && <span className="is-planning">Planning</span>}
+        {shoot.status === "Planning" && (lead || unassigned) && " · "}
+        {lead ? lead : unassigned && <span className="is-warn">Unassigned</span>}
+      </span>
       )}
     </button>
   );
@@ -227,13 +167,12 @@ export const ShootCard = memo(function ShootCard({ shoot, onOpen, conflicts, tod
   const muted = INACTIVE_STATUSES.includes(shoot.status);
   const day = shootKey(shoot);
   const rel = showDate ? relativeDay(day, today) : "";
-  const selCls = useSelClass(shoot);
 
   return (
     <div
       role="button"
       tabIndex={0}
-      className={`sc-shoot-card ${selCls} ${shoot.reshootOf ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
+      className={`sc-shoot-card ${shoot.reshootOf ? "is-reshoot" : ""} ${muted ? "is-muted" : ""} ${isDragging ? "is-dragging" : ""}`}
       style={{ "--tone": statusTone(shoot.status) }}
       data-shoot-id={shoot._id} onClick={() => onOpen(shoot)}
       onKeyDown={(event) => {

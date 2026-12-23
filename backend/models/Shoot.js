@@ -194,6 +194,9 @@ const shootSchema = new mongoose.Schema(
     },
     // Ticked when this is a pub shoot (shootType still holds the device: DSLR / Phone Shoot)
     pubShoot: { type: Boolean, default: false },
+    priority: { type: String, enum: ['Low', 'High'], default: 'Low' },
+    // Status the shoot had before deliverables moved it automatically (lets un-ticking step it back)
+    autoStatusFrom: { type: String, default: '' },
     schedule: {
       shootDate: {
         type: Date,

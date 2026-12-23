@@ -2,12 +2,10 @@ import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import toast from "react-hot-toast";
-import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuRefreshCw, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClapperboard, LuCheck, LuClipboardCheck, LuListChecks, LuX } from "react-icons/lu";
+import { LuMenu, LuChevronLeft, LuChevronRight, LuPlus, LuTriangleAlert, LuBan, LuCirclePause, LuTrash2, LuClipboardCheck } from "react-icons/lu";
 import "./shoot.css";
 import { useSocketContext } from "../../../context/SocketContext";
-import { ChipDensityContext } from "./components/chipDensity";
-import { SelectionContext, canDeleteShoot } from "./components/selection";
-import { ALL_STATUSES, EMPTY_FILTERS, LIST_VIEWS, STORAGE_KEYS, VIEWS, statusLabel } from "./shootConfig";
+import { EMPTY_FILTERS, LIST_VIEWS, STORAGE_KEYS, VIEWS, statusLabel } from "./shootConfig";
 import {
   activeFilterCount,
   addDays,
@@ -15,7 +13,6 @@ import {
   apiError,
   applyFilters,
   clientName,
-  computeKpis,
   uniqueShoots,
   detectConflicts,
   endOfMonthKey,
@@ -24,15 +21,21 @@ import {
   isActiveUser,
   isCinematographer,
   isSmmCandidate,
+  attentionItems,
+  computeKpis,
+  matchesQuick,
+  quickCounts,
   monthGrid,
   monthLabel,
   personSubtitle,
   isoToKey,
+  isHttpUrl,
   presetRange,
   rangeLabel,
   sameMonth,
   shiftRange,
   shootCode,
+  seriesRangeText,
   shootKey,
   shootTitle,
   startOfMonthKey,
@@ -44,11 +47,14 @@ import { shootApi } from "./shootApi";
 import { useMediaQuery, useNow } from "./shootHooks";
 import { Banner, ConfirmDialog, Modal, Segmented } from "./components/ui";
 import OverallStatusModal from "./components/OverallStatusModal";
-import { ActiveFilterChips, FilterBar, KpiStrip } from "./components/Filters";
-import { MonthView, StatusLegend, WeekView } from "./components/CalendarViews";
-import { AgendaView, DeliverablesTableView, TableView } from "./components/ListViews";
-import { ShootCalendarGuide } from "./components/ShootCalendarGuide";
-import { EditingTasksTab, PageTabBar, ShootDashboard } from "./components/PageTabs";
+import { ChipDensityContext } from "./components/chipDensity";
+import { CalendarFilters, CategoryDeviceFilters, LiveWorkflow } from "./components/Filters";
+import { AttentionPanel } from "./components/AttentionPanel";
+import { MonthView, WeekView } from "./components/CalendarViews";
+import { AgendaView, TableView } from "./components/ListViews";
+import { MonthlyDeliverables } from "./components/MonthlyDeliverables";
+import { EditingTasksTab, PageTabBar } from "./components/PageTabs";
+import { ProductionOverview } from "./components/ProductionOverview";
 
 const BoardView = lazy(() => import("./components/BoardView").then((m) => ({ default: m.BoardView })));
 const ScheduleDrawer = lazy(() => import("./components/ScheduleDrawer").then((m) => ({ default: m.ScheduleDrawer })));
@@ -79,6 +85,62 @@ const inRange = (key, range) => Boolean(key) && key >= range.from && key <= rang
 
 const optionForUser = (user) => ({ value: idOf(user), label: user.name || "Unnamed", sub: personSubtitle(user), user });
 const byLabel = (a, b) => a.label.localeCompare(b.label);
+
+// Asks for the brief link right where "Ready to Shoot" was blocked, then continues the status change.
+function BriefRequiredModal({ open, shoot, onClose, onSaved }) {
+  const [link, setLink] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const save = async () => {
+    const value = link.trim();
+    if (!isHttpUrl(value)) {
+      setError("Enter a valid link starting with http:// or https://");
+      return;
+    }
+    setSaving(true);
+    try {
+      onSaved(await shootApi.update(shoot._id, { briefLink: value }));
+    } catch (err) {
+      setError(apiError(err, "Could not save the brief"));
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal
+      open={open}
+      onClose={saving ? () => {} : onClose}
+      title="Shoot Brief required"
+      subtitle="Add the brief link to mark this shoot Ready to Shoot."
+      footer={
+        <>
+          <button type="button" className="sc-btn" onClick={onClose} disabled={saving}>
+            Cancel
+          </button>
+          <button type="button" className="sc-btn sc-btn-primary" onClick={save} disabled={saving || !link.trim()}>
+            {saving ? "Saving…" : "Save & mark Ready"}
+          </button>
+        </>
+      }
+    >
+      <label className="sc-field">
+        <span className="sc-label">Shoot brief link</span>
+        <input
+          className={`sc-input ${error ? "is-invalid" : ""}`}
+          value={link}
+          autoFocus
+          inputMode="url"
+          placeholder="https://docs.google.com/…"
+          onChange={(event) => {
+            setLink(event.target.value);
+            setError("");
+          }}
+          onKeyDown={(event) => event.key === "Enter" && !saving && link.trim() && save()}
+        />
+        {error && <span className="sc-field-error">{error}</span>}
+      </label>
+    </Modal>
+  );
+}
 
 export default function ShootCalendarPage() {
   const { setSidebarOpen } = useOutletContext() || {};
@@ -112,8 +174,12 @@ export default function ShootCalendarPage() {
   const [selectedDay, setSelectedDay] = useState(null);
   const [range, setRange] = useState(() => presetRange("month", today));
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [density, setDensity] = useState(() => (readStored(STORAGE_KEYS.density, "normal") === "detailed" ? "detailed" : "normal"));
-  const [kpiExpanded, setKpiExpanded] = useState(() => readStored(STORAGE_KEYS.kpiExpanded, "0") === "1");
+  const [quick, setQuick] = useState("");
+  const [density, setDensity] = useState(() => (readStored(STORAGE_KEYS.density, "detailed") === "normal" ? "normal" : "detailed"));
+  const changeDensity = (value) => {
+    setDensity(value);
+    writeStored(STORAGE_KEYS.density, value);
+  };
 
   const [dataState, setData] = useState({ key: "", range: "", shoots: [], access: null, error: "" });
   const [store, setStore] = useState({});
@@ -249,12 +315,32 @@ export default function ShootCalendarPage() {
     let active = true;
     shootApi
       .list({ lite: 1 })
-      .then((response) => active && setAllShoots({ key: allKey, shoots: response?.data || [] }))
+      .then((response) => {
+        if (!active) return;
+        setAllShoots({ key: allKey, shoots: response?.data || [] });
+        // The drawers need the user's access flags even when the calendar list was never loaded.
+        if (response?.access) setData((current) => (current.access ? current : { ...current, access: response.access }));
+      })
       .catch(() => active && setAllShoots({ key: allKey, shoots: [] }));
     return () => {
       active = false;
     };
   }, [pageTab, allKey]);
+
+  // Wider window (past 60 / next 120 days) feeding the quick-filter counts and the attention panel.
+  const [attention, setAttention] = useState({ key: "", shoots: [] });
+  const attentionKey = `${today}|${reload}`;
+  useEffect(() => {
+    if (pageTab !== "calendar") return undefined;
+    let active = true;
+    shootApi
+      .list({ startDate: addDays(today, -60), endDate: addDays(today, 120), lite: 1 })
+      .then((response) => active && setAttention({ key: attentionKey, shoots: response?.data || [] }))
+      .catch(() => active && setAttention({ key: attentionKey, shoots: [] }));
+    return () => {
+      active = false;
+    };
+  }, [pageTab, attentionKey, today]);
 
   const loading = data.key !== fetchKey;
   const access = data.access;
@@ -348,7 +434,16 @@ export default function ShootCalendarPage() {
     () => data.shoots.filter((shoot) => inRange(shootKey(shoot), fetchRange)),
     [data.shoots, fetchRange],
   );
-  const filteredShoots = useMemo(() => applyFilters(fetchedShoots, deferredFilters), [fetchedShoots, deferredFilters]);
+  const filteredShoots = useMemo(() => {
+    const list = applyFilters(fetchedShoots, deferredFilters);
+    return quick ? list.filter((shoot) => matchesQuick(shoot, quick, today)) : list;
+  }, [fetchedShoots, deferredFilters, quick, today]);
+  const attentionShoots = useMemo(
+    () => applyFilters(attention.shoots, { ...deferredFilters, statuses: [] }),
+    [attention.shoots, deferredFilters],
+  );
+  const quickTotals = useMemo(() => quickCounts(attentionShoots, today), [attentionShoots, today]);
+  const attentionList = useMemo(() => attentionItems(attentionShoots, today), [attentionShoots, today]);
   const periodShoots = useMemo(() => filteredShoots.filter((shoot) => inRange(shootKey(shoot), period)), [filteredShoots, period]);
   const [overallOpen, setOverallOpen] = useState(false);
   const overallShoots = useMemo(
@@ -359,7 +454,7 @@ export default function ShootCalendarPage() {
     const base = fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period));
     return computeKpis(applyFilters(base, { ...filters, statuses: [] }));
   }, [fetchedShoots, period, filters]);
-  // Tab counts ignore the type filter itself so every tab always shows its own total.
+  // Tab counts ignore their own filter so every tab always shows its own total.
   const typeCounts = useMemo(() => {
     const base = applyFilters(
       fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)),
@@ -369,7 +464,6 @@ export default function ShootCalendarPage() {
     const phone = counted.filter((shoot) => shoot.shootType === "Phone Shoot").length;
     return { all: counted.length, dslr: counted.length - phone, phone };
   }, [fetchedShoots, period, filters]);
-  // Category counts ignore the category filter itself (but respect the device filter).
   const categoryCounts = useMemo(() => {
     const base = applyFilters(
       fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)),
@@ -382,11 +476,6 @@ export default function ShootCalendarPage() {
   const shootsByDay = useMemo(() => groupByDay(filteredShoots), [filteredShoots]);
   const conflicts = useMemo(() => detectConflicts(fetchedShoots), [fetchedShoots]);
   const activeCount = activeFilterCount(filters);
-  const legendStatuses = useMemo(() => {
-    const present = new Set(filteredShoots.map((shoot) => shoot.status));
-    return ALL_STATUSES.filter((status) => present.has(status));
-  }, [filteredShoots]);
-
   // Everyone we know about: the directory plus people already on loaded shoots.
   const people = useMemo(() => {
     const map = new Map();
@@ -457,22 +546,34 @@ export default function ShootCalendarPage() {
   const todayInPeriod = inRange(today, period);
   const createDate = todayInPeriod ? (compact && selectedDay && inRange(selectedDay, period) ? selectedDay : today) : period.from > today ? period.from : today;
 
-  const toggleKpis = () =>
-    setKpiExpanded((current) => {
-      writeStored(STORAGE_KEYS.kpiExpanded, current ? "0" : "1");
-      return !current;
+  // Clicking a workflow chip toggles those statuses in the filter (several can be combined).
+  const selectStatuses = ({ statuses }) =>
+    setFilters((current) => {
+      const on = statuses.every((status) => current.statuses.includes(status));
+      return {
+        ...current,
+        statuses: on ? current.statuses.filter((status) => !statuses.includes(status)) : [...new Set([...current.statuses, ...statuses])],
+      };
     });
 
-  const selectKpi = (def) =>
-    setFilters((current) => {
-      if (!def.statuses) return { ...current, statuses: [] };
-      // Click toggles this status in or out of the filter, so several cards can be combined.
-      const on = def.statuses.every((status) => current.statuses.includes(status));
-      const statuses = on
-        ? current.statuses.filter((status) => !def.statuses.includes(status))
-        : [...current.statuses, ...def.statuses.filter((status) => !current.statuses.includes(status))];
-      return { ...current, statuses };
-    });
+  // Chips toggle a filter; when nothing matches in the month on screen, jump to the nearest match.
+  const selectQuick = (next) => {
+    setQuick(next);
+    if (!next) return;
+    if (next === "today" || next === "next7") {
+      goToday();
+      return;
+    }
+    const keys = attentionShoots
+      .filter((shoot) => matchesQuick(shoot, next, today))
+      .map(shootKey)
+      .sort();
+    const target = next === "overdue" ? keys[keys.length - 1] : keys[0];
+    if (!target || inRange(target, period)) return;
+    setCursor(target);
+    setSelectedDay(target);
+    if (isList) setRange(presetRange("month", target));
+  };
 
   const refreshNow = () => {
     setReload((value) => value + 1);
@@ -498,6 +599,18 @@ export default function ShootCalendarPage() {
     if (!shoot?._id) return;
     setDetail({ id: String(shoot._id), shoot });
   }, []);
+
+  // The deliverables list is a lite payload, so fetch the full shoot before opening the drawer.
+  const openFullShoot = useCallback(
+    async (shoot) => {
+      try {
+        openDetail(await shootApi.get(shoot._id));
+      } catch (error) {
+        toast.error(apiError(error, "Could not open the shoot"));
+      }
+    },
+    [openDetail],
+  );
 
   const openPanel = useCallback((next) => {
     panelSeq.current += 1;
@@ -575,6 +688,7 @@ export default function ShootCalendarPage() {
         title: shoot.title || "",
         shootType: shoot.shootType,
         pubShoot: !!shoot.pubShoot,
+        priority: shoot.priority === "High" ? "High" : "Low",
         location: shoot.location || "",
         mapsLink: shoot.mapsLink || "",
         briefLink: shoot.briefLink || "",
@@ -659,79 +773,18 @@ export default function ShootCalendarPage() {
     changeStatus(shoot, target);
   };
 
-  /* Bulk select + delete -------------------------------------------------- */
-  const [selectMode, setSelectMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [bulkBusy, setBulkBusy] = useState(false);
-
-  const exitSelect = useCallback(() => {
-    setSelectMode(false);
-    setSelectedIds(new Set());
-    setBulkOpen(false);
-  }, []);
-
-  const toggleSelect = useCallback((shoot) => {
-    if (!canDeleteShoot(shoot)) {
-      toast("You don't have permission to delete this shoot", { icon: "🔒", id: "sel-locked" });
-      return;
-    }
-    const id = String(shoot._id);
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!selectMode) return undefined;
-    const onKey = (event) => {
-      if (event.key === "Escape" && !bulkOpen && !panel) exitSelect();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selectMode, bulkOpen, panel, exitSelect]);
-
-  const selectionValue = useMemo(() => ({ active: selectMode, ids: selectedIds }), [selectMode, selectedIds]);
-
-  const confirmBulkDelete = async () => {
-    const targets = data.shoots.filter((shoot) => selectedIds.has(String(shoot._id)) && canDeleteShoot(shoot));
-    if (!targets.length) return;
-    setBulkBusy(true);
-    const results = await Promise.allSettled(targets.map((shoot) => shootApi.remove(shoot._id)));
-    const removed = new Set();
-    let firstError = null;
-    results.forEach((result, index) => {
-      if (result.status === "fulfilled") removed.add(String(targets[index]._id));
-      else if (!firstError) firstError = result.reason;
-    });
-    if (removed.size) {
-      setData((current) => ({ ...current, shoots: current.shoots.filter((item) => !removed.has(String(item._id))) }));
-      setDetail((current) => (current && removed.has(current.id) ? null : current));
-      toast.success(`${removed.size} shoot${removed.size === 1 ? "" : "s"} deleted`);
-    }
-    const failed = targets.length - removed.size;
-    if (failed) {
-      toast.error(`${failed} could not be deleted — ${apiError(firstError, "try again")}`, { duration: 6000 });
-      setSelectedIds(new Set(targets.filter((shoot) => !removed.has(String(shoot._id))).map((shoot) => String(shoot._id))));
-      setBulkOpen(false);
-    } else {
-      exitSelect();
-    }
-    setBulkBusy(false);
-    scheduleRefresh(true);
-  };
-
   const confirmDelete = async () => {
     const shoot = panel?.shoot;
     if (!shoot) return;
     setDeleting(true);
     try {
-      await shootApi.remove(shoot._id);
-      toast.success(`${shootCode(shoot)} deleted`);
-      setData((current) => ({ ...current, shoots: current.shoots.filter((item) => item._id !== shoot._id) }));
+      const wholeSeries = Boolean(shoot.seriesId);
+      await shootApi.remove(shoot._id, { series: wholeSeries });
+      toast.success(wholeSeries ? "Continuous shoot deleted (all days)" : `${shootCode(shoot)} deleted`);
+      setData((current) => ({
+        ...current,
+        shoots: current.shoots.filter((item) => (wholeSeries ? String(item.seriesId) !== String(shoot.seriesId) : item._id !== shoot._id)),
+      }));
       setDetail((current) => (current && current.id === String(shoot._id) ? null : current));
       setPanel(null);
       scheduleRefresh(true);
@@ -760,30 +813,96 @@ export default function ShootCalendarPage() {
     hideLabelOnMobile: item.key !== view,
   }));
 
-  const deletableInView = periodShoots.filter(canDeleteShoot);
-  const allInViewSelected = deletableInView.length > 0 && deletableInView.every((shoot) => selectedIds.has(String(shoot._id)));
-  const toggleAllInView = () =>
-    setSelectedIds((current) => {
-      if (allInViewSelected) {
-        const next = new Set(current);
-        deletableInView.forEach((shoot) => next.delete(String(shoot._id)));
-        return next;
-      }
-      const next = new Set(current);
-      deletableInView.forEach((shoot) => next.add(String(shoot._id)));
-      return next;
-    });
-  const viewOpen = selectMode ? toggleSelect : openDetail;
-  const selectedShoots = data.shoots.filter((shoot) => selectedIds.has(String(shoot._id)));
+  const viewOpen = openDetail;
+
+  const viewContent = (
+    <div key={`${pageTab}-${view}`} className="sc-view-enter">
+    {pageTab === "dashboard" && (
+      <ProductionOverview
+        shoots={fetchedShoots}
+        people={people}
+        cursor={cursor}
+        today={today}
+        loading={loading}
+        canCreate={canCreate}
+        canAssign={Boolean(access?.updateAll || access?.create)}
+        onCursor={setCursor}
+        onCreate={() => openCreate({ date: createDate })}
+        onOpen={openDetail}
+        onAssigned={(updated) => {
+          if (updated) putShoot(updated);
+          scheduleRefresh(true);
+        }}
+      />
+    )}
+    {pageTab === "editing" && (
+      <EditingTasksTab period={period} refreshToken={refreshToken} />
+    )}
+    {pageTab === "calendar" && view === "month" && (
+      <MonthView
+        cursor={cursor}
+        shootsByDay={shootsByDay}
+        conflicts={conflicts}
+        today={today}
+        onOpen={viewOpen}
+        onCreate={createOnDay}
+        onMoveShoot={moveShoot}
+        canCreate={canCreate}
+        compact={compact}
+        selectedDay={selectedDay}
+        onSelectDay={selectDay}
+        loading={loading && data.shoots.length === 0}
+      />
+    )}
+    {pageTab === "calendar" && view === "week" && (
+      <WeekView
+        cursor={cursor}
+        shootsByDay={shootsByDay}
+        conflicts={conflicts}
+        today={today}
+        onOpen={viewOpen}
+        onCreate={createOnSlot}
+        onMoveShoot={moveShoot}
+        canCreate={canCreate}
+        compact={compact}
+        selectedDay={selectedDay}
+        onSelectDay={selectDay}
+        nowMinutes={nowMinutes}
+      />
+    )}
+    {pageTab === "calendar" && view === "agenda" && (
+      <AgendaView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={viewOpen} loading={loading} filtered={activeCount > 0} />
+    )}
+    {pageTab === "calendar" && view === "table" && (
+      <TableView
+        shoots={periodShoots}
+        conflicts={conflicts}
+        today={today}
+        onOpen={viewOpen}
+        loading={loading}
+        compact={compact}
+        filtered={activeCount > 0}
+      />
+    )}
+    {pageTab === "calendar" && view === "board" && (
+      <Suspense fallback={<div className="sc-card p-6 text-center sc-subtle">Loading board…</div>}>
+        <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={viewOpen} onMove={requestStatus} access={access} loading={loading} />
+      </Suspense>
+    )}
+    {view === "deliverables" && (
+      <MonthlyDeliverables shoots={allShoots.shoots} loading={allShoots.key !== allKey} onOpen={openFullShoot} />
+    )}
+
+    </div>
+  );
 
   return (
     <ChipDensityContext.Provider value={density}>
-    <SelectionContext.Provider value={selectionValue}>
-    <div className={`shoot-ui ${selectMode ? "is-select-mode" : ""}`}>
+    <div className="shoot-ui">
       <div className="sc-page">
         <PageTabBar value={pageTab} onChange={changePageTab} />
-        {pageTab !== "deliverables" && (
-        <header className={`sc-card sc-head ${pageTab === "calendar" ? "is-inline" : ""}`}>
+        {pageTab !== "deliverables" && pageTab !== "dashboard" && (
+        <header className={`sc-card sc-head ${pageTab === "calendar" ? "is-flat is-inline" : ""}`}>
           {pageTab !== "deliverables" && pageTab !== "dashboard" && (
           <div className="sc-head-top">
             <div className="sc-head-title flex items-center gap-2.5 min-w-0">
@@ -794,25 +913,11 @@ export default function ShootCalendarPage() {
                 </button>
               </div>
             )}
-            <h1 className="sc-title sc-truncate flex items-center gap-2" title="Production schedule and crews">
-              <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
-                <LuClapperboard className="w-4 h-4" />
-              </span>
-              <span className="sc-truncate">Shoot Calendar</span>
-            </h1>
+            <h1 className="sc-title sc-truncate">{pageTab === "calendar" ? "Shoot calendar" : "Shoot Calendar"}</h1>
             </div>
             <div className="sc-head-actions">
 
-            <button
-              type="button"
-              className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm"
-              onClick={refreshNow}
-              aria-label="Refresh"
-              title={loading ? "Updating…" : "Refresh"}
-            >
-              <LuRefreshCw className={loading ? "sc-spin" : ""} />
-            </button>
-            {canCreate && !selectMode && (
+            {canCreate && (
               <div className="hidden md:block">
                 <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" title="Schedule a shoot (N)" onClick={() => openCreate({ date: createDate })}>
                   <LuPlus />
@@ -860,75 +965,6 @@ export default function ShootCalendarPage() {
         <div className={`sc-loadbar ${loading ? "is-on" : ""}`} role="progressbar" aria-label="Loading shoots" aria-hidden={!loading} />
 
         <>
-            {pageTab === "calendar" && (
-            <KpiStrip
-              kpis={kpis}
-              statuses={filters.statuses}
-              onSelect={selectKpi}
-              expanded={kpiExpanded}
-              onToggle={toggleKpis}
-              loading={loading && data.shoots.length === 0}
-              periodLabel={period.label}
-              shootType={filters.shootType}
-              onShootType={(value) => setFilters((current) => ({ ...current, shootType: value }))}
-              typeCounts={typeCounts}
-              pubShoot={filters.pubShoot}
-              onPubShoot={(value) => setFilters((current) => ({ ...current, pubShoot: value }))}
-              categoryCounts={categoryCounts}
-            />
-            )}
-
-            {pageTab === "calendar" && (
-            <div className="sc-card sc-filtercard">
-              <div className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 flex-1">
-              <FilterBar
-                filters={filters}
-                setFilters={setFilters}
-                options={filterOptions}
-                compact={compact}
-                showRange={isList}
-                range={range}
-                setRange={setRange}
-                activeCount={activeCount}
-                onClear={() => setFilters(EMPTY_FILTERS)}
-                resultCount={uniqueShoots(periodShoots).length}
-                currentUserId={currentUserId}
-              />
-              </div>
-              <div className="shrink-0 ml-auto flex items-center gap-2">
-                <button
-                  type="button"
-                  className={`sc-btn sc-btn-sm ${selectMode ? "sc-btn-primary" : ""}`}
-                  onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
-                  title={selectMode ? "Exit select mode (Esc)" : "Select multiple shoots to delete"}
-                  aria-pressed={selectMode}
-                >
-                  {selectMode ? <LuX /> : <LuListChecks />}
-                  {selectMode ? "Done" : "Select"}
-                </button>
-              {pageTab === "calendar" && (view === "month" || view === "week") && (
-                <Segmented
-                  size="sm"
-                  ariaLabel="Calendar detail level"
-                  className="shrink-0 sc-seg-xs"
-                  value={density}
-                  onChange={(value) => {
-                    setDensity(value);
-                    writeStored(STORAGE_KEYS.density, value);
-                  }}
-                  options={[
-                    { value: "normal", tone: "#0d9488", label: "Normal view", title: "One line per shoot: client and lead" },
-                    { value: "detailed", tone: "#4f46e5", label: "Detailed view", title: "Type, time, status and lead" },
-                  ]}
-                />
-              )}
-              </div>
-              </div>
-              <ActiveFilterChips filters={filters} setFilters={setFilters} options={filterOptions} />
-            </div>
-            )}
-
             {data.error && (
               <Banner
                 tone="#ef4444"
@@ -943,110 +979,47 @@ export default function ShootCalendarPage() {
               </Banner>
             )}
 
-            <div key={`${pageTab}-${view}`} className="sc-view-enter">
-            {pageTab === "dashboard" && (
-              <ShootDashboard
-                shoots={uniqueShoots(fetchedShoots.filter((shoot) => inRange(shootKey(shoot), period)))}
-                periodLabel={period.label}
-                loading={loading}
-                today={today}
-                onOpen={openDetail}
-              />
+            {pageTab === "calendar" ? (
+              <div className="sc-cal-layout">
+                <div className="sc-cal-main">
+                  <section className="sc-card sc-cal-toolbar">
+                    <LiveWorkflow kpis={kpis} statuses={filters.statuses} onSelect={selectStatuses} loading={loading && data.shoots.length === 0}>
+                      <CategoryDeviceFilters
+                        pubShoot={filters.pubShoot}
+                        onPubShoot={(value) => setFilters((current) => ({ ...current, pubShoot: value }))}
+                        categoryCounts={categoryCounts}
+                        shootType={filters.shootType}
+                        onShootType={(value) => setFilters((current) => ({ ...current, shootType: value }))}
+                        typeCounts={typeCounts}
+                      />
+                    </LiveWorkflow>
+                    <CalendarFilters filters={filters} setFilters={setFilters} options={filterOptions} activeCount={activeCount} onClear={() => setFilters(EMPTY_FILTERS)} density={density} onDensity={view === "month" || view === "week" ? changeDensity : undefined} />
+                  </section>
+                  {viewContent}
+                </div>
+                <div className="sc-cal-side">
+                  <AttentionPanel
+                    items={attentionList}
+                    unassignedCount={quickTotals.unassigned || 0}
+                    active={quick === "unassigned"}
+                    onUnassigned={() => selectQuick(quick === "unassigned" ? "" : "unassigned")}
+                    onOpen={openDetail}
+                    loading={attention.key !== attentionKey}
+                  />
+                </div>
+              </div>
+            ) : (
+              viewContent
             )}
-            {pageTab === "editing" && (
-              <EditingTasksTab period={period} refreshToken={refreshToken} />
-            )}
-            {pageTab === "calendar" && view === "month" && (
-              <MonthView
-                cursor={cursor}
-                shootsByDay={shootsByDay}
-                conflicts={conflicts}
-                today={today}
-                onOpen={viewOpen}
-                onCreate={createOnDay}
-                onMoveShoot={selectMode ? undefined : moveShoot}
-                canCreate={canCreate && !selectMode}
-                compact={compact}
-                selectedDay={selectedDay}
-                onSelectDay={selectDay}
-                loading={loading && data.shoots.length === 0}
-              />
-            )}
-            {pageTab === "calendar" && view === "week" && (
-              <WeekView
-                cursor={cursor}
-                shootsByDay={shootsByDay}
-                conflicts={conflicts}
-                today={today}
-                onOpen={viewOpen}
-                onCreate={createOnSlot}
-                onMoveShoot={selectMode ? undefined : moveShoot}
-                canCreate={canCreate && !selectMode}
-                compact={compact}
-                selectedDay={selectedDay}
-                onSelectDay={selectDay}
-                nowMinutes={nowMinutes}
-              />
-            )}
-            {pageTab === "calendar" && view === "agenda" && (
-              <AgendaView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={viewOpen} loading={loading} filtered={activeCount > 0} />
-            )}
-            {pageTab === "calendar" && view === "table" && (
-              <TableView
-                shoots={periodShoots}
-                conflicts={conflicts}
-                today={today}
-                onOpen={viewOpen}
-                loading={loading}
-                compact={compact}
-                filtered={activeCount > 0}
-              />
-            )}
-            {pageTab === "calendar" && view === "board" && (
-              <Suspense fallback={<div className="sc-card p-6 text-center sc-subtle">Loading board…</div>}>
-                <BoardView shoots={periodShoots} conflicts={conflicts} today={today} onOpen={viewOpen} onMove={selectMode ? () => {} : requestStatus} access={access} loading={loading} />
-              </Suspense>
-            )}
-            {view === "deliverables" && (
-              <DeliverablesTableView shoots={allShoots.shoots} loading={allShoots.key !== allKey} />
-            )}
-
-            </div>
-
-            {!compact && pageTab === "calendar" && (view === "month" || view === "week") && legendStatuses.length > 0 && <StatusLegend statuses={legendStatuses} />}
         </>
 
-        <ShootCalendarGuide isReadOnly={!canCreate} hasFab={canCreate} />
-
-        {canCreate && !selectMode && (
+        {canCreate && (
           <button type="button" className="sc-fab" onClick={() => openCreate({ date: createDate })}>
             <LuPlus />
             Schedule
           </button>
         )}
       </div>
-
-      {selectMode && (
-        <div className="sc-selbar" role="region" aria-label="Bulk selection">
-          <div className="sc-selbar-count">
-            <strong>{selectedIds.size}</strong>
-            <span>selected</span>
-          </div>
-          <button type="button" className="sc-btn sc-btn-sm" onClick={toggleAllInView} disabled={!deletableInView.length}>
-            {allInViewSelected ? "Unselect all" : `Select all (${deletableInView.length})`}
-          </button>
-          <button type="button" className="sc-btn sc-btn-sm" onClick={() => setSelectedIds(new Set())} disabled={!selectedIds.size}>
-            Clear
-          </button>
-          <button type="button" className="sc-btn sc-btn-sm sc-btn-danger-solid" onClick={() => setBulkOpen(true)} disabled={!selectedIds.size}>
-            <LuTrash2 />
-            Delete{selectedIds.size ? ` (${selectedIds.size})` : ""}
-          </button>
-          <button type="button" className="sc-btn sc-btn-ghost sc-btn-icon sc-btn-sm" onClick={exitSelect} aria-label="Exit select mode" title="Exit (Esc)">
-            <LuX />
-          </button>
-        </div>
-      )}
 
       <Suspense fallback={null}>
         {detail && detailShoot && (
@@ -1186,43 +1159,20 @@ export default function ShootCalendarPage() {
         }}
         title="Deliverables required"
         message="Please enter Deliverables first — assign Posts, Reels, and shoot tasks before moving to In Progress."
-        confirmLabel="Enter Deliverables"
+        confirmLabel="Go to Deliverables"
         cancelLabel="Close"
       />
-      <ConfirmDialog
+      <BriefRequiredModal
+        key={panel?.seq}
         open={panel?.type === "briefRequired"}
+        shoot={panel?.shoot}
         onClose={() => setPanel(null)}
-        onConfirm={() => {
-          const targetShoot = panel?.shoot;
+        onSaved={async (updated) => {
           setPanel(null);
-          if (targetShoot) openPanel({ type: "schedule", mode: "edit", shoot: targetShoot });
+          putShoot(updated);
+          await changeStatus(updated, "Ready to Shoot");
         }}
-        title="Shoot Brief required"
-        message="Please add Shoot Brief before Ready to Shoot"
-        confirmLabel="Add Shoot Brief"
-        cancelLabel="Close"
       />
-      <ConfirmDialog
-        open={bulkOpen}
-        onClose={() => setBulkOpen(false)}
-        onConfirm={confirmBulkDelete}
-        busy={bulkBusy}
-        danger
-        icon={LuTrash2}
-        title={`Delete ${selectedShoots.length} shoot${selectedShoots.length === 1 ? "" : "s"}?`}
-        confirmLabel={`Delete ${selectedShoots.length}`}
-        message="These shoots will be permanently deleted along with their schedule, team, and activity. This can't be undone."
-      >
-        <ul className="sc-selbar-list">
-          {selectedShoots.slice(0, 8).map((shoot) => (
-            <li key={shoot._id}>
-              <span className="sc-mono sc-muted">{shootCode(shoot)}</span>
-              <span className="sc-truncate">{clientName(shoot)} · {shootTitle(shoot)}</span>
-            </li>
-          ))}
-          {selectedShoots.length > 8 && <li className="sc-subtle">+ {selectedShoots.length - 8} more</li>}
-        </ul>
-      </ConfirmDialog>
       <ConfirmDialog
         open={panel?.type === "delete"}
         onClose={() => setPanel(null)}
@@ -1230,16 +1180,17 @@ export default function ShootCalendarPage() {
         busy={deleting}
         danger
         icon={LuTrash2}
-        title="Delete this shoot?"
-        confirmLabel="Delete shoot"
+        title={panel?.shoot?.seriesId ? "Delete the whole continuous shoot?" : "Delete this shoot?"}
+        confirmLabel={panel?.shoot?.seriesId ? "Delete all days" : "Delete shoot"}
         message={
           panel?.type === "delete"
-            ? `${shootCode(panel.shoot)} · ${clientName(panel.shoot)} will be permanently deleted along with its schedule, team, and activity.`
+            ? panel.shoot.seriesId
+              ? `${clientName(panel.shoot)} is a continuous shoot${seriesRangeText(panel.shoot) ? ` (${seriesRangeText(panel.shoot)})` : ""}. All its days will be permanently deleted along with their schedule, team, and activity.`
+              : `${shootCode(panel.shoot)} · ${clientName(panel.shoot)} will be permanently deleted along with its schedule, team, and activity.`
             : ""
         }
       />
     </div>
-    </SelectionContext.Provider>
     </ChipDensityContext.Provider>
   );
 }

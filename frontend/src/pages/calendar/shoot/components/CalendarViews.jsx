@@ -1,6 +1,6 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ChipDensityContext } from "./chipDensity";
 import { LuPlus, LuCalendarPlus, LuCalendarDays, LuCalendarClock, LuVideo } from "react-icons/lu";
+import { ChipDensityContext } from "./chipDensity";
 import { statusTone, statusLabel, INACTIVE_STATUSES } from "../shootConfig";
 import {
   WEEKDAYS_SHORT,
@@ -24,7 +24,6 @@ import {
   fmtTime,
   dayLabel,
 } from "../shootUtils";
-import { SelectionContext, selClass } from "./selection";
 import { ShootCard, ShootChip, ShootTypeIcon, rescheduleSummary } from "./ShootCard";
 import { Dot, EmptyState, Popover, Skeleton } from "./ui";
 
@@ -224,7 +223,7 @@ function SeriesBar({ piece, onOpen }) {
 }
 
 function MonthViewBase({ cursor, shootsByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, loading }) {
-  const chipLimit = useContext(ChipDensityContext) === "detailed" ? 3 : Infinity;
+  const chipLimit = useContext(ChipDensityContext) === "detailed" ? 3 : 5;
   const days = useMemo(() => monthGrid(cursor), [cursor]);
   const monthDays = useMemo(() => days.filter((day) => sameMonth(day, cursor)), [days, cursor]);
   const [dragShoot, setDragShoot] = useState(null);
@@ -436,7 +435,6 @@ const layoutDay = (shoots) => {
 };
 
 function WeekViewBase({ cursor, shootsByDay: allByDay, conflicts, today, onOpen, onCreate, onMoveShoot, canCreate, compact, selectedDay, onSelectDay, nowMinutes }) {
-  const sel = useContext(SelectionContext);
   const days = useMemo(() => weekDays(cursor), [cursor]);
   const seriesBars = useMemo(() => buildSeriesBars(days, allByDay), [days, allByDay]);
   // Multi-day shoots live in the all-day bar row, not in the timed grid.
@@ -736,7 +734,7 @@ function WeekViewBase({ cursor, shootsByDay: allByDay, conflicts, today, onOpen,
                       key={shoot._id}
                       type="button"
                       draggable={draggable}
-                      className={`sc-event ${selClass(sel, shoot)} ${resched ? "is-rescheduled" : ""} ${shoot.reshootOf ? "is-reshoot" : ""} ${isDragging ? "is-dragging" : ""}`}
+                      className={`sc-event ${resched ? "is-rescheduled" : ""} ${shoot.reshootOf ? "is-reshoot" : ""} ${isDragging ? "is-dragging" : ""}`}
                       style={{
                         "--tone": statusTone(shoot.status),
                         top: `calc(var(--hour) * ${(start - startMinutes) / 60} + 1px)`,

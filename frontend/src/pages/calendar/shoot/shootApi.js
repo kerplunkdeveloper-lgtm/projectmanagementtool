@@ -22,7 +22,7 @@ export const shootApi = {
   savePublicCommitment: (id, payload) => axiosInstance.put(`${BASE}/public-commitment/${id}`, payload).then(data),
   publicNonCommitment: (id) => axiosInstance.get(`${BASE}/public-non-commitment/${id}`).then(data),
   savePublicNonCommitment: (id, payload) => axiosInstance.put(`${BASE}/public-non-commitment/${id}`, payload).then(data),
-  remove: (id) => axiosInstance.delete(`${BASE}/${id}`),
+  remove: (id, { series = false } = {}) => axiosInstance.delete(`${BASE}/${id}`, { params: series ? { series: 1 } : undefined }),
 
   availability: (params) => axiosInstance.get(`${BASE}/availability`, { params }).then(data),
   activity: (id) => axiosInstance.get(`${BASE}/${id}/activity`).then(data),

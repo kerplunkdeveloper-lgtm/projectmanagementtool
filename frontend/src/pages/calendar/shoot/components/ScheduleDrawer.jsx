@@ -89,6 +89,7 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
       title: shoot.title || "",
       shootType: shoot.shootType || "DSLR",
       pubShoot: !!shoot.pubShoot,
+      priority: shoot.priority === "High" ? "High" : "Low",
       date: shootKey(shoot),
       multiDay: false,
       endDate: "",
@@ -119,6 +120,7 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
     title: initial?.title || "",
     shootType: source?.shootType || "DSLR",
     pubShoot: !!source?.pubShoot,
+    priority: source?.priority === "High" ? "High" : "Low",
     date: initial?.date && isKey(initial.date) ? initial.date : todayKey(),
     multiDay: false,
     endDate: "",
@@ -183,9 +185,9 @@ export function AvailabilityBadge({ entry, loading }) {
   );
 }
 
-function Section({ icon: Icon, title, hint, children, aside }) {
+function Section({ icon: Icon, title, hint, children, aside, full = false }) {
   return (
-    <section className="flex flex-col gap-3.5">
+    <section className={`sc-form-card ${full ? "is-full" : ""}`}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="sc-section-title">
@@ -346,6 +348,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
       title: form.title.trim(),
       shootType: form.shootType,
       pubShoot: !!form.pubShoot,
+      priority: form.priority === "High" ? "High" : "Low",
       location: form.location.trim(),
       mapsLink: form.mapsLink.trim(),
       assignedTo: form.assignedTo || null,
@@ -418,7 +421,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
   const isReshoot = Boolean(initial?.reshootOf);
 
   return (
-    <Drawer open onClose={saving ? () => {} : onClose} width="56rem" label={mode === "create" ? "Schedule a shoot" : "Edit shoot"}>
+    <Drawer open onClose={saving ? () => {} : onClose} width="42rem" label={mode === "create" ? "Schedule a shoot" : "Edit shoot"}>
       <DrawerHeader
         onClose={onClose}
         title={mode === "create" ? (isReshoot ? "Schedule a reshoot" : "Schedule a shoot") : "Edit shoot"}
@@ -429,7 +432,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
         }
       />
       <div className="sc-drawer-body">
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           {initial?.continueOf && (
             <Banner tone="#6366f1" icon={LuInfo}>
               Adding the <strong>next day</strong> of {initial?.copyFrom ? shootCode(initial.copyFrom) : "this shoot"}. Client, team, location and
@@ -449,6 +452,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
             </Banner>
           )}
 
+          <div className="sc-form-grid">
           <Section icon={LuBuilding2} title="Client & shoot">
             <Field label="Client" required error={errors.client} help={mode === "create" ? "From the Client Master" : undefined}>
               <Combobox
@@ -511,10 +515,17 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
                 onChange={(value) => set("shootType", value)}
               />
             </Field>
+            <Field label="Priority">
+              <ChoiceGroup
+                options={[
+                  { value: "Low", label: "Low (LP)", tone: "#eab308" },
+                  { value: "High", label: "High (HP)", tone: "#dc2626" },
+                ]}
+                value={form.priority}
+                onChange={(value) => set("priority", value)}
+              />
+            </Field>
           </Section>
-
-          <hr className="sc-divider" />
-
           <Section
             icon={LuCalendarClock}
             title="Schedule"
@@ -627,9 +638,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
               </>
             )}
           </Section>
-
-          <hr className="sc-divider" />
-
+          <div className="sc-form-stack">
           <Section icon={LuMapPin} title="Location">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Shoot location">
@@ -676,10 +685,20 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
               </Field>
             </div>
           </Section>
-
-          <hr className="sc-divider" />
-
+          <Section icon={LuBadgeCheck} title="Client confirmation" hint="New shoots always start in Planning so you can update the status step by step.">
+            <ChoiceGroup
+              options={[
+                { value: "Pending", label: mode === "create" ? "Tentative" : "Pending", tone: CONFIRMATION_TONES.Pending },
+                { value: "Confirmed", label: "Client confirmed", tone: CONFIRMATION_TONES.Confirmed },
+                { value: "Declined", label: "Declined", tone: CONFIRMATION_TONES.Declined },
+              ]}
+              value={form.clientConfirmation}
+              onChange={(value) => set("clientConfirmation", value)}
+            />
+          </Section>
+          </div>
           <Section
+            full
             icon={LuUsers}
             title="Team"
             hint="Availability is checked against other shoots on the same day, including travel time between locations."
@@ -819,24 +838,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
               </Banner>
             )}
           </Section>
-
-          <hr className="sc-divider" />
-
-          <Section icon={LuBadgeCheck} title="Client confirmation" hint="New shoots always start in Planning so you can update the status step by step.">
-            <ChoiceGroup
-              options={[
-                { value: "Pending", label: mode === "create" ? "Tentative" : "Pending", tone: CONFIRMATION_TONES.Pending },
-                { value: "Confirmed", label: "Client confirmed", tone: CONFIRMATION_TONES.Confirmed },
-                { value: "Declined", label: "Declined", tone: CONFIRMATION_TONES.Declined },
-              ]}
-              value={form.clientConfirmation}
-              onChange={(value) => set("clientConfirmation", value)}
-            />
-          </Section>
-
-          <hr className="sc-divider" />
-
-          <Section icon={LuFileText} title="Brief & notes" hint="Briefs are prepared outside Sorted — link the document here.">
+          <Section full icon={LuFileText} title="Brief & notes" hint="Briefs are prepared outside Sorted — link the document here.">
             <Field label="Shoot brief link" error={errors.briefLink}>
               <label className="sc-input-wrap">
                 <LuLink />
@@ -860,9 +862,16 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
               />
             </Field>
           </Section>
+          </div>
         </div>
       </div>
       <div className="sc-drawer-foot">
+        <p className="sc-foot-summary sc-truncate" aria-live="polite">
+          <strong>{clientOptions.find((option) => option.value === form.client)?.label || "No client yet"}</strong>
+          {isKey(form.date) && ` · ${fmtDate(form.date, { year: false })}`}
+          {form.startTime && ` · ${fmtTime(form.startTime)}`}
+          {` · ${form.priority === "High" ? "High" : "Low"} priority`}
+        </p>
         <button type="button" className="sc-btn" onClick={onClose} disabled={saving}>
           Cancel
         </button>

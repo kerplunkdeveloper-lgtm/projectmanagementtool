@@ -74,6 +74,7 @@ import {
   shootKey,
   shootTitle,
   statusTargets,
+  predictStatus,
   teamOf,
   timeAgo,
   timeRange,
@@ -193,6 +194,7 @@ function StatusStepper({ shoot, access, onStatus }) {
                     style={{
                       background: isDone || isCurrent ? stepTone : "var(--s-border)",
                       opacity: isDone || isCurrent ? 0.65 : 1,
+                      transition: "background-color .5s ease, opacity .5s ease",
                     }}
                   />
                 )}
@@ -201,12 +203,14 @@ function StatusStepper({ shoot, access, onStatus }) {
                   disabled={!canMove}
                   onClick={() => canMove && onStatus(shoot, step)}
                   title={canMove ? `Move status to ${statusLabel(step)}` : statusLabel(step)}
-                  className="relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[0.6875rem] font-bold transition-transform disabled:cursor-default"
+                  className="relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[0.6875rem] font-bold disabled:cursor-default"
                   style={{
                     background: isDone || isCurrent ? activeTone : "var(--s-card)",
                     color: isDone || isCurrent ? "#ffffff" : "var(--s-muted)",
                     border: `2px solid ${activeTone}`,
-                    boxShadow: isCurrent ? `0 0 0 3px color-mix(in srgb, ${stepTone} 22%, transparent)` : undefined,
+                    boxShadow: isCurrent ? `0 0 0 3px color-mix(in srgb, ${stepTone} 22%, transparent)` : "0 0 0 0 transparent",
+                    transform: isCurrent ? "scale(1.12)" : "scale(1)",
+                    transition: "background-color .4s ease, border-color .4s ease, color .3s ease, box-shadow .4s ease, transform .35s cubic-bezier(.34,1.56,.64,1)",
                     cursor: canMove ? "pointer" : "default",
                   }}
                 >
@@ -1151,8 +1155,7 @@ function TaskLists({ shoot, canEdit, onSaved }) {
     commitmentTasks: shoot.commitmentTasks || [],
     nonCommitmentTasks: shoot.nonCommitmentTasks || [],
   }));
-  const [draft, setDraft] = useState("");
-  const [category, setCategory] = useState("Photos");
+  const [drafts, setDrafts] = useState({ Photos: "", Carousel: "", Reels: "" });
   const [saving, setSaving] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
@@ -1208,23 +1211,27 @@ function TaskLists({ shoot, canEdit, onSaved }) {
     const previous = lists;
     setLists(next);
     setSaving(true);
+    // Show the new workflow step straight away; the server's answer below confirms it.
+    const optimistic = { ...shoot, commitmentTasks: next.commitmentTasks, nonCommitmentTasks: next.nonCommitmentTasks };
+    onSaved?.({ ...optimistic, status: predictStatus(optimistic) });
     try {
       const updated = await shootApi.saveTaskLists(shoot._id, { [tab]: next[tab] });
       if (Array.isArray(updated?.[tab])) setLists((now) => ({ ...now, [tab]: updated[tab] }));
       onSaved?.(updated);
     } catch (error) {
       setLists(previous);
+      onSaved?.(shoot);
       toast.error(apiError(error, "Could not save the list"));
     } finally {
       setSaving(false);
     }
   };
 
-  const addPoints = () => {
-    const added = parsePoints(draft, category);
+  const addPoints = (cat) => {
+    const added = parsePoints(drafts[cat], cat);
     if (!added.length) return;
     persist({ ...lists, [tab]: [...items, ...added] });
-    setDraft("");
+    setDrafts((current) => ({ ...current, [cat]: "" }));
   };
   const toggle = (index) =>
     persist({
@@ -1352,36 +1359,34 @@ function TaskLists({ shoot, canEdit, onSaved }) {
 
       {canEdit && (
         <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[0.6875rem] font-semibold uppercase tracking-wider sc-subtle">Add step points under</span>
-            <div className="sc-seg sc-seg-xs" role="group" aria-label="Task heading">
-              {NON_COMMITMENT_CATEGORIES.map((cat) => {
-                const Icon = cat.icon;
-                return (
-                  <button
-                    key={cat.key}
-                    type="button"
-                    className={`sc-seg-btn ${category === cat.key ? "is-active" : ""}`}
-                    onClick={() => setCategory(cat.key)}
-                  >
-                    <Icon />
+          <span className="text-[0.6875rem] font-semibold uppercase tracking-wider sc-subtle">Add step points</span>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {NON_COMMITMENT_CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              return (
+                <div key={cat.key} className={`rounded-2xl border p-3 flex flex-col gap-2 ${cat.card}`}>
+                  <div className={`flex items-center gap-1.5 text-[0.75rem] font-bold ${cat.accent}`}>
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     {cat.label}
+                  </div>
+                  <textarea
+                    className="sc-textarea"
+                    rows={5}
+                    value={drafts[cat.key]}
+                    placeholder={`${cat.label} step points — one per line`}
+                    onChange={(event) => setDrafts((current) => ({ ...current, [cat.key]: event.target.value }))}
+                  />
+                  <button
+                    type="button"
+                    className="sc-btn sc-btn-primary sc-btn-sm self-end"
+                    onClick={() => addPoints(cat.key)}
+                    disabled={!drafts[cat.key].trim() || saving}
+                  >
+                    Add {cat.label} points
                   </button>
-                );
-              })}
-            </div>
-          </div>
-          <textarea
-            className="sc-textarea"
-            rows={4}
-            value={draft}
-            placeholder={`Paste or type ${category} step points — one per line (or use Photos: / Carousel: / Reels: headings)`}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <div className="flex justify-end">
-            <button type="button" className="sc-btn sc-btn-primary sc-btn-sm" onClick={addPoints} disabled={!draft.trim() || saving}>
-              Add {category} points
-            </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

@@ -4,30 +4,17 @@ import {
   LuSlidersHorizontal,
   LuX,
   LuChevronDown,
-  LuChevronUp,
   LuCircleDot,
   LuBuilding2,
   LuMapPin,
   LuUser,
   LuCamera,
   LuBeer,
-  LuLayers,
-  LuCircleCheck,
-  LuClipboardList,
-  LuCalendarCheck,
-  LuVideo,
-  LuClock,
-  LuFilm,
-  LuRefreshCw,
-  LuPackageCheck,
-  LuCircleX,
   LuClapperboard,
   LuLayoutGrid,
   LuSmartphone,
 } from "react-icons/lu";
 import {
-  KPI_DEFS,
-  KPI_PRIMARY_COUNT,
   PRIMARY_STATUSES,
   EXCEPTION_STATUSES,
   SHOOT_TYPES,
@@ -35,166 +22,8 @@ import {
   statusTone,
   statusLabel,
 } from "../shootConfig";
-import { fmtNum, RANGE_PRESETS, presetRange, rangeLabel, isKey } from "../shootUtils";
-import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Segmented, Skeleton } from "./ui";
-
-/* KPI strip --------------------------------------------------------------- */
-
-const KPI_ICONS = {
-  total: LuLayers,
-  completed: LuCircleCheck,
-  awaiting: LuClipboardList,
-  confirmed: LuCalendarCheck,
-  ready: LuVideo,
-  inProgress: LuClock,
-  post: LuFilm,
-  reshoot: LuRefreshCw,
-  delivered: LuPackageCheck,
-  cancelled: LuCircleX,
-};
-
-const GRAY_STAGES = ["Delivered", "Closed"];
-
-function MonthlyPerformance({ kpis, loading, onSelect, selected = [] }) {
-  const isOn = (list) => !!list && list.length > 0 && list.every((status) => selected.includes(status));
-  const k = kpis || {};
-  const sp = k.split || {};
-  const completed = (k.completed || 0) + (k.post || 0) + (k.delivered || 0) + (k.closed || 0);
-  const pending = (k.awaiting || 0) + (k.confirmed || 0) + (k.ready || 0) + (k.inProgress || 0) + (k.reshoot || 0);
-  const cancelled = k.cancelled || 0;
-  const editing = (k.completed || 0) + (k.post || 0);
-  const total = k.total || 0;
-  const cards = [
-    { key: "total", label: "Total shoots", note: "All statuses", value: total, bg: "#e8f0fe", fg: "#0f172a", sub: `${sp.total?.dslr || 0} DSLR · ${sp.total?.phone || 0} Phone` },
-    { key: "completed", label: "Shoots completed", note: "Completed + Editing + Delivered + Closed", value: completed, bg: "#e6f6ea", fg: "#0f2e1a", statuses: ["Shoot Completed", "Post Production", "Delivered", "Closed"] },
-    { key: "pending", label: "Shoots pending", note: "Planning + Confirmed + Ready + In progress + Reshoot", value: pending, bg: "#fff4dc", fg: "#7a1d12", statuses: ["Planning", "Confirmed", "Ready to Shoot", "In Progress", "Reshoot Required"] },
-    { key: "editing", label: "Editing pending", note: "Completed + Editing pending", value: editing, bg: "#ece8fb", fg: "#1e1650", sub: `${k.completed || 0} completed · ${k.post || 0} editing`, statuses: ["Shoot Completed", "Post Production"] },
-    { key: "delivered", label: "Delivered", note: "Delivered + Closed", value: (k.delivered || 0) + (k.closed || 0), bg: "#eceef1", fg: "#334155", statuses: ["Delivered", "Closed"] },
-    { key: "cancelled", label: "Cancelled", note: "Cancelled only", value: cancelled, bg: "#fde8e8", fg: "#7a1d12", statuses: ["Cancelled"] },
-  ];
-  const stages = [
-    { key: "awaiting", status: "Planning", label: "Planning", value: k.awaiting || 0 },
-    { key: "confirmed", status: "Confirmed", label: "Confirmed", value: k.confirmed || 0 },
-    { key: "ready", status: "Ready to Shoot", label: "Ready to shoot", value: k.ready || 0 },
-    { key: "inProgress", status: "In Progress", label: "In progress", value: k.inProgress || 0 },
-    { key: "completed", status: "Shoot Completed", label: "Completed", value: k.completed || 0 },
-    { key: "post", status: "Post Production", label: "Editing Pending", value: k.post || 0 },
-    { key: "closed", status: "Closed", label: "Delivered", value: (k.delivered || 0) + (k.closed || 0), statuses: ["Delivered", "Closed"] },
-    { key: "cancelled", status: "Cancelled", label: "Cancelled", value: k.cancelled || 0 },
-  ];
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(9.5rem, 1fr))" }}>
-        {cards.map((c) => (
-          <button
-            key={c.key}
-            type="button"
-            className="text-left rounded-xl px-4 py-3 border-0 cursor-pointer"
-            aria-pressed={isOn(c.statuses)}
-            style={{ background: c.bg, color: c.fg, border: `2px solid ${isOn(c.statuses) ? c.fg : "transparent"}` }}
-            onClick={() => onSelect({ key: c.key, label: c.label, statuses: c.statuses || null })}
-          >
-            <div className="text-sm font-semibold">{c.label}</div>
-            {loading ? <Skeleton className="h-8 w-14" /> : <div className="text-3xl font-bold leading-tight">{fmtNum(c.value)}</div>}
-            {c.sub && <div className="text-xs opacity-70">{c.sub}</div>}
-          </button>
-        ))}
-      </div>
-      <div className="border-t border-slate-200 pt-3 flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <h3 className="text-base font-bold m-0">Live workflow</h3>
-          <span className="text-xs sc-muted">{total} shoots across all stages</span>
-        </div>
-       
-        <div className="flex flex-wrap gap-2">
-          {stages.map((st) => (
-            <button
-              key={st.key}
-              type="button"
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold cursor-pointer"
-              style={{ color: GRAY_STAGES.includes(st.status) ? "#475569" : statusTone(st.status), background: GRAY_STAGES.includes(st.status) ? "#eceef1" : `${statusTone(st.status)}14`, border: `${isOn(st.statuses || [st.status]) ? 2 : 1}px solid ${isOn(st.statuses || [st.status]) ? statusTone(st.status) : `${statusTone(st.status)}40`}`, boxShadow: isOn(st.statuses || [st.status]) ? `0 0 0 2px ${statusTone(st.status)}22` : "none" }}
-              aria-pressed={isOn(st.statuses || [st.status])}
-              onClick={() => onSelect({ key: st.key, label: st.label, statuses: st.statuses || [st.status] })}
-            >
-              {st.label}
-              <span className="font-bold">{loading ? "–" : fmtNum(st.value)}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function KpiStrip({ kpis, statuses, onSelect, expanded, onToggle, loading, periodLabel, shootType, onShootType, typeCounts, pubShoot, onPubShoot, categoryCounts }) {
-  const defs = expanded ? KPI_DEFS : KPI_DEFS.slice(0, KPI_PRIMARY_COUNT);
-  const isActive = (def) => (def.statuses ? def.statuses.every((status) => statuses.includes(status)) : !statuses.length);
-
-  return (
-    <section aria-label="Shoot summary" className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-        <p className="sc-eyebrow mr-auto">
-          Monthly performance <span className="sc-muted normal-case tracking-normal font-medium">· {periodLabel}</span>
-        </p>
-        <Segmented
-          size="sm"
-          className="sc-seg-xs"
-          ariaLabel="Filter by shoot category"
-          value={pubShoot || ""}
-          onChange={onPubShoot}
-          options={[
-            { value: "", tone: "#4f46e5", icon: LuLayoutGrid, label: `All shoots · ${categoryCounts?.all || 0}` },
-            { value: "normal", tone: "#0ea5e9", icon: LuClapperboard, label: `Normal shoot · ${categoryCounts?.normal || 0}` },
-            { value: "pub", tone: "#d97706", icon: LuBeer, label: `Pub shoot · ${categoryCounts?.pub || 0}` },
-          ]}
-        />
-        <Segmented
-          size="sm"
-          className="sc-seg-xs"
-          ariaLabel="Filter by shoot type"
-          value={shootType || ""}
-          onChange={onShootType}
-          options={[
-            { value: "", tone: "#4f46e5", label: `All devices · ${typeCounts?.all || 0}` },
-            { value: "DSLR", tone: "#2563eb", icon: LuCamera, label: `DSLR · ${typeCounts?.dslr || 0}` },
-            { value: "Phone Shoot", tone: "#7c3aed", icon: LuSmartphone, label: `Phone · ${typeCounts?.phone || 0}` },
-          ]}
-        />
-        
-      </div>
-      {<MonthlyPerformance kpis={kpis} loading={loading} onSelect={onSelect} selected={statuses} />}
-      {false && <div className="sc-kpis is-expanded">
-        {defs.map((def) => {
-          const tone = def.statuses ? statusTone(def.statuses[0]) : "#0e7ca8";
-          const value = kpis[def.key] || 0;
-          return (
-              <button
-                key={def.key}
-                type="button"
-                className={`sc-kpi ${isActive(def) ? "is-active" : ""}`}
-                style={{ "--tone": tone }}
-                onClick={() => onSelect(def)}
-                aria-pressed={isActive(def)}
-                title={def.statuses ? `Click to ${isActive(def) ? "remove" : "add"} ${def.label.toLowerCase()} in the filter (select several to combine)` : "Show all statuses"}
-              >
-              <span className="sc-kpi-label">
-                <Dot tone={tone} />
-                <span className="sc-truncate">{def.label}</span>
-              </span>
-              {loading ? (
-                <Skeleton className="h-8 w-14" />
-              ) : (
-                <span className="sc-kpi-value">
-                  {fmtNum(value)}
-                </span>
-              )}
-              </button>
-          );
-        })}
-      </div>}
-    </section>
-  );
-}
+import { RANGE_PRESETS, presetRange, rangeLabel, isKey } from "../shootUtils";
+import { ChoiceGroup, Combobox, Dot, Field, Modal, Popover, Segmented } from "./ui";
 
 /* Filter controls --------------------------------------------------------- */
 
@@ -527,6 +356,139 @@ export function ActiveFilterChips({ filters, setFilters, options }) {
           </button>
         </span>
       ))}
+    </div>
+  );
+}
+
+/* Calendar tab: live workflow (status counts, click to filter) -------------- */
+
+const GRAY_STAGES = ["Delivered", "Closed"];
+
+export function CategoryDeviceFilters({ pubShoot, onPubShoot, categoryCounts, shootType, onShootType, typeCounts }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <Segmented
+        size="sm"
+        className="sc-seg-xs"
+        ariaLabel="Filter by shoot category"
+        value={pubShoot || ""}
+        onChange={onPubShoot}
+        options={[
+          { value: "", tone: "#4f46e5", icon: LuLayoutGrid, label: `All shoots · ${categoryCounts?.all || 0}` },
+          { value: "normal", tone: "#0ea5e9", icon: LuClapperboard, label: `Normal shoot · ${categoryCounts?.normal || 0}` },
+          { value: "pub", tone: "#d97706", icon: LuBeer, label: `Pub shoot · ${categoryCounts?.pub || 0}` },
+        ]}
+      />
+      <Segmented
+        size="sm"
+        className="sc-seg-xs"
+        ariaLabel="Filter by device"
+        value={shootType || ""}
+        onChange={onShootType}
+        options={[
+          { value: "", tone: "#4f46e5", label: `All devices · ${typeCounts?.all || 0}` },
+          { value: "DSLR", tone: "#2563eb", icon: LuCamera, label: `DSLR · ${typeCounts?.dslr || 0}` },
+          { value: "Phone Shoot", tone: "#7c3aed", icon: LuSmartphone, label: `Phone · ${typeCounts?.phone || 0}` },
+        ]}
+      />
+    </div>
+  );
+}
+
+export function LiveWorkflow({ kpis, statuses, onSelect, loading, children }) {
+  const k = kpis || {};
+  const stages = [
+    { key: "awaiting", status: "Planning", label: "Planning", value: k.awaiting || 0 },
+    { key: "confirmed", status: "Confirmed", label: "Confirmed", value: k.confirmed || 0 },
+    { key: "ready", status: "Ready to Shoot", label: "Ready to shoot", value: k.ready || 0 },
+    { key: "inProgress", status: "In Progress", label: "In progress", value: k.inProgress || 0 },
+    { key: "completed", status: "Shoot Completed", label: "Completed", value: k.completed || 0 },
+    { key: "post", status: "Post Production", label: "Editing Pending", value: k.post || 0 },
+    { key: "closed", status: "Closed", label: "Delivered", value: (k.delivered || 0) + (k.closed || 0), statuses: ["Delivered", "Closed"] },
+    { key: "cancelled", status: "Cancelled", label: "Cancelled", value: k.cancelled || 0 },
+  ];
+  const isOn = (list) => list.every((status) => statuses.includes(status));
+  return (
+    <section className="flex flex-col gap-2" aria-label="Live workflow">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h3 className="text-base font-bold m-0">Live workflow</h3>
+          <span className="text-xs sc-muted">{k.total || 0} shoots across all stages</span>
+        </div>
+        {children}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {stages.map((st) => {
+          const list = st.statuses || [st.status];
+          const on = isOn(list);
+          const tone = statusTone(st.status);
+          const gray = GRAY_STAGES.includes(st.status);
+          return (
+            <button
+              key={st.key}
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold cursor-pointer"
+              style={{
+                color: gray ? "#475569" : tone,
+                background: gray ? "#eceef1" : `${tone}14`,
+                border: `${on ? 2 : 1}px solid ${on ? tone : `${tone}40`}`,
+                boxShadow: on ? `0 0 0 2px ${tone}22` : "none",
+              }}
+              aria-pressed={on}
+              onClick={() => onSelect({ statuses: list })}
+            >
+              {st.label}
+              <span className="font-bold">{loading ? "–" : st.value}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* Calendar tab: filter row + quick filters --------------------------------- */
+
+export function CalendarFilters({ filters, setFilters, options, activeCount, onClear, density, onDensity }) {
+  const set = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
+  const pick = (key, list, placeholder, label) => (
+    <div className="sc-cal-filter">
+      <Combobox
+        value={filters[key]}
+        onChange={(value) => set(key, value)}
+        options={list}
+        placeholder={placeholder}
+        clearable
+        clearLabel={`All ${label}`}
+        ariaLabel={`${placeholder} filter`}
+      />
+    </div>
+  );
+  return (
+    <div className="sc-cal-filters">
+      <SearchBox value={filters.q} onChange={(value) => set("q", value)} className="sc-cal-search" />
+      {pick("client", options.clients, "Client", "clients")}
+      {pick("cinematographer", options.cinematographers, "Cinematographer", "cinematographers")}
+      {pick("smm", options.smms, "SMM", "SMMs")}
+      {activeCount > 0 && (
+        <button type="button" className="sc-btn sc-btn-ghost" onClick={onClear}>
+          <LuX />
+          Clear
+        </button>
+      )}
+      {onDensity && (
+        <Segmented
+          size="sm"
+          className="sc-seg-xs ml-auto"
+          ariaLabel="Calendar detail level"
+          value={density}
+          onChange={onDensity}
+          options={[
+            { value: "normal", label: "Normal view", title: "One line per shoot" },
+            { value: "detailed", label: "Detailed view", title: "Client, time and lead" },
+          ]}
+        />
+      )}
     </div>
   );
 }

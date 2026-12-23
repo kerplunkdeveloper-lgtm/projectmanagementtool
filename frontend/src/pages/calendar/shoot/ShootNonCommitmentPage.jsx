@@ -15,8 +15,8 @@ import {
   LuMapPin,
   LuPencil,
   LuPlus,
-  LuSave,
   LuTriangleAlert,
+  LuUser,
 } from "react-icons/lu";
 import { shootApi } from "./shootApi";
 import { apiError, fmtDate, fmtDateTime, isoToKey, timeRange } from "./shootUtils";
@@ -89,9 +89,28 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
   const [openReasonIdx, setOpenReasonIdx] = useState(null);
   const [thanksOpen, setThanksOpen] = useState(false);
   const baseJsonRef = useRef(null); // last version known to the server
-  const [draftSavedAt, setDraftSavedAt] = useState(null);
+  const [, setDraftSavedAt] = useState(null);
   const draftKey = `shoot-draft:${isCommitment ? "commitment" : "non-commitment"}:${id}`;
   const submittedKey = `shoot-submitted:${isCommitment ? "commitment" : "non-commitment"}:${id}`;
+
+  // The QR form is always light, whatever theme the app uses.
+  useEffect(() => {
+    const root = document.documentElement;
+    const hadDark = root.classList.contains("dark");
+    const previousScheme = root.style.colorScheme;
+    const force = () => {
+      if (root.classList.contains("dark")) root.classList.remove("dark");
+    };
+    force();
+    root.style.colorScheme = "light";
+    const observer = new MutationObserver(force);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => {
+      observer.disconnect();
+      root.style.colorScheme = previousScheme;
+      if (hadDark) root.classList.add("dark");
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -217,17 +236,46 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
     return () => clearTimeout(timer);
   }, [items, loading, shoot, id, isCommitment]);
 
-  const saveDraft = () => {
-    if (!items.length) return;
-    const savedAt = new Date().toISOString();
-    try {
-      localStorage.setItem(draftKey, JSON.stringify({ items, savedAt, base: lastUpdated || null }));
-      setDraftSavedAt(savedAt);
-      toast.success("Draft saved — you can continue later");
-    } catch {
-      toast.error("Could not save the draft on this device");
-    }
-  };
+  // Pull changes made elsewhere (e.g. a deliverable un-ticked in the Shoot Calendar) every few seconds
+  // and when the tab comes back into view. Never overwrites edits that are not saved yet.
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+  useEffect(() => {
+    if (loading || !shoot) return undefined;
+    let stopped = false;
+    const fetcher = isCommitment ? shootApi.publicCommitment : shootApi.publicNonCommitment;
+    const pull = async () => {
+      if (document.hidden) return;
+      try {
+        const fresh = await fetcher(id);
+        if (stopped || !fresh) return;
+        const list = Array.isArray(isCommitment ? fresh.commitmentTasks : fresh.nonCommitmentTasks)
+          ? isCommitment
+            ? fresh.commitmentTasks
+            : fresh.nonCommitmentTasks
+          : [];
+        const serverJson = JSON.stringify(list);
+        const hasLocalEdits = JSON.stringify(itemsRef.current) !== baseJsonRef.current;
+        if (serverJson === baseJsonRef.current || hasLocalEdits) return;
+        baseJsonRef.current = serverJson;
+        setItems(list);
+        setShoot(fresh);
+        setLastUpdated((isCommitment ? fresh.commitmentUpdatedAt : fresh.nonCommitmentUpdatedAt) || null);
+        setThanksOpen(false);
+      } catch {
+        /* offline: try again on the next tick */
+      }
+    };
+    const timer = setInterval(pull, 4000);
+    document.addEventListener("visibilitychange", pull);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", pull);
+    };
+  }, [loading, shoot, id, isCommitment]);
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
@@ -295,85 +343,83 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-28 sm:pb-12">
       <form onSubmit={handleSubmit} className="mx-auto w-full max-w-xl px-4 pt-5 sm:pt-8 flex flex-col gap-4">
         {/* Header Card */}
-        <header className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm">
+        <header className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col gap-3.5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-2.5 w-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: shoot.client?.color || "#6366f1" }}
-                />
-                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 truncate">
-                  {shoot.client?.companyName || "Client Shoot"} · {isCommitment ? "Commitment" : "Non-Commitment"}
-                </span>
-              </div>
-              <h1 className="mt-1 text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">
-                {shoot.title || (isCommitment ? "Commitment Tasks" : "Non-Commitment Tasks")}
+              <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: shoot.client?.color || "#6366f1" }} />
+                <span className="truncate">{shoot.client?.companyName || "Client Shoot"}</span>
+                <span className="text-slate-300 dark:text-slate-600">·</span>
+                <span className="shrink-0 text-indigo-600 dark:text-indigo-400">{isCommitment ? "Commitment" : "Non-commitment"}</span>
+              </p>
+              <h1 className="mt-1 text-lg font-bold leading-snug text-slate-900 dark:text-white">
+                {shoot.title || (isCommitment ? "Commitment tasks" : "Non-commitment tasks")}
               </h1>
             </div>
-            <div className="shrink-0 flex flex-col items-end gap-1">
-              <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
-                {doneCount}/{items.length} done
-              </span>
-              {shoot.assignedTo?.name && (
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-right">
-                  Lead: {shoot.assignedTo.name}
-                </span>
-              )}
-            </div>
+            <span
+              className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${
+                items.length && doneCount === items.length
+                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  : "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+              }`}
+            >
+              <LuCheck className="h-3.5 w-3.5" />
+              {doneCount}/{items.length}
+            </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <div className="h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${pct}%` }} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
             {shoot.schedule?.shootDate && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5">
-                <LuCalendarDays className="h-3.5 w-3.5 text-indigo-500" />
-                {fmtDate(isoToKey(shoot.schedule.shootDate), { weekday: true })}
+              <span className="flex items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 px-3 py-2">
+                <LuCalendarDays className="h-4 w-4 shrink-0 text-indigo-500" />
+                <span className="truncate">{fmtDate(isoToKey(shoot.schedule.shootDate), { weekday: true, year: false })}</span>
               </span>
             )}
             {(shoot.schedule?.startTime || shoot.schedule?.endTime) && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5">
-                <LuClock className="h-3.5 w-3.5 text-indigo-500" />
-                {timeRange(shoot.schedule)}
+              <span className="flex items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 px-3 py-2">
+                <LuClock className="h-4 w-4 shrink-0 text-indigo-500" />
+                <span className="truncate">{timeRange(shoot.schedule)}</span>
               </span>
             )}
-          </div>
-
-          {/* Location, Brief & last updated */}
-          <div className="mt-3 flex flex-col divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800 text-xs">
-            {shoot.location || shoot.mapsLink ? (
-              <a
-                href={shoot.mapsLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shoot.location)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-2 py-2.5 font-medium text-slate-700 dark:text-slate-200"
-              >
-                <LuMapPin className="h-4 w-4 shrink-0 text-rose-500" />
-                <span className="min-w-0 flex-1 break-words">{shoot.location || "Open Map"}</span>
-                <LuExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-              </a>
-            ) : (
-              <div className="flex items-center gap-2 py-2.5 text-slate-400">
-                <LuMapPin className="h-4 w-4 shrink-0 text-rose-400" />
-                <span>Location not set</span>
-              </div>
+            {shoot.assignedTo?.name && (
+              <span className="flex items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 px-3 py-2" title="Lead cinematographer">
+                <LuUser className="h-4 w-4 shrink-0 text-indigo-500" />
+                <span className="truncate">{shoot.assignedTo.name}</span>
+              </span>
             )}
             {shoot.briefLink && (
               <a
                 href={shoot.briefLink}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-2 py-2.5 font-semibold text-indigo-600 dark:text-indigo-400"
+                className="flex items-center gap-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 px-3 py-2 font-semibold text-indigo-700 dark:text-indigo-300"
               >
                 <LuFileText className="h-4 w-4 shrink-0" />
-                <span className="min-w-0 flex-1">Open Shoot Brief</span>
+                <span className="flex-1 truncate">Brief</span>
                 <LuExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
               </a>
             )}
+            {shoot.location || shoot.mapsLink ? (
+              <a
+                href={shoot.mapsLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shoot.location)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="col-span-2 flex items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 px-3 py-2"
+              >
+                <LuMapPin className="h-4 w-4 shrink-0 text-rose-500" />
+                <span className="min-w-0 flex-1 truncate">{shoot.location || "Open map"}</span>
+                <LuExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              </a>
+            ) : null}
           </div>
 
           {lastUpdated && (
-            <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-              <LuCheck className="h-3 w-3 shrink-0" />
+            <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+              <LuCheck className="h-3 w-3 shrink-0 text-emerald-500" />
               Updated {fmtDateTime(lastUpdated)}
             </p>
           )}
@@ -695,18 +741,6 @@ export function ShootChecklistPage({ mode = "non-commitment" }) {
                       : `${unresolvedCount} pending — check or add a pending reason to submit`}
                   </p>
                 )}
-                <button
-                  type="button"
-                  onClick={saveDraft}
-                  disabled={items.length === 0 || saving}
-                  className="w-full rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-50 disabled:cursor-not-allowed py-3 text-sm font-bold text-slate-700 dark:text-slate-200 active:scale-[0.99] transition flex items-center justify-center gap-2"
-                >
-                  <LuSave className="h-4 w-4" />
-                  Save Draft
-                  {draftSavedAt && (
-                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">· auto-saved</span>
-                  )}
-                </button>
                 <button
                   type="submit"
                   disabled={!canSubmit || saving}
