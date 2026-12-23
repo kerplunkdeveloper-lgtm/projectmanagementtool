@@ -4690,7 +4690,21 @@ input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
   background: var(--wa-bar) !important;
   border-color: var(--wa-divider) !important;
 }
-.wa-composer { padding-top: 10px !important; padding-bottom: 10px !important; }
+.wa-composer { padding-top: 10px !important; padding-bottom: max(10px, env(safe-area-inset-bottom)) !important; }
+/* Touch / narrow layouts: long-press opens the action sheet, so hide the hover bar
+   and stop the browser's own text-selection / callout on message rows */
+@media (hover: none), (pointer: coarse), (max-width: 767px) {
+  .msg-desktop-bar { display: none !important; }
+  .msg-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .msg-row .wa-text { -webkit-user-select: none; user-select: none; }
+}
+@media (max-width: 767px) {
+  /* 16px stops iOS Safari auto-zooming when the input is focused */
+  .wa-input { font-size: 16px !important; padding: 10px 12px !important; }
+  .wa-icon-btn { width: 36px; height: 36px; }
+  .wa-composer form { gap: 4px; }
+  .wa-attach-menu { min-width: 180px; }
+}
 .wa-icon-btn {
   width: 40px; height: 40px; border-radius: 999px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;

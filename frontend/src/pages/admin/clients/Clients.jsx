@@ -1881,6 +1881,8 @@ const Clients = () => {
   const [clientToDelete, setClientToDelete] = useState(null);
   const [viewClient, setViewClient] = useState(null);
   const [showViewOffcanvas, setShowViewOffcanvas] = useState(false);
+  const [showContactsOffcanvas, setShowContactsOffcanvas] = useState(false);
+  const [contactSearch, setContactSearch] = useState("");
   const [viewOffcanvasTab, setViewOffcanvasTab] = useState("Overview");
   const [activeTab, setActiveTab] = useState("profile"); // 'profile', 'service', 'finance'
   const [editingRowIndex, setEditingRowIndex] = useState(null);
@@ -2795,6 +2797,18 @@ const Clients = () => {
 
         {/* RIGHT: View Client Split + Add Button */}
         <div className="shrink-0 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setContactSearch("");
+              setShowContactsOffcanvas(true);
+            }}
+            title="View client contact details"
+            className="h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-slate-700 dark:text-slate-100 hover:border-emerald-500 hover:text-emerald-600 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <FiPhone size={13} className="shrink-0" />
+            Client Contact Details
+          </button>
           {(roleLower === "admin" || roleLower === "operationmanager") && (
             <Link
               to={`/${roleLower}/client-split`}
@@ -4119,6 +4133,157 @@ const Clients = () => {
               </div>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* CLIENT CONTACT DETAILS OFFCANVAS */}
+      <AnimatePresence>
+        {showContactsOffcanvas && (
+          <React.Fragment>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowContactsOffcanvas(false)}
+              className="fixed inset-0 z-40 bg-black/40"
+            />
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              className="fixed inset-y-0 right-0 z-50 w-full md:w-[520px] bg-slate-50 dark:bg-slate-950 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col"
+            >
+              <div className="px-4.5 py-3 flex items-center justify-between bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center">
+                    <FiPhone size={14} />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight">
+                      Client Contact Details
+                    </h2>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                      {(scopedClients || []).length} clients
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowContactsOffcanvas(false)}
+                  className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-rose-500 transition-colors"
+                >
+                  <FiX size={14} />
+                </button>
+              </div>
+
+              <div className="px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={contactSearch}
+                    onChange={(e) => setContactSearch(e.target.value)}
+                    placeholder="Search client, account manager or phone..."
+                    className="w-full h-8 !pl-3 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-[11px] font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                {(() => {
+                  const q = contactSearch.trim().toLowerCase();
+                  const list = [...(scopedClients || [])]
+                    .filter(
+                      (c) =>
+                        !q ||
+                        (c.companyName || "").toLowerCase().includes(q) ||
+                        (c.spoc || "").toLowerCase().includes(q) ||
+                        (c.phoneNumber || "").toLowerCase().includes(q),
+                    )
+                    .sort((a, b) =>
+                      (a.companyName || "").localeCompare(
+                        b.companyName || "",
+                        undefined,
+                        { sensitivity: "base" },
+                      ),
+                    );
+
+                  if (list.length === 0) {
+                    return (
+                      <div className="py-10 text-center text-xs italic text-slate-400">
+                        No clients found
+                      </div>
+                    );
+                  }
+
+                  return list.map((c) => {
+                    const ClientIcon = getClientIconComponent(c.icon);
+                    const col = c.color || "#3b82f6";
+                    return (
+                      <div
+                        key={c._id}
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-2xs"
+                      >
+                        <div className="flex items-center gap-2.5 pb-2.5 mb-2.5 border-b border-slate-100 dark:border-slate-800">
+                          <div
+                            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border"
+                            style={{
+                              backgroundColor: `${col}15`,
+                              borderColor: `${col}30`,
+                              color: col,
+                            }}
+                          >
+                            <ClientIcon size={13} />
+                          </div>
+                          <span
+                            className="text-[12.5px] font-extrabold text-slate-800 dark:text-slate-100 truncate"
+                            title={c.companyName}
+                          >
+                            {c.companyName}
+                          </span>
+                          {c.status === "Inactive" && (
+                            <span className="ml-auto px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-400 font-bold text-[9px] border border-rose-200 dark:border-rose-800/60">
+                              Inactive
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 min-w-0">
+                            <span className="text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1 mb-1">
+                              <FiUser size={10} /> Account Manager
+                            </span>
+                            <span
+                              className="font-bold text-slate-800 dark:text-slate-100 truncate block text-xs"
+                              title={c.spoc || "-"}
+                            >
+                              {c.spoc || "-"}
+                            </span>
+                          </div>
+                          <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 min-w-0">
+                            <span className="text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1 mb-1">
+                              <FiPhone size={10} /> Phone Number
+                            </span>
+                            {c.phoneNumber ? (
+                              <a
+                                href={`tel:${c.phoneNumber}`}
+                                className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline truncate block text-xs"
+                              >
+                                {c.phoneNumber}
+                              </a>
+                            ) : (
+                              <span className="font-bold text-slate-800 dark:text-slate-100 block text-xs">
+                                -
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </motion.div>
+          </React.Fragment>
         )}
       </AnimatePresence>
 

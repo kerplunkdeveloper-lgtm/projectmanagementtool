@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useSelector, useDispatch, shallowEqual } from "react-redux";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useOutletContext } from "react-router-dom";
 import { getUsers } from "../../features/users/userSlice";
 import {
   fetchDirectMessages,
@@ -200,6 +200,7 @@ const ChatMessagesSkeleton = () => (
 const ChatPage = () => {
   const dispatch = useDispatch();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { setSidebarOpen } = useOutletContext() || {};
   const { users } = useSelector((s) => s.users);
   const { user } = useSelector((s) => s.auth);
   const currentUserId = user?._id || user?.id;
@@ -324,6 +325,43 @@ const ChatPage = () => {
 
   const messagesEndRef = useRef();
   const messagesContainerRef = useRef(null);
+
+  // MOBILE: when a chat is open, pin the chat to the *visual* viewport so the
+  // header stays fixed on top and the composer rides above the on-screen keyboard.
+  const [mobileViewport, setMobileViewport] = useState(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const mq = window.matchMedia("(max-width: 767px)");
+    if (!vv || !showChatWindowMobile) {
+      setMobileViewport(null);
+      return undefined;
+    }
+    let lastHeight = vv.height;
+    const update = () => {
+      if (!mq.matches) {
+        setMobileViewport(null);
+        return;
+      }
+      setMobileViewport({ height: vv.height, top: vv.offsetTop });
+      // keyboard opened -> keep latest message in view
+      if (vv.height < lastHeight - 80) {
+        requestAnimationFrame(() => {
+          const el = messagesContainerRef.current;
+          if (el) el.scrollTop = el.scrollHeight;
+        });
+      }
+      lastHeight = vv.height;
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    mq.addEventListener("change", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      mq.removeEventListener("change", update);
+    };
+  }, [showChatWindowMobile]);
   const fileInputRef = useRef();
   const inputRef = useRef(null);
   const isGroupType =
@@ -1360,7 +1398,21 @@ const ChatPage = () => {
   }, []);
 
   return (
-    <div className="flex h-full w-full theme-bg-card overflow-hidden border-0 md:border theme-border dark:border-0 shadow-sm relative transition-colors duration-300">
+    <div
+      style={
+        mobileViewport
+          ? {
+              position: "fixed",
+              top: mobileViewport.top,
+              left: 0,
+              right: 0,
+              height: mobileViewport.height,
+              zIndex: 30,
+            }
+          : undefined
+      }
+      className="flex h-full w-full theme-bg-card overflow-hidden border-0 md:border theme-border dark:border-0 shadow-sm relative transition-colors duration-300"
+    >
       {/* LEFT PANEL: CHATS & DIRECT MESSAGE DIRECTORY */}
       <ChatSidebar
         showChatWindowMobile={showChatWindowMobile}
@@ -1379,6 +1431,7 @@ const ChatPage = () => {
         onSelectDept={setSelectedDept}
         onlineUserSet={onlineUserSet}
         currentUserId={currentUserId}
+        onOpenMenu={setSidebarOpen ? () => setSidebarOpen(true) : undefined}
       />
 
       {/* RIGHT PANEL: ACTIVE CHAT SCREEN */}
@@ -1388,11 +1441,12 @@ const ChatPage = () => {
         }`}
       >
         {/* HEADER */}
-        <div className="wa-bar px-4 py-3 theme-bg-card border-b theme-border dark:border-0 flex items-center justify-between shrink-0 transition-colors duration-300">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="wa-bar px-2 sm:px-4 py-2 sm:py-3 theme-bg-card border-b theme-border dark:border-0 flex items-center justify-between gap-2 shrink-0 transition-colors duration-300">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
             <button
               onClick={() => setShowChatWindowMobile(false)}
-              className="md:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 theme-icon transition-all shrink-0 cursor-pointer"
+              aria-label="Back to chats"
+              className="md:hidden w-9 h-9 -ml-0.5 flex items-center justify-center rounded-full active:bg-slate-200/70 dark:active:bg-slate-700/60 theme-icon transition-all shrink-0 cursor-pointer"
             >
               <FiChevronLeft size={18} />
             </button>
@@ -1403,7 +1457,7 @@ const ChatPage = () => {
                   <img src={grouplogo} alt="" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-xs font-black theme-text-primary leading-tight truncate max-w-[120px] sm:max-w-xs">
+                  <h3 className="text-xs font-black theme-text-primary leading-tight truncate max-w-[50vw] sm:max-w-xs">
                     Kerplunk Group Chat
                   </h3>
                   <button
@@ -1429,10 +1483,10 @@ const ChatPage = () => {
                   className="bg-gradient-to-tr from-amber-500 to-orange-600 shadow-md"
                 />
                 <div className="min-w-0">
-                  <h3 className="text-xs font-black theme-text-primary leading-tight truncate max-w-[120px] sm:max-w-xs">
+                  <h3 className="text-xs font-black theme-text-primary leading-tight truncate max-w-[50vw] sm:max-w-xs">
                     {activeCustomRoom.name}
                   </h3>
-                  <div className="flex items-center gap-2 mt-1">
+                  <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-1">
                     <button
                       type="button"
                       onClick={() => setShowMembersDrawer(true)}
@@ -1484,11 +1538,11 @@ const ChatPage = () => {
                   />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-xs font-black theme-text-primary leading-tight truncate max-w-[120px] sm:max-w-xs">
+                  <h3 className="text-xs font-black theme-text-primary leading-tight truncate max-w-[50vw] sm:max-w-xs">
                     {activeChatUser.name}
                   </h3>
                   <p
-                    className={`text-[9px] font-bold capitalize mt-0.5 leading-none truncate max-w-[120px] sm:max-w-xs flex items-center gap-1 ${
+                    className={`text-[9px] font-bold capitalize mt-0.5 leading-none truncate max-w-[50vw] sm:max-w-xs flex items-center gap-1 ${
                       onlineUsers.includes(activeChatUser._id)
                         ? "text-emerald-500"
                         : "text-red-500"
@@ -1546,7 +1600,7 @@ const ChatPage = () => {
         <div
           ref={messagesContainerRef}
           onScroll={handleScroll}
-          className="flex-1 overflow-y-auto px-2 sm:px-6 lg:px-[6%] py-3 scrollbar-thin bg-chat-wallpaper"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 sm:px-6 lg:px-[6%] py-3 scrollbar-thin bg-chat-wallpaper"
         >
           {loadingOlder && (
             <div className="flex justify-center py-2">
@@ -1600,7 +1654,7 @@ const ChatPage = () => {
           {isGroupType &&
             mentionQuery !== null &&
             filteredMentionMembers.length > 0 && (
-              <div className="absolute bottom-full left-2 sm:left-4 mb-2 w-72 sm:w-80 theme-bg-card border theme-border rounded-2xl shadow-2xl z-40 overflow-hidden animate-slide-up backdrop-blur-xl">
+              <div className="absolute bottom-full left-2 right-2 sm:right-auto sm:left-4 mb-2 sm:w-80 theme-bg-card border theme-border rounded-2xl shadow-2xl z-40 overflow-hidden animate-slide-up backdrop-blur-xl">
                 <div className="px-3 py-2 border-b theme-border flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/70">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <FiAtSign size={12} className="text-blue-500" /> Mention

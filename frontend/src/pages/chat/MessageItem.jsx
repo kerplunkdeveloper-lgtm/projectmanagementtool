@@ -15,6 +15,7 @@ import {
   FiMail,
   FiTrash2,
 } from "react-icons/fi";
+import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import {
   QUICK_REACTIONS,
@@ -74,6 +75,53 @@ const MessageItem = memo(
   }) => {
     const rowRef = useRef(null);
     const [showDelete, setShowDelete] = useState(false);
+    const [sheetOpen, setSheetOpen] = useState(false);
+    const pressTimer = useRef(null);
+    const pressStart = useRef({ x: 0, y: 0 });
+    const didLongPress = useRef(false);
+
+    const isTouchLayout = () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(hover: none), (pointer: coarse), (max-width: 767px)").matches;
+
+    const openSheet = () => {
+      didLongPress.current = true;
+      if (navigator.vibrate) navigator.vibrate(15);
+      setSheetOpen(true);
+    };
+    const cancelPress = () => {
+      clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    };
+    const longPressHandlers = {
+      onTouchStart: (e) => {
+        if (m.deletedForEveryone) return;
+        const t = e.touches[0];
+        pressStart.current = { x: t.clientX, y: t.clientY };
+        didLongPress.current = false;
+        cancelPress();
+        pressTimer.current = setTimeout(openSheet, 420);
+      },
+      onTouchMove: (e) => {
+        const t = e.touches[0];
+        if (
+          Math.abs(t.clientX - pressStart.current.x) > 10 ||
+          Math.abs(t.clientY - pressStart.current.y) > 10
+        )
+          cancelPress();
+      },
+      onTouchEnd: (e) => {
+        cancelPress();
+        if (didLongPress.current && e.cancelable) e.preventDefault();
+      },
+      onTouchCancel: cancelPress,
+      onContextMenu: (e) => {
+        if (m.deletedForEveryone || !isTouchLayout()) return;
+        e.preventDefault();
+        if (!sheetOpen) openSheet();
+      },
+    };
+    useEffect(() => () => clearTimeout(pressTimer.current), []);
     // Messages created in the last few seconds animate in (pop for mine, pop + blink for incoming)
     const [isFresh] = useState(
       () => m.createdAt && Date.now() - new Date(m.createdAt).getTime() < 4000
@@ -191,8 +239,15 @@ const MessageItem = memo(
           <div
             ref={rowRef}
             data-msg-id={m._id}
-            onClick={() => onToggleMessageMenu(m._id)}
-            className={`flex items-start gap-2 ${isMe ? "flex-row-reverse" : ""} group cursor-pointer ${
+            onClick={() => {
+              if (didLongPress.current) {
+                didLongPress.current = false;
+                return;
+              }
+              onToggleMessageMenu(m._id);
+            }}
+            {...longPressHandlers}
+            className={`msg-row flex items-start gap-2 ${isMe ? "flex-row-reverse" : ""} group cursor-pointer ${
               isFirstInGroup ? "wa-row-first" : "wa-row"
             } ${hasReactions ? "mb-3" : ""} ${
               isFresh ? (isMe ? "msg-pop-me" : "msg-pop-in msg-blink") : ""
@@ -402,7 +457,7 @@ const MessageItem = memo(
 
             {/* Message Options Hover Action Bar */}
             <div
-              className={`flex items-center gap-1 transition-opacity self-center shrink-0 ${
+              className={`msg-desktop-bar flex items-center gap-1 transition-opacity self-center shrink-0 ${
                 m.deletedForEveryone ? "hidden" : ""
               } ${isMe ? "flex-row-reverse" : ""} ${
                 isOptionsOpen || isReactionPickerOpen
@@ -585,6 +640,119 @@ const MessageItem = memo(
             </div>
           </div>
         )}
+        {sheetOpen &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[300] bg-black/55 flex flex-col justify-end"
+              onClick={() => setSheetOpen(false)}
+            >
+              <div
+                className="p-3 flex flex-col gap-2.5 animate-slide-up"
+                style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* message preview */}
+                <div className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
+                  <div className={`${bubbleCls} max-w-[85%] !my-0 pointer-events-none`}>
+                    <span className="wa-text line-clamp-3 break-words">
+                      {m.messageType === "file"
+                        ? `📁 ${m.file?.filename || "Attachment"}`
+                        : m.messageType === "sticker"
+                          ? `🎨 Sticker: ${stickerLabel(m.sticker)}`
+                          : m.messageType === "poll"
+                            ? "📊 Poll"
+                            : m.text}
+                    </span>
+                  </div>
+                </div>
+
+                {/* quick reactions */}
+                <div className="self-stretch bg-white dark:bg-slate-900 rounded-full shadow-2xl px-3 py-2 flex items-center justify-between">
+                  {QUICK_REACTIONS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => {
+                        onToggleReaction(m._id, emoji);
+                        setSheetOpen(false);
+                      }}
+                      className="text-[28px] leading-none w-10 h-10 flex items-center justify-center active:scale-125 transition-transform cursor-pointer"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    aria-label="More reactions"
+                    onClick={() => {
+                      setSheetOpen(false);
+                      onOpenFullEmojiModal(m._id);
+                    }}
+                    className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer"
+                  >
+                    <FiPlus size={18} />
+                  </button>
+                </div>
+
+                {/* actions */}
+                <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+                  {[
+                    { label: "Reply", icon: FiCornerUpLeft, run: () => onReplyMessage(m) },
+                    { label: "Forward", icon: FiArrowRight, run: () => onForwardMessage(m) },
+                    {
+                      label: "Copy",
+                      icon: FiCopy,
+                      show: !!m.text,
+                      run: () => {
+                        navigator.clipboard.writeText(m.text);
+                        toast.success("Text copied");
+                      },
+                    },
+                    {
+                      label: "Info (Seen by)",
+                      icon: FiEye,
+                      show: !!isGroupType,
+                      run: () => onSetSeenModalMessage(m),
+                    },
+                    {
+                      label: "Share on WhatsApp",
+                      icon: FiShare2,
+                      run: () => onShareExternal(m, "whatsapp"),
+                    },
+                    {
+                      label: "Share via Email",
+                      icon: FiMail,
+                      run: () => onShareExternal(m, "email"),
+                    },
+                    {
+                      label: "Delete",
+                      icon: FiTrash2,
+                      danger: true,
+                      run: () => setShowDelete(true),
+                    },
+                  ]
+                    .filter((i) => i.show !== false)
+                    .map(({ label, icon: Icon, danger, run }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => {
+                          setSheetOpen(false);
+                          run();
+                        }}
+                        className={`w-full px-5 py-3.5 flex items-center gap-4 text-[15px] font-medium text-left active:bg-slate-100 dark:active:bg-slate-800 cursor-pointer ${
+                          danger ? "text-rose-600" : "text-slate-800 dark:text-slate-100"
+                        }`}
+                      >
+                        <Icon size={19} className={danger ? "text-rose-500" : "text-slate-500 dark:text-slate-400"} />
+                        {label}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )}
         {showDelete && (
           <DeleteMessageModal
             canDeleteForEveryone={isMe || isAdmin}

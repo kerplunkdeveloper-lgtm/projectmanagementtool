@@ -114,7 +114,7 @@ const DashboardLayoutInner = ({ role }) => {
   };
 
   return (
-    <div className="h-screen overflow-hidden theme-bg-main relative">
+    <div className="h-screen h-dvh overflow-hidden theme-bg-main relative">
       <NotificationPermissionPrompt />
       {/* Glassmorphic Background Blobs */}
       <div className="fixed top-[-10%] left-[-10%] w-[350px] h-[350px] rounded-full bg-gradient-to-br from-blue-400/20 to-indigo-500/20 blur-[80px] pointer-events-none z-0 dark:from-indigo-500/10 dark:to-[#3b82f6]/5" />
@@ -140,7 +140,7 @@ const DashboardLayoutInner = ({ role }) => {
 
       {/* RIGHT SIDE / MAIN CONTENT */}
       <div
-        className={`flex-1 h-screen flex flex-col relative z-10 transition-all duration-300 ease-in-out ${
+        className={`flex-1 h-screen h-dvh flex flex-col relative z-10 transition-all duration-300 ease-in-out ${
           sidebarLayout === "vertical"
             ? sidebarOpen
               ? "lg:ml-52"

@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useRef } from "react";
-import { FiPlus, FiUsers, FiUser } from "react-icons/fi";
+import { FiPlus, FiUsers, FiUser, FiMenu } from "react-icons/fi";
 import { GroupAvatarImg } from "./GroupAvatar";
 import grouplogo from "../../assets/grouplogo.png";
 import PresenceDot from "../../components/common/PresenceDot";
@@ -310,6 +310,7 @@ const ChatSidebar = memo(
     onSelectDept,
     onlineUserSet,
     currentUserId,
+    onOpenMenu,
   }) => {
     return (
       <div
@@ -317,22 +318,32 @@ const ChatSidebar = memo(
           showChatWindowMobile ? "hidden md:flex" : "flex"
         }`}
       >
-        <div className="p-4 border-b theme-border theme-bg-main">
+        <div className="p-3 sm:p-4 border-b theme-border theme-bg-main">
           <div className="flex items-center justify-between gap-2">
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                aria-label="Open menu"
+                className="lg:hidden w-9 h-9 rounded-full flex items-center justify-center shrink-0 theme-icon active:bg-slate-200/70 dark:active:bg-slate-700/60 cursor-pointer"
+              >
+                <FiMenu size={18} />
+              </button>
+            )}
             <div className="relative w-full">
               <input
                 type="text"
                 placeholder="Search team member..."
                 value={searchTerm}
                 onChange={(e) => onSearchChange(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20 transition-all theme-text-primary placeholder:theme-text-secondary"
+                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-4 py-2 text-base md:text-xs outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20 transition-all theme-text-primary placeholder:theme-text-secondary"
               />
             </div>
 
             <div>
               <button
                 onClick={onOpenCreateModal}
-                className="w-7 h-7 rounded-lg text-white flex items-center justify-center transition-all cursor-pointer shadow-sm"
+                className="w-9 h-9 md:w-7 md:h-7 rounded-lg text-white flex items-center justify-center transition-all cursor-pointer shadow-sm"
                 style={{
                   backgroundColor: "var(--accent-color)",
                   color: "#ffffff",
