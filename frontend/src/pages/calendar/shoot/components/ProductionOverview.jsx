@@ -152,11 +152,11 @@ function MonthlyPerformance({ kpis, loading, onCard, children }) {
         <div className="flex flex-wrap items-center gap-2">{children}</div>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {PERF.map(([label, key, Icon, tone, bg, line]) => (
+        {PERF.map(([label, key, Icon, tone]) => (
           <div
             key={key}
             className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 ${onCard ? "cursor-pointer transition-shadow hover:shadow-md" : ""}`}
-            style={{ background: bg, borderColor: line }}
+            style={{ background: `color-mix(in srgb, ${tone} 11%, var(--s-card))`, borderColor: `color-mix(in srgb, ${tone} 32%, transparent)` }}
             role={onCard ? "button" : undefined}
             tabIndex={onCard ? 0 : undefined}
             title={onCard ? "View in Shoot overview" : undefined}
@@ -165,10 +165,10 @@ function MonthlyPerformance({ kpis, loading, onCard, children }) {
           >
             <Icon className="h-5 w-5 shrink-0" style={{ color: tone }} />
             <span className="min-w-0">
-              <span className="block text-[0.75rem] font-medium" style={{ color: "#334155" }}>
+              <span className="block text-[0.75rem] font-medium" style={{ color: "var(--s-body)" }}>
                 {label}
               </span>
-              <span className="block text-[1.5rem] font-bold leading-tight tabular-nums" style={{ color: "#0f172a" }}>
+              <span className="block text-[1.5rem] font-bold leading-tight tabular-nums" style={{ color: "var(--s-strong)" }}>
                 {loading ? "–" : kpis[key]}
               </span>
             </span>

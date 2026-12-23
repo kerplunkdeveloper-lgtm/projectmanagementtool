@@ -118,8 +118,8 @@ function ShootOverviewTable({ shoots, today, onOpen }) {
         {BOARD.map((col) => {
           const items = col.statuses ? rows.filter((shoot) => col.statuses.includes(shoot.status)) : rows.filter((shoot) => shoot.status !== "Cancelled");
           return (
-            <div key={col.key} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border" style={{ borderColor: col.line, background: "#fff" }}>
-              <div className="flex items-center justify-between px-4 py-3" style={{ background: col.soft, borderBottom: `1px solid ${col.line}` }}>
+            <div key={col.key} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border" style={{ borderColor: `color-mix(in srgb, ${col.color} 35%, transparent)`, background: "var(--s-card)" }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ background: `color-mix(in srgb, ${col.color} 12%, var(--s-card))`, borderBottom: `1px solid color-mix(in srgb, ${col.color} 30%, transparent)` }}>
                 <span className="inline-flex items-center gap-2 text-[0.9375rem] font-semibold" style={{ color: col.color }}>
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: col.color }} />
                   {col.label}
@@ -140,7 +140,7 @@ function ShootOverviewTable({ shoots, today, onOpen }) {
                         type="button"
                         title={`${clientName(shoot)} · ${shootTitle(shoot)} · ${shoot.status}`}
                         onClick={() => onOpen?.(shoot)}
-                        className="flex w-full items-center justify-between gap-3 border-b px-4 py-2.5 text-left transition-colors last:border-b-0 hover:bg-slate-50"
+                        className="flex w-full items-center justify-between gap-3 border-b px-4 py-2.5 text-left transition-colors last:border-b-0 hover:bg-[var(--s-hover)]"
                         style={{ borderColor: "var(--s-border)" }}
                       >
                         <span className="min-w-0">
@@ -156,7 +156,7 @@ function ShootOverviewTable({ shoots, today, onOpen }) {
                         </span>
                         <span
                           className="shrink-0 rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold tabular-nums"
-                          style={late ? { background: "#fef2f2", color: "#dc2626" } : { background: col.soft, color: col.color }}
+                          style={late ? { background: "color-mix(in srgb, #ef4444 14%, var(--s-card))", color: "#ef4444" } : { background: `color-mix(in srgb, ${col.color} 14%, var(--s-card))`, color: col.color }}
                         >
                           {dayText(shoot)}
                         </span>
@@ -217,15 +217,15 @@ const productionStats = (shoots, month) => {
   };
 };
 
-function MiniCard({ icon: Icon, label, value, tone, bg, line }) {
+function MiniCard({ icon: Icon, label, value, tone }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border px-3.5 py-2.5" style={{ background: bg, borderColor: line }}>
+    <div className="flex items-center gap-3 rounded-xl border px-3.5 py-2.5" style={{ background: `color-mix(in srgb, ${tone} 11%, var(--s-card))`, borderColor: `color-mix(in srgb, ${tone} 32%, transparent)` }}>
       <Icon className="h-5 w-5 shrink-0" style={{ color: tone }} />
       <span className="min-w-0">
-        <span className="block truncate text-[0.75rem] font-medium" style={{ color: "#334155" }}>
+        <span className="block truncate text-[0.75rem] font-medium" style={{ color: "var(--s-body)" }}>
           {label}
         </span>
-        <span className="block text-[1.5rem] font-bold leading-tight tabular-nums" style={{ color: "#0f172a" }}>
+        <span className="block text-[1.5rem] font-bold leading-tight tabular-nums" style={{ color: "var(--s-strong)" }}>
           {value}
         </span>
       </span>
