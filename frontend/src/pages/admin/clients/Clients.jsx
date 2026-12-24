@@ -1810,6 +1810,324 @@ const ClientMapPreview = ({ link }) => {
   );
 };
 
+/* ───────── MOBILE CARD (shown < md only; desktop keeps the table) ───────── */
+const MOBILE_DELIVERABLES = [
+  { key: "posts", label: (v) => `${v} Posts`, cls: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60", icon: FiLayers },
+  { key: "reels", label: (v) => `${v} Reels`, cls: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/60", icon: FiVideo },
+  { key: "story", label: (v) => `${v} Stories`, cls: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60", icon: FiVideo },
+  { key: "pages", label: (v) => `${v} Pages`, cls: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60", icon: FiGlobe },
+];
+
+const ClientCard = React.memo(function ClientCard({
+  client,
+  userMap,
+  user,
+  hasFullAccess,
+  canViewBudget,
+  isFinance,
+  onView,
+  onEdit,
+  onDelete,
+  onStatusChange,
+}) {
+  const nameHexes = ["#3b82f6", "#8b5cf6", "#10b981", "#f43f5e", "#f59e0b", "#06b6d4", "#6366f1", "#ec4899", "#eab308"];
+  let hash = 0;
+  for (let i = 0; i < (client.companyName || "").length; i++) {
+    hash = client.companyName.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const clientColor =
+    client.color && client.color !== "#3b82f6"
+      ? client.color
+      : nameHexes[Math.abs(hash) % nameHexes.length];
+  const ClientIcon = getClientIconComponent(client.icon);
+  const inactive = client.status === "Inactive";
+  const canOpen =
+    hasFullAccess ||
+    (user?.department || "").toLowerCase().includes("social media");
+
+  const flags = getClientProjectFlags(client);
+  const svcList = (
+    Array.isArray(client.service) ? client.service : client.service ? [client.service] : []
+  ).filter(Boolean);
+  const rank = (svc) => (getServiceMeta(svc).type === "Recurring" ? 0 : 1);
+  const services = [...svcList].sort((a, b) => rank(a) - rank(b));
+
+  const members = Array.isArray(client.assignedTo)
+    ? client.assignedTo
+    : client.assignedTo
+      ? [client.assignedTo]
+      : [];
+
+  const hasDeliverables =
+    MOBILE_DELIVERABLES.some((d) => client[d.key] > 0) ||
+    (client.needDslr && client.needDslr !== "No DSLR") ||
+    client.onpage ||
+    client.offpage;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18 }}
+      className={`rounded-2xl border shadow-xs overflow-hidden ${
+        inactive
+          ? "bg-rose-50/70 dark:bg-rose-950/20 border-rose-200/70 dark:border-rose-900/40"
+          : "theme-bg-card border-slate-200/80 dark:border-white/[0.06]"
+      }`}
+    >
+      {/* accent bar */}
+      <div className="h-1" style={{ backgroundColor: clientColor }} />
+
+      <div className="p-3.5 space-y-3">
+        {/* Header: icon + name + status */}
+        <div className="flex items-start gap-3">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
+            style={{
+              backgroundColor: `${clientColor}14`,
+              borderColor: `${clientColor}35`,
+              color: clientColor,
+            }}
+          >
+            <ClientIcon size={17} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <h2
+                onClick={() => canOpen && onView(client)}
+                className="text-[14px] font-extrabold leading-tight text-slate-900 dark:text-white truncate"
+              >
+                {client.companyName}
+              </h2>
+              {client.isTemporary && (
+                <span className="tc-badge shrink-0" title="Temporary Client">
+                  <span className="tc-badge-inner">TC</span>
+                </span>
+              )}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+              {client.industry && <span>{client.industry}</span>}
+              {client.industry && client.onboardingDate && <span className="opacity-40">•</span>}
+              {client.onboardingDate && (
+                <span className="inline-flex items-center gap-1">
+                  <FiCalendar size={10} />
+                  {new Date(client.onboardingDate).toLocaleDateString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "2-digit",
+                  })}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {hasFullAccess ? (
+            <select
+              value={client.status || "Active"}
+              onChange={(e) => onStatusChange(client, e.target.value)}
+              className={`shrink-0 h-8 pl-2.5 pr-2 rounded-lg font-bold text-[11px] border-[1.5px] outline-none cursor-pointer ${
+                inactive
+                  ? "client-status-off bg-rose-100 text-rose-800 border-rose-400"
+                  : "client-status-on bg-emerald-100 text-emerald-800 border-emerald-400"
+              }`}
+            >
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          ) : (
+            <span
+              className={`shrink-0 px-2.5 py-1 rounded-lg font-bold text-[11px] border-[1.5px] ${
+                inactive
+                  ? "client-status-off bg-rose-100 text-rose-800 border-rose-400"
+                  : "client-status-on bg-emerald-100 text-emerald-800 border-emerald-400"
+              }`}
+            >
+              {client.status || "Active"}
+            </span>
+          )}
+        </div>
+
+        {inactive && client.inactiveReason && (
+          <div className="text-[11px] italic text-rose-600 dark:text-rose-300 bg-rose-100/60 dark:bg-rose-900/20 border border-rose-200/60 dark:border-rose-800/30 rounded-lg px-2.5 py-1.5 leading-snug">
+            {client.inactiveReason}
+          </div>
+        )}
+
+        {/* Branch + project type + services */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {client.branch && (
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${getBranchClass(client.branch)}`}>
+              <FiMapPin size={9} />
+              {client.branch}
+            </span>
+          )}
+          {flags.recurring && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white">
+              <FiRefreshCw size={9} /> Recurring
+            </span>
+          )}
+          {flags.oneTime && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-violet-600 text-white">
+              <FiLayers size={9} /> One-time
+            </span>
+          )}
+          {services.map((svc) => {
+            const sConf = getServiceStyles(svc);
+            const SIcon = sConf.icon;
+            const isRecurring = rank(svc) === 0;
+            return (
+              <span
+                key={svc}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider uppercase border ${sConf.pill}`}
+              >
+                {isRecurring ? <FiRefreshCw size={9} /> : <SIcon size={9.5} />}
+                {svc}
+              </span>
+            );
+          })}
+        </div>
+
+        {/* Members */}
+        <div>
+          <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
+            Team
+          </div>
+          {members.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {members.map((member) => {
+                const fullUser = userMap.get(String(member._id || member));
+                const dept = fullUser?.department || "";
+                const mStyle = getMemberDeptStyle(dept);
+                const memberName = member.name || member.email || fullUser?.name || "Member";
+                const formattedDept = dept ? dept.charAt(0).toUpperCase() + dept.slice(1) : "";
+                return (
+                  <span
+                    key={member._id || member}
+                    className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border ${mStyle.pillBg}`}
+                  >
+                    {renderUserAvatarSmall(fullUser, "w-[20px] h-[20px] text-[9px]")}
+                    <span className={`text-[11px] font-bold ${mStyle.nameColor}`}>{memberName}</span>
+                    {formattedDept && (
+                      <span className={`text-[9px] font-extrabold ${mStyle.deptColor}`}>{formattedDept}</span>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[11px] italic text-slate-400">
+              <FiUser size={10} /> Unassigned
+            </span>
+          )}
+        </div>
+
+        {/* Deliverables */}
+        {hasDeliverables && (
+          <div>
+            <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
+              Deliverables
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {MOBILE_DELIVERABLES.filter((d) => client[d.key] > 0).map((d) => {
+                const DIcon = d.icon;
+                return (
+                  <span key={d.key} className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border font-bold text-[10.5px] ${d.cls}`}>
+                    <DIcon size={10} />
+                    {d.label(client[d.key])}
+                  </span>
+                );
+              })}
+              {client.needDslr && client.needDslr !== "No DSLR" && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border font-bold text-[10.5px] bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
+                  <FiVideo size={10} /> DSLR: {client.needDslr}
+                </span>
+              )}
+              {client.onpage && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border font-bold text-[10.5px] bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60">
+                  <FiSearch size={10} /> On-Page
+                </span>
+              )}
+              {client.offpage && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border font-bold text-[10.5px] bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60">
+                  <FiSearch size={10} /> Off-Page
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Budget + Location */}
+        {(canViewBudget || client.locationLink) && (
+          <div className="grid grid-cols-2 gap-2">
+            {canViewBudget && (
+              <div className={`rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.06] px-3 py-2 ${client.locationLink ? "" : "col-span-2"}`}>
+                <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400">Budget</div>
+                <div className="text-[15px] font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5">
+                  ₹{Number(client.totalBudget || client.budget || 0).toLocaleString("en-IN")}
+                </div>
+                <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                  Base ₹{Number(client.budget || 0).toLocaleString("en-IN")}
+                  {Number(client.gst) > 0 ? ` · +${client.gst}% GST` : ""}
+                </div>
+              </div>
+            )}
+            {client.locationLink && (
+              <a
+                href={normalizeMapUrl(client.locationLink)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 flex flex-col items-center justify-center gap-1 py-2 active:scale-[0.98] transition-transform ${canViewBudget ? "" : "col-span-2"}`}
+              >
+                <FiMapPin size={18} className="text-rose-500" />
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold">
+                  View Map <FiExternalLink size={10} />
+                </span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Assigned by (team role only, same rule as the table) */}
+        {user?.role === "team" && !isFinance && (
+          <div className="flex items-center gap-1.5 text-[10.5px] text-slate-500 dark:text-slate-400">
+            <span className="font-extrabold uppercase tracking-wider text-[9.5px] text-slate-400">Assigned by</span>
+            <span className="font-bold">
+              {client.createdBy ? client.createdBy.name || client.createdBy.email : "System / Admin"}
+            </span>
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex items-center gap-2 pt-1">
+          <button
+            onClick={() => onView(client)}
+            className="flex-1 h-10 rounded-xl flex items-center justify-center gap-1.5 text-[12px] font-bold bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30 active:scale-[0.97] transition-transform cursor-pointer"
+          >
+            <FiEye size={14} /> View
+          </button>
+          {hasFullAccess && (
+            <>
+              <button
+                onClick={() => onEdit(client)}
+                className="flex-1 h-10 rounded-xl flex items-center justify-center gap-1.5 text-[12px] font-bold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 active:scale-[0.97] transition-transform cursor-pointer"
+              >
+                <FiEdit size={14} /> Edit
+              </button>
+              <button
+                onClick={() => onDelete(client)}
+                aria-label="Delete client"
+                className="w-10 h-10 rounded-xl flex items-center justify-center bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 active:scale-[0.97] transition-transform cursor-pointer"
+              >
+                <FiTrash2 size={14} />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </motion.div>
+  );
+});
+
 const Clients = () => {
   const dispatch = useDispatch();
 
@@ -2314,7 +2632,7 @@ const Clients = () => {
     <div className="min-h-screen pb-12 transition-colors duration-300">
       {/* QUICK METRICS & STATUS TABS (No.of Clients & Active/Inactive filter) */}
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-        <div className="flex items-center gap-1 sidebar-bg p-1 rounded-xl shadow-2xs">
+        <div className="cl-scroll-row flex items-center gap-1 sidebar-bg p-1 rounded-xl shadow-2xs">
           {/* All Clients Tab */}
           <button
             type="button"
@@ -2404,7 +2722,7 @@ const Clients = () => {
         </div>
 
         {/* PROJECT TYPE FILTER (Recurring / One-time) — click again to clear */}
-        <div className="flex items-center gap-1 sidebar-bg p-1 rounded-xl shadow-2xs">
+        <div className="cl-scroll-row flex items-center gap-1 sidebar-bg p-1 rounded-xl shadow-2xs">
           {[
             {
               id: "Recurring",
@@ -2465,27 +2783,27 @@ const Clients = () => {
       </div>
 
       {/* SEARCH + FILTER CONTROLS */}
-      <div className="mb-4 flex flex-nowrap items-center justify-between gap-1.5 w-full">
+      <div className="mb-4 flex flex-nowrap max-md:flex-wrap items-center justify-between gap-1.5 max-md:gap-2 w-full">
         {/* LEFT: Search & Filter */}
-        <div className="flex flex-nowrap items-center gap-1.5 flex-1 min-w-0">
+        <div className="flex flex-nowrap max-md:grid max-md:grid-cols-2 items-center gap-1.5 flex-1 min-w-0 max-md:w-full">
           {/* SEARCH BOX */}
-          <div className="relative flex-1 min-w-[130px] max-w-[210px] shrink">
+          <div className="relative flex-1 min-w-[130px] max-w-[210px] max-md:max-w-none max-md:col-span-2 shrink">
            
             <input
               type="text"
               placeholder="Search company or industry..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-8 py-0! pl-8! pr-3! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              className="w-full h-8 max-md:h-10 py-0! pl-8! pr-3! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium placeholder:text-slate-400 dark:placeholder:text-slate-500"
             />
           </div>
 
           {/* CLIENT NAME FILTER */}
-          <div className="relative w-28 sm:w-32 shrink-0">
+          <div className="relative w-28 sm:w-32 shrink-0 max-md:w-full">
             <select
               value={clientNameFilter}
               onChange={(e) => setClientNameFilter(e.target.value)}
-              className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
+              className="w-full h-8 max-md:h-10 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
             >
               <option value="All">All Clients</option>
               {uniqueClientNames.map((name, idx) => (
@@ -2512,11 +2830,11 @@ const Clients = () => {
           </div>
 
           {/* STATUS FILTER */}
-          <div className="relative w-24 sm:w-28 shrink-0">
+          <div className="relative w-24 sm:w-28 shrink-0 max-md:w-full">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
+              className="w-full h-8 max-md:h-10 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
             >
               <option value="All">All Status</option>
               <option value="Active">Active</option>
@@ -2541,11 +2859,11 @@ const Clients = () => {
 
           {/* BRANCH FILTER (Admin & Operation Manager) */}
           {isAdminOrOperationManager && (
-            <div className="relative w-28 sm:w-32 shrink-0">
+            <div className="relative w-28 sm:w-32 shrink-0 max-md:w-full">
               <select
                 value={branchFilter}
                 onChange={(e) => setBranchFilter(e.target.value)}
-                className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
+                className="w-full h-8 max-md:h-10 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-semibold cursor-pointer appearance-none truncate"
               >
                 <option value="All">All Branches</option>
                 {uniqueBranches.map((branch, idx) => (
@@ -2573,11 +2891,11 @@ const Clients = () => {
           )}
 
           {/* SERVICE FILTER */}
-          <div className="relative w-28 sm:w-32 shrink-0">
+          <div className="relative w-28 sm:w-32 shrink-0 max-md:w-full">
             <select
               value={serviceFilter}
               onChange={(e) => setServiceFilter(e.target.value)}
-              className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none transition-all font-semibold cursor-pointer appearance-none truncate"
+              className="w-full h-8 max-md:h-10 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none transition-all font-semibold cursor-pointer appearance-none truncate"
             >
               <option value="All">All Services</option>
               {SERVICE_CATALOG.map((s) => (
@@ -2604,13 +2922,13 @@ const Clients = () => {
           </div>
 
           {/* MEMBERS FILTER */}
-          <div className="relative w-28 sm:w-32 shrink-0">
+          <div className="relative w-28 sm:w-32 shrink-0 max-md:w-full">
             <div
               onClick={() => {
                 setShowMemberFilterDropdown(!showMemberFilterDropdown);
                 if (showMemberFilterDropdown) setMemberSearchQuery("");
               }}
-              className="w-full h-8 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none flex items-center transition-all font-semibold cursor-pointer truncate"
+              className="w-full h-8 max-md:h-10 py-0! pl-3! pr-6! leading-none! rounded-lg sidebar-bg text-[11px]! text-slate-800 dark:text-white outline-none flex items-center transition-all font-semibold cursor-pointer truncate"
             >
               {memberFilter === "All"
                 ? "All Members"
@@ -2796,7 +3114,7 @@ const Clients = () => {
         </div>
 
         {/* RIGHT: View Client Split + Add Button */}
-        <div className="shrink-0 flex items-center gap-2">
+        <div className="shrink-0 flex items-center gap-2 max-md:w-full max-md:flex-wrap cl-actions">
           <button
             type="button"
             onClick={() => {
@@ -2841,8 +3159,44 @@ const Clients = () => {
       </div>
 
       {/* MAIN CONTENT TABLE (Skeleton only on initial empty load; no loader flash on cached refresh) */}
-      <div className="overflow-hidden theme-bg-card rounded-2xl border border-slate-200/80 dark:border-white/[0.05] shadow-xs">
-        <div className="overflow-x-auto w-full">
+      <div className="overflow-hidden theme-bg-card rounded-2xl border border-slate-200/80 dark:border-white/[0.05] shadow-xs max-md:bg-transparent max-md:border-0 max-md:shadow-none max-md:rounded-none max-md:overflow-visible">
+        {/* MOBILE: card list */}
+        <div className="md:hidden space-y-3">
+          {loading && (!clients || clients.length === 0) ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={`cc-skel-${i}`} className="skel h-52 rounded-2xl" />
+            ))
+          ) : filteredClients.length > 0 ? (
+            paginatedClients.map((client, index) => (
+              <ClientCard
+                key={client._id || client.id || `client-card-${index}`}
+                client={client}
+                userMap={userMap}
+                user={user}
+                hasFullAccess={hasFullAccess}
+                canViewBudget={canViewBudget}
+                isFinance={isFinance}
+                onView={handleViewClient}
+                onEdit={handleEdit}
+                onDelete={setClientToDelete}
+                onStatusChange={handleStatusChange}
+              />
+            ))
+          ) : (
+            <div className="theme-bg-card rounded-2xl border border-slate-200/80 dark:border-white/[0.06] py-14 px-6 text-center">
+              <div className="w-12 h-12 rounded-full theme-bg-main flex items-center justify-center mx-auto mb-3">
+                <FiUsers className="text-blue-500" size={20} />
+              </div>
+              <h2 className="text-[14px] font-extrabold theme-text-primary">No Registered Clients Found</h2>
+              <p className="text-[11px] theme-text-secondary mt-1 leading-relaxed">
+                Try changing the filters or add a new client.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* DESKTOP: table */}
+        <div className="hidden md:block overflow-x-auto w-full">
           <table className="client-page-table w-full text-left text-[10.5px]">
             <thead>
               <tr className="text-slate-400 dark:text-slate-500 font-extrabold uppercase tracking-wider text-[9.5px] whitespace-nowrap">
@@ -3028,7 +3382,7 @@ const Clients = () => {
 
           {/* Premium Pagination Controls */}
           {totalItems > itemsPerPage && (
-            <div className="px-5 py-4 border-t theme-border flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50/20 dark:bg-[#111111]/10">
+            <div className="px-5 py-4 border-t theme-border flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50/20 dark:bg-[#111111]/10 max-md:mt-3 max-md:px-3 max-md:rounded-2xl max-md:border max-md:theme-bg-card">
               {/* Left Side: Info */}
               <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                 Showing{" "}
@@ -3047,7 +3401,7 @@ const Clients = () => {
               </div>
 
               {/* Right Side: Page buttons */}
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 max-md:flex-wrap max-md:justify-center">
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                   disabled={currentPage === 1}
@@ -4305,19 +4659,19 @@ const Clients = () => {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed inset-y-0 right-0 z-50 w-full md:w-[800px] lg:w-[1000px] bg-slate-50 dark:bg-slate-950 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col"
+              className="fixed inset-y-0 right-0 z-50 w-full max-md:h-[100dvh] md:w-[800px] lg:w-[1000px] bg-slate-50 dark:bg-slate-950 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col"
             >
               {/* Header Top */}
-              <div className="px-4.5 py-3 flex items-center justify-between bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
-                <div className="flex items-center gap-3">
+              <div className="px-4.5 max-md:px-3 py-3 flex items-center justify-between gap-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <button
                     onClick={() => setShowViewOffcanvas(false)}
-                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+                    className="w-7 h-7 max-md:w-9 max-md:h-9 shrink-0 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
                   >
                     <FiArrowLeft size={14} />
                   </button>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className="text-base max-md:text-[15px] font-bold text-slate-800 dark:text-slate-100 truncate">
                       {viewClient.companyName}
                     </h2>
                     {viewClient.status === "Inactive" ? (
@@ -4333,20 +4687,20 @@ const Clients = () => {
                 </div>
                 <button
                   onClick={() => setShowViewOffcanvas(false)}
-                  className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 hover:border-rose-200 dark:hover:border-rose-800 transition-colors"
+                  className="w-7 h-7 max-md:w-9 max-md:h-9 shrink-0 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 hover:border-rose-200 dark:hover:border-rose-800 transition-colors"
                 >
                   <FiX size={14} />
                 </button>
               </div>
 
               {/* Tabs */}
-              <div className="px-4.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
-                <div className="flex items-center gap-6 overflow-x-auto no-scrollbar">
+              <div className="px-4.5 max-md:px-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+                <div className="flex items-center gap-6 max-md:gap-5 overflow-x-auto no-scrollbar">
                   {["Overview", "Authentication & Verification"].map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setViewOffcanvasTab(tab)}
-                      className={`py-2 text-xs font-bold border-b-2 transition-colors whitespace-nowrap ${
+                      className={`py-2 max-md:py-3 text-xs font-bold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                         viewOffcanvasTab === tab
                           ? "border-emerald-500 text-slate-800 dark:text-slate-100"
                           : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
@@ -4359,7 +4713,7 @@ const Clients = () => {
               </div>
 
               {/* Scrollable Content */}
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 sidebar-bg">
+              <div className="flex-1 overflow-y-auto p-3 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] sidebar-bg overscroll-contain">
                 {viewOffcanvasTab === "Overview" &&
                   (() => {
                     // Calculate Stats
@@ -4401,7 +4755,7 @@ const Clients = () => {
                         {/* Left Column */}
                         <div className="lg:col-span-7 xl:col-span-7 space-y-4">
                           {/* Section 1: Client Profile (Compact & Clean Grid UX) */}
-                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 max-md:p-3.5 shadow-sm">
                             {/* Header */}
                             <div className="flex items-center justify-between pb-3.5 mb-3.5 border-b border-slate-100 dark:border-slate-800">
                               <div className="flex items-center gap-2.5">
@@ -4539,7 +4893,7 @@ const Clients = () => {
 
                             {/* Financial Fields (Role-Based for Admin / OM / Finance) */}
                             {canViewBudget && (
-                              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-2.5 text-xs">
+                              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 max-md:grid-cols-2 gap-2.5 text-xs">
                                 <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
                                   <span className="text-[9.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-0.5">
                                     Base Budget
@@ -4618,7 +4972,7 @@ const Clients = () => {
                         {/* Right Column */}
                         <div className="lg:col-span-5 xl:col-span-5 space-y-4 w-full">
                           {/* Section 2: Projects Card */}
-                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm w-full">
+                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 max-md:p-3.5 shadow-sm w-full">
                             <div className="flex items-center justify-between mb-4">
                               <h3 className="text-[12px] font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                                 Projects ({clientProjects.length})
@@ -4674,7 +5028,7 @@ const Clients = () => {
                           </div>
 
                           {/* Section 3: Tasks Summary Card */}
-                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm w-full">
+                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 max-md:p-3.5 shadow-sm w-full">
                             <h3 className="text-[12px] font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-4">
                               Tasks Summary
                             </h3>
@@ -4741,8 +5095,8 @@ const Clients = () => {
                         </div>
                       </div>
 
-                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
-                        <table className="w-full text-left border-collapse">
+                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto shadow-sm">
+                        <table className="w-full max-md:min-w-[620px] text-left border-collapse">
                           <thead>
                             <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase tracking-wider font-extrabold text-slate-500 dark:text-slate-400">
                               <th className="px-4 py-3 w-[240px]">Method</th>

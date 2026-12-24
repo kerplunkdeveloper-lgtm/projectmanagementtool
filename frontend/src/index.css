@@ -4920,3 +4920,15 @@ button.wa-del-btn:disabled{opacity:.5;cursor:default}
 button.wa-del-cancel{color:inherit;opacity:.75}
 .wa-deleted .wa-text{font-style:italic;opacity:.7;display:inline-flex;align-items:center;gap:6px}
 .wa-deleted-ic{flex-shrink:0}
+
+/* Clients page — mobile only (desktop untouched) */
+@media (max-width: 767px) {
+  .cl-scroll-row {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cl-scroll-row::-webkit-scrollbar { display: none; }
+  .cl-scroll-row > * { flex-shrink: 0; white-space: nowrap; }
+  .cl-actions > * { flex: 1 1 auto; height: 2.5rem !important; justify-content: center; }
+}
