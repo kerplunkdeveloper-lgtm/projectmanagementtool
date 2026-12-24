@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { getBaseTitle } from "../utils/pageTitle";
 import { io } from "socket.io-client";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -41,7 +42,7 @@ let originalTitle =
 const flashTabTitle = (message) => {
   if (typeof window === "undefined") return;
 
-  // Track dynamic tab titles updated by page navigation
+  // Pages that name their tab (setBaseTitle) are read live below, so a flash never restores a page the user has left
   const currentDocTitle = document.title;
   if (currentDocTitle && !currentDocTitle.startsWith("🔔")) {
     originalTitle = currentDocTitle;
@@ -55,7 +56,7 @@ const flashTabTitle = (message) => {
   window.titleFlashInterval = setInterval(() => {
     document.title = showFlash
       ? `🔔 ${message}`
-      : originalTitle || "Project Management Tool";
+      : getBaseTitle() || originalTitle || "Project Management Tool";
     showFlash = !showFlash;
   }, 1200);
 };
@@ -65,7 +66,7 @@ const clearTabTitleFlash = () => {
   if (window.titleFlashInterval) {
     clearInterval(window.titleFlashInterval);
     window.titleFlashInterval = null;
-    document.title = originalTitle || "Project Management Tool";
+    document.title = getBaseTitle() || originalTitle || "Project Management Tool";
   }
 };
 

@@ -17,6 +17,7 @@ import {
   loginAPI,
   logoutAPI,
   impersonateAPI,
+  invoiceLoginAPI,
 } from "./authApi";
 
 const userFromStorage = localStorage.getItem("user")
@@ -77,6 +78,45 @@ export const impersonateUser = createAsyncThunk(
     }
   }
 );
+
+export const invoiceSignIn = createAsyncThunk(
+  "auth/invoiceSignIn",
+  async (credentials, thunkAPI) => {
+    try {
+      return await invoiceLoginAPI(credentials);
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        error.response?.data?.message || "Could not sign in"
+      );
+    }
+  }
+);
+
+const applySwitchedUser = (state, action) => {
+        state.loading = false;
+
+        // Backup admin credentials if not already backed up
+        if (!state.originalAdminUser && state.user && state.user.role === "admin") {
+          state.originalAdminUser = state.user;
+          state.originalAdminToken = state.token;
+          localStorage.setItem("originalAdminUser", JSON.stringify(state.user));
+          localStorage.setItem("originalAdminToken", state.token);
+        }
+
+        state.user = action.payload.data.user;
+        state.token = action.payload.token;
+        state.error = null;
+
+        localStorage.setItem(
+          "user",
+          JSON.stringify(action.payload.data.user)
+        );
+
+        localStorage.setItem(
+          "token",
+          action.payload.token
+        );
+      };
 
 const authSlice = createSlice({
   name: "auth",
@@ -187,30 +227,15 @@ const authSlice = createSlice({
         state.loading = true;
         state.error = null;
       })
-      .addCase(impersonateUser.fulfilled, (state, action) => {
-        state.loading = false;
-
-        // Backup admin credentials if not already backed up
-        if (!state.originalAdminUser && state.user && state.user.role === "admin") {
-          state.originalAdminUser = state.user;
-          state.originalAdminToken = state.token;
-          localStorage.setItem("originalAdminUser", JSON.stringify(state.user));
-          localStorage.setItem("originalAdminToken", state.token);
-        }
-
-        state.user = action.payload.data.user;
-        state.token = action.payload.token;
+      .addCase(impersonateUser.fulfilled, applySwitchedUser)
+      .addCase(invoiceSignIn.pending, (state) => {
+        state.loading = true;
         state.error = null;
-
-        localStorage.setItem(
-          "user",
-          JSON.stringify(action.payload.data.user)
-        );
-
-        localStorage.setItem(
-          "token",
-          action.payload.token
-        );
+      })
+      .addCase(invoiceSignIn.fulfilled, applySwitchedUser)
+      .addCase(invoiceSignIn.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
       })
       .addCase(impersonateUser.rejected, (state, action) => {
         state.loading = false;

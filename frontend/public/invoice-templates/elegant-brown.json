@@ -1,0 +1,16 @@
+{
+  "invoiceTemplate": 1,
+  "style": "classic",
+  "accent": "#92400e",
+  "font": "serif",
+  "paper": "A4",
+  "title": "TAX INVOICE",
+  "logo": "",
+  "showLogo": true,
+  "headerNote": "",
+  "footerNote": "Thank you for your business.",
+  "showHsn": true,
+  "showBank": true,
+  "showSignature": true,
+  "showWords": true
+}

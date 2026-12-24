@@ -141,6 +141,32 @@ const ClientEscalations = lazyWithRetry(() => import("../pages/quality/ClientEsc
 const QcReview = lazyWithRetry(() => import("../pages/quality/QcReview.jsx"));
 const QualityReports = lazyWithRetry(() => import("../pages/quality/QualityReports.jsx"));
 const ResourceModule = lazyWithRetry(() => import("../pages/resources/ResourceModule.jsx"));
+const InvoiceDashboard = lazyWithRetry(() => import("../pages/invoice/InvoiceDashboard.jsx"));
+const InvoiceCustomers = lazyWithRetry(() => import("../pages/invoice/Customers.jsx"));
+const InvoiceItems = lazyWithRetry(() => import("../pages/invoice/Items.jsx"));
+const InvoiceList = lazyWithRetry(() => import("../pages/invoice/Invoices.jsx"));
+const InvoiceEditor = lazyWithRetry(() => import("../pages/invoice/InvoiceEditor.jsx"));
+const InvoiceView = lazyWithRetry(() => import("../pages/invoice/InvoiceView.jsx"));
+const InvoicePayments = lazyWithRetry(() => import("../pages/invoice/Payments.jsx"));
+const InvoiceSettings = lazyWithRetry(() => import("../pages/invoice/InvoiceSettings.jsx"));
+const InvoiceQuotes = lazyWithRetry(() => import("../pages/invoice/Quotes.jsx"));
+const InvoiceQuoteView = lazyWithRetry(() => import("../pages/invoice/QuoteView.jsx"));
+const InvoiceCreditNotes = lazyWithRetry(() => import("../pages/invoice/CreditNotes.jsx"));
+const InvoiceCreditNoteView = lazyWithRetry(() => import("../pages/invoice/CreditNoteView.jsx"));
+const InvoiceRecurring = lazyWithRetry(() => import("../pages/invoice/Recurring.jsx"));
+const InvoiceExpenses = lazyWithRetry(() => import("../pages/invoice/Expenses.jsx"));
+const InvoiceReports = lazyWithRetry(() => import("../pages/invoice/Reports.jsx"));
+const InvoiceGst = lazyWithRetry(() => import("../pages/invoice/GstReturns.jsx"));
+const InvoiceProjects = lazyWithRetry(() => import("../pages/invoice/Projects.jsx"));
+const InvoiceProjectView = lazyWithRetry(() => import("../pages/invoice/ProjectView.jsx"));
+const InvoiceTimesheet = lazyWithRetry(() => import("../pages/invoice/Timesheet.jsx"));
+const InvoiceRetainers = lazyWithRetry(() => import("../pages/invoice/Retainers.jsx"));
+const InvoiceChallans = lazyWithRetry(() => import("../pages/invoice/Challans.jsx"));
+const InvoiceHelp = lazyWithRetry(() => import("../pages/invoice/Help.jsx"));
+const InvoiceShell = lazyWithRetry(() => import("../pages/invoice/InvoiceShell.jsx"));
+const PortalInvoice = lazyWithRetry(() => import("../pages/invoice/portal/Portal.jsx").then((m) => ({ default: m.PortalInvoice })));
+const PortalQuote = lazyWithRetry(() => import("../pages/invoice/portal/Portal.jsx").then((m) => ({ default: m.PortalQuote })));
+const PortalCustomer = lazyWithRetry(() => import("../pages/invoice/portal/Portal.jsx").then((m) => ({ default: m.PortalCustomer })));
 const SeoModule = lazyWithRetry(() => import("../pages/seo/SeoModule.jsx"));
 
 // Dictionary of route preloading functions for hover-intent preloading
@@ -264,6 +290,11 @@ const AppRoutes = () => {
 
         {/* PUBLIC CANDIDATE REGISTRATION (QR code target) */}
         <Route path="/candidate-apply" element={<CandidateApply />} />
+        {/* Customer portal of the invoicing workspace: private links, no sign-in */}
+        <Route path="/portal/i/:token" element={<PortalInvoice />} />
+        <Route path="/portal/q/:token" element={<PortalQuote />} />
+        <Route path="/portal/c/:token" element={<PortalCustomer />} />
+        <Route path="/portal/c/:token/i/:id" element={<PortalInvoice />} />
         {/* PUBLIC INTERVIEW FEEDBACK (QR code target) */}
         <Route path="/interview-feedback" element={<InterviewFeedbackForm />} />
         {/* PUBLIC SHOOT COMMITMENT FORM (QR code target) */}
@@ -1217,6 +1248,49 @@ const AppRoutes = () => {
           <Route path="quality/qc-review" element={<QcReview />} />
           <Route path="quality/reports" element={<QualityReports />} />
           <Route path="mom-points" element={<MomPoints />} />
+        </Route>
+
+        {/* INVOICE WORKSPACE (separate "invoiceuser" account) */}
+        <Route
+          path="/invoiceuser"
+          element={
+            <ProtectedRoute allowedRoles={["invoiceuser"]}>
+              <InvoiceShell />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<InvoiceDashboard />} />
+          <Route path="customers" element={<InvoiceCustomers />} />
+          <Route path="items" element={<InvoiceItems />} />
+          <Route path="invoices" element={<InvoiceList />} />
+          <Route path="invoices/new" element={<InvoiceEditor kind="invoice" />} />
+          <Route path="invoices/:id" element={<InvoiceView />} />
+          <Route path="invoices/:id/edit" element={<InvoiceEditor kind="invoice" />} />
+          <Route path="quotes" element={<InvoiceQuotes />} />
+          <Route path="quotes/new" element={<InvoiceEditor kind="quote" />} />
+          <Route path="quotes/:id" element={<InvoiceQuoteView />} />
+          <Route path="quotes/:id/edit" element={<InvoiceEditor kind="quote" />} />
+          <Route path="credit-notes" element={<InvoiceCreditNotes />} />
+          <Route path="credit-notes/new" element={<InvoiceEditor kind="credit" />} />
+          <Route path="credit-notes/:id" element={<InvoiceCreditNoteView />} />
+          <Route path="credit-notes/:id/edit" element={<InvoiceEditor kind="credit" />} />
+          <Route path="recurring" element={<InvoiceRecurring />} />
+          <Route path="recurring/new" element={<InvoiceEditor kind="recurring" />} />
+          <Route path="recurring/:id/edit" element={<InvoiceEditor kind="recurring" />} />
+          <Route path="payments" element={<InvoicePayments />} />
+          <Route path="projects" element={<InvoiceProjects />} />
+          <Route path="projects/:id" element={<InvoiceProjectView />} />
+          <Route path="timesheet" element={<InvoiceTimesheet />} />
+          <Route path="retainers" element={<InvoiceRetainers />} />
+          <Route path="challans" element={<InvoiceChallans />} />
+          <Route path="help" element={<InvoiceHelp />} />
+          <Route path="expenses" element={<InvoiceExpenses />} />
+          <Route path="reports" element={<InvoiceReports />} />
+          <Route path="gst" element={<InvoiceGst />} />
+          <Route path="business-settings" element={<InvoiceSettings />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="notifications" element={<Notifications />} />
         </Route>
 
         {/* ALIAS REDIRECTS FOR SOCIAL MEDIA HEAD / MANAGER */}

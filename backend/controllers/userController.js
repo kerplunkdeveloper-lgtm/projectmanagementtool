@@ -50,13 +50,16 @@ const sanitizeUsersForViewer = (users, viewer) => {
 // instead of running two collection-wide distinct() scans on every page flip.
 const FILTER_OPTIONS_TTL_MS = 60 * 1000;
 let filterOptionsCache = { at: 0, value: null, pending: null };
+// Invoice workspace accounts (and their staff) are not team members: they never show up in the people lists
+const NOT_INVOICE = { role: { $ne: 'invoiceuser' } };
+
 const getFilterOptions = async () => {
   const now = Date.now();
   if (filterOptionsCache.value && now - filterOptionsCache.at < FILTER_OPTIONS_TTL_MS) {
     return filterOptionsCache.value;
   }
   if (!filterOptionsCache.pending) {
-    filterOptionsCache.pending = Promise.all([User.distinct('department'), User.distinct('location')])
+    filterOptionsCache.pending = Promise.all([User.distinct('department', NOT_INVOICE), User.distinct('location', NOT_INVOICE)])
       .then(([departments, locations]) => {
         filterOptionsCache = { at: Date.now(), value: { departments, locations }, pending: null };
         return filterOptionsCache.value;
@@ -133,7 +136,7 @@ const buildUserStats = (rows) => {
 
 exports.getUsers = async (req, res) => {
   try {
-    let query = {};
+    let query = { ...NOT_INVOICE };
     // Other people's water-reminder logs (up to 200 each) are never shown from this list
     const users = await User.find(query)
       .select('-waterReminder.logs')
@@ -172,7 +175,7 @@ exports.getUsersPaginated = async (req, res) => {
     const status = (req.query.status || 'active').trim();
 
     // Search / department / location — the summary cards count within this scope (every status)
-    const scope = [];
+    const scope = [NOT_INVOICE];
 
     if (search) {
       const rx = new RegExp(escapeRegex(search), 'i');
@@ -794,6 +797,7 @@ exports.getTeamActivity = async (req, res) => {
     // Fetch all active users (exclude relieved and inactive employees)
     const [rawUsers, dailyActivities, activeTasks] = await Promise.all([
       User.find({
+        ...NOT_INVOICE,
         employmentStatus: { $ne: 'relieved' },
         accountStatus: { $ne: 'inactive' },
       })

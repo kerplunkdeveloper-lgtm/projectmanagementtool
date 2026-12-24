@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { getBaseTitle } from "../../utils/pageTitle";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSelector } from "react-redux";
@@ -143,12 +144,11 @@ const AnnouncementPopup = () => {
     const bg = () => document.hidden || !document.hasFocus();
     let notif = null;
     let blink = null;
-    const originalTitle = document.title;
 
     const stopBlink = () => {
       if (blink) clearInterval(blink);
       blink = null;
-      document.title = originalTitle;
+      document.title = getBaseTitle();
     };
 
     if (bg()) {
@@ -176,7 +176,7 @@ const AnnouncementPopup = () => {
       document.title = "📢 New announcement!";
       blink = setInterval(() => {
         on = !on;
-        document.title = on ? "📢 New announcement!" : originalTitle;
+        document.title = on ? "📢 New announcement!" : getBaseTitle();
       }, 1200);
     }
 

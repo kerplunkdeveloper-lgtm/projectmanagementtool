@@ -29,9 +29,13 @@ const userSchema = new mongoose.Schema({
 
   role: {
     type: String,
-    enum: ['admin', 'operationmanager', 'team', 'humanresource', 'socialmediamanager'],
+    enum: ['admin', 'operationmanager', 'team', 'humanresource', 'socialmediamanager', 'invoiceuser'],
     default: 'team',
   },
+
+  // Invoice workspace staff: a login that works inside another invoice user's account (see utils/invoiceAccess.js)
+  invoiceOrg: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined, index: true },
+  invoiceRole: { type: String, enum: ['manager', 'sales', 'accountant', 'viewer'], default: undefined },
 
   taskSections: {
     type: [String],

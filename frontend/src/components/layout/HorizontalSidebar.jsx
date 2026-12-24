@@ -187,6 +187,8 @@ const HorizontalSidebar = ({ role }) => {
         window.location.href = "/humanresource";
       } else if (targetRole === "socialmediamanager" || targetRole === "socialmediahead" || targetDept.includes("social media head")) {
         window.location.href = "/socialmediamanager";
+      } else if (targetRole === "invoiceuser") {
+        window.location.href = "/invoiceuser";
       } else {
         window.location.href = "/team";
       }

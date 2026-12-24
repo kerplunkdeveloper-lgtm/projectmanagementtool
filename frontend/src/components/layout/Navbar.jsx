@@ -571,6 +571,8 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
       path === "/operationmanager/" ||
       path === "/humanresource" ||
       path === "/humanresource/" ||
+      path === "/invoiceuser" ||
+      path === "/invoiceuser/" ||
       path === "/socialmediamanager" ||
       path === "/socialmediamanager/" ||
       path === "/team" ||
@@ -795,7 +797,8 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
   const clientsFetchedForUserRef = useRef(null);
   useEffect(() => {
     const currentUserId = user?._id || user?.id;
-    if (currentUserId && clientsFetchedForUserRef.current !== currentUserId) {
+    // The invoicing account has no access to the clients list (it would answer 403)
+    if (currentUserId && user?.role !== "invoiceuser" && clientsFetchedForUserRef.current !== currentUserId) {
       clientsFetchedForUserRef.current = currentUserId;
       dispatch(getClients());
     }
@@ -936,7 +939,8 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
 
       {/* RIGHT */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {/* USER LOCATION (Desktop/Tablet only) */}
+        {/* USER LOCATION (Desktop/Tablet only). Not shown to the invoicing account. */}
+        {user?.role !== "invoiceuser" && (
         <div
           className="
             hidden sm:flex items-center gap-1.5
@@ -952,6 +956,7 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
             {user?.location || profile?.user?.location || "Chennai"}
           </span>
         </div>
+        )}
 
         {/* NOTIFICATIONS */}
         <div className="relative" ref={notificationRef}>

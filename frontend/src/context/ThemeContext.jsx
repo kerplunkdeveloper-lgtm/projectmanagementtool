@@ -62,6 +62,8 @@ export const ThemeProvider = ({ children }) => {
     return saved || DEFAULT_ACCENT;
   });
 
+  // The invoicing workspace keeps the Cyber Neon Green accent fixed; light / dark mode stays the user's choice
+  const invoiceLocked = user?.role === "invoiceuser";
   const [soundEnabled, setSoundEnabledState] = useState(() => {
     const saved = localStorage.getItem("soundEnabled");
     return saved !== null ? saved === "true" : true;
@@ -205,8 +207,8 @@ export const ThemeProvider = ({ children }) => {
   // Apply accent attribute on root html node
   useEffect(() => {
     const root = window.document.documentElement;
-    root.setAttribute("data-accent", accentColor);
-  }, [accentColor]);
+    root.setAttribute("data-accent", invoiceLocked ? "neon-green" : accentColor);
+  }, [accentColor, invoiceLocked]);
 
   // Apply font family attribute on root html node
   useEffect(() => {
@@ -224,8 +226,8 @@ export const ThemeProvider = ({ children }) => {
       value={{
         theme,
         setTheme,
-        accentColor,
-        setAccentColor,
+        accentColor: invoiceLocked ? "neon-green" : accentColor,
+        setAccentColor: invoiceLocked ? () => {} : setAccentColor,
         soundEnabled,
         setSoundEnabled,
         fontFamily,

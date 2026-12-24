@@ -67,6 +67,7 @@ const displayRole = (role) => {
   if (role === "operationmanager") return "Operation Manager";
   if (role === "admin") return "Admin";
   if (role === "humanresource") return "Human Resource";
+  if (role === "invoiceuser") return "Invoice User";
   return "Team";
 };
 
@@ -921,9 +922,12 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
     const currentUserId = currentUser?._id || currentUser?.id;
     if (currentUserId && fetchedUserRef.current !== currentUserId) {
       fetchedUserRef.current = currentUserId;
-      dispatch(getProjects());
-      dispatch(getPortfolios());
-      dispatch(getClients());
+      // The invoicing workspace has its own data and no access to projects, portfolios or clients (those calls answer 403)
+      if (role !== "invoiceuser") {
+        dispatch(getProjects());
+        dispatch(getPortfolios());
+        dispatch(getClients());
+      }
       if (role === "admin") {
         dispatch(getUsers());
       }
@@ -948,6 +952,8 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         window.location.href = "/humanresource";
       } else if (targetRole === "socialmediamanager" || targetRole === "socialmediahead" || targetDept.includes("social media head")) {
         window.location.href = "/socialmediamanager";
+      } else if (targetRole === "invoiceuser") {
+        window.location.href = "/invoiceuser";
       } else {
         window.location.href = "/team";
       }
@@ -1008,6 +1014,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
         target === "/admin" ||
         target === "/operationmanager" ||
         target === "/humanresource" ||
+        target === "/invoiceuser" ||
         target === "/team"
       ) {
         return currentPath === target;
@@ -2074,6 +2081,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                       item.path === "/admin" ||
                       item.path === "/operationmanager" ||
                       item.path === "/humanresource" ||
+                      item.path === "/invoiceuser" ||
                       item.path === "/team"
                     }
                     className={({ isActive }) => {

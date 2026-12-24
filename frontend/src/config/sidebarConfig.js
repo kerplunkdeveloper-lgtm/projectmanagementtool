@@ -35,6 +35,13 @@ import {
   LuPlug,
   LuGauge,
   LuPackage,
+  LuReceiptIndianRupee,
+  LuWallet,
+  LuSettings2,
+  LuRepeat,
+  LuReceiptText,
+  LuReceipt,
+  LuClock,
 } from "react-icons/lu";
 import { TbPencilHeart } from "react-icons/tb";
 import { FiBarChart2, FiUser, FiHome, FiBell, FiSettings, FiFileText, FiKey, FiTrendingUp } from "react-icons/fi";
@@ -300,6 +307,23 @@ export const sidebarConfig = {
     { name: "Settings", path: "/socialmediamanager/settings", icon: FiSettings },
   ],
 };
+
+// Invoice workspace: a separate account that only sees invoicing (customers, items, invoices, payments, business settings)
+sidebarConfig.invoiceuser = [
+  { name: "Dashboard", path: "/invoiceuser", icon: FiHome },
+  { name: "Customers", path: "/invoiceuser/customers", icon: LuUsers },
+  { name: "Items", path: "/invoiceuser/items", icon: LuPackage },
+  { name: "Quotes", path: "/invoiceuser/quotes", icon: LuFileText },
+  { name: "Invoices", path: "/invoiceuser/invoices", icon: LuReceiptIndianRupee },
+  { name: "Recurring Invoices", path: "/invoiceuser/recurring", icon: LuRepeat },
+  { name: "Credit Notes", path: "/invoiceuser/credit-notes", icon: LuReceiptText },
+  { name: "Payments Received", path: "/invoiceuser/payments", icon: LuWallet },
+  { name: "Projects", path: "/invoiceuser/projects", icon: LuFolderKanban },
+  { name: "Timesheet", path: "/invoiceuser/timesheet", icon: LuClock },
+  { name: "Expenses", path: "/invoiceuser/expenses", icon: LuReceipt },
+  { name: "Reports", path: "/invoiceuser/reports", icon: LuChartColumn },
+  { name: "Business Settings", path: "/invoiceuser/business-settings", icon: LuSettings2 },
+];
 
 sidebarConfig.hr = sidebarConfig.humanresource;
 sidebarConfig.socialmediahead = sidebarConfig.socialmediamanager;
