@@ -28,19 +28,22 @@ const VALUE_TONE = {
   // task status
   "Not Started": "slate", "In Progress": "blue", "In Review": "violet", Blocked: "red", Correction: "amber", Rejected: "red", Pending: "slate",
   // priority
-  Low: "slate", Medium: "blue", High: "amber", "Top High": "red",
+  Low: "slate", Medium: "blue", High: "amber", "Top High": "red", Urgent: "red",
   // issues
   Critical: "red", Detected: "slate", Assigned: "blue", Fixed: "violet", Verified: "green",
   // goals / reports / keywords
   Achieved: "green", Missed: "red", "Changes Requested": "amber", Approved: "green", Up: "green", Down: "red",
 };
 
-export const Badge = ({ value, tone, children }) => (
-  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold ring-1 ring-inset ${TONES[tone || VALUE_TONE[value] || "slate"]}`}>
-    <span className="h-1.5 w-1.5 rounded-full bg-current opacity-60" aria-hidden="true" />
+export const Badge = ({ value, tone, children }) => {
+  const urgent = value === "Urgent" && !tone;
+  return (
+  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold ring-1 ring-inset ${TONES[tone || VALUE_TONE[value] || "slate"]} ${urgent ? "animate-pulse motion-reduce:animate-none" : ""}`}>
+    <span className={`h-1.5 w-1.5 rounded-full bg-current ${urgent ? "" : "opacity-60"}`} aria-hidden="true" />
     {children || value}
   </span>
-);
+  );
+};
 
 export const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";

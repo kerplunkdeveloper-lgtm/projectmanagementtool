@@ -103,6 +103,7 @@ ResourceRequestSchema.index({ department: 1, status: 1 });
 ResourceRequestSchema.index({ status: 1, createdAt: -1 });
 ResourceRequestSchema.index({ createdAt: -1 });
 ResourceRequestSchema.index({ requiredBy: 1 });
+ResourceRequestSchema.index({ requester: 1, status: 1 });
 ResourceRequestSchema.index({ requester: 1, clientKey: 1 }, { unique: true, partialFilterExpression: { clientKey: { $type: "string" } } });
 
 module.exports = mongoose.model("ResourceRequest", ResourceRequestSchema);

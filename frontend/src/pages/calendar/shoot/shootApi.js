@@ -3,6 +3,18 @@ import axiosInstance from "../../../services/axiosInstance";
 const BASE = "/shoot-calendar";
 const data = (response) => response.data?.data;
 
+// Client and user directories are large and rarely change: reuse one copy for a minute
+// and share a single request between callers.
+const memo = new Map();
+const cachedGet = (url) => {
+  const hit = memo.get(url);
+  if (hit && Date.now() - hit.at < 60000) return hit.promise;
+  const promise = axiosInstance.get(url).then(data);
+  memo.set(url, { at: Date.now(), promise });
+  promise.catch(() => memo.delete(url));
+  return promise;
+};
+
 export const shootApi = {
   list: (params) => axiosInstance.get(BASE, { params }).then((response) => response.data),
   get: (id) => axiosInstance.get(`${BASE}/${id}`).then(data),
@@ -29,6 +41,6 @@ export const shootApi = {
   addActivity: (id, payload) => axiosInstance.post(`${BASE}/${id}/activity`, payload).then(data),
   deliverables: (id) => axiosInstance.get(`${BASE}/${id}/deliverables`).then(data),
 
-  clients: () => axiosInstance.get("/clients").then(data),
-  users: () => axiosInstance.get("/users").then(data),
+  clients: () => cachedGet("/clients"),
+  users: () => cachedGet("/users"),
 };

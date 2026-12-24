@@ -9,6 +9,7 @@ import { CardsSkeleton, TableSkeleton, ChartsSkeleton } from "./Skeleton";
 import MonthFilter from "./MonthFilter";
 import PipelineBoard from "./PipelineBoard";
 import StatusCell from "./StatusCell";
+import RequestCard from "./RequestCard";
 
 const rupees = (paise) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
 const shortDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "–");
@@ -145,7 +146,7 @@ const AllRequests = ({ meta, version, onOpen, onChanged, onEdit, onDelete }) => 
   const data = overview?.data;
 
   const select = (key, aria, options) => (
-    <select aria-label={aria} className={`${inputCls} !w-auto`} value={filters[key]} onChange={(e) => set({ [key]: e.target.value })}>
+    <select aria-label={aria} className={`${inputCls} !w-full md:!w-auto max-md:!py-2 max-md:!text-sm`} value={filters[key]} onChange={(e) => set({ [key]: e.target.value })}>
       {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
     </select>
   );
@@ -157,17 +158,17 @@ const AllRequests = ({ meta, version, onOpen, onChanged, onEdit, onDelete }) => 
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:justify-end">
           {select("department", "Team", [["", "All teams"], ...meta.departments.map((d) => [d, d])])}
           {select("category", "Category", [["", "All categories"], ...meta.categories.map((c) => [c, c])])}
-          <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-white/5">
+          <div className="max-md:hidden inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-white/5">
             {[["table", "Table", FiGrid], ["board", "Board", FiColumns]].map(([id, text, Icon]) => (
               <button key={id} type="button" aria-pressed={view === id} onClick={() => { setView(id); set({}); }} className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold ${view === id ? "bg-emerald-600 text-white" : "text-slate-500"}`}>
                 <Icon size={13} />{text}
               </button>
             ))}
           </div>
-          <ImportExport params={{ scope: "all", ...filters }} onImported={onChanged} />
+          <div className="max-md:hidden"><ImportExport params={{ scope: "all", ...filters }} onImported={onChanged} /></div>
       </div>
 
       {!data ? <CardsSkeleton /> : (
@@ -183,15 +184,15 @@ const AllRequests = ({ meta, version, onOpen, onChanged, onEdit, onDelete }) => 
       )}
 
       <section className={`${cardCls} p-3 space-y-2`}>
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white mr-auto">
+        <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">
+          <h2 className="col-span-2 text-sm font-bold text-slate-900 dark:text-white md:mr-auto">
             Pipeline <span className="font-normal text-slate-500">· {result ? `${result.total} request(s)` : "…"}</span>
           </h2>
-          <label className="relative w-64">
+          <label className="relative col-span-2 md:w-64">
             <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input className={`${inputCls} !pl-8`} placeholder="Search by Req. ID, item, person…" value={filters.search} onChange={(e) => set({ search: e.target.value })} />
+            <input className={`${inputCls} !pl-8 max-md:!py-2 max-md:!text-sm`} placeholder="Search ID, item or person" value={filters.search} onChange={(e) => set({ search: e.target.value })} />
           </label>
-          <select aria-label="Status" className={`${inputCls} !w-auto`} value={statusValue}
+          <select aria-label="Status" className={`${inputCls} !w-full md:!w-auto max-md:!py-2 max-md:!text-sm`} value={statusValue}
             onChange={(e) => (e.target.value.startsWith("group:") ? set({ group: e.target.value.slice(6), status: "" }) : set({ status: e.target.value, group: "" }))}>
             <option value="group:open">All open</option>
             <option value="group:">All requests</option>
@@ -199,14 +200,24 @@ const AllRequests = ({ meta, version, onOpen, onChanged, onEdit, onDelete }) => 
             <option value="group:unfixed">Approved, not yet fixed</option>
             {meta.statuses.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <MonthFilter month={filters.month} dateField={filters.dateField} onChange={(p) => set(p.month && filters.group === "open" ? { ...p, group: "" } : p)} />
+          <div className="col-span-2 md:col-span-1"><MonthFilter month={filters.month} dateField={filters.dateField} onChange={(p) => set(p.month && filters.group === "open" ? { ...p, group: "" } : p)} /></div>
           {select("sort", "Sort", [["newest", "Entry date, newest"], ["oldest", "Entry date, oldest"], ["required", "Required by, soonest"]])}
         </div>
 
         {!result ? <TableSkeleton /> : <div aria-busy={loading} className={`transition-opacity ${loading ? "opacity-60" : ""}`}>{rows.length === 0 ? <Empty compact>No requests to show.</Empty> : view === "board" ? (
           <PipelineBoard rows={rows} label={label} onOpen={onOpen} onChanged={onChanged} />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10">
+          <>
+          <div className="md:hidden space-y-2">
+            {rows.map((r) => (
+              <RequestCard key={r._id} r={r} shown={label(r)} showRequester onOpen={onOpen}>
+                <span className="mr-auto text-xs text-slate-500">{r.estimatedTotal != null ? rupees(r.estimatedTotal) : r.can.cost ? "Cost needed" : "No cost yet"}</span>
+                {r.can.edit && <button type="button" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-white/10" onClick={() => onEdit(r)}>Edit</button>}
+                <button type="button" className="px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10" onClick={() => onOpen(r._id)}>Open</button>
+              </RequestCard>
+            ))}
+          </div>
+          <div className="max-md:hidden overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10">
             <table className="w-full">
               <thead><tr>{["Request", "Requested by", "Qty", "Required by", "Priority", "Est. cost", "Delivery date", "Status", "Action"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody>
@@ -225,7 +236,7 @@ const AllRequests = ({ meta, version, onOpen, onChanged, onEdit, onDelete }) => 
                     <td className={td}><Badge value={r.priority} /></td>
                     <td className={`${td} text-right whitespace-nowrap tabular-nums`}>
                       {r.can.cost && r.estimatedTotal == null
-                        ? <button type="button" className="text-blue-600 underline" onClick={stop(() => onOpen(r._id))}>Add cost</button>
+                        ? <button type="button" className="text-blue-600 underline" onClick={(e) => { e.stopPropagation(); onOpen(r._id); }}>Add cost</button>
                         : r.estimatedTotal != null ? <b>{rupees(r.estimatedTotal)}</b> : "–"}
                     </td>
                     <td className={`${td} whitespace-nowrap`}>{shortDate(r.expectedDeliveryDate)}</td>
@@ -243,10 +254,11 @@ const AllRequests = ({ meta, version, onOpen, onChanged, onEdit, onDelete }) => 
               </tbody>
             </table>
           </div>
+          </>
         )}</div>}
 
         {result && result.pages > 1 && (
-          <div className="flex items-center justify-end gap-2 text-xs text-slate-500">
+          <div className="flex items-center justify-between md:justify-end gap-2 text-xs text-slate-500">
             <GhostBtn className={btnCls} type="button" disabled={filters.page <= 1} onClick={() => set({ page: filters.page - 1 })}>Previous</GhostBtn>
             Page {result.page} of {result.pages}
             <GhostBtn className={btnCls} type="button" disabled={filters.page >= result.pages} onClick={() => set({ page: filters.page + 1 })}>Next</GhostBtn>

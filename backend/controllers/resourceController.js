@@ -85,10 +85,13 @@ const present = (settings, user, doc) => ({
 exports.getMeta = handle(async (req, res) => {
   const settings = await getSettings();
   const managerId = rules.managerFor(settings, req.user.department, req.user.location);
-  const manager = managerId ? await User.findById(managerId).select("name").lean() : null;
   const isAdmin = rules.isAdmin(req.user);
   const seeAll = rules.seesEverything(settings, req.user) || rules.managedConditions(settings, req.user._id).length > 0;
-  const departments = seeAll ? (await ResourceRequest.distinct("department")).filter(Boolean).sort() : [];
+  const [manager, allDepartments] = await Promise.all([
+    managerId ? User.findById(managerId).select("name").lean() : null,
+    seeAll ? ResourceRequest.distinct("department") : [],
+  ]);
+  const departments = allDepartments.filter(Boolean).sort();
   res.json({
     success: true,
     data: {

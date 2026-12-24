@@ -7,9 +7,19 @@ import { resourceApi, apiError, STATUS_TONE } from "./resourceApi";
 const OPTIONS = ["New", "Approved", "Ordered", "Delivered", "On Hold", "Rejected"];
 const FROM_STATUS = { Submitted: "New", "Purchase Approved": "Approved", Ordered: "Ordered", Delivered: "Delivered", "On Hold": "On Hold", Rejected: "Rejected" };
 // Background, text and border colour for each status (also used on the options inside the list)
+// [background, text, border]
 const COLORS = {
-  New: ["#e2e8f0", "#334155"], Approved: ["#bbf7d0", "#166534"], Ordered: ["#ddd6fe", "#5b21b6"],
-  Delivered: ["#99f6e4", "#115e59"], "On Hold": ["#fde68a", "#92400e"], Rejected: ["#fecaca", "#991b1b"],
+  New: ["#dbeafe", "#1e40af", "#60a5fa"], Approved: ["#dcfce7", "#166534", "#4ade80"], Ordered: ["#ede9fe", "#5b21b6", "#a78bfa"],
+  Delivered: ["#ccfbf1", "#115e59", "#2dd4bf"], "On Hold": ["#fef3c7", "#92400e", "#fbbf24"], Rejected: ["#fee2e2", "#991b1b", "#f87171"],
+};
+// Static class names so Tailwind picks them up; ! beats the base input colours
+const CLS = {
+  New: "!bg-blue-100 !text-blue-800 !border-blue-400",
+  Approved: "!bg-green-100 !text-green-800 !border-green-500",
+  Ordered: "!bg-violet-100 !text-violet-800 !border-violet-400",
+  Delivered: "!bg-teal-100 !text-teal-800 !border-teal-400",
+  "On Hold": "!bg-amber-100 !text-amber-800 !border-amber-400",
+  Rejected: "!bg-red-100 !text-red-800 !border-red-400",
 };
 const colorOf = (s) => COLORS[s] || COLORS.New;
 const iso = (d) => (d ? String(d).slice(0, 10) : "");
@@ -55,7 +65,7 @@ const StatusCell = ({ r, shown, onChanged }) => {
 
   return (
     <>
-      <select aria-label={`Status of ${r.requestId}`} className={`${inputCls} !w-auto !py-1 font-semibold`} style={{ backgroundColor: colorOf(current)[0], color: colorOf(current)[1], borderColor: colorOf(current)[1] + "55" }} value={current} onChange={choose} disabled={busy}>
+      <select aria-label={`Status of ${r.requestId}`} className={`${inputCls} !w-auto !py-1 !border-[1.5px] !shadow-none font-semibold ${CLS[current] || CLS.New}`} value={current} onChange={choose} disabled={busy}>
         {!OPTIONS.includes(current) && <option value={current}>{current}</option>}
         {OPTIONS.map((o) => <option key={o} value={o} style={{ backgroundColor: colorOf(o)[0], color: colorOf(o)[1] }}>{o}</option>)}
       </select>

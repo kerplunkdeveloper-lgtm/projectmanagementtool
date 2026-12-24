@@ -187,7 +187,14 @@ export default function ShootCalendarPage() {
   };
 
   const [dataState, setData] = useState({ key: "", range: "", shoots: [], access: null, error: "" });
-  const [store, setStore] = useState({});
+  const [store, setStoreRaw] = useState({});
+  // Keep only the most recent ranges: every reload makes new keys, so old ones would pile up
+  const setStore = useCallback((update) => setStoreRaw((current) => {
+    const next = typeof update === "function" ? update(current) : update;
+    const keys = Object.keys(next);
+    if (keys.length <= 12) return next;
+    return Object.fromEntries(keys.slice(-12).map((key) => [key, next[key]]));
+  }), []);
   const storeRef = useRef({});
   const [reload, setReload] = useState(0);
   const [refreshToken, setRefreshToken] = useState(0);
