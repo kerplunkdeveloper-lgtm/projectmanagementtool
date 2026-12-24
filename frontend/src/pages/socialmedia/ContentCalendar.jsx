@@ -2058,8 +2058,8 @@ const ContentCalendar = () => {
       </AnimatePresence>
 
       {/* Filter Bar */}
-      <div className="bg-white dark:bg-[#0b101d] border border-slate-200/80 dark:border-[#1e2a40] rounded-2xl p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3 relative z-30">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-white dark:bg-[#0b101d] border border-slate-200/80 dark:border-[#1e2a40] rounded-2xl p-3.5 shadow-xs flex flex-wrap max-md:flex-col max-md:items-stretch items-center justify-between gap-3 relative z-30">
+        <div className="flex flex-wrap max-md:grid max-md:grid-cols-2 max-md:[&>*]:w-full max-md:[&>*]:min-w-0 items-center gap-2">
           {/* All Clients (Dynamic DB Clients with Search Box) */}
           <SearchableDropdown
             value={selectedClient}
@@ -2304,7 +2304,128 @@ const ContentCalendar = () => {
                 <div className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 animate-pulse w-full" />
               </div>
             )}
-            <div className="overflow-x-auto scrollbar-thin">
+            {/* MOBILE: compact month + selected-day agenda (desktop keeps the full grid) */}
+            <div className="md:hidden">
+              <div className="grid grid-cols-7 text-center text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 pt-3 pb-1 px-2">
+                {WEEK_DAYS.map((d) => (
+                  <div key={d}>{d.slice(0, 1)}</div>
+                ))}
+              </div>
+              {showSkeleton ? (
+                <div className="mx-3 mb-3 h-56 rounded-2xl bg-slate-100 dark:bg-white/5 animate-pulse" />
+              ) : (
+                <div className="grid grid-cols-7 gap-y-1 px-2 pb-3">
+                  {calendarDays.map((dayItem, index) => {
+                    if (!dayItem.isCurrentMonth) return <div key={index} aria-hidden="true" />;
+                    const dayPosts = tasksByDate[dayItem.dateKey] || [];
+                    const isToday = dayItem.dateKey === realTodayStr;
+                    const isSel = dayItem.dateKey === (selectedCalendarDateKey || realTodayStr);
+                    return (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() => setSelectedCalendarDateKey(dayItem.dateKey)}
+                        className={`mx-auto w-10 h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 cursor-pointer ${
+                          isSel
+                            ? "bg-emerald-600 text-white shadow-md"
+                            : isToday
+                            ? "ring-2 ring-emerald-500/70 text-emerald-700 dark:text-emerald-300"
+                            : "text-slate-700 dark:text-slate-200"
+                        }`}
+                      >
+                        <span className="text-[13px] font-extrabold leading-none">{dayItem.dayNumber}</span>
+                        <span className="flex items-center gap-0.5 h-1.5">
+                          {dayPosts.slice(0, 3).map((p, i) => (
+                            <span
+                              key={i}
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{ backgroundColor: isSel ? "#fff" : getClientDisplayColor(p.clientName, p.clientColor) }}
+                            />
+                          ))}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {(() => {
+                const key = selectedCalendarDateKey || realTodayStr;
+                const dayItem = calendarDays.find((d) => d.dateKey === key && d.isCurrentMonth);
+                if (!dayItem) return null;
+                const dayPosts = tasksByDate[key] || [];
+                return (
+                  <div className="border-t border-slate-200 dark:border-[#1e2a40] bg-slate-50/60 dark:bg-[#0a1020] p-3 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-[13px] font-extrabold text-slate-900 dark:text-white">
+                          {dayItem.date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}
+                        </div>
+                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {dayPosts.length} {dayPosts.length === 1 ? "post" : "posts"}
+                        </div>
+                      </div>
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={() => handleAddPostOnDate(dayItem.date)}
+                          className="h-10 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                        >
+                          <FiPlus size={14} className="stroke-[3]" /> Add post
+                        </button>
+                      )}
+                    </div>
+                    {dayPosts.length === 0 ? (
+                      <div className="text-center text-[12px] text-slate-400 py-6">No posts scheduled</div>
+                    ) : (
+                      dayPosts.map((post) => {
+                        const clientColor = getClientDisplayColor(post.clientName, post.clientColor);
+                        const typeStyle = getContentTypeStyle(post.contentType);
+                        const statusStyle = getStatusCardStyles(post.status);
+                        return (
+                          <div
+                            key={post._id}
+                            onClick={(e) => {
+                              if (isSelectMode) {
+                                handleToggleSelect(post._id, e);
+                                return;
+                              }
+                              handleCardClick(post, e);
+                            }}
+                            className={`p-3 rounded-2xl border ${statusStyle.card} active:scale-[0.99] transition-transform cursor-pointer flex flex-col gap-1.5 ${
+                              selectedIdSet.has(post._id) ? "ring-2 ring-indigo-500" : ""
+                            }`}
+                            style={{ borderLeftWidth: "4px", borderLeftColor: clientColor }}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
+                                {formatCardTime(post.publishDate)}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide border inline-flex items-center gap-1 ${typeStyle.bg}`}>
+                                {typeStyle.icon && <typeStyle.icon size={11} className={typeStyle.iconColor || ""} />}
+                                {typeStyle.label}
+                              </span>
+                            </div>
+                            <div className="text-[13.5px] font-extrabold text-slate-900 dark:text-white leading-snug">
+                              {post.taskTitle || "Untitled Task"}
+                            </div>
+                            <div className="inline-flex items-center gap-1 text-[11.5px] font-bold" style={{ color: clientColor }}>
+                              <FiBriefcase size={11} />
+                              <span className="truncate">{post.clientName}</span>
+                            </div>
+                            {post.status && (
+                              <div className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">{post.status}</div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="max-md:hidden overflow-x-auto scrollbar-thin">
               <div className="min-w-[1050px] 2xl:min-w-full">
                 {/* Days of Week Header (Sun to Sat matching Image 2) */}
                 <div className="grid grid-cols-7 border-b border-slate-200 dark:border-[#1e2a40] bg-slate-50 dark:bg-[#0c1222] text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center py-2.5">

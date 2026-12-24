@@ -317,7 +317,7 @@ const StickyNoteEditor = memo(({
           ? isDragging
             ? "shadow-2xl ring-2 ring-indigo-500/40 scale-[1.02] transition-shadow"
             : "shadow-md hover:shadow-lg transition-shadow duration-150"
-          : "shadow-sm transition-all duration-200 w-full max-w-sm"
+          : "shadow-sm transition-all duration-200 w-full max-w-sm max-md:max-w-none"
       } overflow-hidden`}
       style={cardStyle}
     >
@@ -331,7 +331,7 @@ const StickyNoteEditor = memo(({
               }
             : undefined
         }
-        className={`flex items-center justify-between gap-2 px-3 h-10 shrink-0 border-b border-black/5 dark:border-white/5 bg-black/5 dark:bg-white/5 ${
+        className={`flex items-center justify-between gap-2 px-3 h-10 max-md:h-12 shrink-0 border-b border-black/5 dark:border-white/5 bg-black/5 dark:bg-white/5 ${
           freeMove ? "cursor-grab active:cursor-grabbing select-none touch-none" : ""
         }`}
       >
@@ -341,7 +341,7 @@ const StickyNoteEditor = memo(({
               key={c.name}
               type="button"
               onClick={() => handlePresetColor(c.name)}
-              className={`w-4 h-4 shrink-0 rounded-full cursor-pointer transition-transform hover:scale-110 ${
+              className={`w-4 h-4 max-md:w-5 max-md:h-5 shrink-0 rounded-full cursor-pointer transition-transform hover:scale-110 ${
                 color === c.name ? "ring-2 ring-black/50 dark:ring-white/50 ring-offset-1" : ""
               }`}
               style={{
@@ -356,7 +356,7 @@ const StickyNoteEditor = memo(({
           {/* Custom colour: opens the system colour picker */}
           <label
             title={isCustom ? `Custom color ${color}` : "Custom color"}
-            className={`relative w-4 h-4 shrink-0 rounded-full cursor-pointer transition-transform hover:scale-110 border border-black/10 flex items-center justify-center ${
+            className={`relative w-4 h-4 max-md:w-5 max-md:h-5 shrink-0 rounded-full cursor-pointer transition-transform hover:scale-110 border border-black/10 flex items-center justify-center ${
               isCustom ? "ring-2 ring-black/50 dark:ring-white/50 ring-offset-1" : ""
             }`}
             style={{ background: isCustom ? color : RAINBOW }}
@@ -582,7 +582,7 @@ const Stickynotes = () => {
   const layoutKey = `sticky_notes_layout_${userId || "anon"}`;
   const posKey = `sticky_notes_positions_${userId || "anon"}`;
 
-  const [freeMove, setFreeMove] = useState(() => {
+  const [freeMoveRaw, setFreeMove] = useState(() => {
     try {
       return localStorage.getItem(layoutKey) === "free";
     } catch {
@@ -602,13 +602,25 @@ const Stickynotes = () => {
   const [draggingId, setDraggingId] = useState(null);
   const boardRef = useRef(null);
   const dragRef = useRef(null);
+  // Free-move dragging is desktop-only; phones always get the grid
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const on = (e) => setIsMobile(e.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const freeMove = freeMoveRaw && !isMobile;
+
   const topZRef = useRef(10);
 
   useEffect(() => {
     try {
-      localStorage.setItem(layoutKey, freeMove ? "free" : "grid");
+      localStorage.setItem(layoutKey, freeMoveRaw ? "free" : "grid");
     } catch {}
-  }, [layoutKey, freeMove]);
+  }, [layoutKey, freeMoveRaw]);
 
   useEffect(() => {
     try {
@@ -768,11 +780,15 @@ const Stickynotes = () => {
     : undefined;
 
   return (
-    <div className="w-full">
-      <div className="flex flex-col gap-5">
+    <div className="w-full max-md:pb-24">
+      <div className="flex flex-col gap-5 max-md:gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+          <div className="md:hidden flex items-center gap-2">
+            <h2 className="text-base font-extrabold text-slate-800 dark:text-slate-100">My Notes</h2>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">{stickyNotes.length}</span>
+          </div>
+          <div className="max-md:hidden flex items-center gap-2">
+            <div className="max-md:hidden inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setFreeMove(false)}
@@ -819,7 +835,7 @@ const Stickynotes = () => {
           <button
             onClick={handleCreateNewNote}
             disabled={isCreating}
-            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-wait ml-auto"
+            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-wait ml-auto max-md:fixed max-md:bottom-6 max-md:right-4 max-md:z-30 max-md:rounded-full max-md:px-5 max-md:py-3 max-md:shadow-xl max-md:shadow-indigo-600/30"
           >
             <FiPlus size={16} />
             <span>{isCreating ? "Adding..." : "New Note"}</span>
@@ -860,7 +876,7 @@ const Stickynotes = () => {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 max-md:gap-4 items-start">
             {stickyNotes.map((note) => (
               <StickyNoteEditor
                 key={note._id}

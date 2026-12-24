@@ -4932,3 +4932,117 @@ button.wa-del-cancel{color:inherit;opacity:.75}
   .cl-scroll-row > * { flex-shrink: 0; white-space: nowrap; }
   .cl-actions > * { flex: 1 1 auto; height: 2.5rem !important; justify-content: center; }
 }
+
+/* MOM Points — table becomes stacked cards on phones (desktop untouched) */
+@media (max-width: 767px) {
+  .mom-table, .mom-table tbody { display: block; width: 100%; }
+  .mom-table thead { display: none; }
+  .mom-table tr.mom-row {
+    display: block; margin: 0 0 .75rem; border: 1px solid rgba(148,163,184,.35);
+    border-radius: 1rem; overflow: visible; box-shadow: 0 1px 2px rgba(0,0,0,.05);
+  }
+  .mom-table tr.mom-row > td {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+    min-width: 0 !important; width: 100% !important; padding: .55rem .85rem !important;
+    border: 0 !important; border-bottom: 1px solid rgba(148,163,184,.18) !important;
+    font-size: 12px;
+  }
+  .mom-table tr.mom-row > td:last-child { border-bottom: 0 !important; }
+  .mom-table tr.mom-row > td[data-title] {
+    display: block; padding: .85rem !important; font-size: 13px;
+    border-left: 3px solid #6366f1 !important; border-radius: 1rem 1rem 0 0;
+  }
+  .mom-table tr.mom-row > td[data-label]::before {
+    content: attr(data-label); flex: 0 0 5.5rem; font-size: 10px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .05em; color: #94a3b8;
+  }
+  .mom-table tr.mom-row > td[data-label] > * { min-width: 0; }
+  .mom-table tr.mom-row > td[data-label="Actions"] { justify-content: flex-end; }
+  .mom-table tr.mom-row > td[data-label="Actions"]::before { margin-right: auto; }
+  .mom-table tr.mom-add > td { border-left: 3px solid #6366f1 !important; }
+}
+
+/* Influencer / Model Artist data — table becomes stacked cards on phones */
+@media (max-width: 767px) {
+  .inf-table, .inf-table tbody { display: block; width: 100%; }
+  .inf-table thead { display: none; }
+  .inf-table tr.inf-row {
+    display: block; height: auto !important; margin: 0 0 .75rem;
+    border: 1px solid rgba(148,163,184,.4) !important; border-radius: 1rem; overflow: visible;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  .dark .inf-table tr.inf-row { background: #0f172a; }
+  .inf-table tr.inf-row > td {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+    position: static !important; left: auto !important; min-width: 0 !important; width: 100% !important;
+    padding: .55rem .9rem !important; background: transparent !important; box-shadow: none !important;
+    border: 0 !important; border-bottom: 1px solid rgba(148,163,184,.18) !important; font-size: 12.5px;
+  }
+  .inf-table tr.inf-row > td:last-child { border-bottom: 0 !important; }
+  .inf-table tr.inf-row > td[data-sno] { display: none; }
+  .inf-table tr.inf-row > td[data-label]::before {
+    content: attr(data-label); flex: 0 0 5.75rem; font-size: 10px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .05em; color: #94a3b8;
+  }
+  .inf-table tr.inf-row > td[data-label="Influencer name"],
+  .inf-table tr.inf-row > td[data-label="Model artist name"] {
+    padding: .85rem .9rem !important; font-size: 14px; border-radius: 1rem 1rem 0 0;
+    background: color-mix(in srgb, var(--accent-color) 8%, transparent) !important;
+  }
+  .inf-table tr.inf-row > td[data-label="Influencer name"]::before { display: none; }
+  .inf-table tr.inf-row > td[data-label] > * { min-width: 0; max-width: 100%; }
+  .inf-table tr.inf-row > td[data-label] .min-w-\[200px\] { min-width: 0 !important; max-width: none !important; width: 100%; }
+  .inf-table tr.inf-row > td[data-label="Actions"] { justify-content: flex-end; }
+  .inf-table tr.inf-row > td[data-label="Actions"] button { padding: .55rem !important; }
+  .inf-table tr.inf-row > td[data-label="Actions"]::before { margin-right: auto; }
+}
+
+/* Admin EOD reports — table becomes stacked cards on phones */
+@media (max-width: 767px) {
+  .eod-table, .eod-table tbody { display: block; width: 100%; }
+  .eod-table thead { display: none; }
+  .eod-table tr.eod-row {
+    position: relative; display: flex; flex-direction: column; margin: 0 0 .75rem;
+    border: 1px solid rgba(148,163,184,.4); border-radius: 1rem; overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.07);
+  }
+  .eod-table tr.eod-row > td {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem;
+    width: 100% !important; max-width: none !important; min-width: 0 !important;
+    padding: .55rem .9rem !important; border: 0 !important; box-shadow: none !important;
+    border-bottom: 1px solid rgba(148,163,184,.2) !important; text-align: left;
+  }
+  .eod-table tr.eod-row > td * { max-width: 100%; }
+  .eod-table tr.eod-row p, .eod-table tr.eod-row span { font-size: 12.5px !important; }
+  .eod-table tr.eod-row > td[data-label]::before {
+    content: attr(data-label); flex: 0 0 5.5rem; font-size: 10px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .05em; color: #64748b; padding-top: .15rem;
+  }
+  .eod-table tr.eod-row > td[data-c="member"] { order: 1; padding: .9rem 3rem .9rem .9rem !important; background: rgba(255,255,255,.45); }
+  .eod-table tr.eod-row > td[data-c="date"] { order: 2; }
+  .eod-table tr.eod-row > td[data-c="status"] { order: 3; align-items: center; }
+  .eod-table tr.eod-row > td[data-c="tasks"] { order: 4; flex-direction: column; gap: .35rem; }
+  .eod-table tr.eod-row > td[data-c="done"] { order: 5; align-items: center; }
+  .eod-table tr.eod-row > td[data-c="pending"] { order: 6; }
+  .eod-table tr.eod-row > td[data-c="plan"] { order: 7; }
+  .eod-table tr.eod-row > td[data-c="time"] { order: 8; align-items: center; }
+  .eod-table tr.eod-row > td[data-c="act"] { order: 9; justify-content: flex-end; border-bottom: 0 !important; background: rgba(255,255,255,.35); }
+  .eod-table tr.eod-row > td[data-c="act"] button { width: 2.5rem !important; height: 2.5rem !important; }
+  .eod-table tr.eod-row > td[data-c="sel"] {
+    position: absolute; top: .55rem; right: .6rem; width: auto !important; padding: .35rem !important;
+    border: 0 !important; z-index: 2; order: 0;
+  }
+  .eod-table tr.eod-row > td[data-c="sel"] input { width: 1.25rem; height: 1.25rem; margin: 0; }
+}
+
+/* Social accounts — pending clients table as cards on phones */
+@media (max-width: 767px) {
+  .sa-pending, .sa-pending tbody { display: block; width: 100%; }
+  .sa-pending thead { display: none; }
+  .sa-pending tbody > tr {
+    display: flex; flex-direction: column; gap: .6rem; padding: .85rem .9rem;
+    border-bottom: 1px solid rgba(148,163,184,.25);
+  }
+  .sa-pending tbody > tr > td { display: block; padding: 0 !important; text-align: left !important; }
+  .sa-pending tbody > tr > td:last-child button { width: 100%; justify-content: center; padding: .7rem 1rem; font-size: 12px; }
+}

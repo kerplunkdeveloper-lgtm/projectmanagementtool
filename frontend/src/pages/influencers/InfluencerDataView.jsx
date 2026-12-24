@@ -500,17 +500,19 @@ const PortfolioCell = ({ stored }) => {
   );
 };
 
-const freezeCell = (el, key, frozenKeys, lastFrozen, offsets) =>
-  frozenKeys.includes(key)
-    ? React.cloneElement(el, { className: `${el.props.className} ${FROZEN_CELL}${key === lastFrozen ? SHADOW : ""}`, style: { left: offsets[key] ?? 0 } })
-    : el;
+const freezeCell = (el, key, frozenKeys, lastFrozen, offsets) => {
+  const label = COLUMNS.find((c) => c.key === key)?.label;
+  return frozenKeys.includes(key)
+    ? React.cloneElement(el, { "data-label": label, className: `${el.props.className} ${FROZEN_CELL}${key === lastFrozen ? SHADOW : ""}`, style: { left: offsets[key] ?? 0 } })
+    : React.cloneElement(el, { "data-label": label });
+};
 
 // Memoised: typing in the search box / opening a drawer no longer re-renders every row
 const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, frozenKeys, lastFrozen, offsets, onField, onClient, onEdit, onDelete, onRemarks, amountCharges, smGroups, smColors, clientGroups, renderClient, locationGroups }) {
   const freeze = (el, key) => freezeCell(el, key, frozenKeys, lastFrozen, offsets);
   return (
-    <tr className="group h-10 border-b border-gray-100 odd:bg-white even:bg-gray-50/60 hover:bg-[color-mix(in_srgb,var(--accent-color)_8%,white)] dark:hover:bg-[rgba(255,255,255,0.08)]">
-                <td style={{ left: 0 }} className={`px-1.5 py-0.5 text-gray-400 ${FROZEN_CELL}${lastFrozen === "sno" ? SHADOW : ""}`}>{no}</td>
+    <tr className="inf-row group h-10 border-b border-gray-100 odd:bg-white even:bg-gray-50/60 hover:bg-[color-mix(in_srgb,var(--accent-color)_8%,white)] dark:hover:bg-[rgba(255,255,255,0.08)]">
+                <td data-sno="1" style={{ left: 0 }} className={`px-1.5 py-0.5 text-gray-400 ${FROZEN_CELL}${lastFrozen === "sno" ? SHADOW : ""}`}>{no}</td>
                 {shownCols.map((c) => freeze(({
                   influencerName: (
                 <td key="influencerName" className="px-1.5 py-0.5">
@@ -587,7 +589,7 @@ const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, froz
                       className="h-[34px]! w-[132px] rounded-md! border! border-gray-300! bg-white! px-2! py-0! text-[12px]! leading-5! shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:[color-scheme:dark] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
                   </td>,
                 }[c.key]), c.key))}
-                <td className="px-1.5 py-0.5">
+                <td data-label="Actions" className="px-1.5 py-0.5">
                   <div className="flex justify-center gap-1">
                     <button onClick={() => onEdit(r)} title="Edit" className="rounded p-0.5 text-gray-500 hover:bg-white hover:text-[var(--accent-color)]"><FiEdit2 size={13} /></button>
                     <button onClick={() => onDelete(r)} title="Delete" className="rounded p-0.5 text-gray-500 hover:bg-white hover:text-red-600"><FiTrash2 size={13} /></button>
@@ -896,7 +898,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
             <p className="text-[11px] text-gray-500">{subtitle}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-md:w-full max-md:grid max-md:grid-cols-3 max-md:[&>div>button]:w-full max-md:[&_button]:py-2.5 max-md:[&_button]:justify-center">
           <div className="relative">
             <button onClick={() => setColsOpen((o) => !o)} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-100">
               <FiColumns size={14} /> Columns
@@ -942,7 +944,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
               </>
             )}
           </div>
-          <button onClick={() => setForm({ ...EMPTY, onboardingDate: toInputDate(new Date()) })} className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90" style={{ background: GREEN }}>
+          <button onClick={() => setForm({ ...EMPTY, onboardingDate: toInputDate(new Date()) })} className="max-md:col-span-3 max-md:order-first flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90" style={{ background: GREEN }}>
             <FiPlus size={14} /> Add {noun}
           </button>
         </div>
@@ -951,11 +953,11 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
       {tabs}
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-2.5 shadow-sm">
-        <div className="relative min-w-[240px] flex-1 sm:max-w-sm">
+      <div className="flex flex-wrap max-md:grid max-md:grid-cols-2 items-center gap-2.5 max-md:gap-2 rounded-xl border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-2.5 shadow-sm max-md:[&_.w-64]:w-full max-md:[&_.w-48]:w-full">
+        <div className="relative min-w-[240px] max-md:min-w-0 max-md:col-span-2 flex-1 sm:max-w-sm">
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, account, contact, link, client, SM…" className={`${inputCls}`} />
         </div>
-        <div className="relative">
+        <div className="relative max-md:[&>select]:w-full">
           <select value={location} onChange={(e) => { setLocation(e.target.value); setPage(1); }} className={`${inputCls}`}>
             <option value="All">All locations</option>
             {allLocations.map((l) => <option key={l} value={l}>{l}</option>)}
@@ -985,8 +987,8 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
       </div>
 
       {/* Table */}
-      <div className={`min-h-0 flex-1 overflow-auto rounded-xl border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white shadow-sm transition-opacity ${loading && rows.length ? "opacity-60" : ""}`}>
-        <table className="w-full border-collapse text-[12px]">
+      <div className={`min-h-0 flex-1 overflow-auto rounded-xl border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white shadow-sm max-md:border-0 max-md:bg-transparent max-md:shadow-none transition-opacity ${loading && rows.length ? "opacity-60" : ""}`}>
+        <table className="inf-table w-full border-collapse text-[12px]">
           <thead className="sticky top-0 z-10 text-white" style={{ background: GREEN }}>
             <tr>
               <th ref={(el) => { thRefs.current.sno = el; }} style={{ position: "sticky", left: 0, zIndex: 20, background: GREEN }} className={`w-10 whitespace-nowrap px-2 py-0.5 text-left text-[12px] font-semibold${lastFrozen === "sno" ? SHADOW : ""}`}>S no</th>
@@ -1048,7 +1050,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
           <style>{"@keyframes infDrawerIn{from{transform:translateX(32px);opacity:.4}to{transform:none;opacity:1}}"}</style>
           <form onSubmit={save} className="flex h-full w-full max-w-3xl flex-col bg-white shadow-2xl" style={{ animation: "infDrawerIn .22s ease-out" }}>
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 px-6 py-4 text-[#fff]" style={{ background: GREEN }}>
+            <div className="flex items-center justify-between gap-3 px-6 max-md:px-4 py-4 text-[#fff]" style={{ background: GREEN }}>
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-bold">
                   {(form.influencerName || "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || <FiUsers size={18} />}
@@ -1062,7 +1064,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
             </div>
 
             {/* Body */}
-            <div className="flex-1 space-y-5 overflow-y-auto bg-gray-50/60 p-6">
+            <div className="flex-1 space-y-5 overflow-y-auto bg-gray-50/60 p-6 max-md:p-3">
               <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-[rgba(255,255,255,0.12)]">
                 <h3 className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-gray-500"><FiUsers size={13} /> Basic details</h3>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -281,14 +281,14 @@ const MomRow = memo(
         onClick={() => {
           if (isUnread) onUpdateField(mom._id, "isRead", true);
         }}
-        className={`border-b border-slate-200 dark:border-white/5 ${
+        className={`mom-row border-b border-slate-200 dark:border-white/5 ${
           isUnread
             ? "bg-blue-50/50 dark:bg-blue-900/10"
             : "bg-white dark:bg-[#111115]"
         } hover:bg-slate-50 dark:hover:bg-white/[0.02] group transition-colors cursor-default`}
       >
         {/* Title */}
-        <td
+        <td data-title="1"
           className="px-2 py-1 font-semibold min-w-[200px] md:min-w-[260px] relative"
           style={{ borderLeft: "2.5px solid #6366f1" }}
         >
@@ -363,7 +363,7 @@ const MomRow = memo(
         </td>
 
         {/* Client */}
-        <td className="px-2 py-1 font-medium">
+        <td data-label="Client" className="px-2 py-1 font-medium">
           <div className="relative inline-block w-full">
             <select
               value={mom.client?._id || mom.client || ""}
@@ -408,7 +408,7 @@ const MomRow = memo(
         </td>
 
         {/* MOM Type */}
-        <td className="px-2 py-1 font-medium">
+        <td data-label="MOM Type" className="px-2 py-1 font-medium">
           <div className="relative inline-block w-full">
             <select
               value={mom.momType || ""}
@@ -440,7 +440,7 @@ const MomRow = memo(
         </td>
 
         {/* Created By */}
-        <td className="px-2 py-1 font-medium">
+        <td data-label="Created By" className="px-2 py-1 font-medium">
           <div className="flex items-center gap-1.5">
             {mom.createdBy ? (
               <>
@@ -474,7 +474,7 @@ const MomRow = memo(
         </td>
 
         {/* Assignee */}
-        <td className="px-2 py-1 font-medium">
+        <td data-label="Assignee" className="px-2 py-1 font-medium">
           <div className="relative inline-block w-full">
             <div
               onClick={() => onToggleAssigneeDropdown(mom._id)}
@@ -615,7 +615,7 @@ const MomRow = memo(
         </td>
 
         {/* Start Date */}
-        <td className="px-2 py-1">
+        <td data-label="Start Date" className="px-2 py-1">
           <div className="relative h-5 flex items-center justify-start transition-all cursor-pointer">
             {mom.startDate ? (
               <div className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded border border-blue-300 text-blue-800 text-[9px] font-bold bg-blue-100 shadow-2xs tabular-nums">
@@ -645,7 +645,7 @@ const MomRow = memo(
         </td>
 
         {/* End Date */}
-        <td className="px-2 py-1">
+        <td data-label="End Date" className="px-2 py-1">
           <div className="relative h-5 flex items-center justify-start transition-all cursor-pointer">
             {mom.endDate ? (
               <div className="flex items-center flex-nowrap gap-1 px-1.5 py-0.5 rounded border border-rose-300 text-rose-800 text-[9px] font-bold bg-rose-100 shadow-2xs tabular-nums">
@@ -675,7 +675,7 @@ const MomRow = memo(
         </td>
 
         {/* Status */}
-        <td className="px-2 py-1 font-medium">
+        <td data-label="Status" className="px-2 py-1 font-medium">
           <div className="relative inline-block w-full">
             <select
               value={mom.status || "Not Started"}
@@ -700,7 +700,7 @@ const MomRow = memo(
         </td>
 
         {/* Created Time */}
-        <td className="px-2 py-1 whitespace-nowrap tabular-nums">
+        <td data-label="Created" className="px-2 py-1 whitespace-nowrap tabular-nums">
           {dateFormatted === "-" ? (
             <span className="text-slate-400 text-[9.5px]">-</span>
           ) : (
@@ -716,7 +716,7 @@ const MomRow = memo(
         </td>
 
         {/* Actions */}
-        <td className="px-2 py-1 text-center font-medium">
+        <td data-label="Actions" className="px-2 py-1 text-center font-medium">
           <div className="flex justify-center items-center">
             <button
               type="button"
@@ -1301,11 +1301,11 @@ const MomPoints = () => {
       {/* Top Header Banner with Navigation Tabs */}
       <div className="flex flex-col theme-bg-accent text-white rounded-2xl shadow-md lg:flex-row lg:items-center lg:justify-between gap-3 p-2 sm:p-2.5">
         {/* Left Side: Tabs */}
-        <div className="flex items-center gap-1 bg-black/15 dark:bg-black/30 p-1 rounded-lg backdrop-blur-sm self-start sm:self-auto">
+        <div className="flex items-center gap-1 bg-black/15 dark:bg-black/30 p-1 rounded-lg backdrop-blur-sm self-start max-md:self-stretch sm:self-auto">
           <button
             type="button"
             onClick={() => handleTabChange("mom")}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1 max-md:flex-1 max-md:justify-center max-md:py-2 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
               activeTab === "mom"
                 ? "bg-white text-slate-900 shadow-sm"
                 : "text-white/80 hover:text-white hover:bg-white/10"
@@ -1317,7 +1317,7 @@ const MomPoints = () => {
           <button
             type="button"
             onClick={() => handleTabChange("client-calls")}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1 max-md:flex-1 max-md:justify-center max-md:py-2 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
               activeTab === "client-calls"
                 ? "bg-white text-slate-900 shadow-sm"
                 : "text-white/80 hover:text-white hover:bg-white/10"
@@ -1330,7 +1330,7 @@ const MomPoints = () => {
 
         {/* Right Side Action Buttons (visible when in MOM Points tab) */}
         {activeTab === "mom" && (
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-2 max-md:[&>button]:flex-1 max-md:[&>button]:justify-center max-md:[&>button]:py-2.5">
             <button
               type="button"
               onClick={handleDownloadExcel}
@@ -1360,16 +1360,16 @@ const MomPoints = () => {
       ) : (
         <>
           {/* SEARCH & FILTERS BAR */}
-          <div className="flex flex-wrap items-center gap-2 p-2 theme-bg-card border theme-border rounded-xl shadow-sm">
+          <div className="flex flex-wrap max-md:grid max-md:grid-cols-2 items-center gap-2 p-2 theme-bg-card border theme-border rounded-xl shadow-sm">
             {/* Quick Search */}
-            <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <div className="relative flex-1 min-w-[180px] max-w-xs max-md:max-w-none max-md:col-span-2">
               
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search title or client..."
-                className="w-full text-[11px]! border theme-border rounded-md pl-8! pr-7! py-1! theme-bg-element theme-text-primary outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                className="w-full text-[11px]! border theme-border rounded-md pl-8! pr-7! py-1! max-md:py-2.5! theme-bg-element theme-text-primary outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
               />
               {searchQuery && (
                 <button
@@ -1397,7 +1397,7 @@ const MomPoints = () => {
                 <select
                   value={filterCreatedBy}
                   onChange={(e) => withPageReset(setFilterCreatedBy)(e.target.value)}
-                  className="text-[11px]! border theme-border rounded-md px-2! py-1! theme-bg-element theme-text-primary outline-none cursor-pointer"
+                  className="text-[11px]! border theme-border rounded-md px-2! py-1! max-md:py-2.5! max-md:w-full theme-bg-element theme-text-primary outline-none cursor-pointer"
                 >
                   <option value="">All Creators</option>
                   {users.map((u) => (
@@ -1410,7 +1410,7 @@ const MomPoints = () => {
                 <select
                   value={filterAssignedTo}
                   onChange={(e) => withPageReset(setFilterAssignedTo)(e.target.value)}
-                  className="text-[11px]! border theme-border rounded-md px-2! py-1! theme-bg-element theme-text-primary outline-none cursor-pointer"
+                  className="text-[11px]! border theme-border rounded-md px-2! py-1! max-md:py-2.5! max-md:w-full theme-bg-element theme-text-primary outline-none cursor-pointer"
                 >
                   <option value="">All Assignees</option>
                   {users.map((u) => (
@@ -1425,7 +1425,7 @@ const MomPoints = () => {
             <select
               value={filterStatus}
               onChange={(e) => withPageReset(setFilterStatus)(e.target.value)}
-              className="text-[11px]! border theme-border rounded-md px-2! py-1! theme-bg-element theme-text-primary outline-none cursor-pointer"
+              className="text-[11px]! border theme-border rounded-md px-2! py-1! max-md:py-2.5! max-md:w-full theme-bg-element theme-text-primary outline-none cursor-pointer"
             >
               <option value="">All Statuses</option>
               {statuses.map((s) => (
@@ -1439,7 +1439,7 @@ const MomPoints = () => {
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="text-[11px] text-rose-500 hover:text-rose-600 font-semibold ml-auto px-2 py-1 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                className="text-[11px] text-rose-500 hover:text-rose-600 font-semibold ml-auto max-md:col-span-2 max-md:ml-0 max-md:py-2 px-2 py-1 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
               >
                 Clear Filters
               </button>
@@ -1448,7 +1448,7 @@ const MomPoints = () => {
 
           {/* TABLE */}
           {/* Card = scrollable table + pagination pinned at the bottom (always visible) */}
-          <div className="relative flex flex-col h-[calc(100vh-230px)] min-h-[400px] bg-white dark:bg-[#111115] border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+          <div className="relative flex flex-col h-[calc(100vh-230px)] min-h-[400px] max-md:h-auto max-md:min-h-0 max-md:bg-transparent max-md:border-0 max-md:shadow-none max-md:overflow-visible bg-white dark:bg-[#111115] border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
             {/* Thin progress bar for background page/filter fetches */}
             {fetching && !loading && (
               <div className="absolute top-0 left-0 right-0 h-0.5 z-30 overflow-hidden rounded-t-xl">
@@ -1458,11 +1458,11 @@ const MomPoints = () => {
             )}
             <div
               ref={tableScrollRef}
-              className={`flex-1 min-h-0 overflow-x-auto overflow-y-auto w-full relative scrollbar-thin ${
+              className={`flex-1 min-h-0 overflow-x-auto overflow-y-auto max-md:overflow-visible w-full relative scrollbar-thin ${
                 openAssigneeDropdown ? "pb-[250px]" : ""
               }`}
             >
-              <table className="w-full text-left border-collapse text-[10.5px]">
+              <table className="mom-table w-full text-left border-collapse text-[10.5px]">
                 <thead className="sticky top-0 z-20 shadow-[0_1px_0_0_rgba(226,232,240,1)] dark:shadow-[0_1px_0_0_rgba(255,255,255,0.06)]">
                   <tr className="bg-slate-50 dark:bg-[#16161b] text-slate-700 dark:text-slate-300 tracking-wider text-[10.5px]">
                     <th className="px-2 py-1.5 border-b border-slate-200 dark:border-white/5 whitespace-nowrap min-w-[200px] md:min-w-[260px]">
@@ -1503,7 +1503,7 @@ const MomPoints = () => {
                   }`}
                 >
                   {/* Inline Add Row */}
-                  <tr className="border-b border-slate-200 dark:border-white/5 bg-white dark:bg-[#111115] hover:bg-slate-50/50">
+                  <tr className="mom-row mom-add border-b border-slate-200 dark:border-white/5 bg-white dark:bg-[#111115] hover:bg-slate-50/50">
                     <td
                       className="px-2 py-1 border-b border-slate-200 dark:border-white/5 min-w-[200px] md:min-w-[260px]"
                       style={{ borderLeft: "2.5px solid #6366f1" }}
@@ -1557,7 +1557,7 @@ const MomPoints = () => {
                     </td>
                     <td
                       colSpan="9"
-                      className="px-3 py-1.5 border-b border-slate-200 dark:border-white/5 bg-transparent"
+                      className="max-md:hidden px-3 py-1.5 border-b border-slate-200 dark:border-white/5 bg-transparent"
                     ></td>
                   </tr>
 

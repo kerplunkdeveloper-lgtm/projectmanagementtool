@@ -601,7 +601,16 @@ const SocialAccounts = () => {
   const [managerFilter, setManagerFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [platformFilter, setPlatformFilter] = useState("All");
-  const [viewMode, setViewMode] = useState("table");
+  const [viewMode, setViewMode] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches ? "cards" : "table",
+  );
+  // Phones always get the card layout (wide credential table is unusable there)
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const on = (e) => e.matches && setViewMode("cards");
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   const [listTab, setListTab] = useState("accounts"); // "accounts" | "pending"
 
   // Modal States
@@ -2271,7 +2280,7 @@ const SocialAccounts = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap max-md:flex-nowrap max-md:w-full max-md:[&>button]:h-11 max-md:[&>button]:justify-center">
           <button
             onClick={() => dispatch(getSocialAccounts())}
             disabled={isLoading}
@@ -2293,7 +2302,7 @@ const SocialAccounts = () => {
 
           <button
             onClick={handleOpenAdd}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl theme-bg-accent text-white dark:text-black text-[11px] font-bold shadow-md transition-all transform active:scale-95 cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 max-md:flex-1 rounded-xl theme-bg-accent text-white dark:text-black text-[11px] font-bold shadow-md transition-all transform active:scale-95 cursor-pointer"
           >
             <FiPlus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Add Account</span>
@@ -2431,8 +2440,8 @@ const SocialAccounts = () => {
       {/* ======================================================== */}
       {/* TAB SWITCHER: ACCOUNTS VS PENDING CLIENTS                */}
       {/* ======================================================== */}
-      <div className="flex items-center gap-2.5 flex-wrap lg:flex-nowrap">
-        <div className="inline-flex items-center shrink-0 p-1 rounded-xl bg-slate-100 dark:bg-[#141e33] border border-slate-200/70 dark:border-white/10">
+      <div className="flex items-center gap-2.5 flex-wrap lg:flex-nowrap max-md:gap-2">
+        <div className="inline-flex items-center shrink-0 max-md:w-full max-md:[&>button]:flex-1 max-md:[&>button]:justify-center max-md:[&>button]:py-2.5 p-1 rounded-xl bg-slate-100 dark:bg-[#141e33] border border-slate-200/70 dark:border-white/10">
           <button
             type="button"
             onClick={() => setListTab("accounts")}
@@ -2473,7 +2482,7 @@ const SocialAccounts = () => {
         </div>
 
         {/* Search Input */}
-        <div className="relative flex-1 min-w-[180px]">
+        <div className="relative flex-1 min-w-[180px] max-md:basis-full max-md:[&>input]:py-2.5 max-md:[&>input]:text-[13px]">
           <input
             type="text"
             value={searchTerm}
@@ -2492,7 +2501,7 @@ const SocialAccounts = () => {
         </div>
 
         {/* Filters & View toggle */}
-        <div className="flex items-center gap-2 shrink-0 flex-wrap lg:flex-nowrap">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap lg:flex-nowrap max-md:grid max-md:grid-cols-2 max-md:w-full max-md:[&>select]:w-full max-md:[&>select]:min-w-0 max-md:[&>select]:py-2.5 max-md:[&>select]:text-xs">
           {/* Client Filter */}
           <select
             value={clientFilter}
@@ -2551,7 +2560,7 @@ const SocialAccounts = () => {
               </select>
 
               {/* View Mode Toggle */}
-              <div className="flex items-center bg-slate-100 dark:bg-[#141e33] p-0.5 rounded-lg border border-slate-200/60 dark:border-white/10">
+              <div className="max-md:hidden flex items-center bg-slate-100 dark:bg-[#141e33] p-0.5 rounded-lg border border-slate-200/60 dark:border-white/10">
                 <button
                   onClick={() => setViewMode("cards")}
                   className={`p-1.5 rounded-md transition-all cursor-pointer ${
@@ -2609,7 +2618,7 @@ const SocialAccounts = () => {
         ) : (
           <div className="bg-white dark:bg-[#0c1322] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="sa-pending w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-[#111a2e] text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <th className="py-2.5 px-3.5">Client Name</th>
@@ -2685,7 +2694,7 @@ const SocialAccounts = () => {
               initial={{ opacity: 0, scale: 0.96, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 15 }}
-              className="relative w-full max-w-2xl bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden my-6 z-10 flex flex-col max-h-[90vh]"
+              className="relative w-full max-w-2xl bg-white dark:bg-[#0c1322] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden my-6 max-md:my-0 z-10 flex flex-col max-h-[90vh] max-md:max-h-[96vh]"
             >
               {/* Modal Header */}
               <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between bg-slate-50/70 dark:bg-[#0e1628]/80">
@@ -3738,7 +3747,7 @@ const SocialAccounts = () => {
                 )}
 
                 {/* Modal Footer Actions */}
-                <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-end gap-2">
+                <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-end gap-2 max-md:sticky max-md:bottom-0 max-md:bg-white max-md:dark:bg-[#0c1322] max-md:pb-3 max-md:-mb-2 max-md:[&>button]:flex-1 max-md:[&>button]:justify-center max-md:[&>button]:py-3">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}

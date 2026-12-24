@@ -91,11 +91,11 @@ const DashboardCards = () => {
   if (!canView) return null;
 
   return (
-    <div className="w-full flex flex-col xl:flex-row gap-6 items-stretch">
+    <div className="w-full flex flex-col xl:flex-row gap-6 max-md:gap-4 items-stretch">
       {/* LEFT SIDE: Clients Overview (Hidden for HR Department) */}
       {!isHr && (
-        <div className="flex flex-col gap-4 w-full xl:w-[340px] shrink-0">
-          <div className="mb-2 flex items-center gap-3">
+        <div className="flex flex-col max-md:grid max-md:grid-cols-2 gap-4 max-md:gap-3 w-full xl:w-[340px] shrink-0">
+          <div className="mb-2 max-md:mb-0 max-md:col-span-2 flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-sm border border-blue-100 dark:border-slate-700">
               <FiUsers size={18} />
             </div>
@@ -110,7 +110,7 @@ const DashboardCards = () => {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
-            className="bg-[#e5faeb] border border-[#d1fae5] dark:border-emerald-800/40 rounded-[28px] p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden group flex-1 min-h-[200px] flex flex-col justify-between"
+            className="bg-[#e5faeb] border border-[#d1fae5] dark:border-emerald-800/40 rounded-[28px] p-5 sm:p-6 max-md:p-3.5 max-md:rounded-3xl shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden group flex-1 min-h-[200px] max-md:min-h-[140px] flex flex-col justify-between"
           >
             {/* Top Status Badge */}
             <div className="flex items-center gap-2.5 z-10">
@@ -118,7 +118,7 @@ const DashboardCards = () => {
                 <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 animate-ping"></span>
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-[#16a34a] shadow-[0_0_10px_rgba(22,163,74,0.8)] ring-2 ring-[#16a34a]/20"></span>
               </span>
-              <span className="text-[16px] sm:text-[17px] font-bold text-[#0f172a] tracking-tight">
+              <span className="text-[16px] max-md:text-[13px] sm:text-[17px] font-bold text-[#0f172a] tracking-tight">
                 Active clients
               </span>
             </div>
@@ -126,15 +126,15 @@ const DashboardCards = () => {
             {/* Bottom Content: Number + Subtitle on Left, 3D Mascot on Right */}
             <div className="flex items-end justify-between mt-3 gap-2 z-10">
               <div className="flex flex-col pr-1">
-                <h1 className="text-5xl sm:text-6xl font-black text-[#0f172a] tracking-tight leading-none mb-2">
+                <h1 className="text-5xl max-md:text-4xl sm:text-6xl font-black text-[#0f172a] tracking-tight leading-none mb-2">
                   {activeClientsCount}
                 </h1>
-                <p className="text-[13px] font-medium text-black italic  leading-snug whitespace-nowrap">
+                <p className="text-[13px] font-medium text-black italic  leading-snug whitespace-nowrap max-md:whitespace-normal max-md:text-[11px]">
                   Currently working with you
                 </p>
               </div>
 
-              <div className="shrink-0 w-28 h-28 sm:w-32 sm:h-32 -mr-1 -mb-2 flex items-end justify-end">
+              <div className="shrink-0 w-28 h-28 max-md:w-14 max-md:h-14 sm:w-32 sm:h-32 -mr-1 -mb-2 flex items-end justify-end">
                 <img
                   src="/Robots/active-robot.jpg"
                   alt="Active clients mascot"
@@ -150,14 +150,14 @@ const DashboardCards = () => {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: 0.1 }}
-              className="bg-[#fbe8e1] border border-[#ffe4e6] dark:border-rose-900/40 rounded-[28px] p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden group flex-1 min-h-[200px] flex flex-col justify-between"
+              className="bg-[#fbe8e1] border border-[#ffe4e6] dark:border-rose-900/40 rounded-[28px] p-5 sm:p-6 max-md:p-3.5 max-md:rounded-3xl shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden group flex-1 min-h-[200px] max-md:min-h-[140px] flex flex-col justify-between"
             >
               {/* Top Status Badge */}
               <div className="flex items-center gap-2.5 z-10">
                 <span className="relative flex h-3.5 w-3.5 items-center justify-center">
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-[#f43f5e] shadow-[0_0_10px_rgba(244,63,94,0.8)] ring-2 ring-[#f43f5e]/20"></span>
                 </span>
-                <span className="text-[16px] sm:text-[17px] font-bold text-[#0f172a] tracking-tight">
+                <span className="text-[16px] max-md:text-[13px] sm:text-[17px] font-bold text-[#0f172a] tracking-tight">
                   Inactive clients
                 </span>
               </div>
@@ -165,15 +165,15 @@ const DashboardCards = () => {
               {/* Bottom Content: Number + Subtitle on Left, 3D Mascot on Right */}
               <div className="flex items-end justify-between mt-3 gap-2 z-10">
                 <div className="flex flex-col pr-1">
-                  <h1 className="text-5xl sm:text-6xl font-black text-[#0f172a] tracking-tight leading-none mb-2">
+                  <h1 className="text-5xl max-md:text-4xl sm:text-6xl font-black text-[#0f172a] tracking-tight leading-none mb-2">
                     {inactiveClientsCount}
                   </h1>
-                  <p className="text-[13px] font-medium text-black italic leading-snug whitespace-nowrap">
+                  <p className="text-[13px] font-medium text-black italic leading-snug whitespace-nowrap max-md:whitespace-normal max-md:text-[11px]">
                     No recent activity
                   </p>
                 </div>
 
-                <div className="shrink-0 w-28 h-28 sm:w-32 sm:h-32 -mr-1 -mb-2 flex items-end justify-end">
+                <div className="shrink-0 w-28 h-28 max-md:w-14 max-md:h-14 sm:w-32 sm:h-32 -mr-1 -mb-2 flex items-end justify-end">
                   <img
                     src="/Robots/inactive-robot.jpg"
                     alt="Inactive clients mascot"
@@ -187,7 +187,7 @@ const DashboardCards = () => {
       )}
 
       {/* RIGHT SIDE: Team Strength */}
-      <div className="flex-1 sidebar-bg rounded-[24px] p-6  shadow-sm flex flex-col">
+      <div className="flex-1 sidebar-bg rounded-[24px] p-6 max-md:p-3.5 shadow-sm flex flex-col">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
@@ -211,7 +211,7 @@ const DashboardCards = () => {
         </div>
 
         {/* Roles Grid */}
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${isHr ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3"} gap-3 mb-6`}>
+        <div className={`grid grid-cols-2 sm:grid-cols-2 max-md:gap-2 ${isHr ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3"} gap-3 mb-6`}>
           {uniqueDepts.map((dept, index) => {
             const deptUsers = (users || []).filter((u) => u.department === dept);
             const count = deptUsers.length;
@@ -234,9 +234,9 @@ const DashboardCards = () => {
                 onKeyDown={(e) => {
                   if (e.target === e.currentTarget && e.key === "Enter") openUsers(dept, "all");
                 }}
-                className=" rounded-2xl p-3.5 flex items-center gap-3 hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all group bg-white dark:bg-slate-800/50 relative overflow-hidden cursor-pointer"
+                className=" rounded-2xl p-3.5 max-md:p-2.5 flex items-center gap-3 max-md:gap-2 hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all group bg-white dark:bg-slate-800/50 relative overflow-hidden cursor-pointer"
               >
-                <div className="absolute top-2 right-2 p-1 text-slate-300 dark:text-slate-600 group-hover:text-slate-400 transition-colors">
+                <div className="max-md:hidden absolute top-2 right-2 p-1 text-slate-300 dark:text-slate-600 group-hover:text-slate-400 transition-colors">
                   <FiMoreVertical size={12} />
                 </div>
                 
@@ -245,10 +245,10 @@ const DashboardCards = () => {
                   {styles.icon}
                 </div>
 
-                <div className={`w-11 h-11 rounded-full ${styles.bg} text-white flex items-center justify-center text-lg shrink-0 shadow-sm`}>
+                <div className={`w-11 h-11 max-md:w-8 max-md:h-8 max-md:text-sm rounded-full ${styles.bg} text-white flex items-center justify-center text-lg shrink-0 shadow-sm`}>
                   {styles.icon}
                 </div>
-                <div className="flex-1 pr-4">
+                <div className="flex-1 pr-4 max-md:pr-0 min-w-0">
                   <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-0.5 line-clamp-1">{dept}</p>
                   <h3 className={`text-xl font-black leading-none ${styles.color}`}>{count}</h3>
                   <div className="flex flex-wrap items-center gap-x-2 mt-1.5 text-[10px] font-semibold">

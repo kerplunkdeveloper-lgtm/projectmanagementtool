@@ -2071,7 +2071,7 @@ const Dashboardmain = () => {
 
           {/* Tabs matching reference image & Create task button */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-white/5 pb-1 mb-2">
-            <div className="flex items-center gap-4 sm:gap-6">
+            <div className="flex items-center gap-4 sm:gap-6 max-md:max-w-full max-md:overflow-x-auto no-scrollbar max-md:whitespace-nowrap">
               {[
                 {
                   id: "All",
@@ -2094,7 +2094,7 @@ const Dashboardmain = () => {
                       setGoalTab(tab.id);
                       setEditingGoalId(null);
                     }}
-                    className={`text-xs font-semibold pb-1.5 cursor-pointer relative transition-colors ${
+                    className={`text-xs font-semibold pb-1.5 max-md:pb-2.5 cursor-pointer relative transition-colors shrink-0 ${
                       isActive
                         ? "text-slate-900 dark:text-white"
                         : "text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
@@ -2275,7 +2275,7 @@ const Dashboardmain = () => {
                               e.stopPropagation();
                               handleDeleteGoalClick(g._id);
                             }}
-                            className="w-5 h-5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/20 flex items-center justify-center text-slate-400 hover:text-rose-500 transition-colors cursor-pointer shrink-0 opacity-0 group-hover/row:opacity-100"
+                            className="w-5 h-5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/20 flex items-center justify-center text-slate-400 hover:text-rose-500 transition-colors cursor-pointer shrink-0 opacity-0 max-md:opacity-100 max-md:w-7 max-md:h-7 group-hover/row:opacity-100"
                           >
                             <FiTrash2 size={11} />
                           </button>

@@ -233,7 +233,7 @@ const ContentCalendarReport = () => {
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Monthly Report</h1>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap max-md:w-full max-md:[&>button]:flex-1 max-md:[&>button]:justify-center max-md:[&>button]:py-2.5 max-md:[&>button]:min-h-[42px]">
           <div className="flex items-center bg-white dark:bg-[#0c1220] border border-slate-200 dark:border-[#1e2a40] rounded-xl p-0.5 shadow-xs">
             <button type="button" onClick={() => { setYear((y) => y - 1); setSelectedMonth(null); }} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-[#182338] cursor-pointer">
               <FiChevronLeft size={16} />

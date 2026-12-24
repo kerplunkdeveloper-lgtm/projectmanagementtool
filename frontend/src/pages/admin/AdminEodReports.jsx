@@ -1065,7 +1065,7 @@ const AdminEodReports = () => {
         
         {/* HEADER: department tabs + date navigation */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 mb-2">
-          <div className="inline-flex items-center bg-slate-100/80 dark:bg-[#0b1220] p-0.5 rounded-xl border border-slate-200/60 dark:border-white/10 self-start">
+          <div className="inline-flex items-center bg-slate-100/80 dark:bg-[#0b1220] p-0.5 rounded-xl border border-slate-200/60 dark:border-white/10 self-start max-md:max-w-full max-md:overflow-x-auto no-scrollbar max-md:[&>button]:shrink-0 max-md:[&>button]:whitespace-nowrap max-md:[&>button]:h-9">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -1098,7 +1098,7 @@ const AdminEodReports = () => {
           </div>
 
           {!["Social Media Daily Reports", "HR Report"].includes(activeTab) && (
-          <div className="inline-flex flex-wrap items-center gap-1.5 self-start lg:self-auto">
+          <div className="inline-flex flex-wrap items-center gap-1.5 self-start max-md:self-stretch max-md:w-full max-md:[&>div:first-child]:flex-1 max-md:[&>div:first-child>button]:flex-1 max-md:[&>div:first-child>button]:h-9 max-md:[&>div:last-child]:w-full max-md:[&>div:last-child]:justify-between max-md:[&>div:last-child]:h-11 lg:self-auto">
             <div className="inline-flex items-center bg-slate-100/80 dark:bg-[#0b1220] p-0.5 rounded-xl border border-slate-200/60 dark:border-white/10">
               {[
                 ["Today", handleSetToday, selectedDate === getLocalDateStr()],
@@ -1158,7 +1158,7 @@ const AdminEodReports = () => {
         ) : (
         <>
         {/* SUMMARY STRIP */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 mb-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 max-md:gap-2 mb-2 max-md:[&>div]:py-2.5">
           {[
             { label: totalUsersLabel, value: totalUsersCount, icon: FiUsers, tone: "from-indigo-600 via-violet-600 to-purple-600 shadow-indigo-500/20", onClick: () => setUserFilter("All"), active: userFilter !== "All" },
             { label: "Total Reports", value: filteredReports.length, icon: FiFile, tone: "from-cyan-600 via-sky-600 to-blue-600 shadow-cyan-500/20" },
@@ -1244,10 +1244,10 @@ const AdminEodReports = () => {
         })()}
 
         {/* TABLE CARD (toolbar + table + pagination) */}
-        <div className="bg-white dark:bg-[#111827] shadow-xs overflow-hidden transition-colors rounded-xl border border-slate-200/80 dark:border-slate-800">
+        <div className="bg-white dark:bg-[#111827] shadow-xs overflow-hidden transition-colors rounded-xl border border-slate-200/80 dark:border-slate-800 max-md:overflow-visible max-md:bg-transparent max-md:border-0 max-md:shadow-none">
           {/* TOOLBAR */}
-          <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="relative flex-1 min-w-[200px]">
+          <div className="flex flex-wrap max-md:grid max-md:grid-cols-2 items-center gap-1.5 px-2.5 py-2 border-b border-slate-100 dark:border-slate-800 max-md:mb-3 max-md:rounded-xl max-md:border max-md:bg-white max-md:dark:bg-[#111827] max-md:[&>button]:h-10 max-md:[&>button]:justify-center max-md:[&>select]:max-w-none max-md:[&>select]:w-full max-md:[&>select]:h-10">
+            <div className="relative flex-1 min-w-[200px] max-md:min-w-0 max-md:col-span-2 max-md:[&>input]:h-10 max-md:[&>input]:text-[13px]">
               <input
                 type="text"
                 placeholder="Search teammate, client, project or task…"
@@ -1306,8 +1306,8 @@ const AdminEodReports = () => {
             </button>
           </div>
 
-          <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-235px)] custom-scrollbar">
-            <table className="w-full text-left border-collapse text-[9.5px]">
+          <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-235px)] max-md:max-h-none max-md:overflow-visible custom-scrollbar">
+            <table className="eod-table w-full text-left border-collapse text-[9.5px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-slate-50 dark:bg-[#0f172a] border-b border-slate-200 dark:border-white/10 [&>th]:px-2 [&>th]:py-1.5 [&>th]:text-[9.5px] [&>th]:font-bold [&>th]:text-slate-500 [&>th]:dark:text-slate-400 [&>th]:uppercase [&>th]:tracking-wider [&>th]:whitespace-nowrap">
                   <th className="text-center w-9 min-w-[36px]">
@@ -1387,8 +1387,8 @@ const AdminEodReports = () => {
                       : report.reasonForPending || "";
                     const submittedAt = report.updatedAt || report.createdAt;
                     return (
-                      <tr key={report._id} className={`align-top transition-colors no-hover-row ${rowTone}`}>
-                        <td className={`px-2.5 py-2 text-center ${bar}`}>
+                      <tr key={report._id} className={`eod-row align-top transition-colors no-hover-row ${rowTone}`}>
+                        <td data-c="sel" className={`px-2.5 py-2 text-center ${bar}`}>
                           <input
                             type="checkbox"
                             checked={selectedIds.includes(report._id)}
@@ -1401,7 +1401,7 @@ const AdminEodReports = () => {
                         </td>
 
                         {/* DATE + submitted time */}
-                        <td className="px-2 py-1 whitespace-nowrap">
+                        <td data-c="date" data-label="Date" className="px-2 py-1 whitespace-nowrap">
                           <p className="text-[9.5px] font-bold text-slate-700 dark:text-slate-200 tabular-nums">
                             {new Date(report.date).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}
                           </p>
@@ -1413,7 +1413,7 @@ const AdminEodReports = () => {
                         </td>
 
                         {/* TEAM MEMBER */}
-                        <td className="px-2 py-1">
+                        <td data-c="member" className="px-2 py-1">
                           <div className="flex items-center gap-1.5">
                             <div className="w-5 h-5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-[8.5px] font-bold shrink-0 overflow-hidden">
                               {report.user?.profile?.profileImage?.url ? (
@@ -1432,7 +1432,7 @@ const AdminEodReports = () => {
                         </td>
 
                         {/* TASKS */}
-                        <td className="px-2 py-1 max-w-[420px]">
+                        <td data-c="tasks" data-label="Tasks" className="px-2 py-1 max-w-[420px]">
                           {report.tasks && Array.isArray(report.tasks) && report.tasks.length > 0 ? (
                             <div className="flex flex-col gap-0.5">
                               {report.tasks.map((t, idx) => {
@@ -1498,14 +1498,14 @@ const AdminEodReports = () => {
                         </td>
 
                         {/* DONE */}
-                        <td className="px-2 py-1 whitespace-nowrap">
+                        <td data-c="done" data-label="Done" className="px-2 py-1 whitespace-nowrap">
                           <span className="text-[9.5px] font-bold text-slate-600 dark:text-slate-300 tabular-nums">
                             {report.tasks ? `${report.tasks.filter(isTaskCompleted).length}/${report.tasks.length}` : report.designCount || "-"}
                           </span>
                         </td>
 
                         {/* PENDING + REASON */}
-                        <td className="px-2 py-1 max-w-[220px]">
+                        <td data-c="pending" data-label="Pending & reason" className="px-2 py-1 max-w-[220px]">
                           {pendingText ? (
                             <>
                               <p className="text-[9.5px] font-semibold text-slate-700 dark:text-slate-200 line-clamp-2" title={pendingText}>{pendingText}</p>
@@ -1517,19 +1517,19 @@ const AdminEodReports = () => {
                         </td>
 
                         {/* TOMORROW PLAN */}
-                        <td className="px-2 py-1 max-w-[220px]">
+                        <td data-c="plan" data-label="Tomorrow plan" className="px-2 py-1 max-w-[220px]">
                           <p className="text-[9.5px] text-slate-500 dark:text-slate-400 line-clamp-2" title={report.tomorrowPlan}>{report.tomorrowPlan || "-"}</p>
                         </td>
 
                         {/* TIME */}
-                        <td className="px-2 py-1 whitespace-nowrap">
+                        <td data-c="time" data-label="Logged time" className="px-2 py-1 whitespace-nowrap">
                           <span className="inline-flex px-1 py-px rounded-md text-[9.5px] font-black bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300 tabular-nums">
                             {calculateTotalLoggedTime(report)}
                           </span>
                         </td>
 
                         {/* STATUS */}
-                        <td className="px-2 py-1 whitespace-nowrap">
+                        <td data-c="status" data-label="Status" className="px-2 py-1 whitespace-nowrap">
                           {report.overallStatus ? (
                             <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9.5px] font-bold ${getStatusBadgeStyle(report.overallStatus)}`}>
                               <span className={`w-1 h-1 rounded-full mr-1 ${getStatusDotStyle(report.overallStatus)}`} />
@@ -1541,7 +1541,7 @@ const AdminEodReports = () => {
                         </td>
 
                         {/* ACTIONS */}
-                        <td className="px-2 py-2 text-center">
+                        <td data-c="act" className="px-2 py-2 text-center">
                           <div className="flex items-center justify-center gap-0.5">
                             <button onClick={() => handleView(report)} title="View Details" className="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer">
                               <FiEye size={13} />
@@ -1643,8 +1643,8 @@ const AdminEodReports = () => {
 
         {/* DETAILS VIEW MODAL */}
         {openViewModal && selectedReport && (
-          <div className="fixed inset-0 bg-slate-900/60 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-white dark:bg-slate-800 w-full max-w-[640px] rounded-2xl shadow-xl overflow-hidden border border-slate-200 dark:border-slate-700 flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
+          <div className="fixed inset-0 bg-slate-900/60 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center max-md:items-end p-4 max-md:p-0 z-50">
+            <div className="bg-white dark:bg-slate-800 w-full max-w-[640px] rounded-2xl max-md:rounded-b-none shadow-xl overflow-hidden border border-slate-200 dark:border-slate-700 flex flex-col max-h-[90vh] max-md:max-h-[94vh] animate-in fade-in zoom-in-95 duration-200">
               {/* HEADER */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-700/50 bg-slate-50/50 dark:bg-slate-800/50">
                 <div className="text-left">
@@ -2033,7 +2033,7 @@ const AdminEodReports = () => {
               animate={{ opacity: 1, y: 0, x: "-50%" }}
               exit={{ opacity: 0, y: 50, x: "-50%" }}
               transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              className="fixed bottom-6 left-1/2 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-5 py-3 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-xl flex items-center gap-4"
+              className="fixed bottom-6 max-md:bottom-4 max-md:w-[calc(100vw-1.5rem)] max-md:justify-between left-1/2 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-5 py-3 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-xl flex items-center gap-4 max-md:gap-2 max-md:px-3"
             >
               <div className="flex items-center gap-2">
                 <span className="w-5 h-5 rounded-full bg-blue-600 dark:bg-blue-500 text-white font-extrabold text-[10px] flex items-center justify-center shadow-sm">

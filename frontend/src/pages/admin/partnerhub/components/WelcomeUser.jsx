@@ -392,21 +392,21 @@ const WelcomeUser = () => {
         </div>
 
         {/* Right Side: Exact Reference Image Dual-Panel Calendar, Time & Mascot Card */}
-        <div className="bg-white dark:bg-[#070b13] border border-slate-200/80 dark:border-white/10 rounded-2xl p-2.5 sm:p-3 shadow-xl shadow-black/5 dark:shadow-none flex flex-row items-stretch justify-between gap-2 sm:gap-3.5 w-full sm:w-auto shrink-0 select-none">
+        <div className="bg-white dark:bg-[#070b13] border border-slate-200/80 dark:border-white/10 rounded-2xl p-2.5 sm:p-3 shadow-xl shadow-black/5 dark:shadow-none flex flex-row max-sm:flex-col items-stretch justify-between gap-2 max-sm:gap-2.5 sm:gap-3.5 max-sm:p-3 w-full sm:w-auto shrink-0 select-none">
           {/* Left Panel: Calendar Picker */}
-          <div className="flex-1 min-w-0 sm:w-[205px] sm:flex-initial flex flex-col justify-between">
+          <div className="flex-1 max-sm:flex-none max-sm:order-2 min-w-0 sm:w-[205px] sm:flex-initial flex flex-col justify-between">
             {/* Calendar Header: < Month Year > */}
             <div className="flex items-center justify-between px-0.5 mb-1 sm:mb-1.5">
               <button
                 type="button"
                 onClick={handlePrevMonth}
-                className="w-5.5 h-5.5 sm:w-5.5 sm:h-5.5 flex items-center justify-center rounded-md text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer"
+                className="w-5.5 h-5.5 max-sm:w-8 max-sm:h-8 sm:w-5.5 sm:h-5.5 flex items-center justify-center rounded-md text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer"
                 title="Previous month"
               >
                 <FiChevronLeft size={13} className="stroke-[2.5]" />
               </button>
 
-              <span className="text-[12.5px] sm:text-[13px] font-bold text-slate-900 dark:text-white tracking-tight select-none truncate">
+              <span className="text-[12.5px] max-sm:text-[15px] sm:text-[13px] font-bold text-slate-900 dark:text-white tracking-tight select-none truncate">
                 {activeViewDate.toLocaleDateString("en-US", {
                   month: "long",
                   year: "numeric",
@@ -416,7 +416,7 @@ const WelcomeUser = () => {
               <button
                 type="button"
                 onClick={handleNextMonth}
-                className="w-5.5 h-5.5 sm:w-5.5 sm:h-5.5 flex items-center justify-center rounded-md text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer"
+                className="w-5.5 h-5.5 max-sm:w-8 max-sm:h-8 sm:w-5.5 sm:h-5.5 flex items-center justify-center rounded-md text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer"
                 title="Next month"
               >
                 <FiChevronRight size={13} className="stroke-[2.5]" />
@@ -424,7 +424,7 @@ const WelcomeUser = () => {
             </div>
 
             {/* Weekdays Row: SUN MON TUE WED THU FRI SAT */}
-            <div className="grid grid-cols-7 text-center text-[8px] sm:text-[8.5px] font-extrabold text-slate-800 dark:text-slate-300 mb-1 tracking-tight select-none">
+            <div className="grid grid-cols-7 text-center text-[8px] max-sm:text-[10px] max-sm:mb-1.5 sm:text-[8.5px] font-extrabold text-slate-800 dark:text-slate-300 mb-1 tracking-tight select-none">
               <span>SUN</span>
               <span>MON</span>
               <span>TUE</span>
@@ -435,7 +435,7 @@ const WelcomeUser = () => {
             </div>
 
             {/* Dates Grid */}
-            <div className="grid grid-cols-7 gap-y-0.5 sm:gap-y-0.5 gap-x-0.5 sm:gap-x-0.5 text-center">
+            <div className="grid grid-cols-7 max-sm:gap-y-1 gap-y-0.5 sm:gap-y-0.5 gap-x-0.5 sm:gap-x-0.5 text-center">
               {getCalendarDays().map((cell, idx) => {
                 const isSelected =
                   cell.isCurrentMonth &&
@@ -457,7 +457,7 @@ const WelcomeUser = () => {
                           }
                         : undefined
                     }
-                    className={`h-5.5 w-5.5 sm:h-5.5 sm:w-5.5 mx-auto flex items-center justify-center rounded-full text-[10px] sm:text-[10.5px] transition-all duration-150 cursor-pointer ${
+                    className={`h-5.5 w-5.5 max-sm:h-8 max-sm:w-8 sm:h-5.5 sm:w-5.5 mx-auto flex items-center justify-center rounded-full text-[10px] max-sm:text-[13px] sm:text-[10.5px] transition-all duration-150 cursor-pointer ${
                       isSelected
                         ? "font-bold scale-105"
                         : cell.isCurrentMonth
@@ -483,7 +483,7 @@ const WelcomeUser = () => {
                 onMouseLeave={(e) => {
                   e.currentTarget.style.borderColor = "";
                 }}
-                className="px-2.5 sm:px-2.5 py-0.5 sm:py-0.5 rounded-lg border border-slate-200/90 dark:border-white/15 bg-white dark:bg-slate-800 font-bold text-[10px] sm:text-[10px] shadow-2xs hover:shadow-sm active:scale-95 transition-all cursor-pointer"
+                className="px-2.5 sm:px-2.5 py-0.5 max-sm:py-1.5 max-sm:px-4 max-sm:text-xs sm:py-0.5 rounded-lg border border-slate-200/90 dark:border-white/15 bg-white dark:bg-slate-800 font-bold text-[10px] sm:text-[10px] shadow-2xs hover:shadow-sm active:scale-95 transition-all cursor-pointer"
               >
                 Today
               </button>
@@ -491,22 +491,22 @@ const WelcomeUser = () => {
           </div>
 
           {/* Divider: Clean vertical line */}
-          <div className="w-[1px] bg-slate-100 dark:bg-white/10 self-stretch my-0.5 shrink-0" />
+          <div className="w-[1px] max-sm:w-full max-sm:h-px max-sm:order-1 max-sm:my-0 bg-slate-100 dark:bg-white/10 self-stretch my-0.5 shrink-0" />
 
           {/* Right Panel: Current Time & Mascot */}
-          <div className="flex-1 min-w-0 sm:w-[200px] sm:flex-initial flex flex-col justify-center pl-1 sm:pl-0">
+          <div className="flex-1 max-sm:flex-none max-sm:order-first min-w-0 sm:w-[200px] sm:flex-initial flex flex-col justify-center pl-1 max-sm:pl-0 sm:pl-0">
             {/* Title */}
-            <div className="text-[12px] sm:text-[13px] font-bold text-slate-900 dark:text-white text-left mb-1 sm:mb-1.5 select-none">
+            <div className="text-[12px] max-sm:text-[14px] sm:text-[13px] font-bold text-slate-900 dark:text-white text-left mb-1 sm:mb-1.5 select-none">
               Current Time
             </div>
 
             {/* Row: Time Card + Greeting on left, Mascot on right */}
             <div className="flex items-center justify-between gap-1 sm:gap-2">
               {/* Left Column: Time Card & Greeting Pill */}
-              <div className="flex flex-col items-start gap-1 sm:gap-1.5 min-w-0">
+              <div className="flex flex-col max-sm:flex-row max-sm:items-center max-sm:gap-2.5 items-start gap-1 sm:gap-1.5 min-w-0">
                 {/* Gradient Digital Clock Box */}
                 <div
-                  className="w-[78px] sm:w-[98px] h-[64px] sm:h-[76px] rounded-xl flex flex-col items-center justify-center p-1 sm:p-1.5 relative overflow-hidden group shrink-0 transition-all duration-300"
+                  className="w-[78px] max-sm:w-[84px] max-sm:h-[58px] sm:w-[98px] h-[64px] sm:h-[76px] rounded-xl flex flex-col items-center justify-center p-1 sm:p-1.5 relative overflow-hidden group shrink-0 transition-all duration-300"
                   style={{
                     background: "var(--color-brand-gradient)",
                     boxShadow: "0 8px 20px -4px var(--btn-glow-shadow)",
@@ -521,7 +521,7 @@ const WelcomeUser = () => {
 
                   {/* Digital Time: HH:MM */}
                   <div
-                    className={`flex items-center text-[17px] sm:text-[22px] font-black tracking-tight leading-none select-none ${
+                    className={`flex items-center text-[17px] max-sm:text-[20px] sm:text-[22px] font-black tracking-tight leading-none select-none ${
                       isBrightAccent ? "text-slate-950" : "text-white"
                     }`}
                   >
@@ -561,7 +561,7 @@ const WelcomeUser = () => {
                       ? "🌆"
                       : "🌙"}
                   </span>
-                  <span className="text-[8px] sm:text-[9.5px] font-bold text-slate-800 dark:text-slate-200 leading-none truncate">
+                  <span className="text-[8px] max-sm:text-[11px] sm:text-[9.5px] font-bold text-slate-800 dark:text-slate-200 leading-none truncate">
                     {currentTime.getHours() < 12
                       ? "Good morning"
                       : currentTime.getHours() < 17
@@ -595,7 +595,7 @@ const WelcomeUser = () => {
                       e.target.onerror = null;
                       e.target.src = "/Robots/robot-1.png";
                     }}
-                    className="w-16 sm:w-[76px] h-20 sm:h-[105px] object-contain filter drop-shadow-md select-none pointer-events-none transition-transform duration-300 group-hover:scale-105"
+                    className="w-16 max-sm:w-12 max-sm:h-14 sm:w-[76px] h-20 sm:h-[105px] object-contain filter drop-shadow-md select-none pointer-events-none transition-transform duration-300 group-hover:scale-105"
                   />
                   {/* Celebration sparkles beside thumbs up */}
                   <div
