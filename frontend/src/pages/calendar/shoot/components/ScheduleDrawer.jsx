@@ -100,7 +100,8 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
       location: shoot.location || "",
       mapsLink: shoot.mapsLink || "",
       smm: idOf(shoot.smm),
-      assignedTo: idOf(shoot.assignedTo),
+      assignedTo: shoot.leadFreelancer ? "" : idOf(shoot.assignedTo),
+      leadFreelancer: idOf(shoot.leadFreelancer),
       crew: (shoot.crew || []).map((entry) => ({ user: idOf(entry.user), role: entry.role || "Supporting Crew" })),
       clientConfirmation: shoot.clientConfirmation?.status || "Pending",
       plannedReels: shoot.plannedReels ? String(shoot.plannedReels) : "",
@@ -133,7 +134,8 @@ const buildInitial = (mode, shoot, initial, clients, users) => {
     location: source?.location || "",
     mapsLink: source?.mapsLink || "",
     smm: idOf(source?.smm) || (client ? smmForClient(client, users) : ""),
-    assignedTo: idOf(source?.assignedTo),
+    assignedTo: source?.leadFreelancer ? "" : idOf(source?.assignedTo),
+    leadFreelancer: idOf(source?.leadFreelancer),
     crew: (source?.crew || []).map((entry) => ({ user: idOf(entry.user), role: entry.role || "Supporting Crew" })),
     clientConfirmation: "Pending",
     plannedReels: "",
@@ -147,7 +149,7 @@ const validate = (form, mode) => {
   const errors = {};
   if (!form.client) errors.client = "Select a client";
   if (!form.shootType) errors.shootType = "Choose a shoot type";
-  if (!form.assignedTo) errors.assignedTo = "Select a lead cinematographer";
+  if (!form.assignedTo && !form.leadFreelancer) errors.assignedTo = "Select a lead cinematographer";
   if (mode === "create") {
     if (!isKey(form.date)) errors.date = "Select a shoot date";
     if (form.multiDay) {
@@ -209,6 +211,14 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [availability, setAvailability] = useState(null);
+  const [freelancers, setFreelancers] = useState([]);
+
+  useEffect(() => {
+    shootApi
+      .freelancers()
+      .then((list) => setFreelancers(list || []))
+      .catch((error) => toast.error(apiError(error, "Failed to load freelancers")));
+  }, []);
 
   const set = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -293,8 +303,11 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
 
   const leadOptions = useMemo(() => {
     const cinema = activeUsers.filter(isCinematographer).sort(byAvailability(entryFor));
-    return cinema.map((user) => userOption(user, "Cinematographers", entryFor(idOf(user))));
-  }, [activeUsers, entryFor]);
+    return [
+      ...cinema.map((user) => userOption(user, "Cinematographers", entryFor(idOf(user)))),
+      ...freelancers.map((item) => userOption(item, "Freelancer Cinematographer")),
+    ];
+  }, [activeUsers, entryFor, freelancers]);
 
   const crewOptions = useMemo(() => {
     const pool = activeUsers.filter((user) => !taken.has(idOf(user)));
@@ -352,6 +365,7 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
       location: form.location.trim(),
       mapsLink: form.mapsLink.trim(),
       assignedTo: form.assignedTo || null,
+      leadFreelancer: form.leadFreelancer || null,
       crew: form.crew.map(({ user, role }) => ({ user, role })),
       clientConfirmation: form.clientConfirmation,
       plannedReels: form.plannedReels === "" ? 0 : Number(form.plannedReels),
@@ -732,14 +746,17 @@ export function ScheduleDrawer({ mode = "create", shoot, initial, clients, users
               </Field>
               <Field label="Lead cinematographer" required error={errors.assignedTo} aside={<AvailabilityBadge entry={form.assignedTo ? entryFor(form.assignedTo) : null} />}>
                 <Combobox
-                  value={form.assignedTo}
-                  onChange={(value) =>
+                  value={form.assignedTo || form.leadFreelancer}
+                  onChange={(value) => {
+                    const isFreelancer = freelancers.some((item) => item._id === value);
                     setForm((current) => ({
                       ...current,
-                      assignedTo: value,
+                      assignedTo: isFreelancer ? "" : value,
+                      leadFreelancer: isFreelancer ? value : "",
                       crew: current.crew.filter((entry) => entry.user !== value),
-                    }))
-                  }
+                    }));
+                    setErrors((current) => ({ ...current, assignedTo: undefined }));
+                  }}
                   options={leadOptions}
                   placeholder="Select lead cinematographer"
                   ariaLabel="Lead cinematographer"

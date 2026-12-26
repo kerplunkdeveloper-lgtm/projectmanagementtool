@@ -234,6 +234,11 @@ const shootSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     },
+    // Lead when the cinematographer is a freelancer (assignedTo stays empty then).
+    leadFreelancer: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Freelancer',
+    },
     leadResponse: {
       type: String,
       enum: AVAILABILITY_RESPONSES,

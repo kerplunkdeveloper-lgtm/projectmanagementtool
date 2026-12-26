@@ -287,6 +287,8 @@ app.get("/api/health", (req, res) => {
 
 // Mount routers
 app.use('/api/auth', auth);
+// Before /api/users, so it is not read as /api/users/:id
+app.use('/api/users/freelancers', require('./routes/freelancerRoutes'));
 app.use('/api/users', users);
 app.use('/api/profile', profiles);
 

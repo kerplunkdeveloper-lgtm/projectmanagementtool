@@ -25,6 +25,7 @@ import DeleteUserModal from "./users/DeleteUserModal";
 import PermissionsModal from "./users/PermissionsModal";
 import RelieveUserModal from "./users/RelieveUserModal";
 import UserStatsCards from "./users/UserStatsCards";
+import FreelancerTab from "./users/FreelancerTab";
 
 const USERS_PER_PAGE = 10;
 
@@ -99,6 +100,13 @@ const AdminUsers = () => {
       Boolean(userPerms?.write));
   const canWrite = canCreate || canUpdate || canDelete;
   const isReadOnly = isSocialMediaManager || !canWrite;
+
+  const [activeTab, setActiveTab] = useState(
+    () => (preset ? "users" : localStorage.getItem("adminUsers_tab") || "users"),
+  );
+  useEffect(() => {
+    localStorage.setItem("adminUsers_tab", activeTab);
+  }, [activeTab]);
 
   const [openModal, setOpenModal] = useState(false);
 
@@ -544,6 +552,31 @@ const AdminUsers = () => {
 
   return (
     <div className="w-full">
+      {/* TABS */}
+      <div className="flex gap-1 mb-4 border-b border-slate-200 dark:border-slate-800">
+        {[
+          ["users", "Users"],
+          ["freelancers", "Freelancers"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setActiveTab(key)}
+            className={`px-4 py-2 -mb-px text-xs font-bold border-0 border-b-2 cursor-pointer transition-colors ${
+              activeTab === key
+                ? "border-solid border-blue-600 text-blue-600 dark:text-blue-400"
+                : "border-solid border-transparent theme-text-secondary hover:text-blue-600"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "freelancers" ? (
+        <FreelancerTab canCreate={canCreate} canUpdate={canUpdate} canDelete={canDelete} />
+      ) : (
+      <>
       {/* SUMMARY CARDS (follow the search / department / location filters) */}
       <UserStatsCards
         stats={view?.stats || null}
@@ -723,6 +756,8 @@ const AdminUsers = () => {
         user={permissionsUser}
         handleUpdateUser={handleUpdatePermissions}
       />
+      </>
+      )}
     </div>
   );
 };

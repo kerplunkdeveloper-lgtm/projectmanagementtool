@@ -43,4 +43,5 @@ export const shootApi = {
 
   clients: () => cachedGet("/clients"),
   users: () => cachedGet("/users"),
+  freelancers: () => axiosInstance.get("/users/freelancers").then(data),
 };

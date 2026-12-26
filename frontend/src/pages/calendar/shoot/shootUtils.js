@@ -317,7 +317,8 @@ export const teamOf = (shoot) => {
       key: "lead",
       user: shoot.assignedTo,
       role: "Lead Cinematographer",
-      response: shoot.leadResponse || "Pending",
+      // freelancers have no login, so there is no availability reply to wait for
+      response: shoot.assignedTo.isFreelancer ? null : shoot.leadResponse || "Pending",
     });
   }
   (shoot?.crew || []).forEach((entry) => {

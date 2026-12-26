@@ -501,6 +501,14 @@ export default function ShootCalendarPage() {
     return [...map.values()];
   }, [users, data.shoots]);
 
+  const [freelancers, setFreelancers] = useState([]);
+  useEffect(() => {
+    shootApi
+      .freelancers()
+      .then((list) => setFreelancers(list || []))
+      .catch((error) => toast.error(apiError(error, "Failed to load freelancers")));
+  }, []);
+
   const filterOptions = useMemo(() => {
     const clientMap = new Map();
     clients
@@ -518,10 +526,18 @@ export default function ShootCalendarPage() {
         .map((client) => ({ value: idOf(client), label: client.companyName || "Unnamed client", sub: client.branch || client.industry || "", client }))
         .sort(byLabel),
       smms: active.filter((user) => isSmmCandidate(user) || smmIds.has(idOf(user))).map(optionForUser).sort(byLabel),
-      cinematographers: active.filter((user) => isCinematographer(user) || leadIds.has(idOf(user))).map(optionForUser).sort(byLabel),
+      cinematographers: [
+        ...active
+          .filter((user) => isCinematographer(user) || leadIds.has(idOf(user)))
+          .map((user) => ({ ...optionForUser(user), group: "Cinematographers" }))
+          .sort(byLabel),
+        ...freelancers
+          .map((item) => ({ ...optionForUser(item), group: "Freelancer Cinematographer" }))
+          .sort(byLabel),
+      ],
       members: active.map(optionForUser).sort(byLabel),
     };
-  }, [clients, people, data.shoots]);
+  }, [clients, people, data.shoots, freelancers]);
 
   /* Navigation ------------------------------------------------------------- */
 
@@ -705,7 +721,8 @@ export default function ShootCalendarPage() {
         mapsLink: shoot.mapsLink || "",
         briefLink: shoot.briefLink || "",
         smm: idOf(shoot.smm) || undefined,
-        assignedTo: idOf(shoot.assignedTo) || null,
+        assignedTo: shoot.leadFreelancer ? null : idOf(shoot.assignedTo) || null,
+        leadFreelancer: idOf(shoot.leadFreelancer) || null,
         crew: (shoot.crew || []).map((entry) => ({ user: idOf(entry.user), role: entry.role || "Supporting Crew" })),
         clientConfirmation: "Pending",
         schedule: {

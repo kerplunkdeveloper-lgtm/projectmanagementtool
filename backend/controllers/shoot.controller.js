@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Shoot = require('../models/Shoot');
+require('../models/Freelancer'); // for populate('leadFreelancer')
 const Client = require('../models/Client');
 const User = require('../models/User');
 const Task = require('../models/Task');
@@ -59,6 +60,7 @@ const populateShoot = (query) =>
     .populate('client', 'companyName color icon reels posts story')
     .populate({ path: 'smm', ...PERSON_POPULATE })
     .populate({ path: 'assignedTo', ...PERSON_POPULATE })
+    .populate('leadFreelancer', 'name department')
     .populate({ path: 'shootTeam', ...PERSON_POPULATE })
     .populate({ path: 'crew.user', ...PERSON_POPULATE })
     .populate('createdBy', 'name')
@@ -82,7 +84,7 @@ const blockedForExecutive = async (access, user, shoot) => {
 
 // Only what the deliverables table needs (plus the fields permissions are computed from)
 const LITE_FIELDS =
-  'title shootType pubShoot status schedule client assignedTo smm shootTeam crew createdBy seriesId dayNumber commitmentTasks nonCommitmentTasks';
+  'title shootType pubShoot status schedule client assignedTo leadFreelancer smm shootTeam crew createdBy seriesId dayNumber commitmentTasks nonCommitmentTasks';
 
 const loadShootList = async (filter, { lite = false } = {}) => {
   const query = Shoot.find(filter);
@@ -90,6 +92,7 @@ const loadShootList = async (filter, { lite = false } = {}) => {
   const shoots = await query
     .populate('client', 'companyName branch color icon reels posts story')
     .populate('reshootOf', 'title schedule.shootDate')
+    .populate('leadFreelancer', 'name department')
     .sort({ 'schedule.shootDate': 1, createdAt: 1 })
     .lean();
 
@@ -222,6 +225,10 @@ const serializeShoot = (shoot, access) => {
     data.crew = data.shootTeam
       .filter((member) => idOf(member) && idOf(member) !== idOf(data.assignedTo))
       .map((member) => ({ user: member, role: 'Supporting Crew', response: 'Pending' }));
+  }
+  // The UI reads the lead from assignedTo, so a freelancer lead is shown there too
+  if (data.leadFreelancer?.name) {
+    data.assignedTo = { _id: data.leadFreelancer._id, name: data.leadFreelancer.name, department: data.leadFreelancer.department, isFreelancer: true };
   }
   data.clientConfirmation = inferConfirmation(data);
   data.rescheduleCount = data.rescheduleCount || (data.rescheduleHistory || []).length || 0;
@@ -393,12 +400,16 @@ const buildShootFields = (body, { partial }) => {
 
   if (has('notes')) out.notes = cleanText(body.notes, 4000);
 
-  ['smm', 'assignedTo'].forEach((key) => {
+  ['smm', 'assignedTo', 'leadFreelancer'].forEach((key) => {
     if (!has(key)) return;
     if (!body[key]) out[key] = null;
     else if (!isValidId(idOf(body[key]))) errors.push('Invalid team member selected');
     else out[key] = idOf(body[key]);
   });
+
+  // A shoot has one lead: choosing one kind clears the other
+  if (out.leadFreelancer) out.assignedTo = null;
+  else if (out.assignedTo) out.leadFreelancer = null;
 
   return { out, errors };
 };
@@ -720,7 +731,7 @@ exports.createShoot = async (req, res) => {
     if (!clientDoc) return sendError(res, 400, 'The selected client was not found');
 
     const leadId = out.assignedTo || '';
-    if (!leadId) return sendError(res, 400, 'Lead cinematographer is required');
+    if (!leadId && !out.leadFreelancer) return sendError(res, 400, 'Lead cinematographer is required');
     const crewInput =
       req.body.crew !== undefined
         ? req.body.crew
@@ -923,7 +934,7 @@ exports.updateShoot = async (req, res) => {
 
     const { out, errors } = buildShootFields(req.body, { partial: true });
     if (errors.length) return sendError(res, 400, errors[0], { errors });
-    if (out.assignedTo !== undefined && !out.assignedTo) {
+    if (out.assignedTo !== undefined && !out.assignedTo && !out.leadFreelancer) {
       return sendError(res, 400, 'Lead cinematographer is required');
     }
     if (out.client && String(out.client) !== String(shoot.client)) {
@@ -1007,7 +1018,7 @@ exports.updateShoot = async (req, res) => {
     // Date/time, status and client confirmation remain per day.
     if (shoot.seriesId) {
       const shared = {};
-      ['title', 'shootType', 'pubShoot', 'priority', 'location', 'mapsLink', 'briefLink', 'plannedReels', 'plannedPhotos', 'notes'].forEach((key) => {
+      ['title', 'shootType', 'pubShoot', 'priority', 'location', 'mapsLink', 'briefLink', 'plannedReels', 'plannedPhotos', 'notes', 'leadFreelancer'].forEach((key) => {
         if (out[key] !== undefined) shared[key] = shoot[key];
       });
       if (out.smm !== undefined) shared.smm = shoot.smm;
@@ -1409,7 +1420,7 @@ const formatPublicCommitmentShoot = (shoot) => ({
   mapsLink: shoot.mapsLink || '',
   briefLink: shoot.briefLink || '',
   client: shoot.client || null,
-  assignedTo: shoot.assignedTo ? { _id: shoot.assignedTo._id, name: shoot.assignedTo.name } : null,
+  assignedTo: shoot.assignedTo || shoot.leadFreelancer ? { _id: (shoot.assignedTo || shoot.leadFreelancer)._id, name: (shoot.assignedTo || shoot.leadFreelancer).name } : null,
   commitmentTasks: Array.isArray(shoot.commitmentTasks) ? shoot.commitmentTasks : [],
   commitmentUpdatedAt: shoot.commitmentUpdatedAt || null,
 });
@@ -1459,9 +1470,10 @@ exports.getPublicCommitment = async (req, res) => {
       return sendError(res, 404, 'Shoot not found');
     }
     const shoot = await Shoot.findById(req.params.id)
-      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo commitmentTasks commitmentUpdatedAt')
+      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo leadFreelancer commitmentTasks commitmentUpdatedAt')
       .populate('client', 'companyName color icon posts reels')
       .populate('assignedTo', 'name')
+      .populate('leadFreelancer', 'name')
       .lean();
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     return res.json({ success: true, data: formatPublicCommitmentShoot(shoot) });
@@ -1478,13 +1490,13 @@ exports.updatePublicCommitment = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return sendError(res, 404, 'Shoot not found');
     }
-    const shoot = await Shoot.findById(req.params.id).populate('assignedTo', 'name');
+    const shoot = await Shoot.findById(req.params.id).populate('assignedTo', 'name').populate('leadFreelancer', 'name');
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     const beforeCommitment = (shoot.commitmentTasks || []).map((item) => Boolean(item.done));
     if (req.body?.commitmentTasks !== undefined) {
       shoot.commitmentTasks = keepRemovedItems(
         shoot.commitmentTasks,
-        cleanTaskItems(req.body.commitmentTasks, shoot.commitmentTasks, shoot.assignedTo?.name),
+        cleanTaskItems(req.body.commitmentTasks, shoot.commitmentTasks, shoot.assignedTo?.name || shoot.leadFreelancer?.name),
       );
     } else if (req.body?.commitmentDeliverables !== undefined) {
       shoot.commitmentDeliverables = normalizeCommitmentDeliverables(
@@ -1497,9 +1509,10 @@ exports.updatePublicCommitment = async (req, res) => {
     await autoAdvanceStatus(req, shoot);
     emitShootEvent(req, 'shoot_updated', shoot._id, qrTaskSummary(shoot, 'commitment', shoot.commitmentTasks, beforeCommitment, req.body?.finalSubmit));
     const updated = await Shoot.findById(shoot._id)
-      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo commitmentTasks commitmentUpdatedAt')
+      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo leadFreelancer commitmentTasks commitmentUpdatedAt')
       .populate('client', 'companyName color icon posts reels')
       .populate('assignedTo', 'name')
+      .populate('leadFreelancer', 'name')
       .lean();
     return res.json({ success: true, data: formatPublicCommitmentShoot(updated) });
   } catch (error) {
@@ -1596,7 +1609,7 @@ const formatPublicNonCommitmentShoot = (shoot) => ({
   mapsLink: shoot.mapsLink || '',
   briefLink: shoot.briefLink || '',
   client: shoot.client || null,
-  assignedTo: shoot.assignedTo ? { _id: shoot.assignedTo._id, name: shoot.assignedTo.name } : null,
+  assignedTo: shoot.assignedTo || shoot.leadFreelancer ? { _id: (shoot.assignedTo || shoot.leadFreelancer)._id, name: (shoot.assignedTo || shoot.leadFreelancer).name } : null,
   nonCommitmentTasks: Array.isArray(shoot.nonCommitmentTasks) ? shoot.nonCommitmentTasks : [],
   nonCommitmentUpdatedAt: shoot.nonCommitmentUpdatedAt || null,
 });
@@ -1610,9 +1623,10 @@ exports.getPublicNonCommitment = async (req, res) => {
       return sendError(res, 404, 'Shoot not found');
     }
     const shoot = await Shoot.findById(req.params.id)
-      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo nonCommitmentTasks nonCommitmentUpdatedAt')
+      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo leadFreelancer nonCommitmentTasks nonCommitmentUpdatedAt')
       .populate('client', 'companyName color icon')
       .populate('assignedTo', 'name')
+      .populate('leadFreelancer', 'name')
       .lean();
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     return res.json({ success: true, data: formatPublicNonCommitmentShoot(shoot) });
@@ -1629,13 +1643,13 @@ exports.updatePublicNonCommitment = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return sendError(res, 404, 'Shoot not found');
     }
-    const shoot = await Shoot.findById(req.params.id).populate('assignedTo', 'name');
+    const shoot = await Shoot.findById(req.params.id).populate('assignedTo', 'name').populate('leadFreelancer', 'name');
     if (!shoot) return sendError(res, 404, 'Shoot not found');
     const beforeNonCommitment = (shoot.nonCommitmentTasks || []).map((item) => Boolean(item.done));
     if (req.body?.nonCommitmentTasks !== undefined) {
       shoot.nonCommitmentTasks = keepRemovedItems(
         shoot.nonCommitmentTasks,
-        cleanTaskItems(req.body.nonCommitmentTasks, shoot.nonCommitmentTasks, shoot.assignedTo?.name),
+        cleanTaskItems(req.body.nonCommitmentTasks, shoot.nonCommitmentTasks, shoot.assignedTo?.name || shoot.leadFreelancer?.name),
       );
     }
     shoot.nonCommitmentUpdatedAt = new Date();
@@ -1648,9 +1662,10 @@ exports.updatePublicNonCommitment = async (req, res) => {
       qrTaskSummary(shoot, 'nonCommitment', shoot.nonCommitmentTasks, beforeNonCommitment, req.body?.finalSubmit),
     );
     const updated = await Shoot.findById(shoot._id)
-      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo nonCommitmentTasks nonCommitmentUpdatedAt')
+      .select('title shootType pubShoot status schedule location mapsLink briefLink client assignedTo leadFreelancer nonCommitmentTasks nonCommitmentUpdatedAt')
       .populate('client', 'companyName color icon')
       .populate('assignedTo', 'name')
+      .populate('leadFreelancer', 'name')
       .lean();
     return res.json({ success: true, data: formatPublicNonCommitmentShoot(updated) });
   } catch (error) {

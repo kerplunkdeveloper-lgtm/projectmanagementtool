@@ -33,7 +33,7 @@ const UserSearchInput = memo(({ value: committed, onCommit }) => {
   }, [text, committed, onCommit]);
 
   return (
-    <div className="relative flex items-center flex-1 h-9 bg-slate-100/90 dark:bg-[#1a2234] rounded-lg px-3 border border-slate-200/80 dark:border-0 transition-all focus-within:ring-2 focus-within:ring-blue-500/40">
+    <div className="relative flex items-center flex-1 min-w-0 lg:min-w-[160px] h-9 bg-slate-100/90 dark:bg-[#1a2234] rounded-lg px-3 border border-slate-200/80 dark:border-0 transition-all focus-within:ring-2 focus-within:ring-blue-500/40">
       <FiSearch className="text-slate-400 dark:text-slate-300 shrink-0 mr-2.5" size={14} />
       <input
         type="text"
@@ -197,12 +197,12 @@ const UserHeader = ({
       </div>
 
       {/* ── MAIN SEARCH & FILTER BAR ── */}
-      <div className=" flex flex-col lg:flex-row lg:items-center gap-2.5 sm:gap-3 relative z-30">
+      <div className=" flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-2 relative z-30">
         {/* SEARCH INPUT */}
         <UserSearchInput key={searchBoxKey} value={searchTerm} onCommit={setSearchTerm} />
 
         {/* FILTERS CONTAINER */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2">
           {/* DEPT FILTER (Searchable Dropdown with Search Box) */}
           <SearchableDropdown
             value={filterDept || "All"}
@@ -213,7 +213,7 @@ const UserHeader = ({
             searchPlaceholder="Search department..."
             emptyText="No departments found"
             icon={FiFilter}
-            className="w-full lg:w-[165px] xl:w-[190px] shrink-0"
+            className="w-full lg:w-[145px] xl:w-[170px] shrink-0"
             menuWidth="w-full min-w-[220px]"
             buttonClassName={`w-full h-9 px-3 rounded-lg border transition-all cursor-pointer flex items-center justify-between gap-2 text-xs font-semibold ${
               filterDept
@@ -223,7 +223,7 @@ const UserHeader = ({
           />
 
           {/* LOC FILTER */}
-          <div className="flex items-center gap-2.5 h-9 px-3 bg-slate-100/90 dark:bg-[#1a2234] rounded-lg border border-slate-200/80 dark:border-0 lg:w-[145px] xl:w-[165px] shrink-0 transition-all">
+          <div className="flex items-center gap-2.5 h-9 px-3 bg-slate-100/90 dark:bg-[#1a2234] rounded-lg border border-slate-200/80 dark:border-0 lg:w-[130px] xl:w-[145px] shrink-0 transition-all">
             <FaMapMarkerAlt
               size={14}
               className="text-slate-400 dark:text-slate-300 shrink-0"
@@ -249,7 +249,7 @@ const UserHeader = ({
           </div>
 
           {/* RELIEVED FILTER */}
-          <div className="flex items-center gap-2.5 h-9 px-3 bg-slate-100/90 dark:bg-[#1a2234] rounded-lg border border-slate-200/80 dark:border-0 lg:w-[115px] shrink-0 transition-all">
+          <div className="flex items-center gap-2.5 h-9 px-3 bg-slate-100/90 dark:bg-[#1a2234] rounded-lg border border-slate-200/80 dark:border-0 lg:w-[100px] shrink-0 transition-all">
             <FiFilter
               size={13}
               className="text-slate-400 dark:text-slate-300 shrink-0"
@@ -276,7 +276,7 @@ const UserHeader = ({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="hidden lg:flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-[#1a2234] dark:hover:bg-[#222c42] text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 cursor-pointer border-0"
+              className="hidden lg:flex items-center gap-1.5 h-9 px-2.5 text-xs font-bold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-[#1a2234] dark:hover:bg-[#222c42] text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 cursor-pointer border-0"
               title="Reset all filters"
             >
               <FiRotateCcw size={13} />
@@ -286,11 +286,11 @@ const UserHeader = ({
         </div>
 
         {/* DESKTOP ACTIONS (Right side on desktop) */}
-        <div className="hidden lg:flex items-center gap-2.5 shrink-0 ml-auto">
+        <div className="hidden lg:flex items-center gap-2 shrink-0 ml-auto">
           <button
             type="button"
             onClick={onExportExcel}
-            className="h-9 bg-emerald-600 hover:bg-emerald-500 text-white px-4 rounded-lg flex items-center justify-center gap-2 shadow-sm text-xs font-bold active:scale-95 transition-all cursor-pointer shrink-0 border-0"
+            className="h-9 bg-emerald-600 hover:bg-emerald-500 text-white px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-sm text-xs font-bold active:scale-95 transition-all cursor-pointer shrink-0 border-0"
             title="Download Users Table in Excel"
           >
             <FiDownload size={13} />
@@ -304,7 +304,7 @@ const UserHeader = ({
                 if (setEditUser) setEditUser(null);
                 setOpenModal(true);
               }}
-              className="h-9 bg-blue-600 hover:bg-blue-500 text-white px-4 rounded-lg flex items-center justify-center gap-2 shadow-sm text-xs font-bold active:scale-95 transition-all cursor-pointer shrink-0 border-0"
+              className="h-9 bg-blue-600 hover:bg-blue-500 text-white px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-sm text-xs font-bold active:scale-95 transition-all cursor-pointer shrink-0 border-0"
             >
               <FiPlus size={14} />
               <span>Add User</span>
