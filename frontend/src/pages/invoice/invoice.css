@@ -472,3 +472,48 @@
 .inv-receipt { max-width:800px; margin:0 auto; padding:24px; }
 .inv-receipt > h2 { text-align:center; }
 @media print { .inv-head, .inv-more { display:none !important; } }
+
+/* Light sidebar */
+.inv-side { background:linear-gradient(180deg,#fbfefc 0%,#eef9f2 100%); color:#3f5d50; border-right:1px solid #dcefe4; transition:width .25s cubic-bezier(.4,0,.2,1), transform .28s cubic-bezier(.4,0,.2,1); }
+.inv-brand { background:transparent; color:#14532d; border-bottom:1px solid #dcefe4; padding:10px 12px; white-space:nowrap; }
+.inv-brand svg { flex:none; box-sizing:content-box; padding:6px; border-radius:10px; color:#fff; background:linear-gradient(135deg,#22c55e,#15803d); box-shadow:0 4px 10px rgba(22,163,74,.3); transition:transform .3s cubic-bezier(.34,1.56,.64,1); }
+.inv-brand:hover svg { transform:rotate(-8deg) scale(1.08); }
+.inv-side nav { padding:10px 9px; overflow-x:hidden; scrollbar-width:thin; scrollbar-color:#cfe8da transparent; }
+.inv-group { margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #e3f1e9; }
+.inv-group:last-child { border-bottom:0; }
+.inv-side nav a { position:relative; margin-bottom:2px; padding:8px 11px; border-radius:10px; font-weight:500; transition:background .2s, color .2s, box-shadow .2s, transform .2s; }
+.inv-side nav a::before { content:""; position:absolute; left:0; top:50%; width:3px; height:18px; border-radius:0 4px 4px 0; background:#16a34a; transform:translateY(-50%) scaleY(0); transition:transform .25s cubic-bezier(.34,1.56,.64,1); }
+.inv-side nav a svg { flex:none; color:#5b8a74; transition:transform .25s cubic-bezier(.34,1.56,.64,1), color .2s; }
+.inv-side nav a:hover { background:#e4f6eb; color:#14532d; transform:translateX(3px); }
+.inv-side nav a:hover svg { color:#15803d; transform:scale(1.18); }
+.inv-side nav a.active { background:#fff; color:#14532d; font-weight:600; box-shadow:0 1px 2px rgba(20,83,45,.08), 0 4px 14px rgba(22,163,74,.14); }
+.inv-side nav a.active::before { transform:translateY(-50%) scaleY(1); }
+.inv-side nav a.active svg { color:#16a34a; }
+.inv-side nav a:focus-visible, .inv-collapse:focus-visible { outline:2px solid #16a34a; outline-offset:-2px; }
+.inv-navrow .inv-quick, .inv-side nav a.active ~ .inv-quick { top:50%; right:8px; width:20px; height:20px; margin-top:-10px; padding:0; align-items:center; justify-content:center; border-radius:6px; background:#16a34a; color:#fff; box-shadow:none; transform:none; }
+.inv-side nav .inv-quick svg, .inv-side nav .inv-quick:hover svg { color:#fff; }
+.inv-side nav .inv-quick::before { display:none; }
+.inv-side nav .inv-quick:hover { background:#15803d; color:#fff; transform:rotate(90deg); }
+.inv-side nav a.inv-start { border:1px solid #cfead9; background:linear-gradient(135deg,#ffffff,#e6f8ed); color:#14532d; margin-bottom:12px; padding:9px 10px; }
+.inv-side nav a.inv-start.active { background:#fff; border-color:#86efac; color:#14532d; }
+.inv-start i, .inv-start.active i { background:#d5ecdf; }
+.inv-start i b { background:linear-gradient(90deg,#4ade80,#16a34a); transition:width .6s ease; }
+.inv-collapse { color:#3f7a5d; background:transparent; margin:8px; padding:7px 9px; border-radius:8px; transition:background .2s; }
+.inv-collapse:hover { background:#ddf2e6; }
+.inv.collapsed .inv-brand { justify-content:center; gap:0; padding:10px 6px; }
+.inv.collapsed .inv-side nav a { justify-content:center; padding:9px 0; }
+.inv.collapsed .inv-side nav a:hover { transform:none; }
+.inv.collapsed .inv-collapse { align-self:center; }
+
+@media (prefers-reduced-motion:no-preference) {
+  .inv-side nav > * { animation:inv-nav-in .4s ease backwards; }
+  .inv-side nav > :nth-child(2) { animation-delay:.05s; }
+  .inv-side nav > :nth-child(3) { animation-delay:.1s; }
+  .inv-side nav > :nth-child(4) { animation-delay:.15s; }
+  .inv-side nav > :nth-child(5) { animation-delay:.2s; }
+  .inv-side nav > :nth-child(6) { animation-delay:.25s; }
+  .inv-content > * { animation:inv-fade .3s ease; }
+}
+@media (prefers-reduced-motion:reduce) { .inv-side, .inv-side *, .inv-side *::before { transition:none !important; } }
+@keyframes inv-nav-in { from { opacity:0; transform:translateX(-10px); } }
+@keyframes inv-fade { from { opacity:0; } }
