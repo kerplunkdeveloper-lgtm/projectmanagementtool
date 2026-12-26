@@ -98,9 +98,6 @@ const Login = () => {
     } else if (roleNorm === "operationmanager") {
       toast.success("Operation Manager Login");
       navigate("/operationmanager");
-    } else if (roleNorm === "invoiceuser") {
-      toast.success("Invoice Login");
-      navigate("/invoiceuser");
     } else if (roleNorm === "humanresource" || roleNorm === "hr") {
       toast.success("Human Resource Login");
       navigate("/humanresource");

@@ -28,7 +28,7 @@ const List = () => {
   const [viewKey, setViewKey] = useState(favourite);
   const current = PAYMENT_VIEWS[viewKey] ? viewKey : "all";
   const rows = searched?.filter(PAYMENT_VIEWS[current][1]);
-  const add = () => navigate("/invoiceuser/payments/new");
+  const add = () => navigate("/invoice/payments/new");
   const star = (key) => { setFavourite(key); localStorage.setItem("invPaymentView", key); };
 
   return (
@@ -47,7 +47,7 @@ const List = () => {
       </div>
       {!data ? <Loader /> : !data.length ? <PaymentIntro /> : (
         <div className="inv-body">
-          <Table rows={rows} empty="No payments in this view." onRow={(p) => navigate(`/invoiceuser/payments/${p._id}`)} columns={[
+          <Table rows={rows} empty="No payments in this view." onRow={(p) => navigate(`/invoice/payments/${p._id}`)} columns={[
             { label: "Date", render: (p) => showDate(p.date) }, { label: "Payment #", render: (p) => <span className="inv-blue">{p.number}</span> },
             { label: "Reference", render: (p) => p.reference || "-" }, { label: "Customer Name", render: (p) => p.customer?.name },
             { label: "Invoice#", render: (p) => p.invoiceNumbers || "-" }, { label: "Mode", render: (p) => p.mode },

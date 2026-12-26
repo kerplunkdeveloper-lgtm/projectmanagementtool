@@ -54,7 +54,7 @@ const Items = () => {
   const creating = params.get("new") === "1";
   const closeDrawer = () => { setEdit(null); if (creating) setParams({}, { replace: true }); };
   const refresh = () => { reload(); setVersion((v) => v + 1); };
-  const open = (itemId) => navigate(`/invoiceuser/items/${itemId}`);
+  const open = (itemId) => navigate(`/invoice/items/${itemId}`);
   const toggle = (itemId) => setPicked((p) => (p.includes(itemId) ? p.filter((x) => x !== itemId) : [...p, itemId]));
   const star = (key) => { setFavourite(key); localStorage.setItem("invItemView", JSON.stringify(key)); };
   const toggleColumn = (key) => {
@@ -73,7 +73,7 @@ const Items = () => {
     let gone = false;
     for (const i of list) if (await act(api.del(`/items/${i._id}`), `${i.name} deleted`)) gone = gone || i._id === id;
     setPicked([]);
-    if (gone) navigate("/invoiceuser/items");
+    if (gone) navigate("/invoice/items");
     refresh();
   };
 
@@ -115,7 +115,7 @@ const Items = () => {
             </div>
           ))}
         </aside>
-        <ItemDetail key={id} id={id} version={version} onEdit={setEdit} onClone={clone} onDelete={(i) => remove([i])} onActive={(i, inactive) => setActive([i], inactive)} onClose={() => navigate("/invoiceuser/items")} />
+        <ItemDetail key={id} id={id} version={version} onEdit={setEdit} onClone={clone} onDelete={(i) => remove([i])} onActive={(i, inactive) => setActive([i], inactive)} onClose={() => navigate("/invoice/items")} />
         {drawer}
       </div>
     );

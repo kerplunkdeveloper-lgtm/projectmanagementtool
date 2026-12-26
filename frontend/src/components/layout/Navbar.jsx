@@ -41,6 +41,8 @@ import {
   FiClock,
   FiUsers,
   FiStar,
+  FiGrid,
+  FiPackage,
 } from "react-icons/fi";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import { motion, AnimatePresence } from "framer-motion";
@@ -165,6 +167,8 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
   const location = useLocation();
 
   const dropdownRef = useRef(null);
+  const appsRef = useRef(null);
+  const [openApps, setOpenApps] = useState(false);
   const notificationRef = useRef(null);
   const [openDropdown, setOpenDropdown] = useState(false);
   const [openNotifications, setOpenNotifications] = useState(false);
@@ -571,8 +575,6 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
       path === "/operationmanager/" ||
       path === "/humanresource" ||
       path === "/humanresource/" ||
-      path === "/invoiceuser" ||
-      path === "/invoiceuser/" ||
       path === "/socialmediamanager" ||
       path === "/socialmediamanager/" ||
       path === "/team" ||
@@ -797,8 +799,7 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
   const clientsFetchedForUserRef = useRef(null);
   useEffect(() => {
     const currentUserId = user?._id || user?.id;
-    // The invoicing account has no access to the clients list (it would answer 403)
-    if (currentUserId && user?.role !== "invoiceuser" && clientsFetchedForUserRef.current !== currentUserId) {
+    if (currentUserId && clientsFetchedForUserRef.current !== currentUserId) {
       clientsFetchedForUserRef.current = currentUserId;
       dispatch(getClients());
     }
@@ -864,6 +865,9 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setOpenDropdown(false);
+      }
+      if (appsRef.current && !appsRef.current.contains(event.target)) {
+        setOpenApps(false);
       }
       if (
         notificationRef.current &&
@@ -939,8 +943,7 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
 
       {/* RIGHT */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {/* USER LOCATION (Desktop/Tablet only). Not shown to the invoicing account. */}
-        {user?.role !== "invoiceuser" && (
+        {/* USER LOCATION (Desktop/Tablet only) */}
         <div
           className="
             hidden sm:flex items-center gap-1.5
@@ -956,8 +959,6 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
             {user?.location || profile?.user?.location || "Chennai"}
           </span>
         </div>
-        )}
-
         {/* NOTIFICATIONS */}
         <div className="relative" ref={notificationRef}>
           <button
@@ -1394,6 +1395,44 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
               {teamOnlineCount}
             </span>
           </button>
+        )}
+
+        {/* APPS MENU (admin only) */}
+        {user?.role === "admin" && (
+          <div className="relative" ref={appsRef}>
+            <button
+              type="button"
+              onClick={() => setOpenApps((v) => !v)}
+              aria-label="Apps menu"
+              aria-expanded={openApps}
+              title="Menu"
+              className="w-8 h-8 sm:w-8.5 sm:h-8.5 rounded-xl border theme-border theme-bg-card theme-text-secondary hover:theme-text-primary hover:theme-bg-main flex items-center justify-center transition-all cursor-pointer active:scale-95"
+            >
+              <FiGrid className="text-[0.9375rem]" />
+            </button>
+            {openApps && (
+              <div className="absolute right-0 top-10 w-44 rounded-xl theme-bg-card border theme-border p-1.5 z-50 shadow-2xl">
+                {[
+                  { name: "Invoice", path: "/invoice", icon: FiFileText },
+                  { name: "HR", path: "/admin/hr-tasks", icon: FiBriefcase },
+                  { name: "Assets Request", path: "/admin/resources", icon: FiPackage },
+                ].map(({ name, path, icon: Icon }) => (
+                  <button
+                    key={path}
+                    type="button"
+                    onClick={() => {
+                      setOpenApps(false);
+                      navigate(path);
+                    }}
+                    className="w-full px-3 py-2 rounded-lg flex items-center gap-2 text-xs font-semibold theme-text-primary hover:theme-bg-main transition-all cursor-pointer"
+                  >
+                    <Icon className="theme-text-accent" size={13} />
+                    <span>{name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* PROFILE DROPDOWN */}

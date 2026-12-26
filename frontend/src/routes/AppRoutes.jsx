@@ -1230,11 +1230,11 @@ const AppRoutes = () => {
           <Route path="mom-points" element={<MomPoints />} />
         </Route>
 
-        {/* INVOICE WORKSPACE (separate "invoiceuser" account) */}
+        {/* INVOICE WORKSPACE (opened by admin from the navbar menu) */}
         <Route
-          path="/invoiceuser"
+          path="/invoice"
           element={
-            <ProtectedRoute allowedRoles={["invoiceuser"]}>
+            <ProtectedRoute allowedRoles={["admin"]}>
               <InvoiceShell />
             </ProtectedRoute>
           }

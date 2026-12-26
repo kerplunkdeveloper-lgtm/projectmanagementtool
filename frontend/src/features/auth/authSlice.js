@@ -17,7 +17,6 @@ import {
   loginAPI,
   logoutAPI,
   impersonateAPI,
-  invoiceLoginAPI,
 } from "./authApi";
 
 const userFromStorage = localStorage.getItem("user")
@@ -74,19 +73,6 @@ export const impersonateUser = createAsyncThunk(
     } catch (error) {
       return thunkAPI.rejectWithValue(
         error.response.data.message
-      );
-    }
-  }
-);
-
-export const invoiceSignIn = createAsyncThunk(
-  "auth/invoiceSignIn",
-  async (credentials, thunkAPI) => {
-    try {
-      return await invoiceLoginAPI(credentials);
-    } catch (error) {
-      return thunkAPI.rejectWithValue(
-        error.response?.data?.message || "Could not sign in"
       );
     }
   }
@@ -228,15 +214,6 @@ const authSlice = createSlice({
         state.error = null;
       })
       .addCase(impersonateUser.fulfilled, applySwitchedUser)
-      .addCase(invoiceSignIn.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(invoiceSignIn.fulfilled, applySwitchedUser)
-      .addCase(invoiceSignIn.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
       .addCase(impersonateUser.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;

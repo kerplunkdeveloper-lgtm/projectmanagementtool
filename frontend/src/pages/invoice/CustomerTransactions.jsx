@@ -98,8 +98,8 @@ const Transactions = ({ data }) => {
   const { customer, docs, payments, expenses, time } = data;
   const of = (kind) => docs.filter((d) => d.kind === kind).map((d) => ({ ...d, status: d.display }));
   const invoiceNumbers = new Map(of("invoices").map((d) => [d._id, d.number]));
-  const open = (kind) => (r) => navigate(`/invoiceuser/${kind}/${r._id}`);
-  const create = (path) => ({ to: `/invoiceuser/${path}?customer=${customer._id}` });
+  const open = (kind) => (r) => navigate(`/invoice/${kind}/${r._id}`);
+  const create = (path) => ({ to: `/invoice/${path}?customer=${customer._id}` });
 
   const sections = [
     { id: "tx-invoices", title: "Invoices", sortKey: "date", rows: of("invoices"), onRow: open("invoices"), add: create("invoices/new"), empty: "There are no invoices",

@@ -6,6 +6,7 @@ import React, {
   useRef,
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { updateUser } from "../features/users/userSlice";
 
@@ -63,7 +64,7 @@ export const ThemeProvider = ({ children }) => {
   });
 
   // The invoicing workspace has its own light design, so it ignores the dark theme (the saved choice is not changed)
-  const invoiceLocked = user?.role === "invoiceuser";
+  const invoiceLocked = /^\/invoice(\/|$)/.test(useLocation().pathname);
   const [soundEnabled, setSoundEnabledState] = useState(() => {
     const saved = localStorage.getItem("soundEnabled");
     return saved !== null ? saved === "true" : true;

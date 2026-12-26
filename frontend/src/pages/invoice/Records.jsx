@@ -62,7 +62,7 @@ const Records = ({ type }) => {
   };
   const bill = async () => {
     const doc = await act(api.post(`/bill/${type}`, { ids: picked }), "Draft invoice created");
-    if (doc) navigate(`/invoiceuser/invoices/${doc._id}`);
+    if (doc) navigate(`/invoice/invoices/${doc._id}`);
   };
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const columns = [

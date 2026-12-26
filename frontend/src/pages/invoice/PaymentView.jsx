@@ -14,7 +14,7 @@ const PaymentView = ({ payment: p, reload }) => {
   const run = async (promise, done) => { if (await act(promise, done)) reload(); };
   const remove = async () => {
     if (!window.confirm(`Delete payment ${p.number}? The invoices it was applied to become due again.`)) return;
-    if (await act(api.del(path), "Deleted")) navigate("/invoiceuser/payments");
+    if (await act(api.del(path), "Deleted")) navigate("/invoice/payments");
   };
   const upload = (file) => {
     if (!file) return;
@@ -27,12 +27,12 @@ const PaymentView = ({ payment: p, reload }) => {
     <>
       <div className="inv-head">
         <div className="inv-row">
-          <Link className="inv-icon" to="/invoiceuser/payments" aria-label="Back to payments"><LuArrowLeft size={18} /></Link>
+          <Link className="inv-icon" to="/invoice/payments" aria-label="Back to payments"><LuArrowLeft size={18} /></Link>
           <h1>Payment {p.number}</h1><Badge value={p.status} />
         </div>
         <div className="inv-row">
           {p.status === "Draft" && <>
-            <button type="button" className="inv-btn" onClick={() => navigate(`/invoiceuser/payments/${p._id}/edit`)}><LuPencil size={14} /> Edit</button>
+            <button type="button" className="inv-btn" onClick={() => navigate(`/invoice/payments/${p._id}/edit`)}><LuPencil size={14} /> Edit</button>
             <button type="button" className="inv-btn primary" onClick={() => run(api.post(`${path}/paid`), "Marked as paid")}><LuCheck size={14} /> Mark as Paid</button>
           </>}
           {p.status === "Paid" && <>
@@ -58,7 +58,7 @@ const PaymentView = ({ payment: p, reload }) => {
           </dl>
           {p.allocations.length > 0 && <>
             <h3 className="inv-sub">Payment for</h3>
-            <Table rows={p.allocations.map((a) => ({ ...a, _id: a.invoice?._id }))} onRow={(a) => a._id && navigate(`/invoiceuser/invoices/${a._id}`)} columns={[
+            <Table rows={p.allocations.map((a) => ({ ...a, _id: a.invoice?._id }))} onRow={(a) => a._id && navigate(`/invoice/invoices/${a._id}`)} columns={[
               { label: "Invoice Number", render: (a) => a.invoice?.number || "Deleted invoice" }, { label: "Invoice Date", render: (a) => showDate(a.invoice?.date) },
               { label: "Invoice Amount", num: true, render: (a) => money(a.invoice?.total) },
               ...(p.tds ? [{ label: "TDS Amount", num: true, render: (a) => money(a.tds) }] : []),

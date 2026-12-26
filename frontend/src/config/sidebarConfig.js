@@ -309,7 +309,7 @@ export const sidebarConfig = {
 };
 
 // Invoice workspace has its own layout (pages/invoice/Shell.jsx)
-sidebarConfig.invoiceuser = [{ name: "Home", path: "/invoiceuser", icon: FiHome }];
+
 
 sidebarConfig.hr = sidebarConfig.humanresource;
 sidebarConfig.socialmediahead = sidebarConfig.socialmediamanager;

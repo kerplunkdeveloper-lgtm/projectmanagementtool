@@ -149,7 +149,7 @@ const Editor = ({ kind, doc }) => {
       // Stays a draft until the person has really sent it and marks it as sent
       if (markSent) await act(api.post(`/docs/${kind}/${saved._id}/status`, { status: kind === "challans" ? "Open" : "Sent" }), "Marked as sent");
       if (send) emailDoc(kind, { ...saved, customer: customers.data?.find((c) => c._id === f.customer) }, s.businessName);
-      navigate(`/invoiceuser/${kind}/${saved._id}`);
+      navigate(`/invoice/${kind}/${saved._id}`);
     }
     setSaving(false);
   };
@@ -183,7 +183,7 @@ const Editor = ({ kind, doc }) => {
                   <address>{[a.attention, a.street1, a.street2, a.city, a.state, a.pincode, a.country].filter(Boolean).join("\n") || "—"}</address>
                 </div>
               ))}
-              <a className="inv-link" href={`/invoiceuser/customers/${chosenCustomer._id}`} target="_blank" rel="noreferrer">{chosenCustomer.name}'s details ›</a>
+              <a className="inv-link" href={`/invoice/customers/${chosenCustomer._id}`} target="_blank" rel="noreferrer">{chosenCustomer.name}'s details ›</a>
             </div>
           )}
         </div>
@@ -324,7 +324,7 @@ const Editor = ({ kind, doc }) => {
             {(close) => <button type="button" onClick={() => { close(); save(false, true); }}>Save and Mark as {kind === "challans" ? "Open" : "Sent"}</button>}
           </Menu>
         </span>}
-        <button type="button" className="inv-btn" onClick={() => leave(() => navigate(doc ? `/invoiceuser/${kind}/${doc._id}` : `/invoiceuser/${kind}`))}>Cancel</button>
+        <button type="button" className="inv-btn" onClick={() => leave(() => navigate(doc ? `/invoice/${kind}/${doc._id}` : `/invoice/${kind}`))}>Cancel</button>
       </footer>
     </form>
     {bulk && <BulkItems items={items} onClose={() => setBulk(false)} onAdd={addRows} />}

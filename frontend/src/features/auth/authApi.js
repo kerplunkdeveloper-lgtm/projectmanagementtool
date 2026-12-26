@@ -25,9 +25,3 @@ export const impersonateAPI = async (userId) => {
 
   return response.data;
 };
-
-// Admin opens the Invoice workspace with that account's own email and password
-export const invoiceLoginAPI = async (credentials) => {
-  const response = await axiosInstance.post("/auth/invoice-login", credentials);
-  return response.data;
-};

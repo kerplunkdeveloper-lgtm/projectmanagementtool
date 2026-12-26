@@ -80,7 +80,7 @@ const Customers = () => {
     let gone = false;
     for (const c of list) if (await act(api.del(`/customers/${c._id}`), `${c.name} deleted`)) gone = gone || c._id === id;
     setPicked([]);
-    if (gone) navigate("/invoiceuser/customers");
+    if (gone) navigate("/invoice/customers");
     refresh();
   };
 
@@ -114,13 +114,13 @@ const Customers = () => {
             ? <BulkBar rows={rows} chosen={chosen} setPicked={setPicked} onActive={setActive} onDelete={remove} />
             : <header>{title}{actions(true)}</header>}
           {rows?.map((c) => (
-            <div key={c._id} className={`entry${c._id === id ? " on" : ""}`} onClick={() => navigate(`/invoiceuser/customers/${c._id}`)}>
+            <div key={c._id} className={`entry${c._id === id ? " on" : ""}`} onClick={() => navigate(`/invoice/customers/${c._id}`)}>
               <input type="checkbox" checked={picked.includes(c._id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(c._id)} aria-label={`Select ${c.name}`} />
               <div>{c.name}<small>{money(c.receivables)}</small></div>
             </div>
           ))}
         </aside>
-        <CustomerDetail key={id} id={id} version={version} onEdit={setEdit} onDelete={(c) => remove([c])} onActive={(c, inactive) => setActive([c], inactive)} onClose={() => navigate("/invoiceuser/customers")} onChanged={reload} />
+        <CustomerDetail key={id} id={id} version={version} onEdit={setEdit} onDelete={(c) => remove([c])} onActive={(c, inactive) => setActive([c], inactive)} onClose={() => navigate("/invoice/customers")} onChanged={reload} />
         {drawer}
       </div>
     );
@@ -146,7 +146,7 @@ const Customers = () => {
           </thead>
           <tbody>
             {rows?.map((c) => (
-              <tr key={c._id} className={`click${picked.includes(c._id) ? " on" : ""}`} onClick={() => navigate(`/invoiceuser/customers/${c._id}`)}>
+              <tr key={c._id} className={`click${picked.includes(c._id) ? " on" : ""}`} onClick={() => navigate(`/invoice/customers/${c._id}`)}>
                 <td />
                 <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={picked.includes(c._id)} onChange={() => toggle(c._id)} aria-label={`Select ${c.name}`} /></td>
                 <td><span className="inv-blue">{c.name}</span></td>

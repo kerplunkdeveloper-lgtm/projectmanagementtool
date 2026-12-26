@@ -1,7 +1,9 @@
 const express = require("express");
 const path = require("path");
 const multer = require("multer");
-const { protect } = require("../middleware/auth");
+const mongoose = require("mongoose");
+const User = require("../models/User");
+const { protect, authorize } = require("../middleware/auth");
 const c = require("../controllers/invoicingController");
 
 const router = express.Router();
@@ -17,13 +19,21 @@ const upload = (req, res, next) => uploader(req, res, (err) => (err
   ? res.status(400).json({ success: false, message: err.code === "LIMIT_FILE_SIZE" ? "That file is larger than 10 MB" : err.message })
   : next()));
 
-// Only the Invoice account itself. Every query is scoped to req.org, its own user id.
-router.use(protect, (req, res, next) => {
-  if (req.user.role !== "invoiceuser" || req.user.invoiceOrg) {
-    return res.status(403).json({ success: false, message: "The invoicing workspace is only for the Invoice user account" });
+// Admin only. All admins share one workspace; req.org is its key.
+// If the old Invoice account exists its id stays the key, so the data saved under it still shows.
+const DEFAULT_ORG = new mongoose.Types.ObjectId("000000000000000000000001");
+let orgId;
+router.use(protect, authorize("admin"), async (req, res, next) => {
+  try {
+    if (!orgId) {
+      const old = await User.findOne({ role: "invoiceuser", invoiceOrg: null }).sort({ createdAt: 1 }).select("_id").lean();
+      orgId = old?._id || DEFAULT_ORG;
+    }
+    req.org = orgId;
+    next();
+  } catch (err) {
+    next(err);
   }
-  req.org = req.user._id;
-  next();
 });
 
 router.route("/settings").get(c.getSettings).put(c.saveSettings);

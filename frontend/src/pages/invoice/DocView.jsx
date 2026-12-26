@@ -23,10 +23,10 @@ const View = ({ kind, doc, reload, onClone, onClose }) => {
   const status = (to) => (to !== "Void" || window.confirm("Void this invoice?")) && run(api.post(`/docs/${kind}/${doc._id}/status`, { status: to }), "Updated");
   const convert = async () => {
     const inv = await act(api.post(`/docs/${kind}/${doc._id}/convert`), "Draft invoice created");
-    if (inv) navigate(`/invoiceuser/invoices/${inv._id}`);
+    if (inv) navigate(`/invoice/invoices/${inv._id}`);
   };
   const remove = async () => {
-    if (window.confirm(`Delete draft ${doc.number}?`) && (await act(api.del(`/docs/${kind}/${doc._id}`), "Deleted"))) navigate(`/invoiceuser/${kind}`);
+    if (window.confirm(`Delete draft ${doc.number}?`) && (await act(api.del(`/docs/${kind}/${doc._id}`), "Deleted"))) navigate(`/invoice/${kind}`);
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(summary(kind, doc, s.businessName)); toast.success("Copied"); } catch { toast.error("Could not copy"); }
@@ -59,7 +59,7 @@ const View = ({ kind, doc, reload, onClone, onClose }) => {
           {(close) => <>{item(close, "Save as PDF", () => window.print())}{item(close, "Print", () => window.print())}</>}
         </Menu>
         {canConvert && <button type="button" onClick={convert}><LuFileOutput size={14} />Convert to Invoice</button>}
-        {canPay && <button type="button" onClick={() => navigate(`/invoiceuser/payments/new?customer=${doc.customer._id}&invoice=${doc._id}&amount=${doc.balance}`)}><LuFileOutput size={14} />Record Payment</button>}
+        {canPay && <button type="button" onClick={() => navigate(`/invoice/payments/new?customer=${doc.customer._id}&invoice=${doc._id}&amount=${doc.balance}`)}><LuFileOutput size={14} />Record Payment</button>}
         <Menu label="More actions" button={<LuEllipsis size={15} />}>
           {(close) => <>
             {(cfg.next[doc.status] || []).filter(([to]) => to !== "Void" || !doc.paid).map(([to, label]) => <button type="button" key={to} onClick={() => { close(); status(to); }}>{label}</button>)}
@@ -105,7 +105,7 @@ const View = ({ kind, doc, reload, onClone, onClose }) => {
             <Table rows={doc.payments} columns={[
               { label: "Date", render: (p) => showDate(p.date) }, { label: "Mode", render: (p) => p.mode }, { label: "Reference", render: (p) => p.reference },
               { label: "Amount", num: true, render: (p) => money(p.amount) },
-              { label: " ", num: true, render: (p) => <Link className="inv-link" to={`/invoiceuser/payments/${p._id}`}>View</Link> },
+              { label: " ", num: true, render: (p) => <Link className="inv-link" to={`/invoice/payments/${p._id}`}>View</Link> },
             ]} />
           </div>
         )}

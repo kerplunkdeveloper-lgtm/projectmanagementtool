@@ -60,7 +60,7 @@ const Dashboard = ({ data, period, onPeriod }) => {
   return (
     <>
       <section className="inv-panel">
-        <header><h2>Total Receivables</h2><Link className="inv-tool" to="/invoiceuser/invoices/new"><LuCirclePlus size={14} />New</Link></header>
+        <header><h2>Total Receivables</h2><Link className="inv-tool" to="/invoice/invoices/new"><LuCirclePlus size={14} />New</Link></header>
         <div className="pad">
           <span>Total Receivables {money(r.total)}</span>
           <div className="inv-bar">
@@ -78,7 +78,7 @@ const Dashboard = ({ data, period, onPeriod }) => {
 
       <div className="inv-duo">
         <section className="inv-panel">
-          <header><h2>Projects</h2><Link className="inv-tool" to="/invoiceuser/time"><LuCirclePlus size={14} />Log time</Link></header>
+          <header><h2>Projects</h2><Link className="inv-tool" to="/invoice/time"><LuCirclePlus size={14} />Log time</Link></header>
           {data.projects.map((p) => <div key={p.name} className="inv-rank"><span>{p.name} <small>({p.hours} hrs)</small></span><b>{money(p.unbilled)} unbilled</b></div>)}
           {!data.projects.length && <div className="inv-none">Log time against a project to see it here.</div>}
         </section>
@@ -121,7 +121,7 @@ const Home = () => {
         {!data ? <Loader /> : tab === "Dashboard" ? <Dashboard data={data} period={period} onPeriod={setPeriod} /> : (
           <Table rows={data.updates} empty="No activity yet." columns={[
             { label: "Date", render: (u) => new Date(u.at).toLocaleString("en-IN") },
-            { label: "Update", render: (u) => <Link className="inv-blue" to={`/invoiceuser/${u.path}`}>{u.text}</Link> },
+            { label: "Update", render: (u) => <Link className="inv-blue" to={`/invoice/${u.path}`}>{u.text}</Link> },
             { label: "Amount", num: true, render: (u) => (u.amount === undefined ? "" : money(u.amount)) },
           ]} />
         )}

@@ -109,7 +109,7 @@ const PaymentForm = ({ payment, preset = {} }) => {
         await act(api.post(`/payments/${saved._id}/documents`, data));
       }
       if (thank && status === "Paid") emailPayment({ customer: chosen, number: f.number || upcoming.data, amount: f.amount, date: f.date }, settings.data.settings.businessName);
-      navigate(`/invoiceuser/payments/${saved._id}`);
+      navigate(`/invoice/payments/${saved._id}`);
     }
     setSaving(false);
   };
@@ -120,7 +120,7 @@ const PaymentForm = ({ payment, preset = {} }) => {
         <div className="inv-formhead">
           <LuCircleDollarSign size={22} />
           <h1>{payment ? `Edit Payment ${payment.number}` : "Record Payment"}</h1>
-          <button type="button" className="inv-icon right" aria-label="Close" onClick={() => leave(() => navigate("/invoiceuser/payments"))}><LuX size={20} /></button>
+          <button type="button" className="inv-icon right" aria-label="Close" onClick={() => leave(() => navigate("/invoice/payments"))}><LuX size={20} /></button>
         </div>
         <div className="body">
           <div className="zone soft">
@@ -128,7 +128,7 @@ const PaymentForm = ({ payment, preset = {} }) => {
               <span className="req">Customer Name*</span>
               <div>
                 <CustomerPicker customers={customers.data || []} value={f.customer} onPick={(customer) => set({ customer, applied: {} })} />
-                {chosen && <Link className="inv-link" to={`/invoiceuser/customers/${chosen._id}`}>{chosen.name}&apos;s details ›</Link>}
+                {chosen && <Link className="inv-link" to={`/invoice/customers/${chosen._id}`}>{chosen.name}&apos;s details ›</Link>}
               </div>
             </div>
           </div>
@@ -212,7 +212,7 @@ const PaymentForm = ({ payment, preset = {} }) => {
         <footer>
           <button type="button" className="inv-btn" disabled={saving} onClick={() => save("Draft")}>Save as Draft</button>
           <button type="button" className="inv-btn primary" disabled={saving} onClick={() => save("Paid")}>{saving ? "Saving…" : "Save as Paid"}</button>
-          <button type="button" className="inv-btn" onClick={() => leave(() => navigate("/invoiceuser/payments"))}>Cancel</button>
+          <button type="button" className="inv-btn" onClick={() => leave(() => navigate("/invoice/payments"))}>Cancel</button>
         </footer>
       </form>
       {numbering && <NumberPrefs kind="payments" label="payment" current={format || { prefix: "" }} preview={upcoming.data || ""} onClose={() => setNumbering(false)} onSaved={() => { setF((x) => ({ ...x, number: null })); settings.reload(); upcoming.reload(); }} />}

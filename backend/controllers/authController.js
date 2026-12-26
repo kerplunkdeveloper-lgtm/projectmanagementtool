@@ -74,6 +74,14 @@ exports.login = async (req, res, next) => {
       });
     }
 
+    // The separate Invoice account is retired: invoicing now lives inside the admin login
+    if (user.role === 'invoiceuser') {
+      return res.status(403).json({
+        success: false,
+        message: 'The Invoice login is no longer used. Sign in as admin and open Invoice from the top menu.',
+      });
+    }
+
     // Auto-sync Social media Head department to socialmediamanager role
     const deptLower = (user.department || '').toLowerCase().trim();
     if (deptLower.includes('social media head')) {
@@ -150,30 +158,6 @@ exports.impersonateUser = async (req, res, next) => {
 
 
 
-
-// @desc    Admin opens the Invoice workspace by giving that account's email and password
-// @route   POST /api/auth/invoice-login
-// @access  Private/Admin
-// The admin's own session is kept by the browser (same switch-back as impersonation). Only Invoice accounts work here.
-exports.invoiceLogin = async (req, res) => {
-  try {
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    const password = String(req.body?.password || '');
-    const bad = () => res.status(401).json({ success: false, message: 'Invalid Invoice account email or password' });
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Enter the Invoice account email and password' });
-    }
-    const user = await User.findOne({ email }).select('+password').populate('profile');
-    // Same answer for "no such account", "not an Invoice account" and "wrong password"
-    if (!user || user.role !== 'invoiceuser' || !(await user.matchPassword(password))) return bad();
-    if (user.employmentStatus === 'relieved' || user.accountStatus === 'inactive') {
-      return res.status(403).json({ success: false, message: 'This Invoice account is deactivated' });
-    }
-    sendTokenResponse(user, 200, res);
-  } catch (err) {
-    res.status(400).json({ success: false, message: 'Could not sign in. Please try again.' });
-  }
-};
 
 // Get token from model, create cookie and send response
 const sendTokenResponse = (user, statusCode, res) => {

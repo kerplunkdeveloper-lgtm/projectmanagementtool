@@ -54,7 +54,7 @@ const ItemDetail = ({ id, version, onEdit, onClone, onDelete, onActive, onClose 
       {tab === "Transactions" && (
         <div className="inv-tabbody">
           <select style={{ width: "auto", marginBottom: 12 }} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Transaction type">{KINDS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}</select>
-          <Table rows={data.docs.filter((d) => d.kind === kind)} empty="This item has not been used here yet." onRow={(d) => navigate(`/invoiceuser/${d.kind}/${d._id}`)} columns={[
+          <Table rows={data.docs.filter((d) => d.kind === kind)} empty="This item has not been used here yet." onRow={(d) => navigate(`/invoice/${d.kind}/${d._id}`)} columns={[
             { label: "Date", render: (d) => showDate(d.date) }, { label: "Number", render: (d) => <b className="inv-blue">{d.number}</b> },
             { label: "Customer", render: (d) => d.customer?.name }, { label: "Status", render: (d) => <Badge value={d.display} /> },
             { label: "Quantity", num: true, render: (d) => d.qty }, { label: "Amount", num: true, render: (d) => money(d.amount) },

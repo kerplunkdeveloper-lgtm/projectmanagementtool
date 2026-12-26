@@ -54,7 +54,7 @@ const Detail = ({ kind, id, version, onChanged, onClone }) => {
   if (!data || !settings.data) return <div className="inv-detail"><Loader /></div>;
   return (
     <div className="inv-detail">
-      <View kind={kind} doc={data} reload={() => { reload(); onChanged(); }} onClone={onClone} onClose={() => navigate(`/invoiceuser/${kind}`)} />
+      <View kind={kind} doc={data} reload={() => { reload(); onChanged(); }} onClone={onClone} onClose={() => navigate(`/invoice/${kind}`)} />
     </div>
   );
 };
@@ -80,8 +80,8 @@ const ListPage = ({ kind, id }) => {
   const rows = searched?.filter(views[current][1]);
   const chosen = (rows || []).filter((q) => picked.includes(q._id));
   const columns = allColumns.filter((c) => !hidden.includes(c[0]));
-  const open = (docId) => navigate(`/invoiceuser/${kind}/${docId}`);
-  const add = () => navigate(`/invoiceuser/${kind}/new`);
+  const open = (docId) => navigate(`/invoice/${kind}/${docId}`);
+  const add = () => navigate(`/invoice/${kind}/new`);
   const toggle = (quoteId) => setPicked((p) => (p.includes(quoteId) ? p.filter((x) => x !== quoteId) : [...p, quoteId]));
   const refresh = () => { reload(); setVersion((v) => v + 1); };
   const star = (key) => { setFavourite(key); localStorage.setItem(`${storeKey}View`, JSON.stringify(key)); };
@@ -100,7 +100,7 @@ const ListPage = ({ kind, id }) => {
     let openGone = false;
     for (const q of drafts) if (await act(run(q))) openGone = openGone || q._id === id;
     setPicked([]);
-    if (openGone && verb === "deleted") navigate(`/invoiceuser/${kind}`);
+    if (openGone && verb === "deleted") navigate(`/invoice/${kind}`);
     refresh();
   };
   const markSent = () => onDrafts(`marked as ${issued.toLowerCase()}`, (q) => api.post(`/docs/${kind}/${q._id}/status`, { status: issued }));
@@ -199,7 +199,7 @@ const ListPage = ({ kind, id }) => {
                 <td>
                   {q.status === "Draft" && (
                     <Menu right className="inv-roundbtn" label={`Actions for ${q.number}`} button={<LuChevronDown size={13} />}>
-                      {(close) => <button type="button" onClick={() => { close(); navigate(`/invoiceuser/${kind}/${q._id}/edit`); }}><span><LuPencil size={13} /> Edit</span></button>}
+                      {(close) => <button type="button" onClick={() => { close(); navigate(`/invoice/${kind}/${q._id}/edit`); }}><span><LuPencil size={13} /> Edit</span></button>}
                     </Menu>
                   )}
                 </td>

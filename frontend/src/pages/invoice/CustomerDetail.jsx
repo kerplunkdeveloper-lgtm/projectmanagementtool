@@ -56,8 +56,8 @@ const Income = ({ docs, expenses }) => {
 
 const Activity = ({ customer, docs, payments }) => {
   const events = [
-    ...docs.map((d) => ({ id: d._id, at: d.createdAt, title: `${KIND[d.kind]} added`, text: `${KIND[d.kind]} ${d.number} of amount ${money(d.total)} created`, to: `/invoiceuser/${d.kind}/${d._id}` })),
-    ...payments.map((p) => ({ id: p._id, at: p.createdAt, title: "Payment received", text: `${money(p.amount)} received for ${p.invoice?.number || "an invoice"}`, to: p.invoice && `/invoiceuser/invoices/${p.invoice._id}` })),
+    ...docs.map((d) => ({ id: d._id, at: d.createdAt, title: `${KIND[d.kind]} added`, text: `${KIND[d.kind]} ${d.number} of amount ${money(d.total)} created`, to: `/invoice/${d.kind}/${d._id}` })),
+    ...payments.map((p) => ({ id: p._id, at: p.createdAt, title: "Payment received", text: `${money(p.amount)} received for ${p.invoice?.number || "an invoice"}`, to: p.invoice && `/invoice/invoices/${p.invoice._id}` })),
     { id: customer._id, at: customer.createdAt, title: "Contact added", text: `${customer.name} was added` },
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
   return (
@@ -225,7 +225,7 @@ const CustomerDetail = ({ id, version, onEdit, onDelete, onActive, onClose, onCh
           <button type="button" className="inv-btn" onClick={() => onEdit(c)}>Edit</button>
           <Attachments customer={c} reload={reload} />
           <Menu right className="inv-btn primary" button={<>New Transaction <LuChevronDown size={13} /></>}>
-            {() => [["invoices/new", "Invoice"], ["quotes/new", "Quote"], ["challans/new", "Delivery Challan"], ["expenses", "Expense"]].map(([path, name]) => <Link key={path} className="item" to={`/invoiceuser/${path}?customer=${c._id}`}>{name}</Link>)}
+            {() => [["invoices/new", "Invoice"], ["quotes/new", "Quote"], ["challans/new", "Delivery Challan"], ["expenses", "Expense"]].map(([path, name]) => <Link key={path} className="item" to={`/invoice/${path}?customer=${c._id}`}>{name}</Link>)}
           </Menu>
           <Menu right button={<>More <LuChevronDown size={13} /></>}>
             {(close) => <>

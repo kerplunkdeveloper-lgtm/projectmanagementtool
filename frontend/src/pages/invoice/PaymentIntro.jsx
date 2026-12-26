@@ -11,7 +11,7 @@ const PaymentIntro = () => {
       <div className="inv-hero">
         <h2>No payments received, yet</h2>
         <p>Payments will be added once your customers pay for their invoices.</p>
-        <button type="button" className="inv-btn primary" onClick={() => navigate("/invoiceuser/invoices?view=unpaid")}>Go to unpaid invoices</button>
+        <button type="button" className="inv-btn primary" onClick={() => navigate("/invoice/invoices?view=unpaid")}>Go to unpaid invoices</button>
       </div>
       <div className="inv-cycle">
         <h2>Life cycle of a Customer Payment</h2>

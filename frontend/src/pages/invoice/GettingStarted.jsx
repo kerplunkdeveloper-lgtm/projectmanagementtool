@@ -61,7 +61,7 @@ const GettingStarted = () => {
     <>
       <div className="inv-head">
         <div><h1>Welcome to Invoice</h1><p>{done >= 3 ? "Setup is complete. You can still change any step here." : "Three short steps to set up your invoicing."}</p></div>
-        <Link className="inv-btn primary" to="/invoiceuser/invoices/new">+ New Invoice</Link>
+        <Link className="inv-btn primary" to="/invoice/invoices/new">+ New Invoice</Link>
       </div>
       <div className="inv-body"><Wizard settings={settings.data.settings} states={settings.data.states} onSaved={settings.reload} /></div>
     </>
