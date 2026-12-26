@@ -159,9 +159,6 @@ app.set('trust proxy', 1); // Trust reverse proxy (e.g. Nginx, Cloudflare) so re
 // Gzip API responses (large JSON lists like /api/tasks shrink ~80-90%)
 app.use(require('compression')());
 
-// Razorpay webhook: the signature covers the exact bytes, so this route reads the raw body before the JSON parser
-app.post('/api/invoice-webhooks/razorpay/:org', express.raw({ type: '*/*', limit: '1mb' }), require('./controllers/invoicePortalController').razorpayWebhook);
-
 // Body parser with high limit for image uploads & content calendar bulk import
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -330,7 +327,6 @@ app.use('/api/quality', require('./routes/qualityRoutes'));
 app.use('/api/seo', require('./routes/seoRoutes'));
 app.use('/api/resources', require('./routes/resourceRoutes'));
 app.use('/api/invoice', require('./routes/invoiceRoutes'));
-app.use('/api/portal', require('./routes/invoicePortalRoutes'));
 app.use('/api/rooms', require('./routes/roomRoutes'));
 
 
@@ -354,8 +350,6 @@ const io = require('socket.io')(server, {
 
 app.set('io', io);
 require('./utils/resourceReminder').start(io);
-require('./utils/invoiceRecurringScheduler').start();
-require('./utils/invoiceReminderScheduler').start();
 
 // Keep track of active calls in memory
 const activeCalls = {};

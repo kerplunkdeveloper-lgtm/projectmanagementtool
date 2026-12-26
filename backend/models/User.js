@@ -33,7 +33,7 @@ const userSchema = new mongoose.Schema({
     default: 'team',
   },
 
-  // Invoice workspace staff: a login that works inside another invoice user's account (see utils/invoiceAccess.js)
+  // Old invoice staff logins; the invoicing API refuses them
   invoiceOrg: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined, index: true },
   invoiceRole: { type: String, enum: ['manager', 'sales', 'accountant', 'viewer'], default: undefined },
 

@@ -4,6 +4,7 @@ const Project = require("../models/Project");
 const Task = require("../models/Task");
 const User = require("../models/User");
 const ClientSplitHistory = require("../models/ClientSplitHistory");
+const SocialmediaTaskCalendor = require("../models/SocialmediaTaskCalendor");
 
 const isSocialMediaManagerUser = (user) => {
   if (!user) return false;
@@ -445,6 +446,19 @@ exports.updateClient = async (req, res) => {
         success: false,
         message: "Client not found",
       });
+    }
+
+    // Calendar tasks keep their own copy of the client name: keep it in step with a rename
+    if (client.companyName) {
+      const oldName = clientToCheck.companyName;
+      const owned = [{ client: client._id }];
+      if (oldName && oldName !== client.companyName) {
+        owned.push({ client: null, clientName: oldName });
+      }
+      await SocialmediaTaskCalendor.updateMany(
+        { $or: owned, clientName: { $ne: client.companyName } },
+        { $set: { clientName: client.companyName } }
+      );
     }
 
     // Identify newly assigned members

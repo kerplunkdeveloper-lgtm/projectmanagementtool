@@ -290,12 +290,18 @@ export const computeAllClientsCommitments = (
         .filter((c) => (c.status || "Active").toLowerCase() === "inactive" || onboardedAfterMonth(c))
         .map((c) => (c.companyName || "").trim().toLowerCase())
     );
+    // A renamed client's old tasks still carry the old name, so match by id too
+    // (otherwise they create a second row with the same id)
+    const knownIds = new Set((clients || []).map((c) => String(c._id)));
     (tasks || []).forEach((t) => {
       if (t.client && typeof t.client === "object" && (t.client.status || "").toLowerCase() === "inactive") return;
       const name = (t.clientName || "").trim();
+      const taskClientId = t.client?._id || t.client;
+      if (taskClientId && knownIds.has(String(taskClientId))) return;
       if (name && !clientMap.has(name.toLowerCase()) && !inactiveNamesSet.has(name.toLowerCase())) {
+        if (taskClientId) knownIds.add(String(taskClientId));
         clientMap.set(name.toLowerCase(), {
-          _id: t.client?._id || t.client || name,
+          _id: taskClientId || name,
           companyName: name,
           color: t.clientColor || "#6366f1",
           industry: "General",

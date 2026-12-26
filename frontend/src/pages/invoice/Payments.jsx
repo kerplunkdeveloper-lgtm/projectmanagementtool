@@ -1,45 +1,78 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { FiSearch } from "react-icons/fi";
-import { LuWallet } from "react-icons/lu";
-import { inputCls, Empty, fmtDate, tableWrap, th, td } from "../seo/seoUi";
-import { invoiceApi, money, useLoad, useDebounced } from "./invoiceApi";
-import { InvoicePage, selectCls, Pager } from "./InvoiceUi";
+import { useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { LuPlus, LuEllipsis } from "react-icons/lu";
+import { money, showDate, useLoad } from "./api";
+import { PAYMENT_VIEWS } from "./kinds";
+import { Badge, Loader, Table, useSearch } from "./ui";
+import Menu from "./Menu";
+import ViewTitle from "./ViewTitle";
+import PaymentForm from "./PaymentForm";
+import PaymentView from "./PaymentView";
+import PaymentIntro from "./PaymentIntro";
 
-const Payments = () => {
-  const [search, setSearch] = useState("");
-  const [mode, setMode] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(1);
-  const q = useDebounced(search);
-  const { data, loading } = useLoad(() => invoiceApi.payments({ search: q, mode, from, to, page }), [q, mode, from, to, page]);
-  const { data: meta } = useLoad(() => invoiceApi.meta(), []);
-  const rows = data?.data || [];
+const exportCsv = (rows) => {
+  const cell = (v) => `"${String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
+  const lines = [["Date", "Payment #", "Reference", "Customer", "Invoice#", "Mode", "Amount", "Unused Amount", "Status"], ...rows.map((p) => [p.date, p.number, p.reference, p.customer?.name, p.invoiceNumbers, p.mode, p.amount, p.unused, p.status])];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + lines.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  a.download = "payments-received.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+const List = () => {
+  const navigate = useNavigate();
+  const { data, reload } = useLoad("/payments");
+  const searched = useSearch(data);
+  const [favourite, setFavourite] = useState(() => localStorage.getItem("invPaymentView") || "all");
+  const [viewKey, setViewKey] = useState(favourite);
+  const current = PAYMENT_VIEWS[viewKey] ? viewKey : "all";
+  const rows = searched?.filter(PAYMENT_VIEWS[current][1]);
+  const add = () => navigate("/invoiceuser/payments/new");
+  const star = (key) => { setFavourite(key); localStorage.setItem("invPaymentView", key); };
 
   return (
-    <InvoicePage title="Payments received" subtitle={data ? `Total in this view: ${money(data.totalAmount)}` : "Receipts for every payment"} icon={LuWallet}>
-      <div className="flex flex-wrap gap-2.5">
-        <div className="relative flex-1 min-w-[200px]"><FiSearch className="absolute left-3 top-3 text-slate-400" size={15} /><input className={`${inputCls} pl-9`} placeholder="Search receipt, invoice, customer or reference" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
-        <select className={`${selectCls} !w-44`} value={mode} onChange={(e) => { setMode(e.target.value); setPage(1); }}><option value="">All modes</option>{(meta?.data?.modes || []).map((m) => <option key={m}>{m}</option>)}</select>
-        <input type="date" aria-label="From date" className={`${inputCls} !w-40`} value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
-        <input type="date" aria-label="To date" className={`${inputCls} !w-40`} value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+    <>
+      <div className="inv-head">
+        <ViewTitle views={PAYMENT_VIEWS} current={current} favourite={favourite} onPick={setViewKey} onStar={star} />
+        <div className="inv-row">
+          <button type="button" className="inv-btn primary" onClick={add}><LuPlus size={14} /> New</button>
+          <Menu right label="More actions" button={<LuEllipsis size={15} />}>
+            {(close) => <>
+              <button type="button" onClick={() => { exportCsv(rows || []); close(); }}>Export CSV</button>
+              <button type="button" onClick={() => { reload(); close(); }}>Refresh List</button>
+            </>}
+          </Menu>
+        </div>
       </div>
-      {rows.length === 0 ? <Empty>{loading ? "Loading..." : "No payments recorded yet. Open an issued invoice and choose Record payment."}</Empty> : (
-        <div className={tableWrap}><table className="w-full"><thead><tr><th className={th}>Date</th><th className={th}>Receipt #</th><th className={th}>Invoice</th><th className={th}>Customer</th><th className={th}>Mode</th><th className={th}>Reference</th><th className={`${th} text-right`}>Amount</th></tr></thead><tbody>
-          {rows.map((p) => (
-            <tr key={p._id}>
-              <td className={td}>{fmtDate(p.date)}</td><td className={`${td} font-semibold`}>{p.receiptNumber}</td>
-              <td className={td}><Link className="text-emerald-700 dark:text-emerald-300 font-semibold" to={`/invoiceuser/invoices/${p.invoice}`}>{p.invoiceNumber}</Link></td>
-              <td className={td}>{p.customerName}</td><td className={td}>{p.mode}</td><td className={td}>{p.reference || "—"}</td>
-              <td className={`${td} text-right tabular-nums font-semibold`}>{money(p.amount)}</td>
-            </tr>
-          ))}
-        </tbody></table></div>
+      {!data ? <Loader /> : !data.length ? <PaymentIntro /> : (
+        <div className="inv-body">
+          <Table rows={rows} empty="No payments in this view." onRow={(p) => navigate(`/invoiceuser/payments/${p._id}`)} columns={[
+            { label: "Date", render: (p) => showDate(p.date) }, { label: "Payment #", render: (p) => <span className="inv-blue">{p.number}</span> },
+            { label: "Reference", render: (p) => p.reference || "-" }, { label: "Customer Name", render: (p) => p.customer?.name },
+            { label: "Invoice#", render: (p) => p.invoiceNumbers || "-" }, { label: "Mode", render: (p) => p.mode },
+            { label: "Amount", num: true, render: (p) => money(p.amount) }, { label: "Unused Amount", num: true, render: (p) => money(p.unused) },
+            { label: "Status", render: (p) => <Badge value={p.status} /> },
+          ]} />
+        </div>
       )}
-      <Pager page={data?.page || 1} pages={data?.pages || 1} total={data?.total || 0} onPage={setPage} />
-    </InvoicePage>
+    </>
   );
+};
+
+// /payments, /payments/new, /payments/:id and /payments/:id/edit
+const Payments = () => {
+  const { id, mode } = useParams();
+  const [params] = useSearchParams();
+  const { settings } = useOutletContext();
+  const editing = id && id !== "new" && mode === "edit";
+  const existing = useLoad(id && id !== "new" ? `/payments/${id}` : "");
+
+  if (!id) return <List />;
+  if (!settings.data || (id !== "new" && !existing.data)) return <Loader />;
+  if (id === "new") return <PaymentForm key={params.toString()} preset={{ customer: params.get("customer") || "", invoice: params.get("invoice") || "", amount: params.get("amount") || "" }} />;
+  if (editing && existing.data.status === "Draft") return <PaymentForm key={id} payment={existing.data} />;
+  return <PaymentView payment={existing.data} reload={existing.reload} />;
 };
 
 export default Payments;

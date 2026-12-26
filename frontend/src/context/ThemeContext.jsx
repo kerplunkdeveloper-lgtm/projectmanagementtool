@@ -62,7 +62,7 @@ export const ThemeProvider = ({ children }) => {
     return saved || DEFAULT_ACCENT;
   });
 
-  // The invoicing workspace keeps the Cyber Neon Green accent fixed; light / dark mode stays the user's choice
+  // The invoicing workspace has its own light design, so it ignores the dark theme (the saved choice is not changed)
   const invoiceLocked = user?.role === "invoiceuser";
   const [soundEnabled, setSoundEnabledState] = useState(() => {
     const saved = localStorage.getItem("soundEnabled");
@@ -173,7 +173,9 @@ export const ThemeProvider = ({ children }) => {
       
       root.classList.remove("dark");
 
-      if (theme === "dark") {
+      if (invoiceLocked) {
+        // stays light
+      } else if (theme === "dark") {
         root.classList.add("dark");
       } else if (theme === "light") {
         // Already removed
@@ -196,19 +198,19 @@ export const ThemeProvider = ({ children }) => {
     applyTheme();
 
     // Listen for system theme changes if theme is set to 'system'
-    if (theme === "system") {
+    if (theme === "system" && !invoiceLocked) {
       const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
       const handleChange = () => applyTheme();
       mediaQuery.addEventListener("change", handleChange);
       return () => mediaQuery.removeEventListener("change", handleChange);
     }
-  }, [theme]);
+  }, [theme, invoiceLocked]);
 
   // Apply accent attribute on root html node
   useEffect(() => {
     const root = window.document.documentElement;
-    root.setAttribute("data-accent", invoiceLocked ? "neon-green" : accentColor);
-  }, [accentColor, invoiceLocked]);
+    root.setAttribute("data-accent", accentColor);
+  }, [accentColor]);
 
   // Apply font family attribute on root html node
   useEffect(() => {
@@ -226,8 +228,8 @@ export const ThemeProvider = ({ children }) => {
       value={{
         theme,
         setTheme,
-        accentColor: invoiceLocked ? "neon-green" : accentColor,
-        setAccentColor: invoiceLocked ? () => {} : setAccentColor,
+        accentColor,
+        setAccentColor,
         soundEnabled,
         setSoundEnabled,
         fontFamily,

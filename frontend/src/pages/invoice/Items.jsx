@@ -1,74 +1,164 @@
 import React, { useState } from "react";
-import toast from "react-hot-toast";
-import { FiPlus, FiSearch, FiEdit2, FiTrash2 } from "react-icons/fi";
-import { LuPackage } from "react-icons/lu";
-import { Drawer, Field, inputCls, PrimaryBtn, GhostBtn, Empty, Badge, tableWrap, th, td } from "../seo/seoUi";
-import { invoiceApi, apiError, money, useLoad, useDebounced } from "./invoiceApi";
-import { InvoicePage, selectCls } from "./InvoiceUi";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { LuChevronDown, LuPlus, LuEllipsis, LuSlidersHorizontal, LuSearch, LuPencil } from "react-icons/lu";
+import { api, act, money, useLoad } from "./api";
+import { useSearch, Loader } from "./ui";
+import Menu from "./Menu";
+import BulkBar from "./BulkBar";
+import ViewTitle from "./ViewTitle";
+import ItemDrawer from "./ItemDrawer";
+import ItemDetail from "./ItemDetail";
 
-const blank = { name: "", type: "Service", sku: "", hsnSac: "", unit: "nos", rate: "", taxRate: 18, description: "", status: "Active" };
+const VIEWS = {
+  all: ["All Items", () => true],
+  active: ["Active Items", (i) => !i.inactive],
+  inactive: ["Inactive Items", (i) => i.inactive],
+  sales: ["Sales Items", () => true],
+  services: ["Services", (i) => (i.itemType || "Service") === "Service"],
+};
+const COLUMNS = [
+  ["description", "Description", (i) => i.description],
+  ["rate", "Rate", (i) => money(i.rate), true],
+  ["unit", "Usage Unit", (i) => i.unit],
+];
+const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+
+const exportCsv = (rows) => {
+  // A leading =, +, - or @ would be run as a formula by spreadsheet apps
+  const cell = (v) => `"${String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
+  const lines = [["Name", "Type", "Description", "Rate", "Unit", "HSN / SAC", "GST %"], ...rows.map((i) => [i.name, i.itemType, i.description, i.rate, i.unit, i.hsn, i.taxPct])];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + lines.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  a.download = "items.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 
 const Items = () => {
-  const [search, setSearch] = useState("");
-  const [shown, setShown] = useState(100); // long lists draw 100 rows at a time
-  const q = useDebounced(search);
-  const { data, loading, reload } = useLoad(() => invoiceApi.items({ search: q, status: "all" }), [q]);
-  const { data: meta } = useLoad(() => invoiceApi.meta(), []);
-  const [form, setForm] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const rows = data?.data || [];
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const { data, reload } = useLoad("/items");
+  const searched = useSearch(data);
+  const [favourite, setFavourite] = useState(() => stored("invItemView", "active"));
+  const [viewKey, setViewKey] = useState(favourite);
+  const [hidden, setHidden] = useState(() => stored("invItemHidden", []));
+  const [picked, setPicked] = useState([]);
+  const [edit, setEdit] = useState(null);
+  const [version, setVersion] = useState(0);
 
-  const save = async () => {
-    setSaving(true);
-    try {
-      await invoiceApi.saveItem(form._id, form);
-      toast.success(form._id ? "Item updated" : "Item added");
-      setForm(null);
-      reload();
-    } catch (e) { toast.error(apiError(e)); } finally { setSaving(false); }
+  const view = VIEWS[viewKey] || VIEWS.active;
+  const rows = searched?.filter(view[1]);
+  const chosen = (rows || []).filter((i) => picked.includes(i._id));
+  const columns = COLUMNS.filter((c) => !hidden.includes(c[0]));
+  const creating = params.get("new") === "1";
+  const closeDrawer = () => { setEdit(null); if (creating) setParams({}, { replace: true }); };
+  const refresh = () => { reload(); setVersion((v) => v + 1); };
+  const open = (itemId) => navigate(`/invoiceuser/items/${itemId}`);
+  const toggle = (itemId) => setPicked((p) => (p.includes(itemId) ? p.filter((x) => x !== itemId) : [...p, itemId]));
+  const star = (key) => { setFavourite(key); localStorage.setItem("invItemView", JSON.stringify(key)); };
+  const toggleColumn = (key) => {
+    const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+    setHidden(next);
+    localStorage.setItem("invItemHidden", JSON.stringify(next));
   };
-  const remove = async (it) => {
-    if (!window.confirm(`Delete ${it.name}? Existing invoices keep their own copy.`)) return;
-    try { await invoiceApi.deleteItem(it._id); toast.success("Deleted"); reload(); } catch (e) { toast.error(apiError(e)); }
+
+  const setActive = async (list, inactive) => {
+    for (const i of list) await act(api.post(`/items/${i._id}/active`, { inactive }));
+    setPicked([]);
+    refresh();
   };
+  const remove = async (list) => {
+    if (!window.confirm(list.length === 1 ? `Delete ${list[0].name}?` : `Delete ${list.length} items?`)) return;
+    let gone = false;
+    for (const i of list) if (await act(api.del(`/items/${i._id}`), `${i.name} deleted`)) gone = gone || i._id === id;
+    setPicked([]);
+    if (gone) navigate("/invoiceuser/items");
+    refresh();
+  };
+
+  const title = <ViewTitle views={VIEWS} current={VIEWS[viewKey] ? viewKey : "active"} favourite={favourite} onPick={(key) => { setViewKey(key); setPicked([]); }} onStar={star} />;
+  const actions = (compact) => (
+    <div className="inv-row">
+      {chosen.length > 0 && !compact && <>
+        <button type="button" className="inv-btn" onClick={() => setActive(chosen, false)}>Mark Active</button>
+        <button type="button" className="inv-btn" onClick={() => setActive(chosen, true)}>Mark Inactive</button>
+        <button type="button" className="inv-btn danger" onClick={() => remove(chosen)}>Delete ({chosen.length})</button>
+      </>}
+      <button type="button" className="inv-btn primary" onClick={() => setEdit({})} aria-label="New item"><LuPlus size={14} />{!compact && " New"}</button>
+      <Menu right label="More actions" button={<LuEllipsis size={15} />}>
+        {(close) => <>
+          <button type="button" onClick={() => { exportCsv(rows || []); close(); }}>Export CSV</button>
+          <button type="button" onClick={() => { refresh(); close(); }}>Refresh List</button>
+        </>}
+      </Menu>
+    </div>
+  );
+  // A clone carries the details over, but not the identity or the history of the original
+  const clone = ({ name, itemType, unit, rate, description, hsn, taxPct }) => setEdit({ name: `${name} (copy)`, itemType, unit, rate, description, hsn, taxPct });
+  const drawer = (edit || creating) && (
+    <ItemDrawer row={edit} onClose={closeDrawer} onSaved={(saved) => { refresh(); if (id) open(saved._id); }} />
+  );
+
+  if (id) {
+    return (
+      <div className="inv-split-view">
+        <aside className="inv-rail">
+          {chosen.length > 0
+            ? <BulkBar rows={rows} chosen={chosen} setPicked={setPicked} onActive={setActive} onDelete={remove} />
+            : <header>{title}{actions(true)}</header>}
+          {rows?.map((i) => (
+            <div key={i._id} className={`entry${i._id === id ? " on" : ""}`} onClick={() => open(i._id)}>
+              <input type="checkbox" checked={picked.includes(i._id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(i._id)} aria-label={`Select ${i.name}`} />
+              <div>{i.name}</div>
+              <b>{money(i.rate)}</b>
+            </div>
+          ))}
+        </aside>
+        <ItemDetail key={id} id={id} version={version} onEdit={setEdit} onClone={clone} onDelete={(i) => remove([i])} onActive={(i, inactive) => setActive([i], inactive)} onClose={() => navigate("/invoiceuser/items")} />
+        {drawer}
+      </div>
+    );
+  }
 
   return (
-    <InvoicePage title="Items" subtitle="Products and services with HSN/SAC, unit, rate and tax" icon={LuPackage} actions={<PrimaryBtn type="button" onClick={() => setForm({ ...blank, taxRate: meta?.data?.settings?.defaultTaxRate ?? 18 })} className="inline-flex items-center gap-2"><FiPlus size={15} /> New item</PrimaryBtn>}>
-      <div className="relative max-w-md"><FiSearch className="absolute left-3 top-3 text-slate-400" size={15} /><input className={`${inputCls} pl-9`} placeholder="Search name, SKU or HSN/SAC" value={search} onChange={(e) => { setSearch(e.target.value); setShown(100); }} /></div>
-      {rows.length === 0 ? <Empty>{loading ? "Loading..." : "No items yet. Add the services or products you sell."}</Empty> : (
-        <div className={tableWrap}><table className="w-full"><thead><tr><th className={th}>Name</th><th className={th}>Type</th><th className={th}>HSN/SAC</th><th className={th}>Unit</th><th className={`${th} text-right`}>Rate</th><th className={`${th} text-right`}>GST</th><th className={th} /></tr></thead><tbody>
-          {rows.slice(0, shown).map((it) => (
-            <tr key={it._id}>
-              <td className={td}><button type="button" onClick={() => setForm({ ...blank, ...it })} className="font-semibold text-emerald-700 dark:text-emerald-300 text-left">{it.name}</button>{it.status === "Inactive" && <span className="ml-2"><Badge value="Inactive" tone="slate" /></span>}<div className="text-xs text-slate-400">{it.sku}</div></td>
-              <td className={td}>{it.type}</td><td className={td}>{it.hsnSac || "—"}</td><td className={td}>{it.unit}</td>
-              <td className={`${td} text-right tabular-nums`}>{money(it.rate)}</td><td className={`${td} text-right`}>{it.taxRate}%</td>
-              <td className={`${td} text-right whitespace-nowrap`}>
-                <button type="button" onClick={() => setForm({ ...blank, ...it })} className="p-1.5 text-slate-500" aria-label="Edit"><FiEdit2 size={14} /></button>
-                <button type="button" onClick={() => remove(it)} className="p-1.5 text-rose-500" aria-label="Delete"><FiTrash2 size={14} /></button>
-              </td>
+    <>
+      <div className="inv-head">{title}{actions(false)}</div>
+      <div className="inv-scroll">
+        <table className="inv-table inv-list">
+          <thead>
+            <tr>
+              <th className="tight">
+                <Menu className="inv-icon" label="Choose columns" button={<LuSlidersHorizontal size={14} />}>
+                  {() => COLUMNS.map(([key, label]) => <label key={key} className="item"><span>{label}</span><input type="checkbox" checked={!hidden.includes(key)} onChange={() => toggleColumn(key)} /></label>)}
+                </Menu>
+              </th>
+              <th className="tight"><input type="checkbox" aria-label="Select all" checked={!!rows?.length && chosen.length === rows.length} onChange={(e) => setPicked(e.target.checked ? rows.map((i) => i._id) : [])} /></th>
+              <th>Name</th>
+              {columns.map(([key, label, , num]) => <th key={key} className={num ? "num" : ""}>{label}</th>)}
+              <th className="tight"><button type="button" className="inv-icon" aria-label="Search" onClick={() => document.querySelector(".inv-search input")?.focus()}><LuSearch size={14} /></button></th>
             </tr>
-          ))}
-        </tbody></table></div>
-      )}
-      {rows.length > shown && <div className="flex justify-center"><GhostBtn type="button" onClick={() => setShown((n) => n + 100)}>Show 100 more ({rows.length - shown} left)</GhostBtn></div>}
-      <Drawer open={!!form} onClose={() => setForm(null)} title={form?._id ? "Edit item" : "New item"}
-        footer={<><GhostBtn type="button" onClick={() => setForm(null)}>Cancel</GhostBtn><PrimaryBtn type="button" disabled={saving} onClick={save}>{saving ? "Saving..." : "Save item"}</PrimaryBtn></>}>
-        {form && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Name" required full><input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} /></Field>
-            <Field label="Type"><select className={selectCls} value={form.type} onChange={(e) => set("type", e.target.value)}><option>Service</option><option>Goods</option></select></Field>
-            <Field label="SKU"><input className={inputCls} value={form.sku} onChange={(e) => set("sku", e.target.value)} /></Field>
-            <Field label={form.type === "Goods" ? "HSN code" : "SAC code"} hint="4 to 8 digits"><input className={inputCls} value={form.hsnSac} onChange={(e) => set("hsnSac", e.target.value)} /></Field>
-            <Field label="Unit"><select className={selectCls} value={form.unit} onChange={(e) => set("unit", e.target.value)}>{(meta?.data?.units || ["nos"]).map((u) => <option key={u}>{u}</option>)}</select></Field>
-            <Field label="Rate (₹)" required><input type="number" min="0" step="0.01" className={inputCls} value={form.rate} onChange={(e) => set("rate", e.target.value)} /></Field>
-            <Field label="GST rate"><select className={selectCls} value={form.taxRate} onChange={(e) => set("taxRate", Number(e.target.value))}>{(meta?.data?.gstRates || [18]).map((r) => <option key={r} value={r}>{r}%</option>)}</select></Field>
-            <Field label="Description" full><textarea rows={2} className={inputCls} value={form.description} onChange={(e) => set("description", e.target.value)} /></Field>
-            {form._id && <Field label="Status"><select className={selectCls} value={form.status} onChange={(e) => set("status", e.target.value)}><option>Active</option><option>Inactive</option></select></Field>}
-          </div>
-        )}
-      </Drawer>
-    </InvoicePage>
+          </thead>
+          <tbody>
+            {rows?.map((i) => (
+              <tr key={i._id} className={`click${picked.includes(i._id) ? " on" : ""}`} onClick={() => open(i._id)}>
+                <td />
+                <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={picked.includes(i._id)} onChange={() => toggle(i._id)} aria-label={`Select ${i.name}`} /></td>
+                <td><span className="inv-blue">{i.name}</span></td>
+                {columns.map(([key, , render, num]) => <td key={key} className={num ? "num" : ""}>{render(i)}</td>)}
+                <td>
+                  <Menu right className="inv-roundbtn" label={`Actions for ${i.name}`} button={<LuChevronDown size={13} />}>
+                    {(close) => <button type="button" onClick={() => { close(); setEdit(i); }}><span><LuPencil size={13} /> Edit</span></button>}
+                  </Menu>
+                </td>
+              </tr>
+            ))}
+            {!rows?.length && <tr><td colSpan={columns.length + 4} className="inv-empty">{rows ? "No items in this view." : <Loader className="small" />}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {drawer}
+    </>
   );
 };
 

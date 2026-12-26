@@ -1,117 +1,169 @@
-import React, { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import toast from "react-hot-toast";
-import { FiPlus, FiSearch, FiEdit2, FiTrash2, FiLink } from "react-icons/fi";
-import { LuUsers } from "react-icons/lu";
-import ShareSend from "./ShareSend";
-import { Drawer, Field, inputCls, PrimaryBtn, GhostBtn, Empty, Badge, tableWrap, th, td } from "../seo/seoUi";
-import { invoiceApi, apiError, money, useLoad, useDebounced } from "./invoiceApi";
-import { InvoicePage, selectCls } from "./InvoiceUi";
+import React, { useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { LuChevronDown, LuPlus, LuEllipsis, LuSlidersHorizontal, LuSearch, LuPencil } from "react-icons/lu";
+import { api, act, money, useLoad } from "./api";
+import { useSearch, Loader } from "./ui";
+import Menu from "./Menu";
+import BulkBar from "./BulkBar";
+import ViewTitle from "./ViewTitle";
+import CustomerDrawer from "./CustomerDrawer";
+import CustomerDetail from "./CustomerDetail";
 
-const blankAddr = { line1: "", line2: "", city: "", state: "", pincode: "", country: "India" };
-const blank = { type: "Business", displayName: "", companyName: "", contactName: "", email: "", phone: "", whatsapp: "", gstTreatment: "Unregistered Business", gstin: "", pan: "", placeOfSupply: "", billing: blankAddr, shipping: blankAddr, paymentTermsDays: 15, notes: "", status: "Active" };
+const lower = (v) => String(v || "").trim().toLowerCase();
+const VIEWS = {
+  all: ["All Customers", () => true],
+  active: ["Active Customers", (c) => !c.inactive],
+  duplicate: ["Duplicate Customers", (c, all) => all.some((o) => o._id !== c._id && (lower(o.name) === lower(c.name) || (c.email && lower(o.email) === lower(c.email))))],
+  inactive: ["Inactive Customers", (c) => c.inactive],
+  portalOn: ["Customer Portal Enabled", (c) => c.portal],
+  portalOff: ["Customer Portal Disabled", (c) => !c.portal],
+  overdue: ["Overdue Customers", (c) => c.overdue > 0],
+  unpaid: ["Unpaid Customers", (c) => c.receivables > 0],
+};
+const COLUMNS = [
+  ["company", "Company Name", (c) => c.company],
+  ["email", "Email", (c) => c.email],
+  ["phone", "Work Phone", (c) => c.phone],
+  ["receivables", "Receivables (BCY)", (c) => money(c.receivables), true],
+  // There are no credit notes or advances yet, so nothing can be unused
+  ["credits", "Unused Credits (BCY)", () => money(0), true],
+];
+const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+
+const exportCsv = (rows) => {
+  // A leading =, +, - or @ would be run as a formula by spreadsheet apps
+  const cell = (v) => `"${String(v ?? "").replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
+  const lines = [["Name", "Company", "Email", "Work Phone", "GSTIN", "Receivables"], ...rows.map((c) => [c.name, c.company, c.email, c.phone, c.gstin, c.receivables])];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + lines.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  a.download = "customers.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 
 const Customers = () => {
-  const [search, setSearch] = useState("");
-  const q = useDebounced(search);
-  const [status, setStatus] = useState("Active");
-  const [shown, setShown] = useState(100); // long lists draw 100 rows at a time
-  const { data, loading, reload } = useLoad(() => invoiceApi.customers({ search: q, status }), [q, status]);
-  const { data: meta } = useLoad(() => invoiceApi.meta(), []);
-  const [form, setForm] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [sharing, setSharing] = useState(null);
+  const { id } = useParams();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const states = meta?.data?.states || [];
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const setAddr = (w, k, v) => setForm((f) => ({ ...f, [w]: { ...f[w], [k]: v } }));
+  const { data, reload } = useLoad("/customers");
+  const searched = useSearch(data);
+  // The starred view is the one that opens first
+  const [favourite, setFavourite] = useState(() => stored("invCustomerView", "active"));
+  const [viewKey, setViewKey] = useState(favourite);
+  const [hidden, setHidden] = useState(() => stored("invCustomerHidden", []));
+  const [picked, setPicked] = useState([]);
+  const [edit, setEdit] = useState(null);
+  const [version, setVersion] = useState(0);
 
-  const open = (c) => setForm(c ? { ...blank, ...c, billing: { ...blankAddr, ...c.billing }, shipping: { ...blankAddr, ...c.shipping } } : { ...blank });
-  const save = async () => {
-    setSaving(true);
-    try {
-      await invoiceApi.saveCustomer(form._id, form);
-      toast.success(form._id ? "Customer updated" : "Customer added");
-      setForm(null);
-      reload();
-    } catch (e) { toast.error(apiError(e)); } finally { setSaving(false); }
+  const view = VIEWS[viewKey] || VIEWS.active;
+  const rows = searched?.filter((c) => view[1](c, data));
+  const chosen = (rows || []).filter((c) => picked.includes(c._id));
+  const columns = COLUMNS.filter((c) => !hidden.includes(c[0]));
+  const creating = params.get("new") === "1";
+  const closeDrawer = () => { setEdit(null); if (creating) setParams({}, { replace: true }); };
+  const refresh = () => { reload(); setVersion((v) => v + 1); };
+  const toggle = (cid) => setPicked((p) => (p.includes(cid) ? p.filter((x) => x !== cid) : [...p, cid]));
+  const star = (key) => { setFavourite(key); localStorage.setItem("invCustomerView", JSON.stringify(key)); };
+  const toggleColumn = (key) => {
+    const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+    setHidden(next);
+    localStorage.setItem("invCustomerHidden", JSON.stringify(next));
   };
-  const remove = async (c) => {
-    if (!window.confirm(`Delete ${c.displayName}?`)) return;
-    try { await invoiceApi.deleteCustomer(c._id); toast.success("Deleted"); reload(); } catch (e) { toast.error(apiError(e)); }
-  };
-  // "+ New > Customers" in the top bar arrives with ?new=1
-  useEffect(() => {
-    if (params.get("new")) { setForm({ ...blank }); setParams({}, { replace: true }); }
-  }, [params, setParams]);
-  const needsGstin = ["Registered Business", "SEZ"].includes(form?.gstTreatment);
-  const rows = data?.data || [];
 
-  const addrFields = (which) => (
-    <div className="grid grid-cols-2 gap-3">
-      <Field label="Address line 1" full><input className={inputCls} value={form[which].line1} onChange={(e) => setAddr(which, "line1", e.target.value)} /></Field>
-      <Field label="Address line 2" full><input className={inputCls} value={form[which].line2} onChange={(e) => setAddr(which, "line2", e.target.value)} /></Field>
-      <Field label="City"><input className={inputCls} value={form[which].city} onChange={(e) => setAddr(which, "city", e.target.value)} /></Field>
-      <Field label="State"><select className={selectCls} value={form[which].state} onChange={(e) => setAddr(which, "state", e.target.value)}><option value="">Select</option>{states.map((s) => <option key={s.code}>{s.name}</option>)}</select></Field>
-      <Field label="Pincode"><input className={inputCls} value={form[which].pincode} onChange={(e) => setAddr(which, "pincode", e.target.value)} /></Field>
+  const setActive = async (list, inactive) => {
+    for (const c of list) await act(api.post(`/customers/${c._id}/active`, { inactive }));
+    setPicked([]);
+    refresh();
+  };
+  const remove = async (list) => {
+    if (!window.confirm(list.length === 1 ? `Delete ${list[0].name}?` : `Delete ${list.length} customers?`)) return;
+    let gone = false;
+    for (const c of list) if (await act(api.del(`/customers/${c._id}`), `${c.name} deleted`)) gone = gone || c._id === id;
+    setPicked([]);
+    if (gone) navigate("/invoiceuser/customers");
+    refresh();
+  };
+
+  const title = <ViewTitle views={VIEWS} current={viewKey} favourite={favourite} onPick={(key) => { setViewKey(key); setPicked([]); }} onStar={star} />;
+  const actions = (compact) => (
+    <div className="inv-row">
+      {chosen.length > 0 && !compact && <>
+        <button type="button" className="inv-btn" onClick={() => setActive(chosen, false)}>Mark Active</button>
+        <button type="button" className="inv-btn" onClick={() => setActive(chosen, true)}>Mark Inactive</button>
+        <button type="button" className="inv-btn danger" onClick={() => remove(chosen)}>Delete ({chosen.length})</button>
+      </>}
+      <button type="button" className="inv-btn primary" onClick={() => setEdit({})} aria-label="New customer"><LuPlus size={14} />{!compact && " New"}</button>
+      <Menu right label="More actions" button={<LuEllipsis size={15} />}>
+        {(close) => <>
+          <button type="button" onClick={() => { exportCsv(rows || []); close(); }}>Export CSV</button>
+          <button type="button" onClick={() => { refresh(); close(); }}>Refresh List</button>
+        </>}
+      </Menu>
     </div>
   );
 
-  return (
-    <InvoicePage title="Customers" subtitle="People and businesses you bill" icon={LuUsers} actions={<PrimaryBtn type="button" onClick={() => open(null)} className="inline-flex items-center gap-2"><FiPlus size={15} /> New customer</PrimaryBtn>}>
-      <div className="flex flex-wrap gap-2.5">
-        <div className="relative flex-1 min-w-[220px]"><FiSearch className="absolute left-3 top-3 text-slate-400" size={15} /><input className={`${inputCls} pl-9`} placeholder="Search name, email, phone or GSTIN" value={search} onChange={(e) => { setSearch(e.target.value); setShown(100); }} /></div>
-        <select className={`${selectCls} !w-40`} value={status} onChange={(e) => { setStatus(e.target.value); setShown(100); }}><option value="Active">Active</option><option value="Inactive">Inactive</option><option value="all">All</option></select>
-      </div>
-      {rows.length === 0 ? <Empty>{loading ? "Loading..." : "No customers found. Add your first customer to start invoicing."}</Empty> : (
-        <div className={tableWrap}><table className="w-full"><thead><tr><th className={th}>Name</th><th className={th}>Contact</th><th className={th}>GST</th><th className={`${th} text-right`}>Outstanding</th><th className={th} /></tr></thead><tbody>
-          {rows.slice(0, shown).map((c) => (
-            <tr key={c._id}>
-              <td className={td}><button type="button" onClick={() => open(c)} className="font-semibold text-emerald-700 dark:text-emerald-300 text-left">{c.displayName}</button>{c.status === "Inactive" && <span className="ml-2"><Badge value="Inactive" tone="slate" /></span>}<div className="text-xs text-slate-400">{c.companyName}</div></td>
-              <td className={td}>{c.email || "—"}<div className="text-xs text-slate-400">{c.phone}</div></td>
-              <td className={td}>{c.gstTreatment}<div className="text-xs text-slate-400">{c.gstin}</div></td>
-              <td className={`${td} text-right tabular-nums font-semibold`}>{money(c.outstanding)}</td>
-              <td className={`${td} text-right whitespace-nowrap`}>
-                <Link to={`/invoiceuser/invoices/new?customer=${c._id}`} className="text-xs font-semibold text-emerald-600 mr-3">Invoice</Link>
-                <button type="button" onClick={() => setSharing(c)} className="p-1.5 text-slate-500" aria-label="Customer portal link" title="Portal link: customer sees all their invoices"><FiLink size={14} /></button>
-                <button type="button" onClick={() => open(c)} className="p-1.5 text-slate-500" aria-label="Edit"><FiEdit2 size={14} /></button>
-                <button type="button" onClick={() => remove(c)} className="p-1.5 text-rose-500" aria-label="Delete"><FiTrash2 size={14} /></button>
-              </td>
-            </tr>
-          ))}
-        </tbody></table></div>
-      )}
-      {rows.length > shown && <div className="flex justify-center"><GhostBtn type="button" onClick={() => setShown((n) => n + 100)}>Show 100 more ({rows.length - shown} left)</GhostBtn></div>}
+  const drawer = (edit || creating) && (
+    <CustomerDrawer row={edit?._id ? edit : null} onClose={closeDrawer} onSaved={refresh} />
+  );
 
-      {sharing && <ShareSend open kind="customer" doc={sharing} onClose={() => setSharing(null)} />}
-      <Drawer open={!!form} onClose={() => setForm(null)} title={form?._id ? "Edit customer" : "New customer"} width="max-w-2xl"
-        footer={<><GhostBtn type="button" onClick={() => setForm(null)}>Cancel</GhostBtn><PrimaryBtn type="button" disabled={saving} onClick={save}>{saving ? "Saving..." : "Save customer"}</PrimaryBtn></>}>
-        {form && (
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Customer type"><select className={selectCls} value={form.type} onChange={(e) => set("type", e.target.value)}><option>Business</option><option>Individual</option></select></Field>
-              <Field label="Display name" required><input className={inputCls} value={form.displayName} onChange={(e) => set("displayName", e.target.value)} /></Field>
-              <Field label="Company name"><input className={inputCls} value={form.companyName} onChange={(e) => set("companyName", e.target.value)} /></Field>
-              <Field label="Contact person"><input className={inputCls} value={form.contactName} onChange={(e) => set("contactName", e.target.value)} /></Field>
-              <Field label="Email"><input type="email" className={inputCls} value={form.email} onChange={(e) => set("email", e.target.value)} /></Field>
-              <Field label="Phone"><input className={inputCls} value={form.phone} onChange={(e) => set("phone", e.target.value)} /></Field>
-              <Field label="WhatsApp number" hint="Used for WhatsApp sharing. Leave empty to use the phone."><input className={inputCls} value={form.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} /></Field>
-              <Field label="Payment terms (days)"><input type="number" min="0" className={inputCls} value={form.paymentTermsDays} onChange={(e) => set("paymentTermsDays", e.target.value)} /></Field>
+  if (id) {
+    return (
+      <div className="inv-split-view">
+        <aside className="inv-rail">
+          {chosen.length > 0
+            ? <BulkBar rows={rows} chosen={chosen} setPicked={setPicked} onActive={setActive} onDelete={remove} />
+            : <header>{title}{actions(true)}</header>}
+          {rows?.map((c) => (
+            <div key={c._id} className={`entry${c._id === id ? " on" : ""}`} onClick={() => navigate(`/invoiceuser/customers/${c._id}`)}>
+              <input type="checkbox" checked={picked.includes(c._id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(c._id)} aria-label={`Select ${c.name}`} />
+              <div>{c.name}<small>{money(c.receivables)}</small></div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="GST treatment"><select className={selectCls} value={form.gstTreatment} onChange={(e) => set("gstTreatment", e.target.value)}>{(meta?.data?.gstTreatments || [form.gstTreatment]).map((t) => <option key={t}>{t}</option>)}</select></Field>
-              <Field label={`GSTIN${needsGstin ? "" : " (optional)"}`} required={needsGstin}><input className={inputCls} maxLength={15} value={form.gstin} onChange={(e) => set("gstin", e.target.value.toUpperCase())} placeholder="33ABCDE1234F1Z5" /></Field>
-              <Field label="Place of supply" required hint="Decides CGST + SGST or IGST."><select className={selectCls} value={form.gstTreatment === "Overseas" ? "Other Territory" : form.placeOfSupply} disabled={form.gstTreatment === "Overseas"} onChange={(e) => set("placeOfSupply", e.target.value)}><option value="">Select state</option>{states.map((s) => <option key={s.code}>{s.name}</option>)}</select></Field>
-              <Field label="PAN"><input className={inputCls} maxLength={10} value={form.pan} onChange={(e) => set("pan", e.target.value.toUpperCase())} /></Field>
-            </div>
-            <div><h3 className="text-sm font-bold mb-2">Billing address</h3>{addrFields("billing")}</div>
-            <div><h3 className="text-sm font-bold mb-2">Shipping address</h3>{addrFields("shipping")}</div>
-            <Field label="Notes"><textarea rows={2} className={inputCls} value={form.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
-            {form._id && <Field label="Status"><select className={selectCls} value={form.status} onChange={(e) => set("status", e.target.value)}><option>Active</option><option>Inactive</option></select></Field>}
-          </div>
-        )}
-      </Drawer>
-    </InvoicePage>
+          ))}
+        </aside>
+        <CustomerDetail key={id} id={id} version={version} onEdit={setEdit} onDelete={(c) => remove([c])} onActive={(c, inactive) => setActive([c], inactive)} onClose={() => navigate("/invoiceuser/customers")} onChanged={reload} />
+        {drawer}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="inv-head">{title}{actions(false)}</div>
+      <div className="inv-scroll">
+        <table className="inv-table inv-list">
+          <thead>
+            <tr>
+              <th className="tight">
+                <Menu className="inv-icon" label="Choose columns" button={<LuSlidersHorizontal size={14} />}>
+                  {() => COLUMNS.map(([key, label]) => <label key={key} className="item"><span>{label}</span><input type="checkbox" checked={!hidden.includes(key)} onChange={() => toggleColumn(key)} /></label>)}
+                </Menu>
+              </th>
+              <th className="tight"><input type="checkbox" aria-label="Select all" checked={!!rows?.length && chosen.length === rows.length} onChange={(e) => setPicked(e.target.checked ? rows.map((c) => c._id) : [])} /></th>
+              <th>Name</th>
+              {columns.map(([key, label, , num]) => <th key={key} className={num ? "num" : ""}>{label}</th>)}
+              <th className="tight"><button type="button" className="inv-icon" aria-label="Search" onClick={() => document.querySelector(".inv-search input")?.focus()}><LuSearch size={14} /></button></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows?.map((c) => (
+              <tr key={c._id} className={`click${picked.includes(c._id) ? " on" : ""}`} onClick={() => navigate(`/invoiceuser/customers/${c._id}`)}>
+                <td />
+                <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={picked.includes(c._id)} onChange={() => toggle(c._id)} aria-label={`Select ${c.name}`} /></td>
+                <td><span className="inv-blue">{c.name}</span></td>
+                {columns.map(([key, , render, num]) => <td key={key} className={num ? "num" : ""}>{render(c)}</td>)}
+                <td>
+                  <Menu right className="inv-roundbtn" label={`Actions for ${c.name}`} button={<LuChevronDown size={13} />}>
+                    {(close) => <button type="button" onClick={() => { close(); setEdit(c); }}><span><LuPencil size={13} /> Edit</span></button>}
+                  </Menu>
+                </td>
+              </tr>
+            ))}
+            {!rows?.length && <tr><td colSpan={columns.length + 4} className="inv-empty">{rows ? "No customers in this view." : <Loader className="small" />}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {drawer}
+    </>
   );
 };
 
