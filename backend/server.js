@@ -296,6 +296,7 @@ app.use((req, res, next) =>
 
 // Mount routers
 app.use('/api/superadmin', require('./routes/superAdminRoutes'));
+app.use('/api/organization', require('./routes/organizationRoutes'));
 app.use('/api/auth', auth);
 // Before /api/users, so it is not read as /api/users/:id
 app.use('/api/users/freelancers', require('./routes/freelancerRoutes'));

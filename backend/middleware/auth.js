@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Organization = require('../models/Organization');
 const tenant = require('../utils/tenant');
+const tokenKey = require('../utils/tokenKey');
 
 // Signed-in company users; everything after this runs inside their company
 exports.protect = (req, res, next) => authenticate(req, res, async () => {
@@ -52,7 +53,7 @@ const authenticate = async (req, res, next) => {
 
   try {
     // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, tokenKey());
 
     // Look up outside the public-request context, which would hide other companies' users
     req.user = await tenant.unscoped(async () => await User.findById(decoded.id));

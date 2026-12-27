@@ -1,6 +1,7 @@
 node_modules
 dist
 .env
+.session-key
 logs
 coverage
 *.log

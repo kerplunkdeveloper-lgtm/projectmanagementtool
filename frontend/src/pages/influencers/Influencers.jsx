@@ -24,11 +24,11 @@ const Influencers = () => {
     <div className="flex gap-1 rounded-xl border border-gray-200 bg-white p-1 shadow-sm dark:border-[rgba(255,255,255,0.12)] sm:w-fit">
       {TABS.map(({ key, label, Icon }) => (
         <button key={key} onClick={() => choose(key)}
-          className={`flex items-center gap-2 rounded-lg px-4 py-1.5 text-xs font-semibold transition ${tab === key ? "text-[#fff] shadow-sm" : "text-gray-600 hover:bg-gray-100 dark:text-[#cbd5e1] dark:hover:bg-[rgba(255,255,255,0.08)]"}`}
+          className={`flex items-center gap-2 rounded-lg px-4 py-1.5 text-[11px] font-semibold transition ${tab === key ? "text-[#fff] shadow-sm" : "text-gray-600 hover:bg-gray-100 dark:text-[#cbd5e1] dark:hover:bg-[rgba(255,255,255,0.08)]"}`}
           style={tab === key ? { background: "var(--accent-color)" } : undefined}>
           <Icon size={14} /> {label}
           {counts && (
-            <span className={`rounded-full px-1.5 py-px text-[10px] font-bold tabular-nums ${tab === key ? "bg-white/25" : "bg-gray-200 text-gray-600 dark:bg-[rgba(255,255,255,0.12)] dark:text-[#cbd5e1]"}`}>
+            <span className={`rounded-full px-1.5 py-px text-[9px] font-bold tabular-nums ${tab === key ? "bg-white/25" : "bg-gray-200 text-gray-600 dark:bg-[rgba(255,255,255,0.12)] dark:text-[#cbd5e1]"}`}>
               {counts[key] ?? 0}
             </span>
           )}

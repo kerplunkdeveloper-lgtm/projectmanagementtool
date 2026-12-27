@@ -42,6 +42,9 @@ import { useSocketContext } from "../../context/SocketContext";
 import useUnreadAnnouncements from "../../hooks/useUnreadAnnouncements";
 import sortedLogo from "../../assets/sorted.png";
 import darkSortedLogo from "../../assets/darksorted.png";
+import WorkspaceCard from "./WorkspaceCard";
+import OrganizationLogo from "../common/OrganizationLogo";
+import { useWorkspace } from "../../features/organization/organizationApi";
 import PresenceDot from "../common/PresenceDot";
 
 const projectColors = [
@@ -162,6 +165,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { theme } = useTheme();
+  const workspace = useWorkspace();
 
   const isDark =
     theme === "dark" ||
@@ -1021,7 +1025,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
     (itemName) => {
       if (itemName === "Notifications") return unreadCount;
       if (itemName === "Chat") return totalUnreadChatCount;
-      if (itemName === "Announcements") return unreadAnnouncements;
+      if (itemName === "Settings") return unreadAnnouncements; // new announcements
       if (itemName === "Client Calls") return unreadClientCallsCount;
       if (itemName === "MOM Points" || itemName === "MOM / Client Calls") return momBadgeCount(itemName);
       if (itemName === "HR Tasks" || itemName === "HR" || itemName === "Tasks") return unreadHrTasksCount;
@@ -1047,7 +1051,10 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
     const top = [];
     const secondary = [];
     for (let i = 0; i < menuItems.length; i++) {
-      const item = menuItems[i];
+      let item = menuItems[i];
+      if (item.name === "Announcements") continue; // a section of Settings now
+      // With something new to read, Settings opens straight on the announcements
+      if (item.name === "Settings" && unreadAnnouncements > 0) item = { ...item, path: `${item.path}?tab=announcements` };
       if (topSet.has(item.name)) {
         top.push(item);
       } else {
@@ -1055,7 +1062,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       }
     }
     return { topMenuItems: top, secondaryMenuItems: secondary };
-  }, [menuItems, role]);
+  }, [menuItems, role, unreadAnnouncements]);
 
   const { filteredUsers, groupedUsers } = React.useMemo(() => {
     if (!users || users.length === 0) return { filteredUsers: [], groupedUsers: {} };
@@ -1374,6 +1381,18 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                 />
               </div>
 
+              {/* ORGANIZATION LOGO */}
+              <div
+                onClick={() => navigate(`/${role}`)}
+                onMouseEnter={(e) =>
+                  handleItemMouseEnter(e, { name: workspace.name }, false, 0)
+                }
+                onMouseLeave={handleItemMouseLeave}
+                className="w-9 h-9 flex items-center justify-center cursor-pointer"
+              >
+                <OrganizationLogo url={workspace.logoUrl} name={workspace.name} className="w-8 h-8 text-[11px]" />
+              </div>
+
               {/* Desktop Menu Toggle Button (Expand to Full View) */}
               <button
                 type="button"
@@ -1386,6 +1405,13 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
             </div>
           )}
         </div>
+
+        {/* ORGANIZATION WORKSPACE */}
+        {sidebarOpen && (
+          <div className="px-2.5 pt-2.5 pb-1 shrink-0">
+            <WorkspaceCard role={role} />
+          </div>
+        )}
 
         {/* MENU */}
         <nav className="flex-1 overflow-y-auto px-2 py-1.5 space-y-px sidebar-scrollbar">
@@ -2164,7 +2190,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                             {unreadCount}
                           </span>
                         )}
-                        {item.name === "Announcements" && unreadAnnouncements > 0 && (
+                        {item.name === "Settings" && unreadAnnouncements > 0 && (
                           <span className="ml-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[8px] font-black uppercase tracking-wide shadow-sm shadow-emerald-500/30 animate-pulse shrink-0">
                             New
                           </span>

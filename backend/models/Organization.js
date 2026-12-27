@@ -9,6 +9,10 @@ const organizationSchema = new mongoose.Schema(
     phone: { type: String, trim: true, default: "" },
     city: { type: String, trim: true, default: "" },
     status: { type: String, enum: ["active", "suspended"], default: "active" },
+    logo: {
+      url: { type: String, default: "" },
+      public_id: { type: String, default: "" },
+    },
   },
   { timestamps: true, tenant: false }
 );

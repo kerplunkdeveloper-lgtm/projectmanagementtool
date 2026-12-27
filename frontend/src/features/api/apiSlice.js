@@ -42,7 +42,7 @@ const baseQueryWithReauth = async (args, api, extraOptions) => {
 export const apiSlice = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Task", "Project", "Notification", "Goal", "User"],
+  tagTypes: ["Task", "Project", "Notification", "Goal", "User", "Organization"],
   keepUnusedDataFor: 300,          // 5 min cache — prevents skeleton on page re-visits
   refetchOnMountOrArgChange: 300,  // Only refetch after 5 min stale (prevents redundant calls)
   refetchOnFocus: false,           // BUG-05 FIX: Tab switch-ல் refetch வேண்டாம் → 429 error குறையும்

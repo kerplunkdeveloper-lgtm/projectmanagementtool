@@ -5,6 +5,10 @@ on:
     branches:
       - main
 
+# The job token used on the server below may only read this repository
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -14,18 +18,27 @@ jobs:
 
       - name: Deploy to AWS EC2
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          GIT_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
         with:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.SSH_KEY }}
           port: 22
+          envs: GIT_TOKEN,REPOSITORY
 
           script: |
             cd /var/www/projectmanagementtool
 
             echo "===== Pull Latest Code ====="
             git stash
-            git pull origin main
+            # The job's short-lived token, so the pull works while the repository is private
+            if ! git -c credential.helper= pull "https://x-access-token:${GIT_TOKEN}@github.com/${REPOSITORY}.git" main; then
+              echo "Pull with the job token failed, using the server's saved remote"
+              git pull origin main
+              TOKEN_PULL_FAILED=1
+            fi
 
             echo "===== Backend ====="
             cd backend
@@ -42,3 +55,5 @@ jobs:
             sudo systemctl reload nginx
 
             echo "===== Deployment Completed ====="
+            # Mark the run as failed so a token problem is noticed before the repository is made private
+            [ -z "$TOKEN_PULL_FAILED" ] || exit 1

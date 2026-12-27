@@ -4,10 +4,11 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const Organization = require("../models/Organization");
 const tenant = require("./tenant");
+const tokenKey = require("./tokenKey");
 
 module.exports = async (socket, next) => {
   try {
-    const { id } = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET);
+    const { id } = jwt.verify(socket.handshake.auth?.token, tokenKey());
     const user = await tenant.unscoped(async () =>
       await User.findById(id).select("name role organization employmentStatus accountStatus").lean());
     // The same people `protect` lets into the API

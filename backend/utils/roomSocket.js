@@ -10,13 +10,14 @@ const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const User = require("../models/User");
 const SortedRoom = require("../models/SortedRoom");
+const tokenKey = require("./tokenKey");
 
 const channel = (roomId) => `sroom:${roomId}`;
 
 const verifyUser = async (token) => {
   if (!token || typeof token !== "string") return null;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, tokenKey());
     const user = await User.findById(decoded.id).select("name employmentStatus accountStatus");
     if (!user || user.employmentStatus === "relieved" || user.accountStatus === "inactive") return null;
     return user;

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const tokenKey = require('../utils/tokenKey');
 const jwt = require('jsonwebtoken');
 
 const userSchema = new mongoose.Schema({
@@ -241,7 +242,7 @@ userSchema.pre('save', async function () {
 userSchema.methods.getSignedJwtToken = function () {
   return jwt.sign(
     { id: this._id, role: this.role },
-    process.env.JWT_SECRET,
+    tokenKey(),
     {
       expiresIn: process.env.JWT_EXPIRE,
     }

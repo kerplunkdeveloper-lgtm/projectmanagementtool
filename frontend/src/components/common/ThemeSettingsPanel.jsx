@@ -136,7 +136,7 @@ const ThemeSettingsPanel = () => {
                     type="button"
                     onClick={() => {
                       setIsOpen(false);
-                      navigate(`/${user.role}/settings`);
+                      navigate(`/${user.role}/settings?tab=appearance`);
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 transition-colors cursor-pointer whitespace-nowrap"
                   >

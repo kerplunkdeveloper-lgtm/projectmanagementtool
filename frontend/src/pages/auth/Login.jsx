@@ -3,7 +3,7 @@ import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaArrowRight } from "react-icons
 import { motion } from "framer-motion";
 import { useDispatch, useSelector } from "react-redux";
 import { loginUser, clearError } from "../../features/auth/authSlice";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { apiSlice } from "../../features/api/apiSlice";
 import { preloadRoute } from "../../routes/AppRoutes";
@@ -291,13 +291,6 @@ const Login = () => {
               </button>
               </motion.div>
             </form>
-
-            <motion.p variants={item} className="relative mt-4 text-center text-[13px] text-slate-700">
-              New company?{" "}
-              <Link to="/register" className="font-bold text-emerald-700 hover:underline">
-                Create your workspace
-              </Link>
-            </motion.p>
 
             {/* Divider + credit */}
             <motion.div variants={item} className="relative mt-6 pt-5 border-t border-white/50 flex items-center justify-center">

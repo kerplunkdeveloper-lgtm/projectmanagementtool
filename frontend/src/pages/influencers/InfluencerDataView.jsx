@@ -126,7 +126,7 @@ const CHARGE_OPTIONS = [
 ];
 const ChargePill = ({ value }) => {
   const o = CHARGE_OPTIONS.find((c) => c.value === value);
-  return o ? <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold leading-4 ${o.cls}`}>{value}</span> : "—";
+  return o ? <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4 ${o.cls}`}>{value}</span> : "—";
 };
 const ChargeSelect = ({ value, onChange, allowAll, cell }) => {
   const [open, setOpen] = useState(false);
@@ -159,14 +159,14 @@ const ChargeSelect = ({ value, onChange, allowAll, cell }) => {
     <div className="relative" ref={ref}>
       <button type="button" onClick={toggle}
         className={cell
-          ? "flex h-[34px] w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-0 text-left text-[12px] dark:border-[rgba(255,255,255,0.16)] dark:bg-[#1e293b] dark:text-[#f1f5f9] dark:hover:border-[var(--accent-color)] transition hover:border-[var(--accent-color)] hover:shadow"
+          ? "flex h-[34px] w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-0 text-left text-[11px] dark:border-[rgba(255,255,255,0.16)] dark:bg-[#1e293b] dark:text-[#f1f5f9] dark:hover:border-[var(--accent-color)] transition hover:border-[var(--accent-color)] hover:shadow"
           : `${inputCls} flex min-h-[38px] items-center justify-between gap-2 text-left`}>
         {value && value !== "All" ? <ChargePill value={value} /> : <span className="text-gray-400">{cell ? "Select" : allowAll ? "All charges" : "Select charges"}</span>}
         <FiChevronDown size={cell ? 11 : 14} className="shrink-0 text-gray-400" />
       </button>
       {open && (
         <div className={`${cell ? "fixed" : "absolute mt-1 w-full min-w-[200px]"} z-[60] max-h-72 overflow-auto rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-1 shadow-xl`} style={cell ? pos : undefined}>
-          <button type="button" onClick={() => pick(allowAll ? "All" : "")} className="block w-full rounded-md px-1.5 py-0.5 text-left text-xs text-gray-500 hover:bg-gray-100">{allowAll ? "All charges" : "— None —"}</button>
+          <button type="button" onClick={() => pick(allowAll ? "All" : "")} className="block w-full rounded-md px-1.5 py-0.5 text-left text-[11px] text-gray-500 hover:bg-gray-100">{allowAll ? "All charges" : "— None —"}</button>
           {CHARGE_OPTIONS.map((o) => (
             <button type="button" key={o.value} onClick={() => pick(o.value)} className="block w-full rounded-md px-1.5 py-0.5 text-left hover:bg-gray-100">
               <ChargePill value={o.value} />
@@ -180,14 +180,14 @@ const ChargeSelect = ({ value, onChange, allowAll, cell }) => {
 
 const Field = ({ label, required, children, className = "" }) => (
   <label className={`block ${className}`}>
-    <span className="mb-1 block text-xs font-semibold text-gray-600">
+    <span className="mb-1 block text-[11px] font-semibold text-gray-600">
       {label}{required && <span className="text-red-500"> *</span>}
     </span>
     {children}
   </label>
 );
 const inputCls =
-  "w-full rounded-lg border! border-[color-mix(in_srgb,var(--accent-color)_40%,white)]! bg-[color-mix(in_srgb,var(--accent-color)_7%,white)]! px-2.5 py-2 text-xs text-gray-900 dark:text-[#f8fafc] outline-none transition placeholder:text-gray-400 hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white! focus:ring-2 focus:ring-[var(--accent-color)]/25 dark:bg-[#0f172a]! dark:text-[#f8fafc]! dark:border-[rgba(255,255,255,0.3)]! dark:placeholder:text-[#94a3b8] dark:focus:bg-[#1e293b]!";
+  "w-full rounded-lg border! border-[color-mix(in_srgb,var(--accent-color)_40%,white)]! bg-[color-mix(in_srgb,var(--accent-color)_7%,white)]! px-2.5 py-2 text-[11px]! text-gray-900 dark:text-[#f8fafc] outline-none transition placeholder:text-gray-400 hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white! focus:ring-2 focus:ring-[var(--accent-color)]/25 dark:bg-[#0f172a]! dark:text-[#f8fafc]! dark:border-[rgba(255,255,255,0.3)]! dark:placeholder:text-[#94a3b8] dark:focus:bg-[#1e293b]!";
 
 // Users have no stored colour, so derive a stable one from the name
 const nameColor = (name = "") => {
@@ -197,7 +197,7 @@ const nameColor = (name = "") => {
 };
 
 const Badge = ({ name, color, icon }) => (
-  <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-[12px] font-semibold leading-4"
+  <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4"
     style={{ background: `color-mix(in srgb, ${color} 16%, white)`, color: `color-mix(in srgb, ${color} 75%, black)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 35%, white)` }}>
     {icon || <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
     <span className="truncate">{name}</span>
@@ -255,12 +255,12 @@ const MultiGroupSelect = ({ value, onChange, groups, placeholder, emptyText, cel
     <div className="relative" ref={ref}>
       <button type="button" onClick={toggleOpen}
         className={cell
-          ? "flex h-[34px] w-full min-w-[120px] items-center justify-between gap-2 rounded-md border border-gray-300 bg-white px-2 py-0 text-left text-[12px] dark:border-[rgba(255,255,255,0.16)] dark:bg-[#1e293b] dark:text-[#f1f5f9] dark:hover:border-[var(--accent-color)] transition hover:border-[var(--accent-color)] hover:shadow"
+          ? "flex h-[34px] w-full min-w-[120px] items-center justify-between gap-2 rounded-md border border-gray-300 bg-white px-2 py-0 text-left text-[11px] dark:border-[rgba(255,255,255,0.16)] dark:bg-[#1e293b] dark:text-[#f1f5f9] dark:hover:border-[var(--accent-color)] transition hover:border-[var(--accent-color)] hover:shadow"
           : `${inputCls} flex min-h-[34px] items-center justify-between gap-2 text-left`}>
         <span className={`flex min-w-0 items-center gap-1 ${cell ? "flex-nowrap whitespace-nowrap" : "flex-wrap"}`}>
           {sel.length === 0 && <span className="text-gray-400">{placeholder}</span>}
           {sel.slice(0, MAX).map((n) => <span key={n} className={cell ? "shrink-0" : "max-w-[130px]"}>{label(n)}</span>)}
-          {sel.length > MAX && <span className="rounded-full bg-gray-200 px-1.5 text-[11px] font-semibold text-gray-700 dark:bg-[rgba(255,255,255,0.15)] dark:text-[#e2e8f0]">+{sel.length - MAX}</span>}
+          {sel.length > MAX && <span className="rounded-full bg-gray-200 px-1.5 text-[10px] font-semibold text-gray-700 dark:bg-[rgba(255,255,255,0.15)] dark:text-[#e2e8f0]">+{sel.length - MAX}</span>}
         </span>
         <FiChevronDown size={cell ? 11 : 14} className="shrink-0 text-gray-400" />
       </button>
@@ -279,7 +279,7 @@ const MultiGroupSelect = ({ value, onChange, groups, placeholder, emptyText, cel
                 else if (shown[0]?.items[0]) toggleItem(shown[0].items[0]);
               }} />
           </div>
-          <div className="flex items-center justify-between px-2 pb-1 text-[10px] text-gray-400">
+          <div className="flex items-center justify-between px-2 pb-1 text-[9px] text-gray-400">
             <span>{sel.length} selected</span>
             <span className="flex gap-2">
               {sel.length > 0 && <button type="button" onClick={() => apply([])} className="font-semibold hover:text-red-500">Clear all</button>}
@@ -288,24 +288,24 @@ const MultiGroupSelect = ({ value, onChange, groups, placeholder, emptyText, cel
           </div>
           <div className="max-h-56 overflow-auto">
             {allowCustom && q.trim() && !all.some((i) => i.toLowerCase() === needle) && (
-              <button type="button" onClick={() => { toggleItem(q.trim()); setQ(""); }} className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs font-semibold hover:bg-gray-100" style={{ color: "var(--accent-color)" }}>
+              <button type="button" onClick={() => { toggleItem(q.trim()); setQ(""); }} className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11px] font-semibold hover:bg-gray-100" style={{ color: "var(--accent-color)" }}>
                 <FiPlus size={12} /> Add "{q.trim()}"
               </button>
             )}
             {extra.map((i) => (
-              <button type="button" key={`x-${i}`} onClick={() => toggleItem(i)} className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-gray-100">
+              <button type="button" key={`x-${i}`} onClick={() => toggleItem(i)} className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-[11px] hover:bg-gray-100">
                 <FiCheck size={13} className="shrink-0 text-green-600" />{label(i)}
               </button>
             ))}
-            {shown.length === 0 && !allowCustom && <div className="px-2 py-3 text-center text-xs text-gray-400">{emptyText}</div>}
+            {shown.length === 0 && !allowCustom && <div className="px-2 py-3 text-center text-[11px] text-gray-400">{emptyText}</div>}
             {shown.map((g) => (
               <div key={g.label}>
-                {g.label && <div className="px-2 pb-0.5 pt-2 text-[10px] font-bold uppercase tracking-wide text-gray-400">{g.label}</div>}
+                {g.label && <div className="px-2 pb-0.5 pt-2 text-[9px] font-bold uppercase tracking-wide text-gray-400">{g.label}</div>}
                 {g.items.map((i) => {
                   const on = sel.includes(i);
                   return (
                     <button type="button" key={`${g.label}-${i}`} onClick={() => toggleItem(i)}
-                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-gray-100 ${on ? "bg-gray-100 dark:bg-[rgba(255,255,255,0.08)]" : ""}`}>
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] transition hover:bg-gray-100 ${on ? "bg-gray-100 dark:bg-[rgba(255,255,255,0.08)]" : ""}`}>
                       <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "border-green-600 bg-green-600 text-[#fff]" : "border-gray-300"}`}>{on && <FiCheck size={11} />}</span>
                       <span className="min-w-0 truncate">{label(i)}</span>
                     </button>
@@ -357,7 +357,7 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
     <div className="relative" ref={ref}>
       <button type="button" onClick={toggle}
         className={cell
-          ? "flex h-[34px] w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-0 text-left text-[12px] dark:border-[rgba(255,255,255,0.16)] dark:bg-[#1e293b] dark:text-[#f1f5f9] dark:hover:border-[var(--accent-color)] transition hover:border-[var(--accent-color)] hover:shadow"
+          ? "flex h-[34px] w-full min-w-[100px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2 py-0 text-left text-[11px] dark:border-[rgba(255,255,255,0.16)] dark:bg-[#1e293b] dark:text-[#f1f5f9] dark:hover:border-[var(--accent-color)] transition hover:border-[var(--accent-color)] hover:shadow"
           : `${inputCls} flex min-h-[34px] items-center justify-between gap-2 text-left`}>
         <span className={`min-w-0 ${value ? "truncate text-gray-800 dark:text-[#f1f5f9]" : "text-gray-400"}`}>{value ? label(value) : placeholder}</span>
         <FiChevronDown size={cell ? 11 : 14} className="shrink-0 text-gray-400" />
@@ -377,20 +377,20 @@ const GroupSelect = ({ value, onChange, groups, placeholder, emptyText, cell, co
               }} />
           </div>
           <div className="max-h-72 space-y-0.5 overflow-auto pr-0.5">
-            {value && <button type="button" onClick={() => pick("")} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-500 hover:bg-gray-100">✕ Clear selection</button>}
+            {value && <button type="button" onClick={() => pick("")} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] text-gray-500 hover:bg-gray-100">✕ Clear selection</button>}
             {allowCustom && q.trim() && !groups.some((g) => g.items.some((i) => i.toLowerCase() === needle)) && (
-              <button type="button" onClick={() => pick(q.trim())} className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-xs font-semibold hover:bg-gray-100" style={{ color: "var(--accent-color)" }}>
+              <button type="button" onClick={() => pick(q.trim())} className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11px] font-semibold hover:bg-gray-100" style={{ color: "var(--accent-color)" }}>
                 <FiPlus size={12} /> Add "{q.trim()}"
               </button>
             )}
-            {allowCustom && !q.trim() && <div className="px-2 pb-1 pt-1 text-[10px] text-gray-400">Not in the list? Type the name and press Enter to add it.</div>}
-            {shown.length === 0 && !allowCustom && <div className="px-2 py-3 text-center text-xs text-gray-400">{emptyText}</div>}
+            {allowCustom && !q.trim() && <div className="px-2 pb-1 pt-1 text-[9px] text-gray-400">Not in the list? Type the name and press Enter to add it.</div>}
+            {shown.length === 0 && !allowCustom && <div className="px-2 py-3 text-center text-[11px] text-gray-400">{emptyText}</div>}
             {shown.map((g) => (
               <div key={g.label}>
-                {g.label && <div className="px-2.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wide text-gray-400">{g.label}</div>}
+                {g.label && <div className="px-2.5 pb-1 pt-3 text-[9px] font-bold uppercase tracking-wide text-gray-400">{g.label}</div>}
                 {g.items.map((i) => (
                   <button type="button" key={`${g.label}-${i}`} onClick={() => pick(i)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-gray-100 ${i === value ? "bg-gray-100 dark:bg-[rgba(255,255,255,0.08)]" : "text-gray-800 dark:text-[#f1f5f9]"}`}>
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] transition hover:bg-gray-100 ${i === value ? "bg-gray-100 dark:bg-[rgba(255,255,255,0.08)]" : "text-gray-800 dark:text-[#f1f5f9]"}`}>
                     <span className="min-w-0">{label(i)}</span>
                     {i === value && <FiCheck size={14} className="shrink-0 text-green-600" />}
                   </button>
@@ -436,7 +436,7 @@ const ContactCell = ({ stored, onSave }) => {
     <div className="relative w-[160px]">
       <input value={v} onChange={(e) => setV(e.target.value)} inputMode="tel" placeholder="Add number…"
         title={invalid ? "Enter a 10 digit number (+91 optional)" : "Contact number — saves automatically"}
-        className={`h-[34px]! w-full rounded-md! border! bg-white! py-0! pl-2! pr-7! text-[12px]! shadow-none! dark:bg-[#1e293b]! dark:text-[#f1f5f9]! dark:placeholder:text-[#94a3b8] transition focus:outline-none focus:ring-2 ${
+        className={`h-[34px]! w-full rounded-md! border! bg-white! py-0! pl-2! pr-7! text-[11px]! shadow-none! dark:bg-[#1e293b]! dark:text-[#f1f5f9]! dark:placeholder:text-[#94a3b8] transition focus:outline-none focus:ring-2 ${
           invalid ? "border-red-400! focus:border-red-500! focus:ring-red-200" : valid ? "border-green-500/60! focus:border-green-500! focus:ring-green-200" : "border-gray-300! hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:ring-[var(--accent-color)]/20 dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:placeholder:text-[#94a3b8]"
         }`} />
       <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2">
@@ -467,10 +467,10 @@ const ChargeAmountCell = ({ stored, onSave }) => {
   const saved = v !== "" && !saving && target === (stored ?? null);
   return (
     <div className="relative w-[150px]">
-      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[12px] text-gray-500">₹</span>
+      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-gray-500">₹</span>
       <input value={formatINR(v)} onChange={(e) => setV(digitsOnly(e.target.value).slice(0, 10))} inputMode="numeric" placeholder="Add amount"
         title="Amount in INR — saves automatically"
-        className="h-[34px]! w-full rounded-md! border! border-gray-300! bg-white! py-0! pl-5! pr-7! text-[12px]! tabular-nums shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:placeholder:text-[#94a3b8] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
+        className="h-[34px]! w-full rounded-md! border! border-gray-300! bg-white! py-0! pl-5! pr-7! text-[11px]! tabular-nums shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:placeholder:text-[#94a3b8] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
       <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2">
         {saving ? <span className="block h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-[var(--accent-color)]" /> : saved ? <FiCheck size={14} className="text-green-600" /> : null}
       </span>
@@ -517,7 +517,7 @@ const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, froz
                   influencerName: (
                 <td key="influencerName" className="px-1.5 py-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold uppercase text-[#fff]" style={{ background: avatarColor(r.influencerName) }}>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold uppercase text-[#fff]" style={{ background: avatarColor(r.influencerName) }}>
                       {(r.influencerName || "?").trim().charAt(0) || "?"}
                     </span>
                     <span className="font-semibold text-gray-900 dark:text-[#f8fafc]">{r.influencerName}</span>
@@ -564,7 +564,7 @@ const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, froz
                 </td>
                   ),
                   remarks: (
-                <td key="remarks" className="px-1.5 py-1 text-[12px] text-gray-600">
+                <td key="remarks" className="px-1.5 py-1 text-[11px] text-gray-600">
                     <div className="min-w-[200px] max-w-[260px]">
                       <RemarkCell lead={{ notes: r.remarks, notesUpdatedAt: r.remarksUpdatedAt, remarksCount: r.remarksCount }} onOpen={() => onRemarks(r)} />
                     </div>
@@ -581,12 +581,12 @@ const InfluencerRow = React.memo(function InfluencerRow({ r, no, shownCols, froz
                   onboardingDate: <td key="onboardingDate" className="whitespace-nowrap px-1.5 py-1 text-gray-700">
                     <input type="date" value={toInputDate(r.onboardingDate || r.createdAt)} title="Click to edit onboarding date"
                       onChange={(e) => e.target.value && onField(r, "onboardingDate", toNoonIso(e.target.value), "Onboarding date")}
-                      className="h-[34px]! w-[132px] rounded-md! border! border-gray-300! bg-white! px-2! py-0! text-[12px]! leading-5! shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:[color-scheme:dark] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
+                      className="h-[34px]! w-[132px] rounded-md! border! border-gray-300! bg-white! px-2! py-0! text-[11px]! leading-5! shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:[color-scheme:dark] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
                   </td>,
                   updatedAt: <td key="updatedAt" className="whitespace-nowrap px-1.5 py-1 text-gray-700">
                     <input type="date" value={toInputDate(r.updatedAt)} title="Last updated — click to edit"
                       onChange={(e) => e.target.value && onField(r, "updatedAt", toNoonIso(e.target.value), "Last updated date")}
-                      className="h-[34px]! w-[132px] rounded-md! border! border-gray-300! bg-white! px-2! py-0! text-[12px]! leading-5! shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:[color-scheme:dark] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
+                      className="h-[34px]! w-[132px] rounded-md! border! border-gray-300! bg-white! px-2! py-0! text-[11px]! leading-5! shadow-none! dark:bg-[#1e293b]! dark:border-[rgba(255,255,255,0.16)]! dark:text-[#f1f5f9]! dark:[color-scheme:dark] transition hover:border-[var(--accent-color)]! focus:border-[var(--accent-color)]! focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/20" />
                   </td>,
                 }[c.key]), c.key))}
                 <td data-label="Actions" className="px-1.5 py-0.5">
@@ -894,13 +894,13 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
             <FiUsers size={16} />
           </div>
           <div>
-            <h1 className="text-base font-bold leading-tight text-gray-900 dark:text-[#f8fafc]">{title}</h1>
-            <p className="text-[11px] text-gray-500">{subtitle}</p>
+            <h1 className="text-sm font-bold leading-tight text-gray-900 dark:text-[#f8fafc]">{title}</h1>
+            <p className="text-[10px] text-gray-500">{subtitle}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 max-md:w-full max-md:grid max-md:grid-cols-3 max-md:[&>div>button]:w-full max-md:[&_button]:py-2.5 max-md:[&_button]:justify-center">
           <div className="relative">
-            <button onClick={() => setColsOpen((o) => !o)} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-100">
+            <button onClick={() => setColsOpen((o) => !o)} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-700 hover:bg-gray-100">
               <FiColumns size={14} /> Columns
             </button>
             {colsOpen && (
@@ -908,13 +908,13 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
                 <div className="fixed inset-0 z-30" onClick={() => setColsOpen(false)} />
                 <div className="absolute right-0 z-40 mt-1 w-60 rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-2 shadow-xl">
                   <div className="mb-1 flex items-center justify-between px-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Show / reorder columns</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400">Show / reorder columns</span>
                     <button onClick={() => setCols(saveCols(defaultCols))} title="Reset to default order" className="rounded p-1 text-gray-500 hover:bg-gray-100"><FiRotateCcw size={12} /></button>
                   </div>
                   <div className="max-h-80 overflow-auto">
                     {cols.map((c, i) => (
                       <div key={c.key} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-50">
-                        <label className="flex flex-1 cursor-pointer items-center gap-2 text-xs text-gray-800 dark:text-[#f1f5f9]">
+                        <label className="flex flex-1 cursor-pointer items-center gap-2 text-[11px] text-gray-800 dark:text-[#f1f5f9]">
                           <input type="checkbox" checked={c.visible} onChange={() => toggleCol(c.key)} />
                           {labelOf(COLUMNS.find((x) => x.key === c.key))}
                         </label>
@@ -927,24 +927,24 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
               </>
             )}
           </div>
-          <button onClick={() => setImp({ fileName: "", rows: [], unknownHeaders: [] })} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-100">
+          <button onClick={() => setImp({ fileName: "", rows: [], unknownHeaders: [] })} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-700 hover:bg-gray-100">
             <FiUpload size={14} /> Import
           </button>
           <div className="relative">
-            <button onClick={() => setExportOpen((o) => !o)} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-100">
+            <button onClick={() => setExportOpen((o) => !o)} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-700 hover:bg-gray-100">
               <FiDownload size={14} /> Export <FiChevronDown size={12} />
             </button>
             {exportOpen && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setExportOpen(false)} />
                 <div className="absolute right-0 z-40 mt-1 w-44 rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white p-1 shadow-xl">
-                  <button onClick={() => exportData("xlsx")} className="block w-full rounded-md px-3 py-2 text-left text-xs font-medium text-gray-800 dark:text-[#f1f5f9] hover:bg-gray-100">Excel (.xlsx)</button>
-                  <button onClick={() => exportData("csv")} className="block w-full rounded-md px-3 py-2 text-left text-xs font-medium text-gray-800 dark:text-[#f1f5f9] hover:bg-gray-100">CSV (.csv)</button>
+                  <button onClick={() => exportData("xlsx")} className="block w-full rounded-md px-3 py-2 text-left text-[11px] font-medium text-gray-800 dark:text-[#f1f5f9] hover:bg-gray-100">Excel (.xlsx)</button>
+                  <button onClick={() => exportData("csv")} className="block w-full rounded-md px-3 py-2 text-left text-[11px] font-medium text-gray-800 dark:text-[#f1f5f9] hover:bg-gray-100">CSV (.csv)</button>
                 </div>
               </>
             )}
           </div>
-          <button onClick={() => setForm({ ...EMPTY, onboardingDate: toInputDate(new Date()) })} className="max-md:col-span-3 max-md:order-first flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90" style={{ background: GREEN }}>
+          <button onClick={() => setForm({ ...EMPTY, onboardingDate: toInputDate(new Date()) })} className="max-md:col-span-3 max-md:order-first flex items-center gap-2 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:opacity-90" style={{ background: GREEN }}>
             <FiPlus size={14} /> Add {noun}
           </button>
         </div>
@@ -980,7 +980,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
             placeholder="All clients" emptyText="No clients found" renderLabel={renderClient} groups={[{ label: "", items: clientNames }]} />
         </div>
         {activeFilters > 0 && (
-          <button onClick={clearFilters} className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100">
+          <button onClick={clearFilters} className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-100">
             <FiFilter size={12} /> Clear {activeFilters} filter{activeFilters > 1 ? "s" : ""}
           </button>
         )}
@@ -988,12 +988,12 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
 
       {/* Table */}
       <div className={`min-h-0 flex-1 overflow-auto rounded-xl border border-gray-200 dark:border-[rgba(255,255,255,0.12)] bg-white shadow-sm max-md:border-0 max-md:bg-transparent max-md:shadow-none transition-opacity ${loading && rows.length ? "opacity-60" : ""}`}>
-        <table className="inf-table w-full border-collapse text-[12px]">
+        <table className="inf-table w-full border-collapse text-[11px]">
           <thead className="sticky top-0 z-10 text-white" style={{ background: GREEN }}>
             <tr>
-              <th ref={(el) => { thRefs.current.sno = el; }} style={{ position: "sticky", left: 0, zIndex: 20, background: GREEN }} className={`w-10 whitespace-nowrap px-2 py-0.5 text-left text-[12px] font-semibold${lastFrozen === "sno" ? SHADOW : ""}`}>S no</th>
+              <th ref={(el) => { thRefs.current.sno = el; }} style={{ position: "sticky", left: 0, zIndex: 20, background: GREEN }} className={`w-10 whitespace-nowrap px-2 py-0.5 text-left text-[11px] font-semibold${lastFrozen === "sno" ? SHADOW : ""}`}>S no</th>
               {shownCols.map((c) => (
-                <th key={c.key} ref={(el) => { thRefs.current[c.key] = el; }} style={frozenKeys.includes(c.key) ? { position: "sticky", left: offsets[c.key] ?? 0, zIndex: 20, background: GREEN } : undefined} className={`${c.w}${c.key === lastFrozen ? SHADOW : ""} whitespace-nowrap px-2.5 py-2.5 text-[12px] font-semibold ${c.align === "right" ? "text-right" : "text-left"}`}>
+                <th key={c.key} ref={(el) => { thRefs.current[c.key] = el; }} style={frozenKeys.includes(c.key) ? { position: "sticky", left: offsets[c.key] ?? 0, zIndex: 20, background: GREEN } : undefined} className={`${c.w}${c.key === lastFrozen ? SHADOW : ""} whitespace-nowrap px-2.5 py-2.5 text-[11px] font-semibold ${c.align === "right" ? "text-right" : "text-left"}`}>
                   {c.sortable ? (
                     <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:opacity-80">
                       {c.key === "followers" && <FiUsers size={13} />}
@@ -1003,7 +1003,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
                   ) : c.label}
                 </th>
               ))}
-              <th className="w-16 px-1.5 py-0.5 text-center text-[12px] font-semibold">Actions</th>
+              <th className="w-16 px-1.5 py-0.5 text-center text-[11px] font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody className="[&_td]:align-middle">
@@ -1020,8 +1020,8 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
                 <td colSpan={shownCols.length + 2} className="px-3 py-16 text-center text-gray-500">
                   <FiUsers className="mx-auto mb-2 text-gray-300" size={36} />
                   <div className="font-medium">No {plural} found</div>
-                  <div className="text-xs">Add one or change the filters.</div>
-                  {activeFilters > 0 && <button onClick={clearFilters} className="mt-3 rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-100">Clear filters</button>}
+                  <div className="text-[11px]">Add one or change the filters.</div>
+                  {activeFilters > 0 && <button onClick={clearFilters} className="mt-3 rounded-lg border border-gray-300 bg-white px-3 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-100">Clear filters</button>}
                 </td>
               </tr>
             )}
@@ -1035,7 +1035,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
       </div>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between text-xs text-gray-600">
+      <div className="flex items-center justify-between text-[11px] text-gray-600">
         <span>{total === 0 ? "0 results" : `${startNo + 1}–${Math.min(startNo + PAGE_SIZE, total)} of ${total}`}</span>
         <div className="flex items-center gap-1">
           <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded-lg border border-gray-300 bg-white p-1.5 disabled:opacity-40"><FiChevronLeft size={16} /></button>
@@ -1052,12 +1052,12 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
             {/* Header */}
             <div className="flex items-center justify-between gap-3 px-6 max-md:px-4 py-4 text-[#fff]" style={{ background: GREEN }}>
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-bold">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-bold">
                   {(form.influencerName || "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || <FiUsers size={18} />}
                 </div>
                 <div className="min-w-0">
-                  <h2 className="truncate text-base font-bold leading-tight">{form._id ? `Edit ${noun}` : `Add ${noun}`}</h2>
-                  <p className="truncate text-[11px] opacity-85">{form._id ? form.influencerName || "—" : `Fill in the details below — only the name is required`}</p>
+                  <h2 className="truncate text-sm font-bold leading-tight">{form._id ? `Edit ${noun}` : `Add ${noun}`}</h2>
+                  <p className="truncate text-[10px] opacity-85">{form._id ? form.influencerName || "—" : `Fill in the details below — only the name is required`}</p>
                 </div>
               </div>
               <button type="button" onClick={() => setForm(null)} title="Close (Esc)" className="rounded-lg p-1.5 hover:bg-white/20"><FiX size={20} /></button>
@@ -1066,7 +1066,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
             {/* Body */}
             <div className="flex-1 space-y-5 overflow-y-auto bg-gray-50/60 p-6 max-md:p-3">
               <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-[rgba(255,255,255,0.12)]">
-                <h3 className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-gray-500"><FiUsers size={13} /> Basic details</h3>
+                <h3 className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-gray-500"><FiUsers size={13} /> Basic details</h3>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label={nameLabel} required>
                     <input ref={firstInput} className={inputCls} value={form.influencerName} onChange={set("influencerName")} placeholder="e.g. Priya Sharma" />
@@ -1099,9 +1099,9 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
 
               {showLinks && (
                 <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-[rgba(255,255,255,0.12)]">
-                  <h3 className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-gray-500"><FiLink size={13} /> Social media links</h3>
+                  <h3 className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-gray-500"><FiLink size={13} /> Social media links</h3>
                   <div className="space-y-2">
-                    {form.links.length === 0 && <p className="text-xs text-gray-400">No links yet — add Instagram, YouTube, Facebook…</p>}
+                    {form.links.length === 0 && <p className="text-[11px] text-gray-400">No links yet — add Instagram, YouTube, Facebook…</p>}
                     {form.links.map((l, i) => {
                       const { Icon, color, name } = platformOf(l);
                       return (
@@ -1117,7 +1117,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
                       );
                     })}
                     <button type="button" disabled={form.links.length >= 10} onClick={() => setForm((f) => ({ ...f, links: [...f.links, ""] }))}
-                      className="flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50 disabled:opacity-40 dark:hover:bg-[rgba(255,255,255,0.06)]"
+                      className="flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-1.5 text-[11px] font-semibold hover:bg-gray-50 disabled:opacity-40 dark:hover:bg-[rgba(255,255,255,0.06)]"
                       style={{ color: "var(--accent-color)" }}>
                       <FiPlus size={13} /> Add link
                     </button>
@@ -1126,7 +1126,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
               )}
 
               <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-[rgba(255,255,255,0.12)]">
-                <h3 className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-gray-500"><FiMapPin size={13} /> Business details</h3>
+                <h3 className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-gray-500"><FiMapPin size={13} /> Business details</h3>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {has("category") && (
                     <Field label="Category">
@@ -1138,7 +1138,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
                     <Field label="Followers">
                       <input inputMode="text" className={inputCls} value={form.followers} onChange={set("followers")} placeholder="e.g. 20k, 1.5m" />
                       {String(form.followers).trim() && (
-                        <span className={`mt-1 block text-[11px] ${parseFollowers(form.followers) === null ? "text-red-500" : "text-gray-500"}`}>
+                        <span className={`mt-1 block text-[10px] ${parseFollowers(form.followers) === null ? "text-red-500" : "text-gray-500"}`}>
                           {parseFollowers(form.followers) === null ? "Invalid number" : `= ${parseFollowers(form.followers).toLocaleString("en-IN")}`}
                         </span>
                       )}
@@ -1147,7 +1147,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
                   <Field label={config.amountCharges ? "Charges (₹)" : "Charges"}>
                     {config.amountCharges ? (
                       <div className="relative">
-                        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-500">₹</span>
+                        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-gray-500">₹</span>
                         <input inputMode="numeric" className={`${inputCls} pl-6`} value={formatINR(form.chargeAmount)} placeholder="e.g. 10,000"
                           onChange={(e) => setForm((f) => ({ ...f, chargeAmount: digitsOnly(e.target.value).slice(0, 10) }))} />
                       </div>
@@ -1173,9 +1173,9 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
               </section>
 
               <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-[rgba(255,255,255,0.12)]">
-                <h3 className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-gray-500"><FiFileText size={13} /> {form._id ? "Add remark" : "Remarks"}</h3>
+                <h3 className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-gray-500"><FiFileText size={13} /> {form._id ? "Add remark" : "Remarks"}</h3>
                 {form._id && form.latestRemark && (
-                  <div className="mb-3 flex items-start justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:border-[rgba(255,255,255,0.12)]">
+                  <div className="mb-3 flex items-start justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] text-gray-600 dark:border-[rgba(255,255,255,0.12)]">
                     <div className="min-w-0"><span className="font-semibold">Latest: </span>{form.latestRemark}</div>
                     <button type="button" onClick={() => setRemarksRow(rows.find((x) => x._id === form._id) || form)} className="shrink-0 font-semibold" style={{ color: "var(--accent-color)" }}>
                       View all ({form.remarksCount || 1})
@@ -1189,10 +1189,10 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
 
             {/* Footer */}
             <div className="flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-[rgba(255,255,255,0.12)]">
-              <span className="hidden text-[11px] text-gray-400 sm:block">Press Esc to close</span>
+              <span className="hidden text-[10px] text-gray-400 sm:block">Press Esc to close</span>
               <div className="ml-auto flex gap-2">
-                <button type="button" onClick={() => setForm(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:hover:bg-[rgba(255,255,255,0.08)]">Cancel</button>
-                <button type="submit" disabled={saving} className="rounded-lg px-6 py-2 text-sm font-semibold text-[#fff] shadow-sm hover:opacity-90 disabled:opacity-60" style={{ background: GREEN }}>
+                <button type="button" onClick={() => setForm(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:hover:bg-[rgba(255,255,255,0.08)]">Cancel</button>
+                <button type="submit" disabled={saving} className="rounded-lg px-6 py-2 text-xs font-semibold text-[#fff] shadow-sm hover:opacity-90 disabled:opacity-60" style={{ background: GREEN }}>
                   {saving ? "Saving…" : form._id ? "Save changes" : `Add ${noun.toLowerCase()}`}
                 </button>
               </div>
@@ -1206,10 +1206,10 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && !importing && setImp(null)}>
           <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-2xl">
             <div className="flex items-center justify-between rounded-t-xl px-5 py-3 text-white" style={{ background: GREEN }}>
-              <h2 className="text-sm font-bold">Import {importTitle}</h2>
+              <h2 className="text-xs font-bold">Import {importTitle}</h2>
               <button onClick={() => setImp(null)} disabled={importing} className="rounded p-1 hover:bg-white/20"><FiX size={16} /></button>
             </div>
-            <div className="flex-1 space-y-3 overflow-y-auto p-5 text-xs">
+            <div className="flex-1 space-y-3 overflow-y-auto p-5 text-[11px]">
               <input ref={fileRef} type="file" accept=".csv,.xlsx" className="hidden" onChange={(e) => { readFile(e.target.files[0]); e.target.value = ""; }} />
               <div
                 onClick={() => fileRef.current?.click()}
@@ -1239,7 +1239,7 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
                       {imp.unknownHeaders.length > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800">Ignored columns: {imp.unknownHeaders.join(", ")}</span>}
                     </div>
                     <div className="overflow-auto rounded-lg border border-gray-200 dark:border-[rgba(255,255,255,0.12)]">
-                      <table className="w-full text-[11px]">
+                      <table className="w-full text-[10px]">
                         <thead className="bg-gray-100 text-left text-gray-600">
                           <tr>{config.importPreview.map(([h]) => <th key={h} className="px-1.5 py-0.5 font-semibold">{h}</th>)}</tr>
                         </thead>
@@ -1259,8 +1259,8 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
               })()}
             </div>
             <div className="flex justify-end gap-2 border-t border-gray-200 dark:border-[rgba(255,255,255,0.12)] px-5 py-3">
-              <button onClick={() => setImp(null)} disabled={importing} className="rounded-lg border border-gray-300 px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
-              <button onClick={runImport} disabled={importing || !imp.rows.some((r) => r.influencerName)} className="rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50" style={{ background: GREEN }}>
+              <button onClick={() => setImp(null)} disabled={importing} className="rounded-lg border border-gray-300 px-4 py-1.5 text-[11px] font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
+              <button onClick={runImport} disabled={importing || !imp.rows.some((r) => r.influencerName)} className="rounded-lg px-4 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50" style={{ background: GREEN }}>
                 {importing ? "Importing…" : "Import"}
               </button>
             </div>
@@ -1289,11 +1289,11 @@ const InfluencerDataView = ({ config, tabs, onChanged }) => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && setToDelete(null)}>
           <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-600"><FiAlertTriangle size={20} /></div>
-            <h3 className="text-base font-bold text-gray-900 dark:text-[#f8fafc]">Delete {noun.toLowerCase()}?</h3>
-            <p className="mt-1 text-sm text-gray-600"><b>{toDelete.influencerName}</b> will be removed permanently.</p>
+            <h3 className="text-sm font-bold text-gray-900 dark:text-[#f8fafc]">Delete {noun.toLowerCase()}?</h3>
+            <p className="mt-1 text-xs text-gray-600"><b>{toDelete.influencerName}</b> will be removed permanently.</p>
             <div className="mt-5 flex justify-end gap-2">
-              <button onClick={() => setToDelete(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
-              <button onClick={confirmDelete} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Delete</button>
+              <button onClick={() => setToDelete(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
+              <button onClick={confirmDelete} className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700">Delete</button>
             </div>
           </div>
         </div>

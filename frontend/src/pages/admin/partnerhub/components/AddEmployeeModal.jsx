@@ -99,7 +99,10 @@ const AddEmployeeModal = ({
           Math.floor(Math.random() * 1000) +
           "@v-square.com";
         payload.email = email;
-        payload.password = "Password123!";
+        // A random one that nobody knows; an admin can set a real password from the Users page
+        payload.password = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) =>
+          b.toString(16).padStart(2, "0"),
+        ).join("");
 
         await axiosInstance.post("/users", payload);
         toast.success("Employee added successfully!");

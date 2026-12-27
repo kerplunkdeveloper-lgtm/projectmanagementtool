@@ -241,7 +241,7 @@ const AckTable = ({ a, refreshKey }) => {
 const CAN_ANNOUNCE = ["admin", "operationmanager", "operation manager", "humanresource", "hr"];
 
 // Everyone else: read-only table of announcements addressed to them
-const AnnouncementsReadOnly = () => {
+const AnnouncementsReadOnly = ({ embedded }) => {
   const { socket } = useSocketContext() || {};
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -271,7 +271,7 @@ const AnnouncementsReadOnly = () => {
   }, [socket, load]);
 
   return (
-    <div className="w-full max-w-[1500px] mx-auto p-3 sm:p-5 space-y-5">
+    <div className={embedded ? "@container space-y-4" : "w-full max-w-[1500px] mx-auto p-3 sm:p-5 space-y-5"}>
       <div className="flex items-center gap-3">
         <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25">
           <LuMegaphone size={20} />
@@ -386,13 +386,14 @@ const AnnouncementsReadOnly = () => {
   );
 };
 
-const Announcements = () => {
+// embedded: shown as a section of the Settings page instead of as its own page
+const Announcements = ({ embedded = false }) => {
   const { user } = useSelector((s) => s.auth);
   const canAnnounce = CAN_ANNOUNCE.includes(String(user?.role || "").toLowerCase());
-  return canAnnounce ? <AnnouncementsManager /> : <AnnouncementsReadOnly />;
+  return canAnnounce ? <AnnouncementsManager embedded={embedded} /> : <AnnouncementsReadOnly embedded={embedded} />;
 };
 
-const AnnouncementsManager = () => {
+const AnnouncementsManager = ({ embedded }) => {
   const { socket } = useSocketContext() || {};
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState("all");
@@ -557,7 +558,7 @@ const AnnouncementsManager = () => {
     "rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1a30] shadow-sm";
 
   return (
-    <div className="w-full max-w-[1500px] mx-auto p-3 sm:p-5 space-y-5">
+    <div className={embedded ? "@container space-y-4" : "w-full max-w-[1500px] mx-auto p-3 sm:p-5 space-y-5"}>
       {/* Page header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -587,9 +588,13 @@ const AnnouncementsManager = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-5 items-start">
+      <div
+        className={`grid grid-cols-1 items-start ${
+          embedded ? "gap-4 @4xl:grid-cols-[360px_minmax(0,1fr)]" : "gap-5 xl:grid-cols-[420px_minmax(0,1fr)]"
+        }`}
+      >
         {/* Composer */}
-        <form onSubmit={send} className={`${card} overflow-hidden xl:sticky xl:top-20`}>
+        <form onSubmit={send} className={`${card} overflow-hidden ${embedded ? "" : "xl:sticky xl:top-20"}`}>
           <div className="px-5 py-3.5 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-[#0c1526]">
             <h2 className="text-[13px] font-black text-slate-900 dark:text-white">New announcement</h2>
           </div>

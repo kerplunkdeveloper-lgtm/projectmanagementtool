@@ -656,7 +656,12 @@ const HorizontalSidebar = ({ role }) => {
       const perm = currentUser?.permissions?.[item.permissionKey];
       if (perm === true) return true;
       return perm?.read;
-    });
+    })
+    // Announcements are a section of Settings now; with something new to read, Settings opens straight on them
+    .filter((item) => item.name !== "Announcements")
+    .map((item) =>
+      item.name === "Settings" && unreadAnnouncements > 0 ? { ...item, path: `${item.path}?tab=announcements` } : item,
+    );
 
   // filter users (exclude relieved & inactive users)
   const filteredUsers = (users || []).filter((u) => {
@@ -926,7 +931,7 @@ const HorizontalSidebar = ({ role }) => {
               >
                 <Icon className="w-4 h-4" />
                 <span>{item.name}</span>
-                {item.name === "Announcements" && unreadAnnouncements > 0 && (
+                {item.name === "Settings" && unreadAnnouncements > 0 && (
                   <span className="ml-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[8px] font-black uppercase tracking-wide shadow-sm shadow-emerald-500/30 animate-pulse shrink-0">
                             New
                           </span>

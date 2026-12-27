@@ -3965,6 +3965,7 @@ html input.announce-field {
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a !important;
   caret-color: var(--accent-color);
+  border: 1px solid #e2e8f0 !important;
   opacity: 1;
 }
 html.dark textarea.announce-field,
@@ -5045,4 +5046,35 @@ button.wa-del-cancel{color:inherit;opacity:.75}
   }
   .sa-pending tbody > tr > td { display: block; padding: 0 !important; text-align: left !important; }
   .sa-pending tbody > tr > td:last-child button { width: 100%; justify-content: center; padding: .7rem 1rem; font-size: 12px; }
+}
+
+/* Workspace card: an accent-coloured light that keeps travelling around its border */
+@property --spin-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.spin-border {
+  --spin-color: var(--accent-color);
+  --spin-fill: var(--color-slate-50);
+  --spin-track: color-mix(in srgb, var(--spin-color) 22%, transparent);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--spin-fill), var(--spin-fill)) padding-box,
+    conic-gradient(from var(--spin-angle), var(--spin-track) 0deg 190deg, var(--spin-color) 300deg, var(--spin-track) 360deg)
+      border-box;
+  animation: spin-border 3s linear infinite;
+}
+
+.spin-border:hover { --spin-fill: var(--color-slate-100); }
+
+.dark .spin-border { --spin-color: var(--accent-color-dark); }
+
+@keyframes spin-border {
+  to { --spin-angle: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin-border { animation: none; }
 }

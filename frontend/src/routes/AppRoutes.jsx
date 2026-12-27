@@ -276,7 +276,7 @@ const AppRoutes = () => {
 
         {/* COMPANY REGISTRATION AND PLATFORM OWNER */}
         <Route path="/register" element={<Register />} />
-        <Route path="/superadmin" element={<SuperAdminDashboard />} />
+        <Route path="/superadmin/:section?" element={<SuperAdminDashboard />} />
 
         {/* PUBLIC CANDIDATE REGISTRATION (QR code target) */}
         <Route path="/candidate-apply" element={<CandidateApply />} />

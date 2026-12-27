@@ -63,8 +63,9 @@ export const ThemeProvider = ({ children }) => {
     return saved || DEFAULT_ACCENT;
   });
 
-  // The invoicing workspace has its own light design, so it ignores the dark theme (the saved choice is not changed)
-  const invoiceLocked = /^\/invoice(\/|$)/.test(useLocation().pathname);
+  // Invoicing, registration and the super admin have their own light design, so they ignore the dark theme
+  // (the saved choice is not changed)
+  const invoiceLocked = /^\/(invoice|register|superadmin)(\/|$)/.test(useLocation().pathname);
   const [soundEnabled, setSoundEnabledState] = useState(() => {
     const saved = localStorage.getItem("soundEnabled");
     return saved !== null ? saved === "true" : true;
