@@ -65,6 +65,8 @@ const Clients = lazyWithRetry(
 const ClientSplit = lazyWithRetry(
   () => import("../pages/admin/clients/ClientSplit.jsx"),
 );
+const Register = lazyWithRetry(() => import("../pages/auth/Register.jsx"));
+const SuperAdminDashboard = lazyWithRetry(() => import("../pages/superadmin/SuperAdminDashboard.jsx"));
 const Notifications = lazyWithRetry(
   () => import("../pages/notifications/Notifications.jsx"),
 );
@@ -271,6 +273,10 @@ const AppRoutes = () => {
       <Routes>
         {/* LOGIN */}
         <Route path="/" element={<Login />} />
+
+        {/* COMPANY REGISTRATION AND PLATFORM OWNER */}
+        <Route path="/register" element={<Register />} />
+        <Route path="/superadmin" element={<SuperAdminDashboard />} />
 
         {/* PUBLIC CANDIDATE REGISTRATION (QR code target) */}
         <Route path="/candidate-apply" element={<CandidateApply />} />

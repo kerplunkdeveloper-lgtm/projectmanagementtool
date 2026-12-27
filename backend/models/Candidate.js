@@ -117,7 +117,10 @@ const counterSchema = new mongoose.Schema({ _id: String, seq: { type: Number, de
 const Counter = mongoose.models.CandidateCounter || mongoose.model("CandidateCounter", counterSchema);
 
 candidateSchema.statics.nextCandidateId = async function () {
-  const c = await Counter.findByIdAndUpdate("candidate", { $inc: { seq: 1 } }, { new: true, upsert: true });
+  const tenant = require("../utils/tenant");
+  const org = tenant.current();
+  const id = !org || org === tenant.DEFAULT_ORG_ID ? "candidate" : `candidate:${org}`;
+  const c = await Counter.findByIdAndUpdate(id, { $inc: { seq: 1 } }, { new: true, upsert: true });
   return `CAN-${String(c.seq).padStart(4, "0")}`;
 };
 

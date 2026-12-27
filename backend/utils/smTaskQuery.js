@@ -30,33 +30,24 @@ const getRoleFlags = (user) => {
 // Short-lived in-memory cache for lightweight client scope metadata (_id, companyName, branch, status).
 // Eliminates redundant Client.find() roundtrips across getSocialmediaTasks, getSocialmediaStats, and paged queries.
 const CLIENT_SCOPE_TTL_MS = 30 * 1000;
-let clientScopeCache = null;
-let clientScopeCacheAt = 0;
-let clientScopeInFlight = null;
+const clientScopeCaches = new Map(); // one per company
 
 const getCachedClientScopesList = async () => {
-  const now = Date.now();
-  if (clientScopeCache && now - clientScopeCacheAt < CLIENT_SCOPE_TTL_MS) {
-    return clientScopeCache;
-  }
-  if (clientScopeInFlight) return clientScopeInFlight;
-  clientScopeInFlight = Client.find({})
+  const company = require("./tenant").key();
+  const hit = clientScopeCaches.get(company);
+  if (hit && Date.now() - hit.at < CLIENT_SCOPE_TTL_MS) return hit.list;
+  const list = Client.find({})
     .select('_id companyName branch status')
     .lean()
-    .then((docs) => {
-      clientScopeCache = docs || [];
-      clientScopeCacheAt = Date.now();
-      return clientScopeCache;
-    })
-    .finally(() => {
-      clientScopeInFlight = null;
-    });
-  return clientScopeInFlight;
+    .then((docs) => docs || []);
+  // The promise is cached, so concurrent requests share one query
+  clientScopeCaches.set(company, { at: Date.now(), list });
+  list.catch(() => clientScopeCaches.delete(company));
+  return list;
 };
 
 const invalidateClientScopeCache = () => {
-  clientScopeCache = null;
-  clientScopeCacheAt = 0;
+  clientScopeCaches.clear();
 };
 
 // Load the client scopes a task query needs from the shared cached client list.

@@ -70,7 +70,7 @@ const UserModal = ({ openModal, setOpenModal, handleCreateUser, handleUpdateUser
           name: editUser.name || "",
           email: editUser.email || "",
           location: editUser.location || "",
-          password: editUser.plainPassword || "",
+          password: "",
           role: editUser.role || "team",
           department: editUser.department === "Social Media Manager" ? "Social Media Executive" : (editUser.department || ""),
           designation: editUser.designation || "",
@@ -143,9 +143,7 @@ const UserModal = ({ openModal, setOpenModal, handleCreateUser, handleUpdateUser
     e.preventDefault();
     if (editUser) {
       const dataToSubmit = { ...formData };
-      if (editUser.plainPassword && formData.password === editUser.plainPassword) {
-        delete dataToSubmit.password;
-      } else if (!formData.password) {
+      if (!formData.password) {
         delete dataToSubmit.password;
       }
       handleUpdateUser(dataToSubmit);
@@ -331,10 +329,10 @@ const UserModal = ({ openModal, setOpenModal, handleCreateUser, handleUpdateUser
               <input 
                 type={showPassword ? "text" : "password"} 
                 name="password" 
-                required={!editUser && !editUser?.plainPassword}
+                required={!editUser}
                 value={formData.password} 
                 onChange={handleChange} 
-                placeholder={editUser && !editUser.plainPassword ? "No saved password (enter to set new)" : "Enter user password"} 
+                placeholder={editUser ? "Leave empty to keep the current password" : "Enter user password"} 
                 autoComplete="new-password"
                 className={INPUT + " pr-10 font-mono tracking-wide"} 
               />
@@ -347,11 +345,6 @@ const UserModal = ({ openModal, setOpenModal, handleCreateUser, handleUpdateUser
                 {showPassword ? <FiEyeOff size={15} /> : <FiEye size={15} />}
               </button>
             </div>
-            {editUser && !editUser.plainPassword && (
-              <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1">
-                ⚠️ Password was created before visibility was added. Enter a new password to save and view it in the future.
-              </p>
-            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

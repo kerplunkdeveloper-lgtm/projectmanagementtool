@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const tenant = require('../utils/tenant');
 const Task = require('../models/Task');
 const UserDailyActivity = require('../models/UserDailyActivity');
 const { getTodayDateStr } = require('../utils/presenceService');
@@ -14,54 +15,32 @@ const WATER_MAX_STORED_LOGS = 200;
 
 
 
-// Hide plain passwords from viewers who may not see them, and fold the legacy
-// "Social Media Manager" department into "Social Media Executive".
-const sanitizeUsersForViewer = (users, viewer) => {
-  const deptLower = (viewer?.department || '').toLowerCase();
-  const isHr =
-    deptLower.includes('hr') ||
-    deptLower.includes('human resource') ||
-    viewer?.department === 'HR' ||
-    viewer?.role === 'humanresource';
-  const userPerm = viewer?.permissions?.manage_users;
-  const canViewPasswords =
-    viewer?.role === 'admin' ||
-    viewer?.role === 'operationmanager' ||
-    isHr ||
-    userPerm === true ||
-    userPerm?.write === true ||
-    userPerm?.read === true ||
-    userPerm?.update === true;
-
-  return users.map((u) => {
-    let dept = u.department;
-    if (typeof dept === 'string' && dept.toLowerCase() === 'social media manager') {
-      dept = 'Social Media Executive';
-    }
-    if (!canViewPasswords) {
-      const { plainPassword, ...rest } = u;
-      return { ...rest, department: dept };
-    }
-    return { ...u, department: dept };
+// Fold the legacy "Social Media Manager" department into "Social Media Executive".
+const sanitizeUsersForViewer = (users) =>
+  users.map((u) => {
+    const legacy = typeof u.department === 'string' && u.department.toLowerCase() === 'social media manager';
+    return legacy ? { ...u, department: 'Social Media Executive' } : u;
   });
-};
 
 // Filter dropdown options (distinct department/location) barely change — cache them briefly
 // instead of running two collection-wide distinct() scans on every page flip.
 const FILTER_OPTIONS_TTL_MS = 60 * 1000;
-let filterOptionsCache = { at: 0, value: null, pending: null };
+const filterOptionsCaches = new Map(); // one per company
 // Invoice workspace accounts (and their staff) are not team members: they never show up in the people lists
 const NOT_INVOICE = { role: { $ne: 'invoiceuser' } };
 
 const getFilterOptions = async () => {
   const now = Date.now();
+  const company = tenant.key();
+  if (!filterOptionsCaches.has(company)) filterOptionsCaches.set(company, { at: 0, value: null, pending: null });
+  const filterOptionsCache = filterOptionsCaches.get(company);
   if (filterOptionsCache.value && now - filterOptionsCache.at < FILTER_OPTIONS_TTL_MS) {
     return filterOptionsCache.value;
   }
   if (!filterOptionsCache.pending) {
     filterOptionsCache.pending = Promise.all([User.distinct('department', NOT_INVOICE), User.distinct('location', NOT_INVOICE)])
       .then(([departments, locations]) => {
-        filterOptionsCache = { at: Date.now(), value: { departments, locations }, pending: null };
+        Object.assign(filterOptionsCache, { at: Date.now(), value: { departments, locations }, pending: null });
         return filterOptionsCache.value;
       })
       .catch((err) => {
@@ -143,7 +122,7 @@ exports.getUsers = async (req, res) => {
       .populate({ path: 'profile', select: 'profileImage phone' })
       .lean();
 
-    const sanitizedUsers = sanitizeUsersForViewer(users, req.user);
+    const sanitizedUsers = sanitizeUsersForViewer(users);
 
 
     res.status(200).json({
@@ -241,7 +220,7 @@ exports.getUsersPaginated = async (req, res) => {
     const byId = new Map(docs.map((d) => [d._id.toString(), d]));
     const ordered = ids.map((id) => byId.get(id.toString())).filter(Boolean);
 
-    const data = sanitizeUsersForViewer(ordered, req.user);
+    const data = sanitizeUsersForViewer(ordered);
 
     const { departments, locations } = filterOptions;
     const normDepts = [
@@ -291,25 +270,6 @@ exports.getUser = async (req, res) => {
       });
     }
 
-    const deptLower = (req.user?.department || '').toLowerCase();
-    const isHr =
-      deptLower.includes('hr') ||
-      deptLower.includes('human resource') ||
-      req.user?.department === 'HR' ||
-      req.user?.role === 'humanresource';
-    const userPerm = req.user?.permissions?.manage_users;
-    const canViewPasswords =
-      req.user?.role === 'admin' ||
-      req.user?.role === 'operationmanager' ||
-      isHr ||
-      userPerm === true ||
-      userPerm?.write === true ||
-      userPerm?.read === true ||
-      userPerm?.update === true;
-
-    if (!canViewPasswords && req.user?._id?.toString() !== user._id?.toString()) {
-      delete user.plainPassword;
-    }
     if (user && typeof user.department === 'string' && user.department.toLowerCase() === 'social media manager') {
       user.department = 'Social Media Executive';
     }
@@ -362,6 +322,17 @@ exports.createUser = async (req, res) => {
       password,
     } = req.body;
 
+    const asksForAccess =
+      (req.body.role && req.body.role !== 'team') ||
+      grantedPermissions(req.body.permissions).length > 0 ||
+      (req.body.department || '').trim().toLowerCase() === 'social media head';
+    if (!canManageAccess(req.user) && asksForAccess) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only an admin or operation manager can set roles and permissions',
+      });
+    }
+
     // Check existing user
     const existingUser = await User.findOne({ email });
 
@@ -381,8 +352,8 @@ exports.createUser = async (req, res) => {
     const userData = {
       ...req.body,
       password: hashedPassword,
-      plainPassword: password,
     };
+    delete userData.plainPassword;
 
     if (userData.department && userData.department.trim().toLowerCase() === 'social media head') {
       userData.role = 'socialmediamanager';
@@ -414,12 +385,31 @@ exports.createUser = async (req, res) => {
 
 // .....................................................update user.................................
 
+// Only these may set roles and permissions; the manage_users permission alone is not enough
+const canManageAccess = (user) => user.role === 'admin' || user.role === 'operationmanager';
+
+// Comparable form of a permissions object: the sorted list of what is switched on
+const grantedPermissions = (value, prefix = '') =>
+  Object.entries(value || {})
+    .flatMap(([key, v]) =>
+      v && typeof v === 'object' ? grantedPermissions(v, `${prefix}${key}.`) : v ? [`${prefix}${key}`] : [])
+    .sort();
+
+// The only fields a user may change on their own account through PUT /users/me
+const SELF_EDITABLE = ['themePreference', 'accentColor', 'soundEnabled', 'fontFamily', 'sidebarLayout', 'waterReminder'];
+
 exports.updateUser = async (req, res) => {
   try {
 
+    // PUT /users/me has no :id and no role check on the route
+    const body = req.params.id
+      ? req.body
+      : Object.fromEntries(Object.entries(req.body).filter(([key]) => SELF_EDITABLE.includes(key)));
+
     const updateData = {
-      ...req.body,
+      ...body,
     };
+    delete updateData.plainPassword;
 
     if (updateData.department && updateData.department.trim().toLowerCase() === 'social media head') {
       updateData.role = 'socialmediamanager';
@@ -432,15 +422,14 @@ exports.updateUser = async (req, res) => {
     }
 
     // If password exists -> hash password
-    if (req.body.password) {
+    if (body.password) {
 
       const salt = await bcrypt.genSalt(10);
 
       updateData.password = await bcrypt.hash(
-        req.body.password,
+        body.password,
         salt
       );
-      updateData.plainPassword = req.body.password;
     }
 
     // Water reminder: validate & write as dotted paths so logs are never overwritten
@@ -507,6 +496,33 @@ exports.updateUser = async (req, res) => {
         success: false,
         message: 'Non-admin users cannot update admin accounts',
       });
+    }
+
+    if (req.user.role !== 'admin' && updateData.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only admins can give the admin role',
+      });
+    }
+
+    if (!canManageAccess(req.user)) {
+      // Otherwise a password reset would hand over an operation manager's account
+      if (targetId.toString() !== req.user._id.toString() && userToUpdate.role === 'operationmanager') {
+        return res.status(403).json({
+          success: false,
+          message: 'Only an admin or operation manager can update this account',
+        });
+      }
+      const roleChanged = updateData.role !== undefined && updateData.role !== userToUpdate.role;
+      const permissionsChanged =
+        updateData.permissions !== undefined &&
+        String(grantedPermissions(updateData.permissions)) !== String(grantedPermissions(userToUpdate.permissions));
+      if (roleChanged || permissionsChanged) {
+        return res.status(403).json({
+          success: false,
+          message: 'Only an admin or operation manager can change roles and permissions',
+        });
+      }
     }
 
     const user = await User.findByIdAndUpdate(
@@ -581,6 +597,7 @@ exports.deleteUser = async (req, res) => {
     }
 
     const user = await User.findByIdAndDelete(req.params.id);
+    req.app.get('io')?.in(String(req.params.id)).disconnectSockets(true);
 
 
     res.status(200).json({
@@ -646,6 +663,8 @@ exports.relieveUser = async (req, res) => {
         userId: req.params.id,
         message: 'Your account has been deactivated. Please contact your administrator.',
       });
+      // And cut the connection: a client could simply ignore the message above
+      io.in(req.params.id.toString()).disconnectSockets(true);
     }
 
 

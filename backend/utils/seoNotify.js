@@ -5,8 +5,8 @@ const SeoNotificationSetting = require("../models/SeoNotificationSetting");
 const { SeoAlertLog } = SeoNotificationSetting;
 const cfg = require("../config/seo");
 
-let cache = null;
-let cachedAt = 0;
+const tenant = require("./tenant");
+const caches = new Map(); // one per company
 const TTL_MS = 30 * 1000;
 
 const withDefaults = (doc) => ({
@@ -21,13 +21,15 @@ const withDefaults = (doc) => ({
 });
 
 const getSettings = async ({ fresh = false } = {}) => {
-  if (!fresh && cache && Date.now() - cachedAt < TTL_MS) return cache;
+  const company = tenant.key();
+  const hit = caches.get(company);
+  if (!fresh && hit && Date.now() - hit.at < TTL_MS) return hit.value;
   const doc = await SeoNotificationSetting.findOne({ key: "global" }).lean();
-  cache = withDefaults(doc);
-  cachedAt = Date.now();
-  return cache;
+  const value = withDefaults(doc);
+  caches.set(company, { at: Date.now(), value });
+  return value;
 };
-const invalidate = () => { cache = null; };
+const invalidate = () => { caches.delete(tenant.key()); };
 
 // An event that is not mentioned is ON; no event name means "always send".
 const isEnabled = async (event) => {

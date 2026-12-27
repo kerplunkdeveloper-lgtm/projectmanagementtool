@@ -24,13 +24,27 @@ const {
 } = require('../controllers/shoot.controller');
 const { protect } = require('../middleware/auth');
 
+const mongoose = require('mongoose');
+const Shoot = require('../models/Shoot');
+const tenant = require('../utils/tenant');
 const router = express.Router();
 
 // Public QR-code commitment & non-commitment form routes (accessible from mobile scan or direct link)
-router.get('/public-commitment/:id', getPublicCommitment);
-router.put('/public-commitment/:id', updatePublicCommitment);
-router.get('/public-non-commitment/:id', getPublicNonCommitment);
-router.put('/public-non-commitment/:id', updatePublicNonCommitment);
+// Public QR links act for the company that owns the shoot
+const shootCompany = async (req, res, next) => {
+  try {
+    const shoot = mongoose.isValidObjectId(req.params.id) &&
+      (await tenant.unscoped(async () => await Shoot.findById(req.params.id).select('organization').lean()));
+    tenant.run(shoot?.organization, next);
+  } catch (err) {
+    next(err);
+  }
+};
+
+router.get('/public-commitment/:id', shootCompany, getPublicCommitment);
+router.put('/public-commitment/:id', shootCompany, updatePublicCommitment);
+router.get('/public-non-commitment/:id', shootCompany, getPublicNonCommitment);
+router.put('/public-non-commitment/:id', shootCompany, updatePublicNonCommitment);
 
 router.use(protect);
 

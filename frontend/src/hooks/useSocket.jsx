@@ -133,6 +133,7 @@ const useSocket = (externalSocket) => {
       if (!isExternal) {
         const socketUrl = getSocketUrl();
         socketInstance = io(socketUrl, {
+          auth: (cb) => cb({ token: localStorage.getItem("token") }),
           transports: ["websocket", "polling"],
           withCredentials: true,
           reconnection: true,

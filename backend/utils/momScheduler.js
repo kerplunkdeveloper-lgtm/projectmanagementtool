@@ -1,6 +1,7 @@
 const Mom = require("../models/Mom");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
+const { forEachOrg } = require("./tenant");
 
 async function checkOverdueMoms(io) {
   try {
@@ -59,7 +60,7 @@ function startMomScheduler(app) {
   setInterval(() => {
     const currentIo = app.get("io");
     if (currentIo) {
-      checkOverdueMoms(currentIo);
+      forEachOrg(() => checkOverdueMoms(currentIo));
     }
   }, 10 * 60 * 1000);
 }

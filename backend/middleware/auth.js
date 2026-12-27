@@ -1,8 +1,34 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Organization = require('../models/Organization');
+const tenant = require('../utils/tenant');
 
-// Protect routes
-exports.protect = async (req, res, next) => {
+// Signed-in company users; everything after this runs inside their company
+exports.protect = (req, res, next) => authenticate(req, res, async () => {
+  try {
+    if (req.user.role === 'superadmin') {
+      return res.status(403).json({ success: false, message: 'The super admin has no company workspace' });
+    }
+    const orgId = String(req.user.organization || tenant.DEFAULT_ORG_ID);
+    if (orgId !== tenant.DEFAULT_ORG_ID && !(await Organization.exists({ _id: orgId, status: 'active' }))) {
+      return res.status(401).json({
+        success: false,
+        accountDeactivated: true,
+        message: 'Your company account is suspended. Please contact support.',
+      });
+    }
+    tenant.run(orgId, next);
+  } catch (err) {
+    next(err);
+  }
+});
+
+exports.protectSuperAdmin = (req, res, next) => authenticate(req, res, () =>
+  req.user.role === 'superadmin'
+    ? next()
+    : res.status(403).json({ success: false, message: 'Super admin only' }));
+
+const authenticate = async (req, res, next) => {
   let token;
 
   if (
@@ -28,7 +54,8 @@ exports.protect = async (req, res, next) => {
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    req.user = await User.findById(decoded.id);
+    // Look up outside the public-request context, which would hide other companies' users
+    req.user = await tenant.unscoped(async () => await User.findById(decoded.id));
 
     if (!req.user) {
       return res.status(401).json({

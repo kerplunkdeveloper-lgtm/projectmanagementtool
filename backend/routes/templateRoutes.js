@@ -26,10 +26,10 @@ router.post(
 );
 
 // GET ALL
-router.get("/", getTemplates);
+router.get("/", protect, getTemplates);
 
 // GET SINGLE
-router.get("/:id", getTemplate);
+router.get("/:id", protect, getTemplate);
 
 // UPDATE
 router.put(

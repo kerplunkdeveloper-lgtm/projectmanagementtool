@@ -15,6 +15,7 @@ import {
 
 import {
   loginAPI,
+  registerCompanyAPI,
   logoutAPI,
   impersonateAPI,
 } from "./authApi";
@@ -47,6 +48,19 @@ export const loginUser = createAsyncThunk(
     } catch (error) {
       return thunkAPI.rejectWithValue(
         error.response.data.message
+      );
+    }
+  }
+);
+
+export const registerCompany = createAsyncThunk(
+  "auth/registerCompany",
+  async (companyData, thunkAPI) => {
+    try {
+      return await registerCompanyAPI(companyData);
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        error.response?.data?.message || "Could not register the company"
       );
     }
   }
@@ -174,6 +188,33 @@ const authSlice = createSlice({
       })
 
       .addCase(loginUser.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
+      .addCase(registerCompany.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+
+      .addCase(registerCompany.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user = action.payload.data.user;
+        state.token = action.payload.token;
+        state.error = null;
+
+        localStorage.setItem(
+          "user",
+          JSON.stringify(action.payload.data.user)
+        );
+
+        localStorage.setItem(
+          "token",
+          action.payload.token
+        );
+      })
+
+      .addCase(registerCompany.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       })

@@ -3,6 +3,7 @@ const path = require("path");
 const multer = require("multer");
 const mongoose = require("mongoose");
 const User = require("../models/User");
+const tenant = require("../utils/tenant");
 const { protect, authorize } = require("../middleware/auth");
 const c = require("../controllers/invoicingController");
 
@@ -25,6 +26,11 @@ const DEFAULT_ORG = new mongoose.Types.ObjectId("000000000000000000000001");
 let orgId;
 router.use(protect, authorize("admin"), async (req, res, next) => {
   try {
+    const company = tenant.current();
+    if (company && company !== tenant.DEFAULT_ORG_ID) {
+      req.org = new mongoose.Types.ObjectId(company);
+      return next();
+    }
     if (!orgId) {
       const old = await User.findOne({ role: "invoiceuser", invoiceOrg: null }).sort({ createdAt: 1 }).select("_id").lean();
       orgId = old?._id || DEFAULT_ORG;

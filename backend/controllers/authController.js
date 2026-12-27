@@ -1,5 +1,7 @@
 const User = require('../models/User');
 const Profile = require('../models/Profile');
+const Organization = require('../models/Organization');
+const { DEFAULT_ORG_ID } = require('../utils/tenant');
 
 
 
@@ -14,7 +16,6 @@ exports.register = async (req, res, next) => {
       name,
       email,
       password,
-      plainPassword: password,
       role,
       department,
       location,
@@ -99,7 +100,18 @@ exports.login = async (req, res, next) => {
       });
     }
 
-    sendTokenResponse(user, 200, res);
+    // The super admin belongs to no company
+    if (user.role !== 'superadmin') {
+      const company = await Organization.findById(user.organization || DEFAULT_ORG_ID).select('status').lean();
+      if (company?.status === 'suspended') {
+        return res.status(403).json({
+          success: false,
+          message: 'Your company account is suspended. Please contact support.',
+        });
+      }
+    }
+
+    await sendTokenResponse(user, 200, res);
   } catch (err) {
     res.status(400).json({
       success: false,
@@ -108,7 +120,8 @@ exports.login = async (req, res, next) => {
   }
 };
 
-
+// Sends the sign-in response after registerOrganization has created the account
+exports.signInNewUser = (req, res, next) => sendTokenResponse(req.newUser, 201, res).catch(next);
 
 //logout 
 exports.logout = async (req, res) => {
@@ -160,7 +173,11 @@ exports.impersonateUser = async (req, res, next) => {
 
 
 // Get token from model, create cookie and send response
-const sendTokenResponse = (user, statusCode, res) => {
+const sendTokenResponse = async (user, statusCode, res) => {
+  const company = user.role === 'superadmin'
+    ? null
+    : await Organization.findById(user.organization || DEFAULT_ORG_ID).select('name').lean();
+
   // Create token
   const token = user.getSignedJwtToken();
 
@@ -189,6 +206,7 @@ const sendTokenResponse = (user, statusCode, res) => {
           role: (user.department && user.department.toLowerCase().includes('social media head')) ? 'socialmediamanager' : user.role,
           department: (user.department && user.department.toLowerCase() === 'social media manager' ? 'Social Media Executive' : user.department),
           location: user.location,
+          companyName: company?.name || (user.role === 'superadmin' ? '' : 'Kerplunk Media'),
           permissions: user.permissions || {},
           profileImage: user.profile?.profileImage?.url || null,
           profile: user.profile || null,

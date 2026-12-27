@@ -3,8 +3,8 @@ const cfg = require("../config/seo");
 const SeoCategoryConfig = require("../models/SeoCategoryConfig");
 
 const TTL_MS = 30 * 1000;
-let cache = null;
-let cachedAt = 0;
+const tenant = require("./tenant");
+const caches = new Map(); // one per company
 
 const MAX_NEW_CATEGORIES = 15;
 const MAX_SUBS = 30;
@@ -62,16 +62,19 @@ const loadCustom = async () => {
 
 // { Category: [subcategories] } for validation and pickers
 const get = async ({ fresh = false } = {}) => {
-  if (!fresh && cache && Date.now() - cachedAt < TTL_MS) return cache;
+  const company = tenant.key();
+  const hit = caches.get(company);
+  if (!fresh && hit && Date.now() - hit.at < TTL_MS) return hit.value;
+  let value;
   try {
-    cache = merge(await loadCustom());
+    value = merge(await loadCustom());
   } catch (_) {
-    cache = cache || merge({}); // a config read problem must never block task creation
+    value = hit?.value || merge({}); // a config read problem must never block task creation
   }
-  cachedAt = Date.now();
-  return cache;
+  caches.set(company, { at: Date.now(), value });
+  return value;
 };
 
-const invalidate = () => { cache = null; cachedAt = 0; };
+const invalidate = () => { caches.delete(tenant.key()); };
 
 module.exports = { get, merge, readCustom, loadCustom, invalidate, BUILT_IN, MAX_NEW_CATEGORIES, MAX_SUBS };

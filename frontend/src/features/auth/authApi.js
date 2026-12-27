@@ -9,6 +9,11 @@ export const loginAPI = async (userData) => {
   return response.data;
 };
 
+export const registerCompanyAPI = async (companyData) => {
+  const response = await axiosInstance.post("/auth/register-organization", companyData);
+  return response.data;
+};
+
 export const logoutAPI = async () => {
   const response = await axiosInstance.post(
     "/auth/logout"

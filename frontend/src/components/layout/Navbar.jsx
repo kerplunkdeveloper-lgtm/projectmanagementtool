@@ -1473,6 +1473,7 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
               </h3>
               <p className="text-[10px] theme-text-secondary capitalize leading-tight">
                 {user?.role}
+                {user?.companyName ? ` · ${user.companyName}` : ""}
               </p>
             </div>
 
@@ -1504,6 +1505,9 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
                     <p className="text-[10px] theme-text-secondary truncate capitalize font-medium">
                       {user?.role}
                     </p>
+                    {user?.companyName && (
+                      <p className="text-[10px] theme-text-primary truncate font-bold">{user.companyName}</p>
+                    )}
                   </div>
                   <span className="flex items-center gap-1 text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-500/20 shrink-0">
                     <span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />

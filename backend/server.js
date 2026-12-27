@@ -1,3 +1,5 @@
+// Must come before anything that loads a model
+const tenant = require('./utils/tenant');
 const express = require('express');
 const dotenv = require('dotenv');
 const cookieParser = require('cookie-parser');
@@ -89,7 +91,9 @@ connectDB().then(() => {
       console.error('[Database Repair] Error repairing tasks createdBy:', err);
     }
   };
-  repairTasksCreatedBy();
+  require('./controllers/organizationController').ensureDefaultOrganization()
+    .then(() => tenant.forEachOrg(repairTasksCreatedBy))
+    .catch((err) => console.error('[Startup] company setup failed:', err.message));
 
   // Ensure Social media Head users have role socialmediamanager
   const repairSocialMediaHeadRoles = async () => {
@@ -285,7 +289,13 @@ app.get("/api/health", (req, res) => {
 });
 
 
+// Public endpoints (the QR forms) act for Kerplunk Media; signing in switches to the user's company.
+// Sign-in, registration and the super admin work across companies.
+app.use((req, res, next) =>
+  /^\/api\/(auth|superadmin)(\/|$)/.test(req.path) ? next() : tenant.run(tenant.DEFAULT_ORG_ID, next));
+
 // Mount routers
+app.use('/api/superadmin', require('./routes/superAdminRoutes'));
 app.use('/api/auth', auth);
 // Before /api/users, so it is not read as /api/users/:id
 app.use('/api/users/freelancers', require('./routes/freelancerRoutes'));
@@ -350,6 +360,7 @@ const io = require('socket.io')(server, {
   pingInterval: 25000,
 });
 
+tenant.scopeSocket(io);
 app.set('io', io);
 require('./utils/resourceReminder').start(io);
 
@@ -370,31 +381,39 @@ const ChatRoom = require('./models/ChatRoom');
 const User = require('./models/User');
 const { handlePresenceChange } = require('./utils/presenceService');
 
+// userId -> company, so presence lists never cross companies
+const userOrg = {};
+const onlineIn = (orgId) => Object.keys(onlineUsers).filter((id) => userOrg[id] === orgId);
+const presenceIn = (orgId) =>
+  Object.fromEntries(Object.entries(userPresence).filter(([id]) => userOrg[id] === orgId));
+const broadcastOnline = () => {
+  const orgId = tenant.current();
+  if (orgId) io.emit('online_users_list', onlineIn(orgId));
+};
+
 // Socket.io connection logic
+io.use(require('./utils/socketAuth'));
+
 io.on('connection', (socket) => {
   console.log('User connected:', socket.id);
+
+  const { orgId } = socket.data;
+  userOrg[socket.data.userId] = orgId;
+  // Private rooms come from the sign-in token, never from event data
+  socket.join([socket.data.userId, `org:${orgId}`, `group_chat:${orgId}`]);
+  // Every event is handled inside the user's company
+  socket.use((packet, next) => tenant.run(orgId, next));
 
   // Sorted Rooms: JWT-authenticated real-time channel for shared notes
   require('./utils/roomSocket').attachRoomSocket(io, socket);
 
   socket.on('join', async (data) => {
-    let userId;
-    let isImpersonating = false;
-
-    if (data && typeof data === 'object') {
-      userId = data.userId;
-      isImpersonating = Boolean(data.isImpersonating);
-    } else {
-      userId = data;
-    }
-
-    if (!userId) return;
-    const userIdStr = userId.toString();
-    socket.join(userIdStr);
-    socket.join("group_chat");
+    // Any user id the client sends is ignored: the token already says who this is
+    const userIdStr = socket.data.userId;
+    const isImpersonating = Boolean(data?.isImpersonating);
     socket.isImpersonating = isImpersonating;
     socketToUser[socket.id] = userIdStr;
-    console.log(`User ${userIdStr} joined room & group_chat (isImpersonating: ${isImpersonating})`);
+    console.log(`User ${userIdStr} joined (isImpersonating: ${isImpersonating})`);
     
     // Track online presence ONLY if user actually self-logged in (not admin impersonating)
     if (!isImpersonating) {
@@ -414,16 +433,18 @@ io.on('connection', (socket) => {
       await handlePresenceChange(io, userIdStr, 'online');
 
       // Broadcast the list of currently online userIds to everyone
-      io.emit('online_users_list', Object.keys(onlineUsers));
+      broadcastOnline();
     }
 
     // Send complete presence state to the newly joined socket
-    socket.emit('presence_state', userPresence);
-    socket.emit('online_users_list', Object.keys(onlineUsers));
+    socket.emit('presence_state', presenceIn(socket.data.orgId));
+    socket.emit('online_users_list', onlineIn(socket.data.orgId));
 
   });
 
-  socket.on('heartbeat', async ({ status, lastActivityAt }) => {
+  socket.on('heartbeat', async (data) => {
+    const lastActivityAt = data?.lastActivityAt;
+    const status = ['online', 'away', 'offline'].includes(data?.status) ? data.status : undefined;
     // If admin is impersonating, do not alter target user's presence via heartbeat
     if (socket.isImpersonating) return;
     const userId = socketToUser[socket.id];
@@ -449,7 +470,7 @@ io.on('connection', (socket) => {
     // Only broadcast full presence change if the status actually changed
     if (status && status !== previousStatus) {
       await handlePresenceChange(io, userId, status, lastActivityAt ? new Date(lastActivityAt) : new Date());
-      io.emit('online_users_list', Object.keys(onlineUsers));
+      broadcastOnline();
     } else {
       // Quietly update lastSeen without triggering full socket broadcast storms
       try {
@@ -463,10 +484,12 @@ io.on('connection', (socket) => {
   });
 
   // Real-Time Group Message Read Receipts (Seen By)
-  socket.on('message:seen', async ({ messageIds, chatRoom }) => {
+  socket.on('message:seen', async (data) => {
     try {
+      const { messageIds, chatRoom } = data || {};
       const userId = socketToUser[socket.id];
-      if (!userId || !Array.isArray(messageIds) || messageIds.length === 0 || !chatRoom) {
+      // chatRoom must be a plain string: an object here would run as a database query operator
+      if (!userId || !Array.isArray(messageIds) || messageIds.length === 0 || typeof chatRoom !== "string" || !chatRoom) {
         return;
       }
 
@@ -480,13 +503,16 @@ io.on('connection', (socket) => {
       }
 
       const seenAt = new Date();
+      // Direct messages belong to their two participants only
+      const mine = chatRoom === "direct" ? { $or: [{ sender: userId }, { recipient: userId }] } : {};
 
       // Atomic update of messages to prevent duplicates in seenBy
       const updateResult = await Message.updateMany(
         {
           _id: { $in: messageIds },
           chatRoom: chatRoom,
-          'seenBy.userId': { $ne: userId }
+          'seenBy.userId': { $ne: userId },
+          ...mine,
         },
         {
           $addToSet: {
@@ -526,7 +552,7 @@ io.on('connection', (socket) => {
           });
         } else {
           // It's a direct message, notify both sender and recipient
-          const msg = await Message.findById(messageIds[0]).select('sender recipient').lean();
+          const msg = await Message.findOne({ _id: { $in: messageIds }, chatRoom, ...mine }).select('sender recipient').lean();
           if (msg && msg.sender && msg.recipient) {
             io.to(msg.sender.toString()).emit('message:seen:update', seenPayload);
             io.to(msg.recipient.toString()).emit('message:seen:update', seenPayload);
@@ -539,23 +565,30 @@ io.on('connection', (socket) => {
   });
 
   // WebRTC Signaling Events for Video/Audio Meetings
-  socket.on('join-call-room', ({ roomId, userId, userName, userAvatar, hasVideo }) => {
-    socket.join(roomId);
-    if (!activeCalls[roomId]) {
-      activeCalls[roomId] = [];
+  // Prefixed, so a room id chosen by the client can never be a user's or a company's private room
+  const callRoom = (roomId) => (typeof roomId === 'string' && roomId ? `call:${orgId}:${roomId}` : null);
+
+  socket.on('join-call-room', (data) => {
+    const { roomId, userAvatar, hasVideo } = data || {};
+    const room = callRoom(roomId);
+    if (!room) return;
+    const { userId, userName } = socket.data;
+    socket.join(room);
+    if (!activeCalls[room]) {
+      activeCalls[room] = [];
     }
     // Prevent duplicate entries for the same socket connection
-    activeCalls[roomId] = activeCalls[roomId].filter(u => u.socketId !== socket.id);
-    activeCalls[roomId].push({ socketId: socket.id, userId, userName, userAvatar, hasVideo });
+    activeCalls[room] = activeCalls[room].filter(u => u.socketId !== socket.id);
+    activeCalls[room].push({ socketId: socket.id, userId, userName, userAvatar, hasVideo });
     
-    console.log(`Socket ${socket.id} (${userName}) joined call room ${roomId}`);
+    console.log(`Socket ${socket.id} (${userName}) joined call room ${room}`);
     
     // Send list of existing users to the newly joined user
-    const otherUsers = activeCalls[roomId].filter(u => u.socketId !== socket.id);
+    const otherUsers = activeCalls[room].filter(u => u.socketId !== socket.id);
     socket.emit('all-call-users', otherUsers);
     
     // Notify existing users in the room
-    socket.to(roomId).emit('call-user-joined', {
+    socket.to(room).emit('call-user-joined', {
       socketId: socket.id,
       userId,
       userName,
@@ -564,27 +597,34 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('call-send-signal', ({ targetSocketId, signal }) => {
+  socket.on('call-send-signal', (data) => {
+    const { targetSocketId, signal } = data || {};
+    // Signals only pass between two people who are in the same call
+    const together = Object.values(activeCalls).some((people) =>
+      people.some((u) => u.socketId === socket.id) && people.some((u) => u.socketId === targetSocketId));
+    if (!together) return;
     io.to(targetSocketId).emit('call-signal-received', {
       senderSocketId: socket.id,
       signal
     });
   });
 
-  socket.on('leave-call-room', ({ roomId }) => {
-    socket.leave(roomId);
-    if (activeCalls[roomId]) {
-      activeCalls[roomId] = activeCalls[roomId].filter(u => u.socketId !== socket.id);
-      if (activeCalls[roomId].length === 0) {
-        delete activeCalls[roomId];
+  socket.on('leave-call-room', (data) => {
+    const room = callRoom(data?.roomId);
+    if (!room) return;
+    socket.leave(room);
+    if (activeCalls[room]) {
+      activeCalls[room] = activeCalls[room].filter(u => u.socketId !== socket.id);
+      if (activeCalls[room].length === 0) {
+        delete activeCalls[room];
       } else {
-        io.to(roomId).emit('call-user-left', { socketId: socket.id });
+        io.to(room).emit('call-user-left', { socketId: socket.id });
       }
     }
-    console.log(`Socket ${socket.id} left call room ${roomId}`);
+    console.log(`Socket ${socket.id} left call room ${room}`);
   });
 
-  socket.on('disconnect', async () => {
+  const onDisconnect = async () => {
     console.log('User disconnected:', socket.id);
     
     // Remove from online tracking
@@ -610,7 +650,7 @@ io.on('connection', (socket) => {
           await handlePresenceChange(io, userId, 'offline', lastSeenDate);
         }
         // Broadcast updated online list
-        io.emit('online_users_list', Object.keys(onlineUsers));
+        broadcastOnline();
       }
     }
 
@@ -625,7 +665,8 @@ io.on('connection', (socket) => {
         }
       }
     }
-  });
+  };
+  socket.on('disconnect', () => tenant.run(orgId, onDisconnect));
 });
 
 // Make io accessible to our routers

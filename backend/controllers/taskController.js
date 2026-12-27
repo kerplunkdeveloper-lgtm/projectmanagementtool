@@ -423,14 +423,16 @@ const SCHEDULER_DEBOUNCE_MS = 55 * 1000; // 55 seconds
 // Distinct Task.department values, cached briefly. Lets the department filter use an
 // exact `$in` (index-friendly) instead of an unindexed case-insensitive `$regex`,
 // which forced the whole `$or` into a full collection scan.
-let _taskDeptCache = { at: 0, values: [] };
+const _taskDeptCaches = new Map(); // one per company
 const TASK_DEPT_CACHE_MS = 60 * 1000;
 const getTaskDepartments = async () => {
-  if (Date.now() - _taskDeptCache.at < TASK_DEPT_CACHE_MS) return _taskDeptCache.values;
+  const company = require("../utils/tenant").key();
+  const hit = _taskDeptCaches.get(company);
+  if (hit && Date.now() - hit.at < TASK_DEPT_CACHE_MS) return hit.values;
   const values = (await Task.distinct("department")).filter(
     (v) => typeof v === "string" && v.trim()
   );
-  _taskDeptCache = { at: Date.now(), values };
+  _taskDeptCaches.set(company, { at: Date.now(), values });
   return values;
 };
 

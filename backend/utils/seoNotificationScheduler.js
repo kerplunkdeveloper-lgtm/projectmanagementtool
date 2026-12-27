@@ -222,8 +222,10 @@ const tick = async (app) => {
 };
 
 function startSeoNotificationScheduler(app) {
-  setTimeout(() => tick(app), 90 * 1000);
-  setInterval(() => tick(app), 30 * 60 * 1000);
+  const { forEachOrg } = require("./tenant");
+  const all = () => forEachOrg(() => tick(app)).catch((err) => console.error("[SeoNotifications]", err.message));
+  setTimeout(all, 90 * 1000);
+  setInterval(all, 30 * 60 * 1000);
 }
 
 module.exports = { runDailyCheck, startSeoNotificationScheduler, claimRun };

@@ -151,7 +151,8 @@ const run = async (io, now = new Date()) => {
 };
 
 const start = (io) => {
-  const tick = () => run(io).catch((e) => console.error("Resource reminder failed:", e.message));
+  const { forEachOrg } = require("./tenant");
+  const tick = () => forEachOrg(() => run(io)).catch((e) => console.error("Resource reminder failed:", e.message));
   setInterval(tick, 60 * 60 * 1000).unref();
   setTimeout(tick, 60 * 1000).unref();
 };

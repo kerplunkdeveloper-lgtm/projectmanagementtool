@@ -12,8 +12,6 @@ import {
   FiCheck,
   FiUserMinus,
   FiUserCheck,
-  FiEye,
-  FiEyeOff,
 } from "react-icons/fi";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import { MdOutlineBlock } from "react-icons/md";
@@ -219,8 +217,6 @@ const UserTableRow = React.memo(
     onDeleteUser,
   }) => {
     const [copiedEmail, setCopiedEmail] = useState(false);
-    const [copiedPass, setCopiedPass] = useState(false);
-    const [showPass, setShowPass] = useState(false);
     const [imgError, setImgError] = useState(false);
 
     const avatarUrl = useMemo(() => getUserAvatarUrl(user), [user]);
@@ -239,22 +235,6 @@ const UserTableRow = React.memo(
       },
       [user.email],
     );
-
-    const handleCopyPass = useCallback(
-      (e) => {
-        e.stopPropagation();
-        if (!user.plainPassword) return;
-        navigator.clipboard.writeText(user.plainPassword);
-        setCopiedPass(true);
-        setTimeout(() => setCopiedPass(false), 2000);
-      },
-      [user.plainPassword],
-    );
-
-    const togglePassword = useCallback((e) => {
-      e.stopPropagation();
-      setShowPass((prev) => !prev);
-    }, []);
 
     const roleCfg = ROLE_STYLE[user.role] || ROLE_STYLE.team;
     const isRelieved =
@@ -357,36 +337,6 @@ const UserTableRow = React.memo(
               </button>
             </div>
 
-            {user.plainPassword && !hideActionsForUser && (
-              <div className="flex items-center gap-1.5 mt-0.5 text-[10.5px]">
-                <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                  PWD:
-                </span>
-                <span className="font-mono text-slate-700 dark:text-slate-300 text-[10.5px] font-medium tracking-wide">
-                  {showPass ? user.plainPassword : "••••••••"}
-                </span>
-                <button
-                  type="button"
-                  onClick={togglePassword}
-                  title={showPass ? "Hide password" : "Show password"}
-                  className="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                >
-                  {showPass ? <FiEyeOff size={10} /> : <FiEye size={10} />}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyPass}
-                  title="Copy password"
-                  className="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                >
-                  {copiedPass ? (
-                    <FiCheck size={10} className="text-emerald-500" />
-                  ) : (
-                    <FiCopy size={10} />
-                  )}
-                </button>
-              </div>
-            )}
           </td>
         )}
 
@@ -549,8 +499,6 @@ const UserMobileCard = React.memo(
     onDeleteUser,
   }) => {
     const [copiedEmail, setCopiedEmail] = useState(false);
-    const [copiedPass, setCopiedPass] = useState(false);
-    const [showPass, setShowPass] = useState(false);
     const [imgError, setImgError] = useState(false);
 
     const avatarUrl = useMemo(() => getUserAvatarUrl(user), [user]);
@@ -569,22 +517,6 @@ const UserMobileCard = React.memo(
       },
       [user.email],
     );
-
-    const handleCopyPass = useCallback(
-      (e) => {
-        e.stopPropagation();
-        if (!user.plainPassword) return;
-        navigator.clipboard.writeText(user.plainPassword);
-        setCopiedPass(true);
-        setTimeout(() => setCopiedPass(false), 2000);
-      },
-      [user.plainPassword],
-    );
-
-    const togglePassword = useCallback((e) => {
-      e.stopPropagation();
-      setShowPass((prev) => !prev);
-    }, []);
 
     const roleCfg = ROLE_STYLE[user.role] || ROLE_STYLE.team;
     const isRelieved =
@@ -711,37 +643,6 @@ const UserMobileCard = React.memo(
             </button>
           </div>
 
-          {user.plainPassword && !hideActionsForUser && (
-            <div className="flex items-center justify-between text-xs pt-1.5 border-t border-slate-200/60 dark:border-white/5">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
-                  PWD:
-                </span>
-                <span className="font-mono text-slate-700 dark:text-slate-300 font-semibold text-xs">
-                  {showPass ? user.plainPassword : "••••••••"}
-                </span>
-                <button
-                  type="button"
-                  onClick={togglePassword}
-                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                >
-                  {showPass ? <FiEyeOff size={11} /> : <FiEye size={11} />}
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyPass}
-                className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer shrink-0"
-                title="Copy password"
-              >
-                {copiedPass ? (
-                  <FiCheck size={12} className="text-emerald-500" />
-                ) : (
-                  <FiCopy size={12} />
-                )}
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Dept & Location tags */}

@@ -10,7 +10,18 @@ import WaterReminderManager from "./components/common/WaterReminderManager";
 
 const App = () => {
   // The invoice workspace has its own fixed design, so the theme builder is not offered there
-  const inInvoice = /^\/invoice(\/|$)/.test(useLocation().pathname);
+  const { pathname } = useLocation();
+  const inInvoice = /^\/invoice(\/|$)/.test(pathname);
+  // Registration and the super admin have no company, so no team popups or theme builder
+  const platformPage = /^\/(register|superadmin)(\/|$)/.test(pathname);
+  if (platformPage) {
+    return (
+      <>
+        <Preloader />
+        <AppRoutes />
+      </>
+    );
+  }
   return (
     <>
       <Preloader />

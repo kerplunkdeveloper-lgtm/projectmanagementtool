@@ -453,7 +453,6 @@ const AdminUsers = () => {
     const headers = [
       "User Name",
       "Email Address",
-      "Password",
       "Phone Number",
       "Role",
       "Department",
@@ -514,11 +513,6 @@ const AdminUsers = () => {
       return [
         escapeCsv(u.name || "-"),
         escapeCsv(u.email || "-"),
-        escapeCsv(
-          isHr && (u.role === "admin" || u.role?.toLowerCase() === "admin")
-            ? "-"
-            : u.plainPassword || "-",
-        ),
         escapeCsv(phoneStr),
         escapeCsv(roleStr),
         escapeCsv(u.department || "-"),

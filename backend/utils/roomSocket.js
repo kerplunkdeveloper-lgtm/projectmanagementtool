@@ -62,15 +62,17 @@ function attachRoomSocket(io, socket) {
     }
   });
 
-  socket.on("sorted-room:unsubscribe", ({ roomId } = {}) => {
-    if (!roomId) return;
+  socket.on("sorted-room:unsubscribe", (payload) => {
+    const roomId = payload?.roomId;
+    if (typeof roomId !== "string" || !roomId) return;
     socket.leave(channel(roomId));
     delete socket.data.sortedRooms[roomId];
   });
 
   // "X is typing…" (only from authenticated channel members, lightly throttled)
-  socket.on("sorted-room:typing", ({ roomId } = {}) => {
-    const who = roomId && socket.data.sortedRooms[roomId];
+  socket.on("sorted-room:typing", (payload) => {
+    const roomId = payload?.roomId;
+    const who = typeof roomId === "string" && socket.data.sortedRooms[roomId];
     if (!who) return;
     const now = Date.now();
     if (now - lastTyping < 800) return;

@@ -178,12 +178,13 @@ async function checkAndAutoPauseTasks(io) {
 function startOfficeHoursScheduler(app) {
   // Run check immediately at server start
   const io = app.get("io");
-  checkAndAutoPauseTasks(io);
+  const { forEachOrg } = require("./tenant");
+  forEachOrg(() => checkAndAutoPauseTasks(io));
 
   // Check every 60 seconds
   setInterval(() => {
     const currentIo = app.get("io");
-    checkAndAutoPauseTasks(currentIo);
+    forEachOrg(() => checkAndAutoPauseTasks(currentIo));
   }, 60 * 1000);
 }
 

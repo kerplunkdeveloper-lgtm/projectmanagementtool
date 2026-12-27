@@ -66,6 +66,8 @@ export const SocketProvider = ({ children }) => {
 
     // Create socket only once per user session
     const socketInstance = io(socketUrl, {
+      // The server takes the user from this token. Read on every (re)connect, so it is never stale
+      auth: (cb) => cb({ token: localStorage.getItem("token") }),
       transports: ["websocket", "polling"],
       withCredentials: true,
       reconnection: true,
@@ -77,6 +79,12 @@ export const SocketProvider = ({ children }) => {
 
     // Store in state → triggers re-render so children can access it
     setSocket(socketInstance);
+
+    // socket.io does not retry a refused connection by itself (e.g. the database was briefly down)
+    let retryTimer;
+    socketInstance.on("connect_error", () => {
+      if (!socketInstance.active) retryTimer = setTimeout(() => socketInstance.connect(), 10000);
+    });
 
     // Emit join when connected (and on reconnect)
     socketInstance.on("connect", () => {
@@ -149,6 +157,7 @@ export const SocketProvider = ({ children }) => {
     });
 
     return () => {
+      clearTimeout(retryTimer);
       socketInstance.disconnect();
       setSocket(null);
     };

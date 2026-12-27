@@ -40,6 +40,11 @@ const ProtectedRoute = ({
     return <Navigate to="/" />;
   }
 
+  // The super admin has no company workspace
+  if (user.role === "superadmin") {
+    return <Navigate to="/superadmin" replace />;
+  }
+
   // Full Stack Developers have no access to calendar / designer / cinematographer pages
   if (isFullStackDeveloper(user) && CALENDAR_PATH_RE.test(pathname)) {
     return <Navigate to={`/${getEffectiveRole(user) || "team"}`} replace />;

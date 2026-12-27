@@ -71,20 +71,21 @@ async function checkDueSoonHrTasks(io) {
 }
 
 function startHrTaskScheduler(app) {
+  const { forEachOrg } = require("./tenant");
   // Convert tasks from the old submit/review workflow to the new 4-status model
   const { migrateLegacyStatuses } = require("../controllers/hrTaskController");
 
   // Check every 10 minutes
   setInterval(() => {
     const io = app.get("io");
-    checkDueSoonHrTasks(io);
+    forEachOrg(() => checkDueSoonHrTasks(io));
   }, 10 * 60 * 1000);
 
   // Run initial check after 10 seconds of startup
   setTimeout(async () => {
     await migrateLegacyStatuses();
     const io = app.get("io");
-    checkDueSoonHrTasks(io);
+    forEachOrg(() => checkDueSoonHrTasks(io));
   }, 10000);
 
   console.log("[HrTaskScheduler] Initialized background worker for due-soon tasks.");

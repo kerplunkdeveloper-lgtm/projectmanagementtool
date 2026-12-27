@@ -21,15 +21,16 @@ const userSchema = new mongoose.Schema({
     select: false,
   },
 
+  // Retired: nothing writes it. Declared only so old stored values are never returned
+  // (remove them with scripts/removePlainPasswords.js, then this can go)
   plainPassword: {
     type: String,
-    default: "",
-    trim: true,
+    select: false,
   },
 
   role: {
     type: String,
-    enum: ['admin', 'operationmanager', 'team', 'humanresource', 'socialmediamanager', 'invoiceuser'],
+    enum: ['admin', 'operationmanager', 'team', 'humanresource', 'socialmediamanager', 'invoiceuser', 'superadmin'],
     default: 'team',
   },
 
