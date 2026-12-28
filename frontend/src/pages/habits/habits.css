@@ -1,0 +1,393 @@
+/* Habit tracker: frosted glass panels over a soft wash of the accent colour picked in the Theme
+   Builder, in light and dark. The font comes from the same settings. Everything is scoped to .ht */
+.ht {
+  --ht-done: color-mix(in srgb, var(--accent-ink, var(--accent-color, #0e8a4c)) 88%, #000000);
+  --ht-on-done: #ffffff;
+  --ht-glow: var(--ht-done);
+  --ht-glow-2: var(--ht-done);
+  --ht-solid: linear-gradient(135deg, var(--ht-done), color-mix(in srgb, var(--ht-done) 62%, var(--ht-glow)));
+  --ht-leaf: #16a34a;
+  --ht-board: #ffffff;
+  --ht-head: color-mix(in srgb, var(--ht-done) 11%, #ffffff);
+  --ht-line: color-mix(in srgb, var(--ht-done) 17%, #e2e8f0);
+  --ht-ink: color-mix(in srgb, var(--ht-done) 14%, #0f172a);
+  --ht-muted: color-mix(in srgb, var(--ht-done) 16%, #475569);
+  --ht-box: color-mix(in srgb, var(--ht-done) 38%, #94a3b8);
+  --ht-today: color-mix(in srgb, var(--ht-done) 15%, transparent);
+  --ht-hover: color-mix(in srgb, var(--ht-done) 7%, transparent);
+  --ht-miss: #c2410c;
+  --ht-glass: rgb(255 255 255 / 0.56);
+  --ht-glass-strong: rgb(255 255 255 / 0.92);
+  --ht-sticky: color-mix(in srgb, var(--ht-done) 3%, #ffffff);
+  --ht-tile: rgb(255 255 255 / 0.62);
+  --ht-edge: rgb(255 255 255 / 0.85);
+  --ht-shine: rgb(255 255 255 / 0.9);
+  --ht-shadow: color-mix(in srgb, var(--ht-done) 28%, rgb(15 23 42 / 0.14));
+  color: var(--ht-ink);
+}
+
+.dark .ht {
+  --ht-done: color-mix(in srgb, var(--accent-color-dark, #16b465) 80%, #ffffff);
+  --ht-on-done: #020710;
+  --ht-leaf: #22c55e;
+  --ht-board: color-mix(in srgb, var(--ht-done) 7%, #0d1424);
+  --ht-head: color-mix(in srgb, var(--ht-done) 14%, #111a2e);
+  --ht-line: color-mix(in srgb, var(--ht-done) 16%, #27344d);
+  --ht-ink: #e8eef7;
+  --ht-muted: #9fb0c7;
+  --ht-box: color-mix(in srgb, var(--ht-done) 35%, #64748b);
+  --ht-today: color-mix(in srgb, var(--ht-done) 20%, transparent);
+  --ht-hover: color-mix(in srgb, var(--ht-done) 10%, transparent);
+  --ht-miss: #fb923c;
+  --ht-glass: rgb(17 26 46 / 0.56);
+  --ht-glass-strong: rgb(13 20 36 / 0.93);
+  --ht-sticky: color-mix(in srgb, var(--ht-done) 6%, #0e1526);
+  --ht-tile: rgb(255 255 255 / 0.05);
+  --ht-edge: rgb(255 255 255 / 0.1);
+  --ht-shine: rgb(255 255 255 / 0.08);
+  --ht-shadow: rgb(0 0 0 / 0.65);
+}
+
+/* Two neighbouring hues of the accent, so the wash is not one flat colour */
+@supports (color: oklch(from red l c h)) {
+  .ht {
+    --ht-glow: oklch(from var(--ht-done) calc(l + 0.14) c calc(h + 55));
+    --ht-glow-2: oklch(from var(--ht-done) calc(l + 0.1) c calc(h - 65));
+  }
+}
+
+/* The colour that the glass is frosting */
+.ht:not(.ht-overlay, .ht-pop) { position: relative; isolation: isolate; border-radius: 22px; }
+.ht:not(.ht-overlay, .ht-pop)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(44rem 30rem at 0% 0%, color-mix(in srgb, var(--ht-done) 30%, transparent), transparent 70%),
+    radial-gradient(38rem 28rem at 100% 4%, color-mix(in srgb, var(--ht-glow) 34%, transparent), transparent 70%),
+    radial-gradient(46rem 34rem at 6% 52%, color-mix(in srgb, var(--ht-glow-2) 24%, transparent), transparent 70%),
+    radial-gradient(42rem 32rem at 96% 64%, color-mix(in srgb, var(--ht-done) 24%, transparent), transparent 70%),
+    radial-gradient(48rem 30rem at 42% 100%, color-mix(in srgb, var(--ht-glow) 22%, transparent), transparent 70%),
+    color-mix(in srgb, var(--ht-done) 5%, transparent);
+}
+
+.ht-panel {
+  background: var(--ht-glass);
+  border: 1px solid var(--ht-edge);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 var(--ht-shine), 0 16px 36px -22px var(--ht-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+.ht-muted { color: var(--ht-muted); }
+.ht-num { font-variant-numeric: tabular-nums; }
+
+/* ---------- controls ---------- */
+.ht-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--ht-line);
+  border-radius: 11px;
+  background: var(--ht-tile);
+  box-shadow: inset 0 1px 0 var(--ht-shine);
+  color: var(--ht-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ht-btn:hover:not(:disabled) { background: var(--ht-head); border-color: var(--ht-done); }
+.ht-btn:disabled { opacity: 0.4; cursor: default; }
+.ht-btn-solid {
+  background: var(--ht-solid);
+  border-color: transparent;
+  color: var(--ht-on-done);
+  box-shadow: 0 10px 20px -10px var(--ht-done);
+}
+.ht-btn-solid:hover:not(:disabled) { background: var(--ht-solid); border-color: transparent; filter: brightness(1.1); }
+.ht-btn-danger { color: var(--ht-miss); }
+.ht-btn-icon { width: 34px; padding: 0; }
+
+.ht :is(button, input, [tabindex]):focus-visible,
+.ht-pop button:focus-visible {
+  outline: 2px solid var(--ht-done);
+  outline-offset: 1px;
+}
+
+.ht-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--ht-line);
+  border-radius: 11px;
+  background: var(--ht-tile);
+  color: var(--ht-ink);
+  font-size: 13px;
+}
+.dark .ht-input { color-scheme: dark; }
+
+/* ---------- header ---------- */
+.ht-month {
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.ht-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ht-done) 16%, transparent);
+  overflow: hidden;
+}
+.ht-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ht-done), var(--ht-glow));
+  transition: width 0.3s ease;
+}
+
+/* ---------- today ---------- */
+.ht-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid var(--ht-line);
+  border-radius: 11px;
+  background: var(--ht-tile);
+  box-shadow: inset 0 1px 0 var(--ht-shine);
+  text-align: left;
+  cursor: pointer;
+}
+.ht-chip:hover { border-color: var(--ht-done); }
+.ht-chip[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ht-done) 18%, var(--ht-tile));
+  border-color: var(--ht-done);
+  box-shadow: inset 0 1px 0 var(--ht-shine), 0 10px 20px -14px var(--ht-done);
+}
+
+.ht-box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--ht-box);
+  border-radius: 6px;
+}
+.ht-box.is-done {
+  background: var(--ht-solid);
+  border-color: var(--ht-done);
+  color: var(--ht-on-done);
+}
+.ht-box.is-large { width: 26px; height: 26px; border-radius: 9px; }
+
+.ht-score {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  border: 1px solid var(--ht-line);
+  border-radius: 8px;
+  background: var(--ht-tile);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ht-score:hover { border-color: var(--ht-done); }
+.ht-score[aria-pressed="true"] { background: var(--ht-solid); border-color: var(--ht-done); color: var(--ht-on-done); }
+
+.ht-ring { flex: none; }
+.ht-ring circle { fill: none; stroke-width: 7; }
+.ht-ring .is-value { stroke: var(--ht-done); stroke-linecap: round; transition: stroke-dashoffset 0.35s ease; }
+.ht-ring .is-track { stroke: color-mix(in srgb, var(--ht-done) 16%, transparent); }
+@keyframes ht-pop {
+  30% { transform: scale(1.18); filter: drop-shadow(0 0 12px var(--ht-done)); }
+  60% { transform: scale(0.96); }
+}
+
+/* ---------- rewards ---------- */
+/* A soft disc of light for the plant to stand in */
+.ht-stage {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border: 1px solid var(--ht-edge);
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--ht-done) 30%, transparent), color-mix(in srgb, var(--ht-done) 7%, transparent) 72%);
+}
+.ht-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--ht-line);
+  border-radius: 14px;
+  background: var(--ht-tile);
+}
+
+/* ---------- the sheet ---------- */
+.ht-scroll { overflow-x: auto; }
+.ht-sheet {
+  --ht-name: 172px;
+  width: 100%;
+  min-width: calc(var(--ht-name) + var(--ht-days) * 22px + 232px);
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 11px;
+}
+.ht-col-name { width: var(--ht-name); }
+.ht-sheet :is(th, td) {
+  padding: 0;
+  height: 30px;
+  border-bottom: 1px solid var(--ht-line);
+  text-align: center;
+  font-weight: 600;
+}
+/* The app paints every <th> with the accent colour (!important); this sheet keeps its own.
+   The name column stays solid so days scrolling under it do not show through */
+.ht .ht-sheet th {
+  background: var(--ht-sticky) !important;
+  color: var(--ht-ink) !important;
+}
+.ht .ht-sheet thead tr { background: transparent !important; }
+.ht .ht-sheet thead th {
+  background: color-mix(in srgb, var(--ht-done) 13%, var(--ht-sticky)) !important;
+  border-bottom: 1px solid var(--ht-line) !important;
+}
+.ht .ht-sheet thead th { height: 24px; }
+.ht .ht-sheet thead th.is-today { background: var(--ht-done) !important; color: var(--ht-on-done) !important; }
+.ht .ht-sheet tbody.ht-habits tr:hover th { background: color-mix(in srgb, var(--ht-done) 8%, var(--ht-sticky)) !important; }
+
+.ht .ht-sheet .ht-name {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  padding: 0 10px;
+  text-align: left;
+  border-right: 1px solid var(--ht-line);
+}
+.ht-sheet .is-week-start { border-left: 1px solid var(--ht-line); }
+.ht-sheet td.is-today { background: var(--ht-today); }
+.ht-sheet .is-analysis-start { border-left: 2px solid var(--ht-line); }
+.ht-sheet tbody.ht-habits tr:hover :is(td, th):not(.is-today) { background: var(--ht-hover); }
+
+.ht-cell {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 30px;
+  cursor: pointer;
+}
+.ht-cell:disabled { cursor: default; }
+.ht-cell:disabled .ht-box:not(.is-done) { opacity: 0.35; }
+.ht-cell:hover:not(:disabled) .ht-box:not(.is-done) { border-color: var(--ht-done); }
+.ht-rest { width: 4px; height: 4px; border-radius: 999px; background: var(--ht-box); opacity: 0.55; }
+
+.ht-row-label { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; font-weight: 600; cursor: pointer; }
+.ht-row-label:hover { color: var(--ht-done); }
+
+.ht-mini { height: 8px; margin: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--ht-done) 16%, transparent); overflow: hidden; }
+.ht-mini > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ht-done), var(--ht-glow)); }
+
+/* ---------- daily progress chart ---------- */
+.ht-chart { position: relative; height: 116px; touch-action: pan-y; }
+.ht-chart svg { display: block; width: 100%; height: 100%; }
+.ht-chart .is-grid { stroke: var(--ht-line); stroke-width: 1; }
+.ht-chart .is-area { fill: var(--ht-done); opacity: 0.16; }
+.ht-chart .is-line { fill: none; stroke: var(--ht-done); stroke-width: 2; }
+.ht-chart-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ht-muted); pointer-events: none; }
+.ht-chart-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 999px;
+  background: var(--ht-done);
+  box-shadow: 0 0 0 2px var(--ht-board);
+  pointer-events: none;
+}
+.ht-tip {
+  position: absolute;
+  top: 4px;
+  z-index: 4;
+  padding: 6px 10px;
+  border: 1px solid var(--ht-line);
+  border-radius: 10px;
+  background: var(--ht-glass-strong);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- month tabs ---------- */
+.ht-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 10px 8px; }
+.ht-tab {
+  flex: none;
+  padding: 7px 14px;
+  border-radius: 0 0 12px 12px;
+  color: var(--ht-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ht-tab:hover { color: var(--ht-ink); }
+.ht-tab[aria-current="true"] {
+  background: color-mix(in srgb, var(--ht-done) 15%, transparent);
+  color: var(--ht-ink);
+  box-shadow: inset 0 -2px 0 var(--ht-done);
+}
+
+/* ---------- consistency calendar ---------- */
+.ht-heat { display: flex; gap: 2px; width: max-content; }
+.ht-heat > div { display: grid; grid-template-rows: repeat(7, 10px); gap: 2px; }
+.ht-heat span, .ht-heat-key { width: 10px; height: 10px; border-radius: 3px; }
+.ht-heat-key { display: inline-block; }
+.ht [data-level="0"] { background: color-mix(in srgb, var(--ht-done) 12%, transparent); }
+.ht [data-level="1"] { background: color-mix(in srgb, var(--ht-done) 30%, var(--ht-board)); }
+.ht [data-level="2"] { background: color-mix(in srgb, var(--ht-done) 52%, var(--ht-board)); }
+.ht [data-level="3"] { background: color-mix(in srgb, var(--ht-done) 76%, var(--ht-board)); }
+.ht [data-level="4"] { background: var(--ht-done); }
+
+/* ---------- pop-ups ---------- */
+.ht-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(2 6 23 / 0.42);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.ht-dialog { width: 100%; max-width: 460px; max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--ht-glass-strong); }
+.ht-dialog.is-wide { max-width: 640px; }
+.ht-pop {
+  position: fixed;
+  z-index: 1000;
+  display: grid;
+  grid-template-columns: repeat(5, 32px);
+  gap: 4px;
+  padding: 8px;
+  background: var(--ht-glass-strong);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.3);
+}
+.ht-pop .ht-score { height: 32px; }
+
+@media (max-width: 767px) {
+  .ht-sheet { --ht-name: 130px; }
+  .ht .ht-sheet .ht-name { padding: 0 6px; }
+}

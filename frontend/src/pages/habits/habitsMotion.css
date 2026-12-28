@@ -1,0 +1,203 @@
+/* Movement for the habit tracker: entrances, ticks, rewards and the emoji. Loaded after habits.css. */
+
+/* ---------- arriving ---------- */
+.ht-rise {
+  animation: ht-rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes ht-rise { from { opacity: 0; transform: translateY(14px); } }
+
+.ht-bar > span,
+.ht-mini > span { animation: ht-grow-x 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+@keyframes ht-grow-x { from { width: 0; } }
+
+.ht-bar > span { position: relative; overflow: hidden; }
+.ht-bar > span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: translateX(-100%);
+  animation: ht-shine 3.6s ease-in-out infinite;
+}
+@keyframes ht-shine { 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+.ht-ring .is-value { animation: ht-ring-in 0.9s ease-out backwards; }
+@keyframes ht-ring-in { from { stroke-dashoffset: 188.5; } }
+.ht-ring.is-full { animation: ht-pop 0.9s ease; }
+
+.ht-chart svg { animation: ht-wipe 1.3s ease-out backwards; }
+@keyframes ht-wipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+.ht-from-left { animation: ht-from-left 0.35s ease-out; }
+.ht-from-right { animation: ht-from-right 0.35s ease-out; }
+@keyframes ht-from-left { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes ht-from-right { from { opacity: 0; transform: translateX(28px); } }
+
+.ht-heat > div { animation: ht-fade 0.35s ease-out backwards; animation-delay: calc(var(--w) * 14ms); }
+@keyframes ht-fade { from { opacity: 0; } }
+
+/* ---------- ticking ---------- */
+.ht-box.is-done { animation: ht-tick 0.4s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes ht-tick { from { transform: scale(0.25) rotate(-35deg); } }
+.ht-box.is-done polyline { stroke-dasharray: 24; animation: ht-draw 0.35s 0.08s ease-out backwards; }
+@keyframes ht-draw { from { stroke-dashoffset: 24; } }
+/* When a month opens, its ticks arrive day by day */
+.ht-sheet.is-revealing .ht-box.is-done,
+.ht-sheet.is-revealing .ht-box.is-done polyline { animation-delay: calc(var(--c) * 24ms); animation-fill-mode: backwards; }
+
+.ht-cell .ht-box { transition: transform 0.12s ease; }
+.ht-cell:hover:not(:disabled) .ht-box { transform: scale(1.18); }
+.ht-cell:active:not(:disabled) .ht-box { transform: scale(0.8); }
+
+.ht-chip { transition: transform 0.16s ease, background-color 0.25s ease, border-color 0.25s ease; }
+.ht-chip:hover { transform: translateY(-2px); }
+.ht-chip:active { transform: scale(0.95); }
+.ht-chip[aria-pressed="true"] { animation: ht-flash 0.6s ease-out; }
+@keyframes ht-flash {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ht-done) 70%, transparent); }
+  to { box-shadow: 0 0 0 10px transparent; }
+}
+
+.ht-btn, .ht-score { transition: transform 0.12s ease; }
+.ht-btn:active:not(:disabled), .ht-score:active:not(:disabled) { transform: scale(0.92); }
+.ht-score[aria-pressed="true"] { animation: ht-squash 0.35s ease-out; }
+@keyframes ht-squash { 40% { transform: scale(1.18); } }
+
+/* ---------- pop-ups ---------- */
+.ht-overlay { animation: ht-fade 0.2s ease-out; }
+.ht-dialog, .ht-pop { animation: ht-zoom 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes ht-zoom { from { opacity: 0; transform: scale(0.88); } }
+
+.ht-unlock-art { position: relative; display: grid; place-items: center; width: 160px; height: 160px; margin: 0 auto; }
+.ht-unlock-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--ht-done) 55%, transparent) 0 11deg, transparent 11deg 30deg);
+  mask: radial-gradient(circle, #000 25%, transparent 70%);
+  animation: ht-turn 14s linear infinite;
+}
+@keyframes ht-turn { to { transform: rotate(360deg); } }
+.ht-unlock-emoji { position: relative; font-size: 78px; line-height: 1; animation: ht-badge-in 0.9s cubic-bezier(0.3, 1.7, 0.5, 1) backwards; }
+@keyframes ht-badge-in { from { transform: scale(0) rotate(-200deg); } }
+
+/* ---------- rewards ---------- */
+.ht-badge { padding: 12px 10px; border: 1px solid var(--ht-line); border-radius: 14px; background: var(--ht-tile); text-align: center; }
+.ht-badge.is-earned { background: var(--ht-today); border-color: var(--ht-done); }
+.ht-badge-icon { font-size: 34px; }
+.ht-badge:not(.is-earned) .ht-badge-icon, .ht-locked { filter: grayscale(0.85); opacity: 0.75; }
+.ht-medal {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ht-done);
+  border-radius: 999px;
+  background: var(--ht-today);
+  font-size: 16px;
+  transition: transform 0.2s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.ht-medal:hover { transform: scale(1.25) rotate(-8deg); }
+
+.ht-plant { flex: none; filter: drop-shadow(0 10px 14px var(--ht-shadow)); }
+.ht-plant .ht-grow {
+  transform-box: view-box;
+  transform-origin: 60px 96px;
+  animation: ht-grow-up 1.1s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  animation-delay: calc(var(--i) * 0.15s);
+}
+@keyframes ht-grow-up { from { transform: scale(0); } }
+.ht-plant .ht-leaf {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: ht-sway 2.6s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -0.45s);
+}
+@keyframes ht-sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+.ht-plant .ht-canopy { transform-box: view-box; transform-origin: 60px 96px; animation: ht-breeze 3.4s ease-in-out infinite alternate; }
+@keyframes ht-breeze { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+.ht-plant .ht-bud {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ht-bud 2.8s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.35s);
+}
+@keyframes ht-bud { 50% { transform: scale(1.3); } }
+.ht-plant .ht-sun { transform-box: fill-box; transform-origin: center; animation: ht-bud 3s ease-in-out infinite; }
+.ht-plant .ht-bird { animation: ht-bird 5s ease-in-out infinite alternate; }
+@keyframes ht-bird { to { transform: translate(14px, -6px); } }
+
+/* ---------- emoji ---------- */
+/* Every motion happens in the first part of its cycle and then rests, so a row of looping
+   emoji take turns instead of all moving at once */
+.ht-em { display: inline-block; transform-origin: 50% 80%; }
+.ht-em.is-looping { animation: var(--motion) 5.5s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 0.45s + 0.6s); }
+button:hover .ht-em, button:focus-visible .ht-em, .ht-medal:hover .ht-em { animation: var(--motion) 2s ease-in-out infinite; animation-delay: 0s; }
+
+.ht-em-ring { --motion: ht-m-ring; }
+.ht-em-lift { --motion: ht-m-lift; }
+.ht-em-flip { --motion: ht-m-flip; }
+.ht-em-coin { --motion: ht-m-coin; }
+.ht-em-type { --motion: ht-m-type; }
+.ht-em-shake { --motion: ht-m-shake; }
+.ht-em-drip { --motion: ht-m-drip; }
+.ht-em-write { --motion: ht-m-write; }
+.ht-em-run { --motion: ht-m-run; }
+.ht-em-breathe { --motion: ht-m-breathe; }
+.ht-em-grow { --motion: ht-m-grow; }
+.ht-em-flicker { --motion: ht-m-flicker; }
+.ht-em-spin { --motion: ht-m-spin; }
+.ht-em-pop { --motion: ht-m-pop; }
+
+@keyframes ht-m-ring {
+  3% { transform: rotate(-25deg); } 6% { transform: rotate(22deg); } 9% { transform: rotate(-19deg); }
+  12% { transform: rotate(15deg); } 15% { transform: rotate(-9deg); } 18% { transform: rotate(5deg); } 22% { transform: none; }
+}
+@keyframes ht-m-lift {
+  6% { transform: translateY(2px) scale(1.2, 0.8); } 15% { transform: translateY(-9px) scale(0.88, 1.15); }
+  23% { transform: translateY(0) scale(1.12, 0.9); } 29% { transform: none; }
+}
+@keyframes ht-m-flip { 0% { transform: rotateY(0); } 26%, 100% { transform: rotateY(360deg); } }
+@keyframes ht-m-coin {
+  0% { transform: translateY(0) rotateY(0); } 12% { transform: translateY(-9px) rotateY(180deg); }
+  24% { transform: translateY(0) rotateY(360deg); } 29% { transform: rotateY(360deg) scale(1.18, 0.84); } 35%, 100% { transform: rotateY(360deg); }
+}
+@keyframes ht-m-type {
+  4% { transform: translate(-1px, -3px) rotate(-4deg); } 8% { transform: translate(1px, 0); } 12% { transform: translate(-1px, -3px) rotate(4deg); }
+  16% { transform: translate(1px, 0); } 20% { transform: translateY(-3px) scale(1.12); } 26% { transform: none; }
+}
+@keyframes ht-m-shake {
+  4% { transform: translateX(-4px) rotate(-12deg); } 8% { transform: translateX(4px) rotate(12deg); } 12% { transform: translateX(-3px) rotate(-8deg); }
+  16% { transform: translateX(3px) rotate(8deg); } 20% { transform: translateX(-1px); } 25% { transform: none; }
+}
+@keyframes ht-m-drip {
+  8% { transform: translateY(-5px) rotate(-10deg); } 17% { transform: translateY(3px) scale(1.12, 0.86); }
+  24% { transform: translateY(-2px) scale(0.95, 1.07); } 30% { transform: none; }
+}
+@keyframes ht-m-write {
+  5% { transform: translateX(-3px) rotate(-18deg); } 10% { transform: translateX(3px) rotate(12deg); }
+  15% { transform: translateX(-2px) rotate(-12deg); } 20% { transform: translateX(2px) rotate(8deg); } 26% { transform: none; }
+}
+@keyframes ht-m-run {
+  6% { transform: translateX(-4px) skewX(10deg); } 15% { transform: translate(5px, -4px) skewX(-10deg); }
+  22% { transform: translateX(1px) scale(1.1, 0.92); } 28% { transform: none; }
+}
+@keyframes ht-m-breathe { 18% { transform: scale(1.38); } 36% { transform: none; } }
+@keyframes ht-m-grow {
+  8% { transform: scale(0.75); } 18% { transform: scale(1.4) rotate(-8deg); } 26% { transform: scale(1.02) rotate(6deg); } 33% { transform: none; }
+}
+@keyframes ht-m-flicker {
+  5% { transform: scale(1.14, 1.32) rotate(-7deg); } 10% { transform: scale(0.94, 1.04) rotate(6deg); }
+  15% { transform: scale(1.1, 1.24) rotate(-5deg); } 20% { transform: scale(1.02, 1.08) rotate(3deg); } 26% { transform: none; }
+}
+@keyframes ht-m-spin { 0% { transform: rotate(0) scale(1); } 14% { transform: rotate(180deg) scale(1.4); } 28%, 100% { transform: rotate(360deg) scale(1); } }
+@keyframes ht-m-pop { 10% { transform: scale(1.4) rotate(-10deg); } 20% { transform: scale(0.92) rotate(6deg); } 28% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ht, .ht *, .ht *::before, .ht *::after { animation: none !important; transition: none !important; }
+}

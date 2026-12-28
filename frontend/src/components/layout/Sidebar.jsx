@@ -122,6 +122,7 @@ const itemVariants = {
 const OPERATION_MANAGER_TOP_CARDS = new Set([
   "Home",
   "Sticky Notes",
+  "Habit Tracker",
   "Announcements",
   "Chat",
   "Users",
@@ -136,6 +137,7 @@ const OPERATION_MANAGER_TOP_CARDS = new Set([
 const DEFAULT_TOP_CARDS = new Set([
   "Home",
   "Sticky Notes",
+  "Habit Tracker",
   "Announcements",
   "Chat",
   "Users",
@@ -1180,6 +1182,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       ? [
         "Home",
         "Sticky Notes",
+        "Habit Tracker",
         "Announcements",
         "Chat",
         "Users",
@@ -1193,6 +1196,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
       : [
         "Home",
         "Sticky Notes",
+        "Habit Tracker",
         "Announcements",
         "Chat",
         "Users",
@@ -2295,6 +2299,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                 ? [
                   "Home",
                   "Sticky Notes",
+                  "Habit Tracker",
                   "Announcements",
                   "Chat",
                   "Users",
@@ -2308,6 +2313,7 @@ const Sidebar = ({ role, sidebarOpen, setSidebarOpen }) => {
                 : [
                   "Home",
                   "Sticky Notes",
+                  "Habit Tracker",
                   "Announcements",
                   "Chat",
                   "Users",

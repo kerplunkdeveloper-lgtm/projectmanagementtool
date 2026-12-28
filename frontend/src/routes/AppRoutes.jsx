@@ -85,6 +85,7 @@ const Announcements = lazyWithRetry(
 const Stickynotes = lazyWithRetry(
   () => import("../pages/admin/Stickynotes.jsx"),
 );
+const HabitTracker = lazyWithRetry(() => import("../pages/habits/HabitTracker.jsx"));
 const SocialAccounts = lazyWithRetry(
   () => import("../pages/socialAccounts/SocialAccounts.jsx"),
 );
@@ -171,6 +172,7 @@ export const routePreloaders = {
   portfolio: () => import("../pages/admin/portfolio/Portfolio.jsx"),
   eodReports: () => import("../pages/admin/AdminEodReports.jsx"),
   stickyNotes: () => import("../pages/admin/Stickynotes.jsx"),
+  habits: () => import("../pages/habits/HabitTracker.jsx"),
   socialAccounts: () => import("../pages/socialAccounts/SocialAccounts.jsx"),
   clientCalls: () => import("../pages/client-calls/ClientCalls.jsx"),
   momPoints: () => import("../pages/mom/MomPoints.jsx"),
@@ -225,6 +227,7 @@ export const preloadRoute = (path) => {
   else if (p.endsWith("/portfolio")) routePreloaders.portfolio?.();
   else if (p.endsWith("/reports") || p.endsWith("/my-reports")) routePreloaders.eodReports?.();
   else if (p.endsWith("/stickynotes")) routePreloaders.stickyNotes?.();
+  else if (p.endsWith("/habits")) routePreloaders.habits?.();
   else if (p.endsWith("/social-accounts")) routePreloaders.socialAccounts?.();
   else if (p.endsWith("/client-calls")) routePreloaders.clientCalls?.();
   else if (p.endsWith("/mom-points")) routePreloaders.momPoints?.();
@@ -507,6 +510,7 @@ const AppRoutes = () => {
 
           <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
+          <Route path="habits" element={<HabitTracker />} />
 
           <Route path="all-calendar" element={<AllCalendar />} />
           <Route path="Shootcalendor" element={<AllCalendar />} />
@@ -553,6 +557,7 @@ const AppRoutes = () => {
 
           <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
+          <Route path="habits" element={<HabitTracker />} />
 
           <Route path="all-calendar" element={<AllCalendar />} />
           <Route path="Shootcalendor" element={<AllCalendar />} />
@@ -750,6 +755,7 @@ const AppRoutes = () => {
 
           <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
+          <Route path="habits" element={<HabitTracker />} />
 
           <Route
             path="all-calendar"
@@ -939,6 +945,7 @@ const AppRoutes = () => {
 
           <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
+          <Route path="habits" element={<HabitTracker />} />
 
           <Route
             path="all-calendar"
@@ -1104,6 +1111,7 @@ const AppRoutes = () => {
 
           <Route path="announcements" element={<Announcements />} />
           <Route path="stickynotes" element={<Stickynotes />} />
+          <Route path="habits" element={<HabitTracker />} />
 
           <Route path="all-calendar" element={<AllCalendar />} />
           <Route path="Shootcalendor" element={<AllCalendar />} />

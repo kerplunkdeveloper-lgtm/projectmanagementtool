@@ -18,6 +18,7 @@ import {
   LuCalendarRange,
   LuListTodo,
   LuListChecks,
+  LuSprout,
   LuTarget,
   LuContact,
   LuDoorOpen,
@@ -94,6 +95,7 @@ export const sidebarConfig = {
   admin: [
     { name: "Home", path: "/admin", icon: FiHome },
     { name: "Sticky Notes", path: "/admin/stickynotes", icon: TbPencilHeart },
+    { name: "Habit Tracker", path: "/admin/habits", icon: LuSprout },
     { name: "Announcements", path: "/admin/announcements", icon: LuMegaphone },
     { name: "Clients", path: "/admin/clients", icon: LuBuilding2, permissionKey: "manage_clients" },
     { name: "Projects", path: "/admin/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
@@ -152,6 +154,7 @@ export const sidebarConfig = {
   operationmanager: [
     { name: "Home", path: "/operationmanager", icon: FiHome },
     { name: "Sticky Notes", path: "/operationmanager/stickynotes", icon: TbPencilHeart },
+    { name: "Habit Tracker", path: "/operationmanager/habits", icon: LuSprout },
     { name: "Announcements", path: "/operationmanager/announcements", icon: LuMegaphone },
     { name: "Clients", path: "/operationmanager/clients", icon: LuBuilding2, permissionKey: "manage_clients" },
     { name: "Projects", path: "/operationmanager/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
@@ -198,6 +201,7 @@ export const sidebarConfig = {
   team: [
     { name: "Home", path: "/team", icon: FiHome },
     { name: "Sticky Notes", path: "/team/stickynotes", icon: TbPencilHeart },
+    { name: "Habit Tracker", path: "/team/habits", icon: LuSprout },
     { name: "Announcements", path: "/team/announcements", icon: LuMegaphone },
     { name: "Clients", path: "/team/clients", icon: LuBuilding2, permissionKey: "manage_clients" },
     { name: "Projects", path: "/team/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
@@ -243,6 +247,7 @@ export const sidebarConfig = {
   humanresource: [
     { name: "Home", path: "/humanresource", icon: FiHome },
     { name: "Sticky Notes", path: "/humanresource/stickynotes", icon: TbPencilHeart },
+    { name: "Habit Tracker", path: "/humanresource/habits", icon: LuSprout },
     { name: "Announcements", path: "/humanresource/announcements", icon: LuMegaphone },
     { name: "Projects", path: "/humanresource/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },
     { name: "HR", path: "/humanresource/hr-tasks", icon: LuListTodo },
@@ -271,6 +276,7 @@ export const sidebarConfig = {
   socialmediamanager: [
     { name: "Home", path: "/socialmediamanager", icon: FiHome },
     { name: "Sticky Notes", path: "/socialmediamanager/stickynotes", icon: TbPencilHeart },
+    { name: "Habit Tracker", path: "/socialmediamanager/habits", icon: LuSprout },
     { name: "Announcements", path: "/socialmediamanager/announcements", icon: LuMegaphone },
     { name: "Clients", path: "/socialmediamanager/clients", icon: LuBuilding2, permissionKey: "manage_clients" },
     { name: "Projects", path: "/socialmediamanager/projects", icon: LuFolderKanban, permissionKey: "manage_projects" },

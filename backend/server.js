@@ -321,6 +321,7 @@ app.use('/api/messages', messageRoutes);
 app.use('/api/portfolios', portfolioRoutes);
 app.use('/api/goals', goalRoutes);
 app.use('/api/stickynotes', stickyNoteRoutes);
+app.use('/api/habits', require('./routes/habitRoutes'));
 app.use('/api/announcements', require('./routes/announcementRoutes'));
 app.use('/api/settings', settingsRoutes);
 app.use('/api/social-accounts', socialAccountRoutes);

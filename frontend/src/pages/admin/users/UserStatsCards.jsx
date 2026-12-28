@@ -11,50 +11,36 @@ const TONES = {
 
 const percent = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
+// A slim glossy tube: icon, count, then what is being counted
 const StatCard = ({ label, value, sub, Icon, tone, selected, onClick, title, extra }) => (
   <button
     type="button"
     onClick={onClick}
     aria-pressed={selected}
     title={title}
-    className={`group relative w-full overflow-hidden text-left rounded-2xl p-4 sm:p-5 bg-linear-to-br ${TONES[tone]} text-[#fff] shadow-lg transition-all duration-300 cursor-pointer hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none ${
-      selected ? "ring-2 ring-inset ring-[#fff]/70 -translate-y-0.5 shadow-xl" : ""
+    className={`group relative w-full h-12 flex items-center gap-2 sm:gap-2.5 overflow-hidden text-left rounded-full pl-1.5 pr-2.5 bg-linear-to-r ${TONES[tone]} text-[#fff] shadow-md inset-shadow-[0_-4px_8px_rgb(0_0_0/0.2)] transition-all duration-300 cursor-pointer hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fff] ${
+      selected ? "ring-2 ring-inset ring-[#fff]/70" : ""
     }`}
   >
-    {/* Decorative light shapes */}
+    {/* Light along the top of the tube */}
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute -right-8 -top-12 w-32 h-32 rounded-full bg-[#fff]/10 transition-transform duration-500 group-hover:scale-110"
+      className="pointer-events-none absolute inset-x-5 top-0.5 h-2.5 rounded-full bg-linear-to-b from-[#fff]/40 to-transparent"
     />
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute right-10 -bottom-16 w-28 h-28 rounded-full bg-[#fff]/[0.07]"
-    />
-
-    <span className="relative flex items-start justify-between gap-2">
-      <span className="min-w-0">
-        <span className="block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#fff]/80 truncate">
-          {label}
-        </span>
-        <span className="block mt-1.5 text-2xl sm:text-[28px] font-extrabold leading-none tabular-nums">
-          {value}
-        </span>
-      </span>
-      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#fff]/20 ring-1 ring-[#fff]/25 flex items-center justify-center shrink-0">
-        <Icon size={18} />
-      </span>
+    <span className="relative w-9 h-9 rounded-full bg-[#fff]/20 ring-1 ring-[#fff]/30 flex items-center justify-center shrink-0">
+      <Icon size={16} />
     </span>
-
-    <span className="relative mt-3 flex items-center justify-between gap-2 min-h-5">
-      <span className="text-[11px] sm:text-xs font-medium text-[#fff]/85 truncate">{sub}</span>
-      {extra ??
-        (selected && (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#fff]/25 px-2 py-0.5 text-[10px] font-bold">
-            <FiCheck size={10} />
-            <span className="hidden sm:inline">Showing</span>
-          </span>
-        ))}
+    <span className="relative text-xl font-extrabold leading-none tabular-nums shrink-0">{value}</span>
+    <span className="relative min-w-0 flex-1 leading-tight">
+      <span className="block text-[10px] font-bold uppercase tracking-wider truncate">{label}</span>
+      <span className="block text-[11px] font-medium text-[#fff]/80 truncate">{sub}</span>
     </span>
+    {extra ??
+      (selected && (
+        <span className="relative shrink-0 w-6 h-6 rounded-full bg-[#fff]/25 hidden sm:flex items-center justify-center">
+          <FiCheck size={12} />
+        </span>
+      ))}
   </button>
 );
 
@@ -63,16 +49,11 @@ const CardsSkeleton = () => (
     {[0, 1, 2, 3].map((i) => (
       <div
         key={i}
-        className="rounded-2xl border border-slate-200 dark:border-white/5 bg-white dark:bg-[#111827] p-4 sm:p-5"
+        className="h-12 flex items-center gap-2.5 rounded-full border border-slate-200 dark:border-white/5 bg-white dark:bg-[#111827] pl-1.5 pr-4"
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-2">
-            <div className="skel h-2.5 w-16 rounded" />
-            <div className="skel h-6 w-12 rounded" />
-          </div>
-          <div className="skel w-9 h-9 sm:w-10 sm:h-10 rounded-xl shrink-0" />
-        </div>
-        <div className="skel h-2.5 w-24 rounded mt-3.5" />
+        <div className="skel w-9 h-9 rounded-full shrink-0" />
+        <div className="skel h-5 w-7 rounded shrink-0" />
+        <div className="skel h-2.5 w-20 rounded" />
       </div>
     ))}
   </div>
@@ -157,7 +138,7 @@ const UserStatsCards = ({
           onClick={() => setDeptMenuOpen((o) => !o)}
           title="Department breakdown"
           extra={
-            <span className="shrink-0 w-6 h-6 rounded-full bg-[#fff]/20 flex items-center justify-center">
+            <span className="relative shrink-0 w-6 h-6 rounded-full bg-[#fff]/20 flex items-center justify-center">
               <FiChevronDown
                 size={14}
                 className={`transition-transform duration-200 ${deptMenuOpen ? "rotate-180" : ""}`}

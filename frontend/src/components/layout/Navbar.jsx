@@ -43,7 +43,10 @@ import {
   FiStar,
   FiGrid,
   FiPackage,
+  FiKey,
+  FiTarget,
 } from "react-icons/fi";
+import { LuDoorOpen } from "react-icons/lu";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import { motion, AnimatePresence } from "framer-motion";
 import TeamActiveDrawer from "../common/TeamActiveDrawer";
@@ -583,6 +586,7 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
       return renderDashboardTitle();
     }
 
+    if (path.endsWith("/habits")) return "Habit Tracker";
     if (path.includes("clients")) return "Clients Management";
     if (path.includes("portfolio")) return "Portfolio Groups";
 
@@ -1411,25 +1415,36 @@ const Navbar = ({ setSidebarOpen, sidebarOpen, presence }) => {
               <FiGrid className="text-[0.9375rem]" />
             </button>
             {openApps && (
-              <div className="absolute right-0 top-10 w-44 rounded-xl theme-bg-card border theme-border p-1.5 z-50 shadow-2xl">
+              <div className="fixed inset-x-3 top-14 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80 grid grid-cols-3 gap-2 rounded-2xl theme-bg-card border-2 border-[color-mix(in_srgb,var(--accent-color)_45%,transparent)] p-2.5 z-50 shadow-2xl">
                 {[
+                  { name: "Users", path: "/admin/users", icon: FiUsers },
+                  { name: "SM Credentials", path: "/admin/social-accounts", icon: FiKey },
+                  { name: "Influencer / Model Data", path: "/admin/influencers&modalData", icon: FiStar },
                   { name: "Invoice", path: "/invoice", icon: FiFileText },
                   { name: "HR", path: "/admin/hr-tasks", icon: FiBriefcase },
+                  { name: "CRM", path: "/admin/crm/leads", icon: FiTarget },
                   { name: "Assets Request", path: "/admin/resources", icon: FiPackage },
-                ].map(({ name, path, icon: Icon }) => (
-                  <button
-                    key={path}
-                    type="button"
-                    onClick={() => {
-                      setOpenApps(false);
-                      navigate(path);
-                    }}
-                    className="w-full px-3 py-2 rounded-lg flex items-center gap-2 text-xs font-semibold theme-text-primary hover:theme-bg-main transition-all cursor-pointer"
-                  >
-                    <Icon className="theme-text-accent" size={13} />
-                    <span>{name}</span>
-                  </button>
-                ))}
+                  { name: "Rooms", path: "/admin/rooms", icon: LuDoorOpen },
+                ].map(({ name, path, icon: Icon }) => {
+                  const current = location.pathname === path;
+                  return (
+                    <button
+                      key={path}
+                      type="button"
+                      aria-current={current ? "page" : undefined}
+                      onClick={() => {
+                        setOpenApps(false);
+                        navigate(path);
+                      }}
+                      className={`min-h-20 px-1 py-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-center text-[11px] font-semibold leading-tight theme-text-primary hover:theme-bg-main hover:-translate-y-0.5 transition-all cursor-pointer ${
+                        current ? "border-[var(--accent-color)] theme-bg-main" : "theme-border"
+                      }`}
+                    >
+                      <Icon className="theme-text-accent" size={20} />
+                      <span>{name}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
