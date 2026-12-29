@@ -20,8 +20,9 @@ import {
   FiPlus,
   FiTrash2,
   FiGrid,
-  FiMove,
-  FiRotateCcw,
+  FiSearch,
+  FiArrowLeft,
+  FiFileText,
 } from "react-icons/fi";
 import { BiStrikethrough, BiListOl } from "react-icons/bi";
 import toast from "react-hot-toast";
@@ -139,11 +140,7 @@ const StickyNoteEditor = memo(({
   onDuplicate,
   fallbackAuthor,
   autoFocus,
-  freeMove,
-  position,
-  isDragging,
-  onDragStart,
-  onBringToFront,
+  large = false, // the one open note in the Notes view
 }) => {
   const noteId = note._id;
   const cardRef = useRef(null);
@@ -297,44 +294,19 @@ const StickyNoteEditor = memo(({
   const creatorName = note.user?.name || fallbackAuthor || "You";
   const dateFormatted = note.createdAt ? NOTE_DATE_FMT.format(new Date(note.createdAt)) : "";
 
-  const cardStyle = freeMove
-    ? {
-        ...(theme.style || {}),
-        position: "absolute",
-        left: `${position?.x ?? 0}px`,
-        top: `${position?.y ?? 0}px`,
-        zIndex: position?.z ?? 1,
-        width: "290px",
-      }
-    : theme.style;
-
   return (
     <div
       ref={cardRef}
-      onPointerDown={freeMove ? () => onBringToFront?.(noteId) : undefined}
-      className={`group relative rounded-lg border flex flex-col ${theme.card} ${
-        freeMove
-          ? isDragging
-            ? "shadow-2xl ring-2 ring-indigo-500/40 scale-[1.02] transition-shadow"
-            : "shadow-md hover:shadow-lg transition-shadow duration-150"
-          : "shadow-sm transition-all duration-200 w-full max-w-sm max-md:max-w-none"
-      } overflow-hidden`}
-      style={cardStyle}
+      className={`group relative w-full min-w-0 rounded-2xl border flex flex-col overflow-hidden shadow-[0_1px_2px_rgb(0_0_0/0.06),0_10px_22px_-14px_rgb(0_0_0/0.35)] ${theme.card} ${
+        large
+          ? "h-full"
+          : "md:h-96 transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-xl focus-within:ring-2 focus-within:ring-indigo-500/50"
+      }`}
+      style={theme.style}
     >
       {/* Action Bar (Top) */}
-      <div
-        onPointerDown={
-          freeMove
-            ? (e) => {
-                if (e.target.closest("button, label, input")) return;
-                onDragStart?.(noteId, e);
-              }
-            : undefined
-        }
-        className={`flex items-center justify-between gap-2 px-3 h-10 max-md:h-12 shrink-0 border-b border-black/5 dark:border-white/5 bg-black/5 dark:bg-white/5 ${
-          freeMove ? "cursor-grab active:cursor-grabbing select-none touch-none" : ""
-        }`}
-      >
+      {/* The open note reaches the window's edge, where the floating settings button sits */}
+      <div className={`flex items-center justify-between gap-2 px-3 h-10 max-md:h-12 shrink-0 border-b border-black/5 dark:border-white/5 bg-black/[0.03] dark:bg-white/[0.04] ${large ? "pr-12 md:pr-14" : ""}`}>
         <div className="flex items-center gap-2 min-w-0">
           {COLORS.map((c) => (
             <button
@@ -372,17 +344,6 @@ const StickyNoteEditor = memo(({
           </label>
         </div>
         <div className="flex items-center shrink-0 -mr-1.5">
-          {freeMove && (
-            <button
-              type="button"
-              onPointerDown={(e) => onDragStart?.(noteId, e)}
-              className={`w-7 h-7 flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-md cursor-grab active:cursor-grabbing touch-none ${theme.icon}`}
-              title="Drag to move note"
-              aria-label="Drag to move note"
-            >
-              <FiMove size={14} />
-            </button>
-          )}
           <button
             type="button"
             onClick={handleCopy}
@@ -414,23 +375,23 @@ const StickyNoteEditor = memo(({
       <div
         ref={editorRef}
         contentEditable
-        className={`flex-1 p-4 min-h-[160px] max-h-[300px] overflow-y-auto focus:outline-none text-sm [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5 ${theme.text}`}
+        className={`flex-1 px-4 py-3 overflow-y-auto focus:outline-none leading-relaxed break-words [scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,currentColor_28%,transparent)_transparent] ${large ? "min-h-0 text-[15px]" : "min-h-[160px] max-h-[300px] md:min-h-0 md:max-h-none text-sm"} [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5 ${theme.text}`}
         onInput={markContentChanged}
         onPaste={handlePaste}
         onBlur={flushSave}
         suppressContentEditableWarning={true}
       />
       <div
-        className={`absolute top-[56px] left-4 text-sm pointer-events-none hidden group-data-[empty=true]:block ${theme.placeholder}`}
+        className={`absolute top-13 left-4 text-sm pointer-events-none hidden group-data-[empty=true]:block ${theme.placeholder}`}
       >
         Take a note...
       </div>
 
       {/* Author and Date */}
-      <div className="px-4 pb-2 pt-1">
-        <div className={`text-[10px] font-medium flex justify-between ${theme.muted}`}>
-          <span>By {creatorName}</span>
-          <span className="inline-flex items-center gap-1">
+      <div className="px-4 py-1.5 shrink-0">
+        <div className={`text-[11px] font-medium flex justify-between gap-2 ${theme.muted}`}>
+          <span className="truncate">By {creatorName}</span>
+          <span className="inline-flex items-center gap-1 shrink-0">
             {dateFormatted}
             <FiCheck size={11} title="Autosaved" aria-label="Autosaved" />
           </span>
@@ -441,7 +402,7 @@ const StickyNoteEditor = memo(({
       {picker && (
         <div
           data-picker
-          className="absolute left-2 right-2 bottom-[44px] z-20 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#1e293b] shadow-xl p-2"
+          className="absolute left-2 right-2 md:right-auto md:w-80 bottom-[44px] z-20 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#1e293b] shadow-xl p-2"
         >
           <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1 px-1">
             {SYMBOL_GROUPS.find((g) => g.key === picker)?.label}
@@ -463,7 +424,7 @@ const StickyNoteEditor = memo(({
       )}
 
       {/* Formatting Bar (Bottom) */}
-      <div className={`flex items-center gap-0.5 px-3 h-10 shrink-0 border-t border-black/5 dark:border-white/5 bg-black/5 dark:bg-white/5 ${theme.icon}`}>
+      <div className={`flex items-center gap-0.5 px-3 h-10 shrink-0 border-t border-black/5 dark:border-white/5 bg-black/[0.03] dark:bg-white/[0.04] ${large ? "" : "transition-opacity md:opacity-55 md:group-hover:opacity-100 md:group-focus-within:opacity-100"} ${theme.icon}`}>
         {FORMAT_BUTTONS.map(({ cmd, Icon, size, label }) => (
           <button
             key={cmd}
@@ -535,35 +496,99 @@ const StickyNoteEditor = memo(({
 });
 StickyNoteEditor.displayName = "StickyNoteEditor";
 
+// As many equal columns as fit, using the whole width
+const NOTE_GRID = "grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16.5rem),1fr))]";
+
 const NotesSkeleton = () => (
-  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 items-start">
+  <div className={NOTE_GRID}>
     {[0, 1, 2].map((i) => (
       <div
         key={i}
-        className="w-full max-w-sm h-[262px] rounded-lg border border-slate-200/60 dark:border-[#1e293b] bg-slate-100 dark:bg-[#1e293b] animate-pulse"
+        className="w-full h-96 rounded-2xl border border-slate-200/60 dark:border-[#1e293b] bg-slate-100 dark:bg-[#1e293b] animate-pulse"
       />
     ))}
   </div>
 );
 
-const CARD_W = 290;
-const CARD_GAP = 20;
-const ROW_H = 300;
-
-const computeDefaultPositions = (notes, boardWidth = 1100) => {
-  const cols = Math.max(1, Math.floor((boardWidth + CARD_GAP) / (CARD_W + CARD_GAP)));
-  const map = {};
-  notes.forEach((n, idx) => {
-    const col = idx % cols;
-    const row = Math.floor(idx / cols);
-    map[n._id] = {
-      x: col * (CARD_W + CARD_GAP),
-      y: row * ROW_H,
-      z: idx + 1,
-    };
-  });
-  return map;
+// The note's text, one entry per line, for the list in the Notes view
+const noteLines = (html) => {
+  const spaced = (html || "").replace(/<\/?(br|p|div|li|ul|ol|h[1-6])\b[^>]*>/gi, "\n$&");
+  const doc = new DOMParser().parseFromString(spaced, "text/html");
+  return (doc.body.textContent || "").split("\n").map((line) => line.trim()).filter(Boolean);
 };
+
+const PRESET_DOTS = { yellow: "#facc15", blue: "#60a5fa", pink: "#f472b6", purple: "#c084fc", gray: "#9ca3af" };
+const dotColor = (color) => (isHexColor(color) ? color : PRESET_DOTS[color] || PRESET_DOTS.yellow);
+
+const matching = (notes, query) => {
+  const wanted = query.trim().toLowerCase();
+  const rows = notes.map((note) => ({ note, lines: noteLines(note.content) }));
+  return wanted ? rows.filter((row) => row.lines.join(" ").toLowerCase().includes(wanted)) : rows;
+};
+
+// Every note by its first line on the left, the chosen one full size on the right.
+// Phones show one of the two at a time.
+const NotesView = ({ notes, activeId, onSelect, query, onQuery, opened, onBack, children }) => {
+  const rows = matching(notes, query);
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(220px,300px)_minmax(0,1fr)] md:h-[calc(100dvh-11rem)] md:min-h-[440px]">
+      <aside className={`flex flex-col min-h-0 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] overflow-hidden ${opened ? "max-md:hidden" : ""}`}>
+        <div className="p-2 shrink-0 border-b border-slate-100 dark:border-white/5">
+          <label className="flex items-center gap-2 h-9 px-3 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-400 focus-within:ring-2 focus-within:ring-indigo-500/40">
+            <FiSearch size={14} className="shrink-0" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => onQuery(e.target.value)}
+              placeholder="Search notes"
+              aria-label="Search notes"
+              className="min-w-0 flex-1 bg-transparent! border-0! shadow-none! p-0! text-sm text-slate-800 dark:text-slate-100 outline-none"
+            />
+          </label>
+        </div>
+        <ul className="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-1 [scrollbar-width:thin]">
+          {rows.map(({ note, lines }) => {
+            const active = note._id === activeId;
+            return (
+              <li key={note._id}>
+                <button
+                  type="button"
+                  aria-current={active}
+                  onClick={() => onSelect(note._id)}
+                  className={`w-full flex gap-2.5 text-left rounded-xl p-2.5 cursor-pointer transition-colors ${
+                    active ? "bg-indigo-50 dark:bg-indigo-500/15 ring-1 ring-inset ring-indigo-500/40" : "hover:bg-slate-50 dark:hover:bg-white/5"
+                  }`}
+                >
+                  <span aria-hidden="true" className="w-1.5 shrink-0 rounded-full border border-black/10 dark:border-white/40" style={{ background: dotColor(note.color) }} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-bold text-slate-800 dark:text-slate-100">{lines[0] || "Empty note"}</span>
+                    <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{lines.slice(1).join(", ") || "No other text"}</span>
+                    {note.createdAt && (
+                      <span className="block text-[10px] text-slate-400 mt-0.5">{NOTE_DATE_FMT.format(new Date(note.createdAt))}</span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          {!rows.length && <li className="px-3 py-6 text-center text-xs text-slate-400">No notes match your search</li>}
+        </ul>
+      </aside>
+
+      <section className={`flex flex-col gap-2 min-h-0 max-md:h-[calc(100dvh-13rem)] max-md:min-h-[420px] ${opened ? "" : "max-md:hidden"}`}>
+        <button type="button" onClick={onBack} className="md:hidden self-start inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 cursor-pointer">
+          <FiArrowLeft size={13} /> All notes
+        </button>
+        <div className="flex-1 min-h-0">{children}</div>
+      </section>
+    </div>
+  );
+};
+
+const VIEWS = [
+  { id: "grid", label: "Grid", Icon: FiGrid },
+  { id: "notes", label: "Notes", Icon: FiFileText },
+];
 
 const Stickynotes = () => {
   const dispatch = useDispatch();
@@ -579,142 +604,26 @@ const Stickynotes = () => {
   const userName = useSelector((state) => state.auth.user?.name);
   const [newNoteId, setNewNoteId] = useState(null);
 
-  const layoutKey = `sticky_notes_layout_${userId || "anon"}`;
-  const posKey = `sticky_notes_positions_${userId || "anon"}`;
+  const [view, setView] = useState("grid"); // the page always opens on the grid
 
-  const [freeMoveRaw, setFreeMove] = useState(() => {
-    try {
-      return localStorage.getItem(layoutKey) === "free";
-    } catch {
-      return false;
-    }
-  });
+  // The Notes view: which note is open, what is searched for, and (on phones) whether it is showing
+  const [selectedId, setSelectedId] = useState(null);
+  const [query, setQuery] = useState("");
+  const [opened, setOpened] = useState(false);
+  const activeNote = stickyNotes.find((n) => n._id === selectedId) || stickyNotes[0];
 
-  const [positions, setPositions] = useState(() => {
-    try {
-      const raw = localStorage.getItem(posKey);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  const [draggingId, setDraggingId] = useState(null);
-  const boardRef = useRef(null);
-  const dragRef = useRef(null);
-  // Free-move dragging is desktop-only; phones always get the grid
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px)");
-    const on = (e) => setIsMobile(e.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  const freeMove = freeMoveRaw && !isMobile;
-
-  const topZRef = useRef(10);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(layoutKey, freeMoveRaw ? "free" : "grid");
-    } catch {}
-  }, [layoutKey, freeMoveRaw]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(posKey, JSON.stringify(positions));
-    } catch {}
-  }, [posKey, positions]);
-
-  // Ensure every note has a valid position when in freeMove mode
-  useEffect(() => {
-    if (!stickyNotes.length) return;
-    setPositions((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      const boardW = boardRef.current?.clientWidth || 1100;
-      const defaults = computeDefaultPositions(stickyNotes, boardW);
-      let maxZ = topZRef.current;
-
-      stickyNotes.forEach((n) => {
-        if (next[n._id]) {
-          if ((next[n._id].z || 1) > maxZ) maxZ = next[n._id].z;
-        } else {
-          next[n._id] = defaults[n._id];
-          changed = true;
-        }
-      });
-      topZRef.current = maxZ;
-      return changed ? next : prev;
-    });
-  }, [stickyNotes]);
-
-  const bringToFront = useCallback((id) => {
-    topZRef.current += 1;
-    const nextZ = topZRef.current;
-    setPositions((prev) => {
-      const cur = prev[id];
-      if (!cur || cur.z === nextZ) return prev;
-      return { ...prev, [id]: { ...cur, z: nextZ } };
-    });
+  const openNote = useCallback((id) => {
+    setSelectedId(id);
+    setNewNoteId(null);
+    setOpened(true);
   }, []);
 
-  const handleDragStart = useCallback((id, e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
-    topZRef.current += 1;
-    const nextZ = topZRef.current;
-
-    setPositions((prev) => {
-      const cur = prev[id] || { x: 0, y: 0, z: nextZ };
-      dragRef.current = {
-        id,
-        startX: e.clientX,
-        startY: e.clientY,
-        origX: cur.x,
-        origY: cur.y,
-      };
-      return { ...prev, [id]: { ...cur, z: nextZ } };
-    });
-    setDraggingId(id);
-  }, []);
-
-  useEffect(() => {
-    if (!draggingId) return;
-    const onMove = (e) => {
-      const d = dragRef.current;
-      if (!d) return;
-      const boardW = boardRef.current?.clientWidth || 1200;
-      const maxX = Math.max(0, boardW - CARD_W);
-      const nx = Math.min(maxX, Math.max(0, Math.round(d.origX + (e.clientX - d.startX))));
-      const ny = Math.max(0, Math.round(d.origY + (e.clientY - d.startY)));
-      setPositions((prev) => ({
-        ...prev,
-        [d.id]: { ...(prev[d.id] || {}), x: nx, y: ny },
-      }));
-    };
-    const onUp = () => {
-      dragRef.current = null;
-      setDraggingId(null);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-    };
-  }, [draggingId]);
-
-  const handleResetPositions = useCallback(() => {
-    const boardW = boardRef.current?.clientWidth || 1100;
-    setPositions(computeDefaultPositions(stickyNotes, boardW));
-    topZRef.current = stickyNotes.length + 1;
-    toast.success("Notes arranged neatly!");
-  }, [stickyNotes]);
+  const search = (value) => {
+    setQuery(value);
+    // Show the first match, unless the open note already matches
+    const rows = matching(stickyNotes, value);
+    if (rows.length && !rows.some((row) => row.note._id === activeNote?._id)) setSelectedId(rows[0].note._id);
+  };
 
   // Cached notes show instantly; the list refreshes in the background
   useEffect(() => {
@@ -729,7 +638,10 @@ const Stickynotes = () => {
   const handleCreateNewNote = useCallback(async () => {
     const res = await dispatch(createStickyNote({ content: " ", color: "yellow" }));
     if (createStickyNote.fulfilled.match(res)) {
+      setQuery("");
+      setSelectedId(res.payload._id);
       setNewNoteId(res.payload._id);
+      setOpened(true);
       toast.success("New sticky note added!");
     } else if (!res.meta.condition) {
       toast.error(res.payload || "Couldn't add the note");
@@ -740,6 +652,8 @@ const Stickynotes = () => {
     async ({ content, color }) => {
       const res = await dispatch(createStickyNote({ content: content || " ", color: color || "yellow" }));
       if (createStickyNote.fulfilled.match(res)) {
+        setQuery("");
+        setSelectedId(res.payload._id);
         toast.success("Note duplicated!");
       } else if (!res.meta.condition) {
         toast.error(res.payload || "Couldn't duplicate the note");
@@ -764,6 +678,7 @@ const Stickynotes = () => {
       if (!window.confirm("Are you sure you want to delete this note?")) return;
       const res = await dispatch(deleteStickyNote(id));
       if (deleteStickyNote.fulfilled.match(res)) {
+        setOpened(false);
         toast.success("Sticky note deleted!");
       } else {
         toast.error(res.payload || "Couldn't delete the note");
@@ -772,64 +687,41 @@ const Stickynotes = () => {
     [dispatch],
   );
 
-  const boardMinHeight = freeMove
-    ? Math.max(
-        560,
-        ...stickyNotes.map((n) => (positions[n._id]?.y ?? 0) + 340),
-      )
-    : undefined;
+  const editorProps = (note) => ({
+    note,
+    onSave: handleSave,
+    onDelete: handleDelete,
+    onDuplicate: handleDuplicate,
+    fallbackAuthor: userName,
+    autoFocus: note._id === newNoteId,
+  });
 
   return (
     <div className="w-full max-md:pb-24">
-      <div className="flex flex-col gap-5 max-md:gap-4">
+      <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="md:hidden flex items-center gap-2">
-            <h2 className="text-base font-extrabold text-slate-800 dark:text-slate-100">My Notes</h2>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">{stickyNotes.length}</span>
-          </div>
-          <div className="max-md:hidden flex items-center gap-2">
-            <div className="max-md:hidden inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
-              <button
-                type="button"
-                onClick={() => setFreeMove(false)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  !freeMove
-                    ? "bg-white dark:bg-[#1e293b] text-indigo-600 dark:text-indigo-400 shadow-sm"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
-              >
-                <FiGrid size={13} />
-                Grid
-              </button>
-              <button
-                type="button"
-                onClick={() => setFreeMove(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  freeMove
-                    ? "bg-white dark:bg-[#1e293b] text-indigo-600 dark:text-indigo-400 shadow-sm"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
-              >
-                <FiMove size={13} />
-                Free Move
-              </button>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+              {VIEWS.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={view === id}
+                  onClick={() => setView(id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    view === id
+                      ? "bg-white dark:bg-[#1e293b] text-indigo-600 dark:text-indigo-400 shadow-sm"
+                      : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <Icon size={13} />
+                  {label}
+                </button>
+              ))}
             </div>
-            {freeMove && stickyNotes.length > 0 && (
-              <button
-                type="button"
-                onClick={handleResetPositions}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                title="Arrange all notes neatly"
-              >
-                <FiRotateCcw size={12} />
-                Arrange
-              </button>
-            )}
-            {freeMove && (
-              <span className="hidden sm:inline text-xs text-slate-400 dark:text-slate-500">
-                Drag any note by its top bar to place it anywhere
-              </span>
-            )}
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+              {stickyNotes.length} {stickyNotes.length === 1 ? "note" : "notes"}
+            </span>
           </div>
 
           <button
@@ -852,41 +744,23 @@ const Stickynotes = () => {
             <h3 className="text-lg font-medium text-slate-600 dark:text-slate-300">No sticky notes yet</h3>
             <p className="mt-1 text-sm text-center">Click "New Note" to create your first sticky note.</p>
           </div>
-        ) : freeMove ? (
-          <div
-            ref={boardRef}
-            style={{ minHeight: `${boardMinHeight}px` }}
-            className="relative w-full rounded-2xl border border-dashed border-slate-200/90 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.015] p-3 overflow-x-auto"
+        ) : view === "notes" ? (
+          <NotesView
+            notes={stickyNotes}
+            activeId={activeNote?._id}
+            onSelect={openNote}
+            query={query}
+            onQuery={search}
+            opened={opened}
+            onBack={() => setOpened(false)}
           >
-            {stickyNotes.map((note) => (
-              <StickyNoteEditor
-                key={note._id}
-                note={note}
-                onSave={handleSave}
-                onDelete={handleDelete}
-                onDuplicate={handleDuplicate}
-                fallbackAuthor={userName}
-                autoFocus={note._id === newNoteId}
-                freeMove
-                position={positions[note._id]}
-                isDragging={draggingId === note._id}
-                onDragStart={handleDragStart}
-                onBringToFront={bringToFront}
-              />
-            ))}
-          </div>
+            {/* Keyed by note, so leaving one saves it and the next starts clean */}
+            <StickyNoteEditor key={activeNote._id} {...editorProps(activeNote)} large />
+          </NotesView>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 max-md:gap-4 items-start">
+          <div className={NOTE_GRID}>
             {stickyNotes.map((note) => (
-              <StickyNoteEditor
-                key={note._id}
-                note={note}
-                onSave={handleSave}
-                onDelete={handleDelete}
-                onDuplicate={handleDuplicate}
-                fallbackAuthor={userName}
-                autoFocus={note._id === newNoteId}
-              />
+              <StickyNoteEditor key={note._id} {...editorProps(note)} />
             ))}
           </div>
         )}

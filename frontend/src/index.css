@@ -200,7 +200,7 @@ html {
   --color-incomplete-start: #8b5cf6;
   --color-incomplete-end: #ec4899;
   --color-completed-start: #10b981;
-  --sidebar-bg: color-mix(in srgb, var(--accent-color) 13%, rgb(255, 255, 255));
+  --sidebar-bg: color-mix(in srgb, var(--accent-color) 10%, rgb(255, 255, 255));
 }
 
 body {
@@ -2125,20 +2125,45 @@ select.badge-priority-top-high option {
   border-color: rgba(255, 255, 255, 0.1) !important;
 }
 
-/* Chat wallpaper — WhatsApp style (beige in light, near-black in dark, faint doodles) */
-.bg-chat-wallpaper {
-  background-color: var(--wa-bg) !important;
-  background-image: url("/chat-doodle-light.svg") !important;
-  background-size: 620px 620px !important;
-  background-position: 0 0 !important;
+/* Chat stage: a still layer of glows and accent-tinted contour lines behind the
+   scrolling messages, so scrolling never repaints the artwork. */
+.wa-stage { position: relative; display: flex; flex-direction: column; background-color: var(--wa-bg); }
+.wa-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 55% at 100% 0%, color-mix(in srgb, var(--accent-color) 14%, transparent), transparent 70%),
+    radial-gradient(65% 55% at 0% 100%, color-mix(in srgb, var(--accent-color) 11%, transparent), transparent 70%);
 }
+.wa-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--accent-color), #64748b 50%, var(--accent-color));
+  -webkit-mask: url("/chat-topo.svg") 0 0 / 640px 640px;
+  mask: url("/chat-topo.svg") 0 0 / 640px 640px;
+  opacity: 0.17;
+}
+.dark .wa-backdrop {
+  background:
+    linear-gradient(115deg, transparent 34%, rgba(255, 255, 255, 0.03) 50%, transparent 66%),
+    radial-gradient(70% 55% at 100% 0%, color-mix(in srgb, var(--accent-color-dark) 24%, transparent), transparent 70%),
+    radial-gradient(65% 55% at 0% 100%, color-mix(in srgb, var(--accent-color-dark) 17%, transparent), transparent 70%);
+}
+.dark .wa-backdrop::after {
+  background: linear-gradient(135deg, var(--accent-color-dark), #8b8b96 50%, var(--accent-color-dark));
+  opacity: 0.22;
+}
+/* Its own layer, so typing in the box below does not redraw the whole message list.
+   Anything inside that must cover the screen is portalled to <body>. */
+.bg-chat-wallpaper { position: relative; will-change: transform; }
 
-.dark .bg-chat-wallpaper {
-  background-color: var(--wa-bg) !important;
-  background-image: url("/chat-doodle-dark.svg") !important;
-  background-size: 620px 620px !important;
-  background-position: 0 0 !important;
-}
+/* While a chat is open the endless decorative animations rest: each one redraws the screen every frame */
+.chat-calm .spin-border,
+.chat-calm [class*="animate-[spin_4s"],
+.chat-calm .rounded-full.animate-pulse { animation: none !important; }
+.chat-calm .animate-ping { display: none; }
 
 /* Premium Sidebar Department Filter Tabs */
 .dept-filter-tab {
@@ -2319,6 +2344,32 @@ select.badge-priority-top-high option {
 .dark .chat-sidebar-item-active .item-subtitle {
   color: #cbd5e1 !important;
 }
+
+/* Chat list at night: true black, with the settings accent for the open and unread chats */
+.dark .wa-list,
+.dark .wa-list .wa-list-head { background-color: #000000 !important; border-color: rgba(255, 255, 255, 0.09) !important; }
+.dark .wa-list input { background-color: #101013 !important; border-color: rgba(255, 255, 255, 0.1) !important; }
+.dark .wa-list .chat-sidebar-item:hover { background-color: rgba(255, 255, 255, 0.06) !important; }
+.dark .wa-list .chat-sidebar-item-unread {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-color-dark) 24%, #000000), color-mix(in srgb, var(--accent-color-dark) 8%, #000000)) !important;
+  border-left-color: var(--accent-color-dark) !important;
+}
+.dark .wa-list .chat-sidebar-item-unread .item-subtitle { color: color-mix(in srgb, var(--accent-color-dark) 55%, #ffffff) !important; }
+.dark .wa-list .chat-sidebar-item-active {
+  background: color-mix(in srgb, var(--accent-color-dark) 16%, #0a0a0c) !important;
+  border-left-color: var(--accent-color-dark) !important;
+}
+.dark .wa-list .dept-filter-tab-inactive { background-color: #151519 !important; }
+.dark .wa-list .dept-filter-tab-inactive:hover { background-color: #222228 !important; }
+/* The online / offline dots sit on black, not in a white ring */
+.dark .wa-list .rounded-full.border-2 { border-color: #000000 !important; }
+.dark .wa-avatar .rounded-full.border-2 { border-color: #050507 !important; }
+
+/* Message menus at night: black cards with quiet lines */
+.dark .wa-pop { background-color: #101013 !important; border-color: rgba(255, 255, 255, 0.12) !important; }
+.dark .wa-pop > * { border-color: rgba(255, 255, 255, 0.07) !important; }
+.dark .wa-pop-more,
+.dark .wa-act-on { background-color: rgba(255, 255, 255, 0.13) !important; color: #ffffff !important; }
 
 /* Premium Chat Bubbles styling */
 .chat-bubble-me {
@@ -4486,94 +4537,144 @@ input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
 
 /* ===================================================================
    WHATSAPP-STYLE CHAT (messages, date pills, composer)
-   Palette follows WhatsApp Web: light = beige wallpaper / white + soft green,
-   dark = #0b141a wallpaper / #202c33 + #005c4b.
+   Layout and wallpaper follow WhatsApp Web. My own bubbles, the send button
+   and the poll / delete controls take the accent picked in settings.
 =================================================================== */
 :root {
-  --wa-bg: #efeae2;
+  --wa-bg: color-mix(in srgb, var(--accent-color) 3%, #f7f8fa);
   --wa-in: #ffffff;
-  --wa-out: #d9fdd3;
+  --wa-accent: var(--accent-color);
+  --wa-accent-text: var(--accent-ink, var(--accent-color));
+  --wa-on-accent: #ffffff;
+  --wa-out: color-mix(in srgb, var(--accent-color) 74%, #000000);
+  --wa-out-fill: linear-gradient(135deg, color-mix(in srgb, var(--accent-color) 82%, #000000), color-mix(in srgb, var(--accent-color) 64%, #000000));
   --wa-text: #111b21;
   --wa-time: #667781;
   --wa-tick: #8696a0;
-  --wa-tick-read: #53bdeb;
-  --wa-pill-bg: #ffffff;
+  --wa-tick-read: #0ea5e9;
+  --wa-pill-bg: rgba(255, 255, 255, 0.92);
   --wa-pill-text: #54656f;
-  --wa-bar: #f0f2f5;
-  --wa-field: #ffffff;
+  --wa-bar: #ffffff;
+  --wa-field: #f2f3f6;
   --wa-icon: #54656f;
-  --wa-link: #027eb5;
-  --wa-mention: #027eb5;
-  --wa-divider: rgba(11, 20, 26, 0.1);
+  --wa-link: #016595;
+  --wa-mention: #016595;
+  --wa-divider: rgba(15, 23, 42, 0.09);
   --wa-doc-bg: rgba(11, 20, 26, 0.06);
-  --wa-reply-bg: rgba(11, 20, 26, 0.06);
-  --wa-send: #00a884;
-  --wa-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  --wa-reply-bg: rgba(11, 20, 26, 0.05);
+  --wa-send: linear-gradient(135deg, var(--accent-color), color-mix(in srgb, var(--accent-color) 70%, #000000));
+  --wa-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
 }
 .dark {
-  --wa-bg: #0b141a;
-  --wa-in: #202c33;
-  --wa-out: #005c4b;
-  --wa-text: #e9edef;
-  --wa-time: rgba(233, 237, 239, 0.6);
-  --wa-tick: rgba(233, 237, 239, 0.6);
+  --wa-bg: #050507;
+  --wa-in: #17171c;
+  --wa-accent-text: color-mix(in srgb, var(--accent-color-dark) 65%, #ffffff);
+  --wa-text: #ececf1;
+  --wa-time: rgba(236, 236, 241, 0.6);
+  --wa-tick: rgba(236, 236, 241, 0.6);
   --wa-tick-read: #53bdeb;
-  --wa-pill-bg: #182229;
-  --wa-pill-text: #8696a0;
-  --wa-bar: #202c33;
-  --wa-field: #2a3942;
+  --wa-pill-bg: rgba(18, 18, 22, 0.92);
+  --wa-pill-text: #a1a1aa;
+  --wa-bar: #0a0a0c;
+  --wa-field: #151519;
   --wa-icon: #aebac1;
   --wa-link: #53bdeb;
   --wa-mention: #53bdeb;
   --wa-divider: rgba(255, 255, 255, 0.1);
-  --wa-doc-bg: rgba(0, 0, 0, 0.2);
-  --wa-reply-bg: rgba(0, 0, 0, 0.2);
-  --wa-send: #00a884;
-  --wa-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.4);
+  --wa-doc-bg: rgba(0, 0, 0, 0.25);
+  --wa-reply-bg: rgba(0, 0, 0, 0.28);
+  --wa-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
 }
+/* Volt is very bright: dark text on it */
+:root[data-accent="volt"] { --wa-on-accent: #111b21; }
 
-.wa-row { margin-top: 2px; }
-.wa-row-first { margin-top: 10px; }
+.wa-row { margin-top: 3px; }
+.wa-row-first { margin-top: 14px; }
 
 .wa-pill {
   background: var(--wa-pill-bg);
   color: var(--wa-pill-text);
-  font-size: 11px;
+  font-size: 10.5px;
   line-height: 1;
-  font-weight: 500;
-  padding: 6px 10px;
-  border-radius: 8px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--wa-divider);
   box-shadow: var(--wa-shadow);
 }
 
 .wa-bubble {
   position: relative;
   max-width: 100%;
-  padding: 6px 7px 8px 9px;
-  border-radius: 8px;
+  padding: 7px 11px 8px 12px;
+  border-radius: 16px;
   color: var(--wa-text);
   font-size: 12.5px;
-  line-height: 17px;
-  box-shadow: var(--wa-shadow);
+  line-height: 18px;
   overflow-wrap: anywhere;
 }
 .wa-bubble::after { content: ""; display: table; clear: both; }
-.wa-in { background: var(--wa-in); }
-.wa-out { background: var(--wa-out); }
-.wa-in.wa-tail { border-top-left-radius: 0; }
-.wa-out.wa-tail { border-top-right-radius: 0; }
-.wa-tail::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  width: 8px;
-  height: 13px;
+.wa-in { background: var(--wa-in); box-shadow: inset 0 0 0 1px var(--wa-divider), var(--wa-shadow); }
+.dark .wa-in {
+  background: linear-gradient(180deg, #18181d, #101014);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.05), var(--wa-shadow);
 }
-.wa-in.wa-tail::before { left: -8px; background: var(--wa-in); clip-path: polygon(100% 0, 0 0, 100% 100%); }
-.wa-out.wa-tail::before { right: -8px; background: var(--wa-out); clip-path: polygon(0 0, 100% 0, 0 100%); }
-.wa-bubble-media { padding: 3px; }
+
+/* My own messages: the accent itself, lit from the top left. Everything inside turns light. */
+.wa-out {
+  background-color: var(--wa-out);
+  background-image: var(--wa-out-fill);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 10px color-mix(in srgb, var(--accent-color) 26%, transparent);
+  --wa-text: #ffffff;
+  --wa-time: rgba(255, 255, 255, 0.8);
+  --wa-tick: rgba(255, 255, 255, 0.62);
+  --wa-tick-read: #8ef6ff;
+  --wa-link: #ffffff;
+  --wa-mention: #ffffff;
+  --wa-accent: #ffffff;
+  --wa-accent-text: #ffffff;
+  --wa-on-accent: var(--wa-out);
+  --wa-doc-bg: rgba(0, 0, 0, 0.2);
+  --wa-reply-bg: rgba(0, 0, 0, 0.2);
+  --wa-divider: rgba(255, 255, 255, 0.24);
+}
+:root[data-accent="volt"] .wa-out {
+  --wa-out: #cdf04a;
+  --wa-out-fill: linear-gradient(135deg, #dcf873, #c0e62a);
+  --wa-text: #141a03;
+  --wa-time: rgba(20, 26, 3, 0.68);
+  --wa-tick: rgba(20, 26, 3, 0.5);
+  --wa-tick-read: #0369a1;
+  --wa-link: #141a03;
+  --wa-mention: #141a03;
+  --wa-accent: #141a03;
+  --wa-accent-text: #141a03;
+  --wa-on-accent: #dcf873;
+  --wa-doc-bg: rgba(0, 0, 0, 0.08);
+  --wa-reply-bg: rgba(0, 0, 0, 0.08);
+  --wa-divider: rgba(0, 0, 0, 0.16);
+}
+.wa-out .wa-mention { font-weight: 700; }
+.wa-bubble.wa-out .wa-reply { border-left-color: var(--wa-accent); }
+.wa-bubble.wa-out .wa-reply-name { color: var(--wa-text); font-weight: 700; }
+.wa-bubble.wa-out .wa-poll-bar { background: color-mix(in srgb, var(--wa-text) 24%, transparent); }
+.wa-bubble.wa-out button.wa-poll-end { color: var(--wa-text); opacity: 0.82; }
+
+.dark .wa-bar {
+  background: linear-gradient(180deg, #111115, #08080a) !important;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--accent-color-dark) 40%, transparent);
+}
+.dark .wa-composer { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent-color-dark) 40%, transparent); }
+.dark .wa-input { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09) !important; }
+
+/* The first bubble of a run points at its sender */
+.wa-in.wa-tail { border-top-left-radius: 5px; }
+.wa-out.wa-tail { border-top-right-radius: 5px; }
+.wa-bubble-media { padding: 4px; }
 .wa-bubble-media > .wa-sender,
 .wa-bubble-media > .wa-reply { margin-left: 5px; margin-right: 5px; }
+.wa-bubble-media img, .wa-bubble-media video { border-radius: 12px; }
 
 .wa-text { white-space: pre-wrap; }
 .wa-link { color: var(--wa-link); text-decoration: underline; word-break: break-all; }
@@ -4617,8 +4718,8 @@ input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
 .wa-reply {
   margin-bottom: 4px;
   padding: 5px 8px 5px 10px;
-  border-radius: 6px;
-  border-left: 4px solid #06cf9c;
+  border-radius: 9px;
+  border-left: 3px solid var(--wa-accent);
   background: var(--wa-reply-bg);
   font-size: 11.5px;
   line-height: 16px;
@@ -4633,7 +4734,7 @@ input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
   overflow: hidden;
   word-break: break-word;
 }
-.dark .wa-out .wa-reply-text, .dark .wa-in .wa-reply-text { color: rgba(233, 237, 239, 0.75); }
+.dark .wa-in .wa-reply-text { color: rgba(236, 236, 241, 0.75); }
 
 /* document card + View / Save as */
 .wa-doc {
@@ -4641,7 +4742,7 @@ input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
   align-items: center;
   gap: 10px;
   padding: 10px;
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--wa-doc-bg);
 }
 .wa-doc-icon {
@@ -4652,8 +4753,10 @@ input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
 .wa-doc-sub { font-size: 10.5px; color: var(--wa-time); margin-top: 2px; }
 .wa-actions {
   display: flex;
-  margin: 4px -7px -8px -9px;
+  margin: 4px -11px -8px -12px;
   border-top: 1px solid var(--wa-divider);
+  border-radius: 0 0 16px 16px;
+  overflow: hidden;
 }
 .wa-actions a {
   flex: 1;
@@ -4676,7 +4779,22 @@ input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
   box-shadow: 0 1px 2px rgba(11, 20, 26, 0.3);
   border: 1px solid var(--wa-divider);
 }
-.wa-reaction.mine { border-color: #00a884; }
+.wa-reaction.mine { border-color: var(--wa-accent); }
+
+/* Sender's photo: a green ring when online, a quiet one when not */
+.wa-avatar {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--wa-bg), 0 0 0 3px var(--wa-divider);
+  transition: transform 0.2s ease, box-shadow 0.3s ease;
+}
+.wa-avatar:hover { transform: scale(1.08); }
+.wa-avatar.is-online { box-shadow: 0 0 0 2px var(--wa-bg), 0 0 0 4px #22c55e; }
+.dark .wa-avatar.is-online { box-shadow: 0 0 0 2px var(--wa-bg), 0 0 0 4px #22c55e, 0 0 12px 3px rgba(34, 197, 94, 0.45); }
 
 /* group sender name colours (light / dark) */
 .wa-n0 { color: #0a7cb8; } .wa-n1 { color: #c2570c; } .wa-n2 { color: #7c5ce0; } .wa-n3 { color: #138a4a; }
@@ -4691,6 +4809,7 @@ input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
   background: var(--wa-bar) !important;
   border-color: var(--wa-divider) !important;
 }
+:root:not(.dark) .wa-bar:not(.wa-composer) { box-shadow: 0 1px 0 color-mix(in srgb, var(--accent-color) 22%, transparent); }
 .wa-composer { padding-top: 10px !important; padding-bottom: max(10px, env(safe-area-inset-bottom)) !important; }
 /* Touch / narrow layouts: long-press opens the action sheet, so hide the hover bar
    and stop the browser's own text-selection / callout on message rows */
@@ -4719,23 +4838,24 @@ input.cdb-f.cdb-search { width: 100%; padding-left: 2rem !important; }
   background: var(--wa-field) !important;
   color: var(--wa-text) !important;
   border: 0 !important;
-  border-radius: 8px !important;
-  padding: 9px 12px !important;
+  border-radius: 999px !important;
+  padding: 10px 16px !important;
   font-size: 13px !important;
   line-height: 18px;
   outline: none !important;
   box-shadow: none !important;
 }
+.wa-input:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 65%, transparent) !important; }
 .wa-input::placeholder { color: var(--wa-time) !important; opacity: 1; }
 button.wa-send[type="submit"] {
   width: 42px; height: 42px; border-radius: 999px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  background: var(--wa-send) !important; color: #ffffff !important;
-  border: 0 !important; box-shadow: none !important; background-image: none !important;
+  background: var(--wa-send) !important; color: var(--wa-on-accent) !important;
+  border: 0 !important; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-color) 42%, transparent) !important;
   text-shadow: none !important;
   transition: filter 0.15s ease, transform 0.15s ease;
 }
-button.wa-send[type="submit"] *  { color: #ffffff !important; }
+button.wa-send[type="submit"] *  { color: var(--wa-on-accent) !important; }
 button.wa-send[type="submit"]:hover:not(:disabled) { transform: none !important; opacity: 1 !important; filter: brightness(1.08); box-shadow: none !important; }
 button.wa-send[type="submit"]:active:not(:disabled) { transform: scale(0.94) !important; }
 button.wa-send[type="submit"]:disabled { opacity: 0.45 !important; cursor: not-allowed; }
@@ -4845,9 +4965,9 @@ button.wa-send[type="submit"]:disabled { opacity: 0.45 !important; cursor: not-a
 button.wa-poll-opt{all:unset;box-sizing:border-box;display:flex;gap:9px;align-items:flex-start;width:100%;padding:6px 6px;border-radius:9px;cursor:pointer;transition:background .15s}
 button.wa-poll-opt:hover:not(:disabled){background:rgba(134,150,160,.14)!important}
 button.wa-poll-opt:disabled{cursor:default}
-.wa-poll-check{width:18px;height:18px;margin-top:1px;border-radius:50%;border:1.8px solid var(--wa-time);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;transition:all .18s}
+.wa-poll-check{width:18px;height:18px;margin-top:1px;border-radius:50%;border:1.8px solid var(--wa-time);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--wa-on-accent);transition:all .18s}
 .wa-poll-check.is-square{border-radius:5px}
-.wa-poll-check.on{background:#00a884;border-color:#00a884;transform:scale(1.04)}
+.wa-poll-check.on{background:var(--wa-accent);border-color:var(--wa-accent);transform:scale(1.04)}
 .wa-poll-opt-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .wa-poll-opt-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wa-poll-opt-text{font-size:12.5px;color:var(--wa-text);line-height:1.25;word-break:break-word}
@@ -4859,42 +4979,42 @@ button.wa-poll-opt:disabled{cursor:default}
 .wa-in .wa-poll-av{border-color:var(--wa-in,#202c33)}
 .wa-poll-modal-body .wa-poll-av{border:0}
 .wa-poll-bar{display:block;height:4px;border-radius:99px;background:rgba(134,150,160,.28);overflow:hidden}
-.wa-poll-fill{display:block;height:100%;border-radius:99px;background:#00a884;transition:width .45s cubic-bezier(.4,0,.2,1)}
+.wa-poll-fill{display:block;height:100%;border-radius:99px;background:var(--wa-accent);transition:width .45s cubic-bezier(.4,0,.2,1)}
 .wa-poll-opt.is-lead .wa-poll-fill{background:#f5b301}
 .wa-poll-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid rgba(134,150,160,.25);margin-top:4px;padding-top:6px}
-button.wa-poll-link,button.wa-poll-end{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:#00a884;padding:2px 4px;border-radius:6px}
+button.wa-poll-link,button.wa-poll-end{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:var(--wa-accent-text);padding:2px 4px;border-radius:6px}
 button.wa-poll-end{color:#ef4444;font-size:11px}
 button.wa-poll-link:hover,button.wa-poll-end:hover{background:rgba(134,150,160,.16)!important}
 .wa-poll-overlay{position:fixed;inset:0;z-index:400;background:rgba(2,6,12,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:14px;animation:waPollIn .18s ease}
 @keyframes waPollIn{from{opacity:0}to{opacity:1}}
 .wa-poll-modal{width:100%;max-width:420px;max-height:84vh;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:#fff;color:#111b21;box-shadow:0 24px 70px rgba(0,0,0,.45);border:1px solid rgba(134,150,160,.25)}
-.dark .wa-poll-modal{background:#111b21;color:#e9edef}
+.dark .wa-poll-modal{background:#0c0c0f;color:#e9edef}
 .wa-poll-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(134,150,160,.22)}
 .wa-poll-modal-title{font-size:14px;font-weight:700;line-height:1.3;word-break:break-word}
 .wa-poll-modal-sub{font-size:11px;opacity:.6;margin-top:2px}
-.wa-poll-badge{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:#00a884;color:#fff}
+.wa-poll-badge{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--wa-accent);color:var(--wa-on-accent)}
 .wa-poll-modal-body{padding:14px 16px;overflow-y:auto;flex:1}
 .wa-poll-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid rgba(134,150,160,.22)}
 button.wa-poll-x{all:unset;cursor:pointer;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;opacity:.75}
 button.wa-poll-x:hover{background:rgba(134,150,160,.2)!important;opacity:1}
 .wa-poll-label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;opacity:.6;margin-bottom:6px}
 .wa-poll-field{width:100%;padding:9px 12px;font-size:13px;border-radius:10px;border:1px solid rgba(134,150,160,.35);background:rgba(134,150,160,.1);color:inherit;outline:none}
-.wa-poll-field:focus{border-color:#00a884;box-shadow:0 0 0 3px rgba(0,168,132,.18)}
-button.wa-poll-add{all:unset;cursor:pointer;margin-top:8px;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#00a884;padding:4px 6px;border-radius:8px}
-button.wa-poll-add:hover{background:rgba(0,168,132,.12)!important}
+.wa-poll-field:focus{border-color:var(--wa-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--wa-accent) 20%,transparent)}
+button.wa-poll-add{all:unset;cursor:pointer;margin-top:8px;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--wa-accent-text);padding:4px 6px;border-radius:8px}
+button.wa-poll-add:hover{background:color-mix(in srgb,var(--wa-accent) 12%,transparent)!important}
 .wa-poll-err{font-size:11.5px;color:#ef4444;margin-top:6px}
 .wa-poll-switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(134,150,160,.1)}
 .wa-poll-switch-title{font-size:13px;font-weight:600}
 .wa-poll-switch-sub{font-size:11px;opacity:.6}
 button.wa-poll-switch{all:unset;cursor:pointer;width:38px;height:22px;border-radius:99px;background:rgba(134,150,160,.45);position:relative;transition:background .2s;flex-shrink:0}
 button.wa-poll-switch span{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
-button.wa-poll-switch.on{background:#00a884!important}
+button.wa-poll-switch.on{background:var(--wa-accent)!important}
 button.wa-poll-switch.on span{transform:translateX(16px)}
 button.wa-poll-chip{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:5px 11px;border-radius:99px;border:1px solid rgba(134,150,160,.35)}
-button.wa-poll-chip.on{background:#00a884!important;border-color:#00a884;color:#fff}
+button.wa-poll-chip.on{background:var(--wa-accent)!important;border-color:var(--wa-accent);color:var(--wa-on-accent)}
 button.wa-poll-cancel{all:unset;cursor:pointer;font-size:13px;font-weight:600;padding:8px 14px;border-radius:10px}
 button.wa-poll-cancel:hover{background:rgba(134,150,160,.18)!important}
-button.wa-poll-send[type="submit"]{all:unset;cursor:pointer;font-size:13px;font-weight:700;padding:8px 18px;border-radius:10px;background:#00a884!important;color:#fff!important;box-shadow:none!important}
+button.wa-poll-send[type="submit"]{all:unset;cursor:pointer;font-size:13px;font-weight:700;padding:8px 18px;border-radius:10px;background:var(--wa-accent)!important;color:var(--wa-on-accent)!important;box-shadow:none!important}
 button.wa-poll-send[type="submit"]:disabled{opacity:.45;cursor:not-allowed}
 .wa-poll-group{margin-bottom:14px}
 .wa-poll-group-head{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:700;padding-bottom:6px;border-bottom:1px solid rgba(134,150,160,.2);margin-bottom:4px}
@@ -4905,18 +5025,18 @@ button.wa-poll-send[type="submit"]:disabled{opacity:.45;cursor:not-allowed}
 .wa-poll-voter-time{font-size:11px;opacity:.6;white-space:nowrap}
 
 .wa-attach-menu{position:absolute;bottom:calc(100% + 12px);left:0;z-index:40;min-width:200px;padding:8px;border-radius:16px;background:#fff;border:1px solid rgba(134,150,160,.25);box-shadow:0 18px 50px rgba(0,0,0,.35);animation:waPollIn .15s ease}
-.dark .wa-attach-menu{background:#233138}
+.dark .wa-attach-menu{background:#121216}
 button.wa-attach-item{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:14px;color:#111b21}
 .dark button.wa-attach-item{color:#e9edef}
 button.wa-attach-item:hover:not(:disabled){background:rgba(134,150,160,.18)!important}
 
 /* Delete message dialog + deleted placeholder */
 .wa-del-modal{width:100%;max-width:340px;border-radius:18px;padding:22px 20px 14px;background:#fff;color:#111b21;box-shadow:0 24px 70px rgba(0,0,0,.45);border:1px solid rgba(134,150,160,.25);animation:waPollIn .15s ease}
-.dark .wa-del-modal{background:#233138;color:#e9edef}
+.dark .wa-del-modal{background:#121216;color:#e9edef}
 .wa-del-title{font-size:16px;font-weight:600;margin-bottom:14px}
 .wa-del-actions{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-button.wa-del-btn{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:#00a884;padding:9px 14px;border-radius:99px;transition:background .15s}
-button.wa-del-btn:hover:not(:disabled){background:rgba(0,168,132,.12)!important}
+button.wa-del-btn{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:var(--wa-accent-text);padding:9px 14px;border-radius:99px;transition:background .15s}
+button.wa-del-btn:hover:not(:disabled){background:color-mix(in srgb,var(--wa-accent) 12%,transparent)!important}
 button.wa-del-btn:disabled{opacity:.5;cursor:default}
 button.wa-del-cancel{color:inherit;opacity:.75}
 .wa-deleted .wa-text{font-style:italic;opacity:.7;display:inline-flex;align-items:center;gap:6px}

@@ -159,9 +159,9 @@ const avatarGrad = (name) =>
 /* ─── Tooltip action button (Memoized) ───────────────────────── */
 // Presence dot on the avatar: online = green with a blinking ripple, offline = red.
 // Fixed hex colours so accent themes / dark mode can't remap them.
-const PresenceDot = ({ online }) => (
+const PresenceDot = ({ online, small }) => (
   <span
-    className="absolute -bottom-0.5 -right-0.5 flex w-3.5 h-3.5"
+    className={`absolute -bottom-0.5 -right-0.5 flex ${small ? "w-2.5 h-2.5" : "w-3.5 h-3.5"}`}
     title={online ? "Online" : "Offline"}
     aria-label={online ? "Online" : "Offline"}
   >
@@ -169,7 +169,7 @@ const PresenceDot = ({ online }) => (
       <span className="absolute inline-flex w-full h-full rounded-full bg-[#22c55e] opacity-75 animate-ping motion-reduce:animate-none" />
     )}
     <span
-      className={`relative inline-flex w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#111827] ${
+      className={`relative inline-flex ${small ? "w-2.5 h-2.5" : "w-3.5 h-3.5"} rounded-full border-2 border-white dark:border-[#111827] ${
         online
           ? "bg-[#22c55e] shadow-[0_0_6px_rgba(34,197,94,0.9)]"
           : "bg-[#ef4444] shadow-[0_0_4px_rgba(239,68,68,0.6)]"
@@ -186,7 +186,7 @@ const ActionBtn = React.memo(({ onClick, label, colorClass, children }) => (
         e.stopPropagation();
         if (onClick) onClick(e);
       }}
-      className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer ${colorClass}`}
+      className={`w-6 h-6 rounded-md flex items-center justify-center transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer ${colorClass}`}
     >
       {children}
     </button>
@@ -266,19 +266,19 @@ const UserTableRow = React.memo(
         }`}
       >
         {/* ── USER ─────────────────────────────────── */}
-        <td className="px-4 py-2 align-middle">
-          <div className="flex items-center gap-3">
+        <td className="px-3 py-1 align-middle">
+          <div className="flex items-center gap-2">
             {/* Avatar */}
             <div className="relative shrink-0">
               <div
-                className={`w-10 h-10 rounded-full ${
+                className={`w-7 h-7 rounded-full ${
                   isRelieved
                     ? "bg-red-50"
                     : `bg-gradient-to-br ${avatarGrad(user.name)}`
-                } flex items-center justify-center text-white font-bold text-sm overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-150`}
+                } flex items-center justify-center text-white font-bold text-[11px] overflow-hidden shadow-xs group-hover:scale-105 transition-transform duration-150`}
               >
                 {isRelieved ? (
-                  <MdOutlineBlock className="w-6 h-6 text-red-500" />
+                  <MdOutlineBlock className="w-4 h-4 text-red-500" />
                 ) : avatarUrl && !imgError ? (
                   <img
                     src={avatarUrl}
@@ -293,13 +293,13 @@ const UserTableRow = React.memo(
                 )}
               </div>
               {/* Online indicator dot */}
-              {!isRelieved && <PresenceDot online={isOnline} />}
+              {!isRelieved && <PresenceDot online={isOnline} small />}
             </div>
 
             {/* Name */}
             <div>
               <p
-                className={`text-xs font-semibold leading-tight ${
+                className={`text-[11px] font-semibold leading-tight ${
                   isRelieved
                     ? "text-slate-500 dark:text-slate-400"
                     : "text-slate-900 dark:text-white"
@@ -313,13 +313,13 @@ const UserTableRow = React.memo(
 
         {/* ── EMAIL ────────────────────────────────── */}
         {!isSMM && (
-          <td className="px-4 py-2 align-middle">
-            <div className="flex items-center gap-1.5">
+          <td className="px-3 py-1 align-middle">
+            <div className="flex items-center gap-1">
               <FiMail
-                size={11}
+                size={10}
                 className="text-slate-400 dark:text-slate-500 shrink-0"
               />
-              <span className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate max-w-[190px]">
+              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate max-w-[190px]">
                 {user.email}
               </span>
               {/* Copy Email button */}
@@ -330,9 +330,9 @@ const UserTableRow = React.memo(
                 className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all duration-150 cursor-pointer"
               >
                 {copiedEmail ? (
-                  <FiCheck size={11} className="text-emerald-500" />
+                  <FiCheck size={10} className="text-emerald-500" />
                 ) : (
-                  <FiCopy size={11} />
+                  <FiCopy size={10} />
                 )}
               </button>
             </div>
@@ -341,14 +341,14 @@ const UserTableRow = React.memo(
         )}
 
         {/* ── LOCATION ─────────────────────────────── */}
-        <td className="px-4 py-2 align-middle">
+        <td className="px-3 py-1 align-middle">
           {user.location ? (
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-              <FaMapMarkerAlt size={12} className="text-red-500 shrink-0" />
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              <FaMapMarkerAlt size={10} className="text-red-500 shrink-0" />
               <span className="truncate max-w-[140px]">{user.location}</span>
             </div>
           ) : (
-            <span className="text-slate-300 dark:text-slate-600 text-xs font-medium">
+            <span className="text-slate-300 dark:text-slate-600 text-[11px] font-medium">
               —
             </span>
           )}
@@ -356,9 +356,9 @@ const UserTableRow = React.memo(
 
         {/* ── ROLE ─────────────────────────────────── */}
         {!isSMM && (
-          <td className="px-4 py-2 align-middle">
+          <td className="px-3 py-1 align-middle">
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[10px] font-semibold border ${roleCfg.badge}`}
+              className={`inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[9.5px] font-semibold border ${roleCfg.badge}`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${roleCfg.dot}`} />
               <FiShield size={9} />
@@ -368,10 +368,10 @@ const UserTableRow = React.memo(
         )}
 
         {/* ── DEPARTMENT ───────────────────────────── */}
-        <td className="px-4 py-2 align-middle">
+        <td className="px-3 py-1 align-middle">
           {user.department ? (
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[10px] font-semibold border ${getDeptStyle(
+              className={`inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[9.5px] font-semibold border ${getDeptStyle(
                 user.department,
               )}`}
             >
@@ -379,26 +379,26 @@ const UserTableRow = React.memo(
               {user.department === "Social Media Manager" ? "Social Media Executive" : user.department}
             </span>
           ) : (
-            <span className="text-slate-300 dark:text-slate-600 text-xs font-medium">
+            <span className="text-slate-300 dark:text-slate-600 text-[11px] font-medium">
               —
             </span>
           )}
         </td>
 
         {/* ── STATUS ───────────────────────────────── */}
-        <td className="px-4 py-2 align-middle">
+        <td className="px-3 py-1 align-middle">
           {isRelieved ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-800/90 dark:text-slate-300 dark:border-slate-700 shadow-2xs">
+            <span className="inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[9.5px] font-bold border bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-800/90 dark:text-slate-300 dark:border-slate-700 shadow-2xs">
               <span className="w-1.5 h-1.5 rounded-full bg-slate-900 dark:bg-slate-400" />
               Relieved
             </span>
           ) : isOnline ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-transparent">
+            <span className="inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[9.5px] font-bold border bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-transparent">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Online
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border bg-red-500 text-white border-red-500 dark:bg-red-500 dark:text-white dark:border-slate-700">
+            <span className="inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[9.5px] font-bold border bg-red-500 text-white border-red-500 dark:bg-red-500 dark:text-white dark:border-slate-700">
               <span className="w-1.5 h-1.5 rounded-full bg-red-500 dark:bg-red-500" />
               Offline
             </span>
@@ -407,13 +407,13 @@ const UserTableRow = React.memo(
 
         {/* ── ACTIONS ──────────────────────────────── */}
         {!isReadOnly && !isSMM && (
-          <td className="px-4 py-2 align-middle">
+          <td className="px-3 py-1 align-middle">
             {hideActionsForUser ? (
-              <span className="text-slate-300 dark:text-slate-600 text-xs font-medium select-none">
+              <span className="text-slate-300 dark:text-slate-600 text-[11px] font-medium select-none">
                 —
               </span>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 {!isRelieved ? (
                   <>
                     {canUpdate && (
@@ -422,7 +422,7 @@ const UserTableRow = React.memo(
                         label="Edit User"
                         colorClass="bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:hover:bg-amber-500/35"
                       >
-                        <FiEdit2 size={12} />
+                        <FiEdit2 size={10} />
                       </ActionBtn>
                     )}
 
@@ -432,7 +432,7 @@ const UserTableRow = React.memo(
                         label="Permissions"
                         colorClass="bg-indigo-100 text-indigo-700 hover:bg-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-300 dark:hover:bg-indigo-500/35"
                       >
-                        <FiSliders size={12} />
+                        <FiSliders size={10} />
                       </ActionBtn>
                     )}
 
@@ -442,7 +442,7 @@ const UserTableRow = React.memo(
                         label="Relieve User"
                         colorClass="bg-slate-200 text-slate-800 dark:bg-black dark:text-white"
                       >
-                        <FiUserMinus size={12} />
+                        <FiUserMinus size={10} />
                       </ActionBtn>
                     )}
                   </>
@@ -454,7 +454,7 @@ const UserTableRow = React.memo(
                         label="Reactivate User"
                         colorClass="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/35"
                       >
-                        <FiUserCheck size={12} />
+                        <FiUserCheck size={10} />
                       </ActionBtn>
                     )}
                   </>
@@ -466,7 +466,7 @@ const UserTableRow = React.memo(
                     label="Delete User"
                     colorClass="bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:hover:bg-rose-500/35"
                   >
-                    <FiTrash2 size={12} />
+                    <FiTrash2 size={10} />
                   </ActionBtn>
                 )}
               </div>
@@ -946,7 +946,7 @@ const UserTable = React.memo(
                     .map((h) => (
                       <th
                         key={h}
-                        className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none"
+                        className="px-3 py-1.5 text-left text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none"
                       >
                         {h}
                       </th>
@@ -959,9 +959,9 @@ const UserTable = React.memo(
                 {loading ? (
                   Array.from({ length: 8 }).map((_, idx) => (
                     <tr key={`user-skel-${idx}`}>
-                      <td className="px-4 py-2.5 align-middle">
+                      <td className="px-3 py-1.5 align-middle">
                         <div className="flex items-center gap-2.5">
-                          <div className="skel w-10 h-10 rounded-full shrink-0" />
+                          <div className="skel w-7 h-7 rounded-full shrink-0" />
                           <div
                             className="skel h-3 rounded"
                             style={{ width: `${90 + ((idx * 17) % 45)}px` }}
@@ -969,33 +969,33 @@ const UserTable = React.memo(
                         </div>
                       </td>
                       {!isSMM && (
-                        <td className="px-4 py-2.5 align-middle">
+                        <td className="px-3 py-1.5 align-middle">
                           <div className="space-y-1">
                             <div className="skel h-3 w-36 rounded" />
                             <div className="skel h-2.5 w-20 rounded" />
                           </div>
                         </td>
                       )}
-                      <td className="px-4 py-2.5 align-middle">
+                      <td className="px-3 py-1.5 align-middle">
                         <div className="skel h-3 w-16 rounded" />
                       </td>
                       {!isSMM && (
-                        <td className="px-4 py-2.5 align-middle">
+                        <td className="px-3 py-1.5 align-middle">
                           <div className="skel h-5 w-22 rounded-full" />
                         </td>
                       )}
-                      <td className="px-4 py-2.5 align-middle">
+                      <td className="px-3 py-1.5 align-middle">
                         <div className="skel h-5 w-24 rounded-full" />
                       </td>
-                      <td className="px-4 py-2.5 align-middle">
+                      <td className="px-3 py-1.5 align-middle">
                         <div className="skel h-5 w-16 rounded-full" />
                       </td>
                       {!isReadOnly && (
-                        <td className="px-4 py-2.5 align-middle">
+                        <td className="px-3 py-1.5 align-middle">
                           <div className="flex items-center gap-1.5">
-                            <div className="skel w-7 h-7 rounded-lg" />
-                            <div className="skel w-7 h-7 rounded-lg" />
-                            <div className="skel w-7 h-7 rounded-lg" />
+                            <div className="skel w-6 h-6 rounded-md" />
+                            <div className="skel w-6 h-6 rounded-md" />
+                            <div className="skel w-6 h-6 rounded-md" />
                           </div>
                         </td>
                       )}

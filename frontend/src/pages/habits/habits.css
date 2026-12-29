@@ -30,18 +30,18 @@
   --ht-done: color-mix(in srgb, var(--accent-color-dark, #16b465) 80%, #ffffff);
   --ht-on-done: #020710;
   --ht-leaf: #22c55e;
-  --ht-board: color-mix(in srgb, var(--ht-done) 7%, #0d1424);
-  --ht-head: color-mix(in srgb, var(--ht-done) 14%, #111a2e);
-  --ht-line: color-mix(in srgb, var(--ht-done) 16%, #27344d);
-  --ht-ink: #e8eef7;
-  --ht-muted: #9fb0c7;
-  --ht-box: color-mix(in srgb, var(--ht-done) 35%, #64748b);
+  --ht-board: color-mix(in srgb, var(--ht-done) 6%, #050507);
+  --ht-head: color-mix(in srgb, var(--ht-done) 12%, #0c0c0f);
+  --ht-line: color-mix(in srgb, var(--ht-done) 18%, #222228);
+  --ht-ink: #ececf1;
+  --ht-muted: #a1a1aa;
+  --ht-box: color-mix(in srgb, var(--ht-done) 35%, #6b6b75);
   --ht-today: color-mix(in srgb, var(--ht-done) 20%, transparent);
   --ht-hover: color-mix(in srgb, var(--ht-done) 10%, transparent);
   --ht-miss: #fb923c;
-  --ht-glass: rgb(17 26 46 / 0.56);
-  --ht-glass-strong: rgb(13 20 36 / 0.93);
-  --ht-sticky: color-mix(in srgb, var(--ht-done) 6%, #0e1526);
+  --ht-glass: rgb(4 4 6 / 0.92);
+  --ht-glass-strong: rgb(7 7 9 / 0.96);
+  --ht-sticky: color-mix(in srgb, var(--ht-done) 5%, #08080a);
   --ht-tile: rgb(255 255 255 / 0.05);
   --ht-edge: rgb(255 255 255 / 0.1);
   --ht-shine: rgb(255 255 255 / 0.08);
@@ -72,6 +72,14 @@
     radial-gradient(42rem 32rem at 96% 64%, color-mix(in srgb, var(--ht-done) 24%, transparent), transparent 70%),
     radial-gradient(48rem 30rem at 42% 100%, color-mix(in srgb, var(--ht-glow) 22%, transparent), transparent 70%),
     color-mix(in srgb, var(--ht-done) 5%, transparent);
+}
+
+/* Night: true black, with only a hint of the accent in two corners */
+.dark .ht:not(.ht-overlay, .ht-pop)::before {
+  background:
+    radial-gradient(38rem 26rem at 0% 0%, color-mix(in srgb, var(--ht-done) 9%, transparent), transparent 70%),
+    radial-gradient(40rem 28rem at 100% 100%, color-mix(in srgb, var(--ht-glow) 7%, transparent), transparent 70%),
+    #000000;
 }
 
 .ht-panel {

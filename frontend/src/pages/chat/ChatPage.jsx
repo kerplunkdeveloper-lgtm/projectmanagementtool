@@ -326,6 +326,16 @@ const ChatPage = () => {
   const messagesEndRef = useRef();
   const messagesContainerRef = useRef(null);
 
+  // Rests the looping decorations app-wide while chatting (see .chat-calm in index.css)
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("chat-calm");
+    return () => root.classList.remove("chat-calm");
+  }, []);
+
+  // Kept stable so typing does not redraw the whole chat list
+  const openAppMenu = useCallback(() => setSidebarOpen?.(true), [setSidebarOpen]);
+
   // MOBILE: when a chat is open, pin the chat to the *visual* viewport so the
   // header stays fixed on top and the composer rides above the on-screen keyboard.
   const [mobileViewport, setMobileViewport] = useState(null);
@@ -1431,7 +1441,7 @@ const ChatPage = () => {
         onSelectDept={setSelectedDept}
         onlineUserSet={onlineUserSet}
         currentUserId={currentUserId}
-        onOpenMenu={setSidebarOpen ? () => setSidebarOpen(true) : undefined}
+        onOpenMenu={setSidebarOpen ? openAppMenu : undefined}
       />
 
       {/* RIGHT PANEL: ACTIVE CHAT SCREEN */}
@@ -1597,55 +1607,59 @@ const ChatPage = () => {
         </div>
 
         {/* MESSAGES LIST AREA */}
-        <div
-          ref={messagesContainerRef}
-          onScroll={handleScroll}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 sm:px-6 lg:px-[6%] py-3 scrollbar-thin bg-chat-wallpaper"
-        >
-          {loadingOlder && (
-            <div className="flex justify-center py-2">
-              <div className="text-[10px] font-bold theme-text-secondary bg-white/70 dark:bg-slate-800/70 border theme-border px-3 py-1 rounded-full shadow-xs flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping" />
-                Loading older messages...
+        <div className="wa-stage flex-1 min-h-0">
+        <div className="wa-backdrop" aria-hidden="true" />
+          <div
+            ref={messagesContainerRef}
+            onScroll={handleScroll}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 sm:px-6 lg:px-[6%] py-3 scrollbar-thin bg-chat-wallpaper"
+          >
+            {loadingOlder && (
+              <div className="flex justify-center py-2">
+                <div className="text-[10px] font-bold theme-text-secondary bg-white/70 dark:bg-slate-800/70 border theme-border px-3 py-1 rounded-full shadow-xs flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping" />
+                  Loading older messages...
+                </div>
               </div>
-            </div>
-          )}
-          {loading || isWaitingForRooms ? (
-            <ChatMessagesSkeleton />
-          ) : messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full theme-text-secondary">
-              <FiMessageSquare size={32} className="opacity-20 mb-2" />
-              <p className="text-xs font-bold">Start the conversation</p>
-              <p className="text-[10px] opacity-70 mt-0.5">
-                Send stickers, call details, or messages
-              </p>
-            </div>
-          ) : (
-            <MessageList
-              messages={messages}
-              currentUserId={currentUserId}
-              isAdmin={isAdmin}
-              isGroupType={isGroupType}
-              reactionPickerMessage={reactionPickerMessage}
-              activeOptionsDropdown={activeOptionsDropdown}
-              onToggleMessageMenu={handleToggleMessageMenu}
-              onSetProfileModalUser={setProfileModalUser}
-              onToggleReaction={handleToggleReaction}
-              onSetSeenModalMessage={setSeenModalMessage}
-              onToggleReactionPicker={handleToggleReactionPicker}
-              onOpenFullEmojiModal={handleOpenFullEmojiModal}
-              onReplyMessage={handleReplyMessage}
-              onForwardMessage={handleForwardMessage}
-              onToggleOptionsDropdown={handleToggleOptionsDropdown}
-              onShareExternal={handleShareExternal}
-              onDeleteMessage={handleDeleteMessage}
-              onVotePoll={handleVotePoll}
-              onClosePoll={handleClosePoll}
-              observeSeenNode={observeSeenNode}
-              unobserveSeenNode={unobserveSeenNode}
-            />
-          )}
-          <div ref={messagesEndRef} />
+            )}
+            {loading || isWaitingForRooms ? (
+              <ChatMessagesSkeleton />
+            ) : messages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full theme-text-secondary">
+                <FiMessageSquare size={32} className="opacity-20 mb-2" />
+                <p className="text-xs font-bold">Start the conversation</p>
+                <p className="text-[10px] opacity-70 mt-0.5">
+                  Send stickers, call details, or messages
+                </p>
+              </div>
+            ) : (
+              <MessageList
+                messages={messages}
+                currentUserId={currentUserId}
+                isAdmin={isAdmin}
+                isGroupType={isGroupType}
+                isMemberOnline={isMemberOnline}
+                reactionPickerMessage={reactionPickerMessage}
+                activeOptionsDropdown={activeOptionsDropdown}
+                onToggleMessageMenu={handleToggleMessageMenu}
+                onSetProfileModalUser={setProfileModalUser}
+                onToggleReaction={handleToggleReaction}
+                onSetSeenModalMessage={setSeenModalMessage}
+                onToggleReactionPicker={handleToggleReactionPicker}
+                onOpenFullEmojiModal={handleOpenFullEmojiModal}
+                onReplyMessage={handleReplyMessage}
+                onForwardMessage={handleForwardMessage}
+                onToggleOptionsDropdown={handleToggleOptionsDropdown}
+                onShareExternal={handleShareExternal}
+                onDeleteMessage={handleDeleteMessage}
+                onVotePoll={handleVotePoll}
+                onClosePoll={handleClosePoll}
+                observeSeenNode={observeSeenNode}
+                unobserveSeenNode={unobserveSeenNode}
+              />
+            )}
+            <div ref={messagesEndRef} />
+          </div>
         </div>
 
         {/* INPUT FORM CONTAINER */}

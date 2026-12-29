@@ -3,7 +3,7 @@ import { FiX, FiUsers, FiEye, FiEyeOff, FiCopy, FiCheck, FiKey } from "react-ico
 
 
 const UserModal = ({ openModal, setOpenModal, handleCreateUser, handleUpdateUser, editUser, setEditUser, users }) => {
-  const [formData, setFormData] = useState({ name: "", email: "", location: "", password: "", role: "team", department: "", designation: "" });
+  const [formData, setFormData] = useState({ name: "", email: "", location: "", password: "", role: "team", department: "" });
   const [showPassword, setShowPassword] = useState(true);
   const [copiedPassword, setCopiedPassword] = useState(false);
   const [isCustomDept, setIsCustomDept] = useState(false);
@@ -73,7 +73,6 @@ const UserModal = ({ openModal, setOpenModal, handleCreateUser, handleUpdateUser
           password: "",
           role: editUser.role || "team",
           department: editUser.department === "Social Media Manager" ? "Social Media Executive" : (editUser.department || ""),
-          designation: editUser.designation || "",
         });
         setIsCustomDept(false);
         setIsCustomLoc(false);
@@ -85,7 +84,6 @@ const UserModal = ({ openModal, setOpenModal, handleCreateUser, handleUpdateUser
           password: "",
           role: "team",
           department: "",
-          designation: "",
         });
         setIsCustomDept(false);
         setIsCustomLoc(false);
@@ -154,7 +152,7 @@ const UserModal = ({ openModal, setOpenModal, handleCreateUser, handleUpdateUser
 
   const handleClose = () => {
     setOpenModal(false); setEditUser(null);
-    setFormData({ name: "", email: "", location: "", password: "", role: "team", department: "", designation: "" });
+    setFormData({ name: "", email: "", location: "", password: "", role: "team", department: "" });
     setShowPassword(true);
     setCopiedPassword(false);
   };
@@ -406,11 +404,6 @@ const UserModal = ({ openModal, setOpenModal, handleCreateUser, handleUpdateUser
                 </select>
               )}
             </div>
-          </div>
-
-          <div>
-            <label className={LABEL}>Designation</label>
-            <input type="text" name="designation" value={formData.designation} onChange={handleChange} placeholder="e.g. Senior Designer" className={INPUT} />
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">

@@ -22,6 +22,7 @@ import {
   formatDateSeparator,
   renderMessageContentWithMentions,
 } from "./chatHelpers";
+import PresenceDot from "../../components/common/PresenceDot";
 import PollCard from "./PollCard";
 import DeleteMessageModal from "./DeleteMessageModal";
 import { FiSlash } from "react-icons/fi";
@@ -47,6 +48,16 @@ const senderTone = (name = "") => {
   return h % 8;
 };
 
+// Slides a message popup sideways when it would hang past the edge of the list
+const keepInView = (el) => {
+  const list = el?.closest(".bg-chat-wallpaper");
+  if (!list) return;
+  const box = list.getBoundingClientRect();
+  const left = el.offsetParent.getBoundingClientRect().left + el.offsetLeft;
+  const shift = Math.max(box.left + 8 - left, 0) || Math.min(box.right - 8 - (left + el.offsetWidth), 0);
+  el.style.translate = shift ? `${shift}px` : "";
+};
+
 const MessageItem = memo(
   ({
     m,
@@ -55,6 +66,7 @@ const MessageItem = memo(
     isAdmin,
     isGroupType,
     isFirstInGroup,
+    isSenderOnline,
     isReactionPickerOpen,
     isOptionsOpen,
     onToggleMessageMenu,
@@ -128,6 +140,8 @@ const MessageItem = memo(
     );
     const isMe = m.sender?._id === currentUserId;
     const senderInitial = m.sender?.name?.charAt(0) || "?";
+    const photo = m.sender?.profile?.profileImage?.url;
+    const [brokenPhoto, setBrokenPhoto] = useState(null); // a photo that would not load shows the initial
     const dateLabel = showDateSeparator
       ? formatDateSeparator(m?.createdAt)
       : null;
@@ -256,31 +270,32 @@ const MessageItem = memo(
             {isGroupType &&
               !isMe &&
               (isFirstInGroup ? (
-                m.sender?.profile?.profileImage?.url ? (
-                  <img
-                    src={m.sender.profile.profileImage.url}
-                    alt="profile"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-8 h-8 rounded-full object-cover shrink-0 cursor-pointer hover:scale-110 active:scale-90 transition-transform duration-200"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSetProfileModalUser(m.sender);
-                    }}
-                  />
-                ) : (
-                  <div
-                    className="w-8 h-8 rounded-full bg-[#6b7c85] text-[12px] font-bold text-white flex items-center justify-center shrink-0 cursor-pointer hover:scale-110 active:scale-90 transition-transform duration-200"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSetProfileModalUser(m.sender);
-                    }}
-                  >
-                    {senderInitial}
-                  </div>
-                )
+                <div
+                  className={`wa-avatar ${isSenderOnline ? "is-online" : ""}`}
+                  title={`${senderName} · ${isSenderOnline ? "Online" : "Offline"}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSetProfileModalUser(m.sender);
+                  }}
+                >
+                  {photo && photo !== brokenPhoto ? (
+                    <img
+                      src={photo}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => setBrokenPhoto(photo)}
+                      className="w-full h-full rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full rounded-full bg-[#6b7c85] text-[13px] font-bold text-white flex items-center justify-center">
+                      {senderInitial}
+                    </div>
+                  )}
+                  <PresenceDot online={isSenderOnline} size={12} className="-mb-0.5 -mr-0.5" />
+                </div>
               ) : (
-                <div className="w-8 shrink-0" />
+                <div className="w-9 shrink-0" />
               ))}
 
             <div
@@ -498,8 +513,9 @@ const MessageItem = memo(
 
                 {isReactionPickerOpen && (
                   <div
+                    ref={keepInView}
                     onClick={(e) => e.stopPropagation()}
-                    className={`absolute bottom-full mb-1.5 ${
+                    className={`wa-pop absolute bottom-full mb-1.5 ${
                       isMe ? "right-0" : "left-0"
                     } bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-full px-2 py-1 shadow-2xl z-50 flex items-center gap-1.5 backdrop-blur-xl animate-scale-up`}
                   >
@@ -523,7 +539,7 @@ const MessageItem = memo(
                         e.stopPropagation();
                         onOpenFullEmojiModal(m._id);
                       }}
-                      className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer text-xs ml-0.5"
+                      className="wa-pop-more w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer text-xs ml-0.5"
                       title="More Reactions"
                     >
                       <FiPlus size={11} />
@@ -577,7 +593,7 @@ const MessageItem = memo(
                   }}
                   className={`p-1 rounded-lg border theme-border cursor-pointer transition-colors ${
                     isOptionsOpen
-                      ? "bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white"
+                      ? "wa-act-on bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white"
                       : "theme-bg-main hover:theme-bg-card theme-text-secondary hover:theme-text-primary"
                   }`}
                   title="More Options"
@@ -587,8 +603,9 @@ const MessageItem = memo(
 
                 {isOptionsOpen && (
                   <div
+                    ref={keepInView}
                     onClick={(e) => e.stopPropagation()}
-                    className={`absolute top-full mt-1.5 ${
+                    className={`wa-pop absolute top-full mt-1.5 ${
                       isMe ? "right-0" : "left-0"
                     } w-36 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl py-1 shadow-2xl z-50 backdrop-blur-xl animate-scale-up overflow-hidden`}
                   >
@@ -667,7 +684,7 @@ const MessageItem = memo(
                 </div>
 
                 {/* quick reactions */}
-                <div className="self-stretch bg-white dark:bg-slate-900 rounded-full shadow-2xl px-3 py-2 flex items-center justify-between">
+                <div className="wa-pop self-stretch bg-white dark:bg-slate-900 rounded-full shadow-2xl px-3 py-2 flex items-center justify-between">
                   {QUICK_REACTIONS.map((emoji) => (
                     <button
                       key={emoji}
@@ -688,14 +705,14 @@ const MessageItem = memo(
                       setSheetOpen(false);
                       onOpenFullEmojiModal(m._id);
                     }}
-                    className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer"
+                    className="wa-pop-more w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer"
                   >
                     <FiPlus size={18} />
                   </button>
                 </div>
 
                 {/* actions */}
-                <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="wa-pop bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
                   {[
                     { label: "Reply", icon: FiCornerUpLeft, run: () => onReplyMessage(m) },
                     { label: "Forward", icon: FiArrowRight, run: () => onForwardMessage(m) },

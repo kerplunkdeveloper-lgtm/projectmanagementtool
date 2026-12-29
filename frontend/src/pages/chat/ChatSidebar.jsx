@@ -314,11 +314,11 @@ const ChatSidebar = memo(
   }) => {
     return (
       <div
-        className={`w-full md:w-80 shrink-0 theme-bg-main border-r theme-border flex flex-col h-full transition-colors duration-300 ${
+        className={`wa-list w-full md:w-80 shrink-0 theme-bg-main border-r theme-border flex flex-col h-full transition-colors duration-300 ${
           showChatWindowMobile ? "hidden md:flex" : "flex"
         }`}
       >
-        <div className="p-3 sm:p-4 border-b theme-border theme-bg-main">
+        <div className="wa-list-head p-3 sm:p-4 border-b theme-border theme-bg-main">
           <div className="flex items-center justify-between gap-2">
             {onOpenMenu && (
               <button

@@ -15,6 +15,7 @@ const MessageList = memo(
     isGroupType,
     reactionPickerMessage,
     activeOptionsDropdown,
+    isMemberOnline,
     ...handlers
   }) => (
     <>
@@ -35,6 +36,7 @@ const MessageList = memo(
             isAdmin={isAdmin}
             isGroupType={isGroupType}
             isFirstInGroup={isFirstInGroup}
+            isSenderOnline={isMemberOnline(m.sender?._id || m.sender)}
             isReactionPickerOpen={reactionPickerMessage === m._id}
             isOptionsOpen={activeOptionsDropdown === m._id}
             {...handlers}
