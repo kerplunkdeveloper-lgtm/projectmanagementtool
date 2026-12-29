@@ -4727,7 +4727,7 @@ const ProjectTaskBoard = ({
   const { data: tasks = EMPTY_TASKS, isLoading: tasksLoading } =
     useGetTasksQuery(taskQueryParams, { skip: false });
   const [createTaskMutation] = useCreateTaskMutation();
-  const [updateTaskMutation] = useUpdateTaskMutation();
+  const [sendTaskUpdate] = useUpdateTaskMutation();
   const [deleteTaskMutation] = useDeleteTaskMutation();
 
   // Local State
@@ -5209,7 +5209,75 @@ const ProjectTaskBoard = ({
   };
 
   // Add optimistic tasks state for dragging
-  const [localTasks, setLocalTasks] = useState([]);
+  const [localTasks, setRawLocalTasks] = useState([]);
+
+  // Edits that are still being saved. They stay on top of whatever the server
+  // or a refetch sends back, so an older response can't wipe a newer value.
+  const pendingEditsRef = useRef(new Map()); // taskId -> { fields, count, queue }
+  const tempEditsRef = useRef(new Map()); // temp id -> fields typed before the task exists
+
+  const setLocalTasks = useCallback((updater) => {
+    setRawLocalTasks((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      const pending = pendingEditsRef.current;
+      if (pending.size === 0) return next;
+      return next.map((t) => {
+        const fields = pending.get(t._id)?.fields;
+        if (!fields || Object.keys(fields).every((k) => t[k] === fields[k])) return t;
+        return { ...t, ...fields };
+      });
+    });
+  }, []);
+
+  // Saves of one task go to the server one at a time, in the order they were made.
+  const updateTaskMutation = ({ id, taskData }) => {
+    const pending = pendingEditsRef.current;
+    const entry = pending.get(id) || { fields: {}, count: 0, queue: Promise.resolve() };
+    pending.set(id, entry);
+    Object.assign(entry.fields, taskData);
+    delete entry.fields.forceSwitch;
+    entry.count += 1;
+
+    const request = entry.queue
+      .then(() => sendTaskUpdate({ id, taskData }).unwrap())
+      .catch((err) => {
+        // Rejected by the server: stop showing the values it did not accept
+        Object.keys(taskData).forEach((k) => {
+          if (entry.fields[k] === taskData[k]) delete entry.fields[k];
+        });
+        throw err;
+      })
+      .finally(() => {
+        entry.count -= 1;
+        if (entry.count === 0) pending.delete(id);
+      });
+    entry.queue = request.catch(() => {});
+    return { unwrap: () => request };
+  };
+
+  const queueTempEdit = (tempId, fields) => {
+    tempEditsRef.current.set(tempId, { ...tempEditsRef.current.get(tempId), ...fields });
+  };
+
+  // Swap a temp row for the saved task, then save what was edited in between.
+  const adoptCreatedTask = (tempId, realTask) => {
+    const edits = tempEditsRef.current.get(tempId);
+    tempEditsRef.current.delete(tempId);
+    if (edits && realTask._id) {
+      updateTaskMutation({ id: realTask._id, taskData: edits })
+        .unwrap()
+        .catch((err) => {
+          console.error("Failed to save edits of new task:", err);
+          toast.error(err?.data?.message || "Failed to update task");
+        });
+    }
+    setLocalTasks((prev) =>
+      // If the task-list refetch already brought the real task in, just drop the temp
+      prev.some((t) => t._id === realTask._id)
+        ? prev.filter((t) => t._id !== tempId)
+        : prev.map((t) => (t._id === tempId ? { ...realTask, ...edits } : t)),
+    );
+  };
   const [recentlyCreatedTaskIds, setRecentlyCreatedTaskIds] = useState(
     () => new Set(),
   );
@@ -5367,7 +5435,7 @@ const ProjectTaskBoard = ({
       if (pendingTemps.length === 0) return cleanTasks;
       return [...cleanTasks, ...pendingTemps];
     });
-  }, [tasks]);
+  }, [tasks, setLocalTasks]);
 
   const accessibleProjIdSet = useMemo(() => {
     return new Set((projects || []).map((p) => String(p._id)));
@@ -5918,12 +5986,7 @@ const ProjectTaskBoard = ({
             return next;
           });
         }
-        setLocalTasks((prev) =>
-          // If the task-list refetch already brought the real task in, just drop the temp
-          prev.some((t) => t._id === realTask._id)
-            ? prev.filter((t) => t._id !== tempId)
-            : prev.map((t) => (t._id === tempId ? realTask : t)),
-        );
+        adoptCreatedTask(tempId, realTask);
       }
     } catch (err) {
       console.error("Failed to add task inline:", err);
@@ -6002,9 +6065,7 @@ const ProjectTaskBoard = ({
             new Set(prev).add(response.data._id),
           );
         }
-        setLocalTasks((prev) =>
-          prev.map((t) => (t._id === tempId ? response.data : t)),
-        );
+        adoptCreatedTask(tempId, response.data);
       }
     } catch (err) {
       console.error("Failed to add task:", err);
@@ -6075,9 +6136,7 @@ const ProjectTaskBoard = ({
             new Set(prev).add(response.data._id),
           );
         }
-        setLocalTasks((prev) =>
-          prev.map((t) => (t._id === tempId ? response.data : t)),
-        );
+        adoptCreatedTask(tempId, response.data);
       }
     } catch (err) {
       console.error("Failed to add task:", err);
@@ -6401,6 +6460,7 @@ const ProjectTaskBoard = ({
     );
 
     if (String(taskId).startsWith("temp-")) {
+      queueTempEdit(taskId, sanitizedFields);
       return;
     }
 
@@ -6496,7 +6556,9 @@ const ProjectTaskBoard = ({
                     updateTaskMutation({
                       id: taskId,
                       taskData: { ...sanitizedFields, forceSwitch: true },
-                    });
+                    })
+                      .unwrap()
+                      .catch(() => toast.error("Failed to update task"));
                   }}
                   className="flex-1 py-1.5 px-3 rounded-lg text-[11px] font-black text-white transition-all cursor-pointer shadow-sm"
                   style={{
@@ -6630,6 +6692,7 @@ const ProjectTaskBoard = ({
     );
 
     if (String(task._id).startsWith("temp-")) {
+      queueTempEdit(task._id, { subtasks: updatedSubtasks });
       return;
     }
 
@@ -6832,6 +6895,7 @@ const ProjectTaskBoard = ({
     );
 
     if (String(task._id).startsWith("temp-")) {
+      queueTempEdit(task._id, { subtasks: updatedSubtasks });
       return;
     }
 
@@ -7001,6 +7065,7 @@ const ProjectTaskBoard = ({
     );
 
     if (String(task._id).startsWith("temp-")) {
+      queueTempEdit(task._id, { subtasks: updatedSubtasks });
       return;
     }
 
@@ -7045,6 +7110,7 @@ const ProjectTaskBoard = ({
     );
 
     if (String(task._id).startsWith("temp-")) {
+      queueTempEdit(task._id, { subtasks: updatedSubtasks });
       return;
     }
 
@@ -7076,6 +7142,7 @@ const ProjectTaskBoard = ({
     );
 
     if (String(task._id).startsWith("temp-")) {
+      queueTempEdit(task._id, { subtasks: updatedSubtasks });
       return;
     }
 
