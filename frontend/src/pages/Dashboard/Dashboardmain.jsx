@@ -85,7 +85,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import ProjectIcon from "../../components/common/ProjectIcon";
 import ClientBadge from "../../components/common/ClientBadge";
 import { useTheme } from "../../context/ThemeContext";
-import { isMobileDeveloper, isCinematographerUser } from "../../utils/userDepartment";
+import { isMobileDeveloper, isCinematographerUser, hasReviewStage } from "../../utils/userDepartment";
 
 const ACCENT_COLOR_MAP = {
   default: "bg-blue-600 dark:bg-blue-500",
@@ -239,7 +239,8 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
       "Not Started",
       "Pending",
       "In Progress",
-      "In Review",
+      // Other departments only see it if a task of theirs already has it (added below)
+      ...(hasReviewStage(user) ? ["In Review"] : []),
       "Correction",
       "On Hold",
       "Completed",
@@ -251,7 +252,7 @@ const GraphicDesignerDeadlines = React.memo(({ user }) => {
       }
     });
     return Array.from(statusSet);
-  }, [myTasks]);
+  }, [myTasks, user]);
 
   const taskStats = React.useMemo(() => {
     let overdueCount = 0;

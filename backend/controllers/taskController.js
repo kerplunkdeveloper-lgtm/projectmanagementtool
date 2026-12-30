@@ -6,6 +6,7 @@ const Client = require("../models/Client");
 const { calculateBusinessMs, checkWithinBusinessHours } = require("../utils/businessHours");
 // Tasks linked to a Shoot Calendar shoot are that shoot's production deliverables.
 const { logDeliverableActivity } = require("../utils/shootActivity");
+const { hasReviewStage } = require("../utils/reviewStage");
 
 
 const hasActiveWork = async (userId, currentTaskId = null, currentSubtaskId = null) => {
@@ -1094,6 +1095,31 @@ exports.updateTask = async (req, res) => {
       }
     }
 
+    // "In Review" is only for Graphic Designer and Cinematographer work (SEO tasks keep their own QC review)
+    if (!task.seo) {
+      const reviewOwners = [];
+      if (req.body.status === "In Review" && task.status !== "In Review") {
+        reviewOwners.push(req.body.assignedTo !== undefined ? req.body.assignedTo : task.assignedTo);
+      }
+      for (const sub of Array.isArray(req.body.subtasks) ? req.body.subtasks : []) {
+        if (sub.status !== "In Review") continue;
+        const prevSub = task.subtasks?.find((s) => String(s._id) === String(sub._id));
+        if (prevSub?.status === "In Review") continue;
+        reviewOwners.push(sub.assignedTo || task.assignedTo);
+      }
+      for (const ownerId of reviewOwners) {
+        const owner = ownerId
+          ? await User.findById(ownerId).select("role department designation").lean()
+          : { department: req.body.department ?? task.department };
+        if (!hasReviewStage(owner)) {
+          return res.status(400).json({
+            success: false,
+            message: "In Review is only for Graphic Designer and Cinematographer tasks. Mark this as Completed instead.",
+          });
+        }
+      }
+    }
+
     const previousStatus = task.status;
     const previousAssignee = task.assignedTo;
     const previousSubtasks = task.subtasks ? JSON.parse(JSON.stringify(task.subtasks)) : [];
@@ -1388,7 +1414,8 @@ exports.updateTask = async (req, res) => {
       })
       .populate({
         path: "assignedTo",
-        select: "name email department profile",
+        // role + designation too: the client needs them to know if this person has the In Review stage
+        select: "name email role department designation profile",
         populate: { path: "profile", select: "profileImage" }
       })
       .populate({
@@ -1398,7 +1425,7 @@ exports.updateTask = async (req, res) => {
       })
       .populate({
         path: "subtasks.assignedTo",
-        select: "name email department profile",
+        select: "name email role department designation profile",
         populate: { path: "profile", select: "profileImage" }
       })
       .populate({

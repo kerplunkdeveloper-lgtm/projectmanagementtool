@@ -39,6 +39,32 @@ const baseQueryWithReauth = async (args, api, extraOptions) => {
   return result;
 };
 
+// Goes up each time a task create / update / delete from this browser is confirmed.
+// A task list requested before that is out of date: getTasks asks again instead of
+// letting it overwrite the newer values on screen.
+let taskWrites = 0;
+const TASK_LIST_MAX_TRIES = 3;
+
+const tasksUrl = (params) => {
+  if (!params || Object.keys(params).length === 0) return "/tasks";
+  const queryParams = new URLSearchParams();
+  if (params.active_only) queryParams.append('active_only', params.active_only);
+  if (params.minimal) queryParams.append('minimal', params.minimal);
+  if (params.project && params.project !== "all") queryParams.append('project', params.project);
+  if (params.department) queryParams.append('department', params.department);
+  if (params.include_unassigned) queryParams.append('include_unassigned', params.include_unassigned);
+  if (params.my_tasks) queryParams.append('my_tasks', params.my_tasks);
+  if (params.assignedTo) queryParams.append('assignedTo', params.assignedTo);
+  if (params.all) queryParams.append('all', params.all);
+  if (params.status_overview) queryParams.append('status_overview', params.status_overview);
+  if (params.limit) queryParams.append('limit', params.limit);
+  if (params.created_from) queryParams.append('created_from', params.created_from);
+  if (params.created_to) queryParams.append('created_to', params.created_to);
+  if (params.overdue) queryParams.append('overdue', params.overdue);
+  if (params.due_before) queryParams.append('due_before', params.due_before);
+  return `/tasks?${queryParams.toString()}`;
+};
+
 export const apiSlice = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
@@ -130,28 +156,17 @@ export const apiSlice = createApi({
     // TASKS ENDPOINTS
     // ==========================================
     getTasks: builder.query({
-      query: (params) => {
-        if (!params || Object.keys(params).length === 0) return "/tasks";
-        const queryParams = new URLSearchParams();
-        if (params.active_only) queryParams.append('active_only', params.active_only);
-        if (params.minimal) queryParams.append('minimal', params.minimal);
-        if (params.project && params.project !== "all") queryParams.append('project', params.project);
-        if (params.department) queryParams.append('department', params.department);
-        if (params.include_unassigned) queryParams.append('include_unassigned', params.include_unassigned);
-        if (params.my_tasks) queryParams.append('my_tasks', params.my_tasks);
-        if (params.assignedTo) queryParams.append('assignedTo', params.assignedTo);
-        if (params.all) queryParams.append('all', params.all);
-        if (params.status_overview) queryParams.append('status_overview', params.status_overview);
-        if (params.limit) queryParams.append('limit', params.limit);
-        if (params.created_from) queryParams.append('created_from', params.created_from);
-        if (params.created_to) queryParams.append('created_to', params.created_to);
-        if (params.overdue) queryParams.append('overdue', params.overdue);
-        if (params.due_before) queryParams.append('due_before', params.due_before);
-        return `/tasks?${queryParams.toString()}`;
+      async queryFn(params, _api, _extraOptions, fetchWithAuth) {
+        let result;
+        for (let attempt = 0; attempt < TASK_LIST_MAX_TRIES; attempt++) {
+          const writesBefore = taskWrites;
+          result = await fetchWithAuth(tasksUrl(params));
+          if (result.error || writesBefore === taskWrites) break;
+        }
+        return result.error ? { error: result.error } : { data: result.data.data };
       },
       providesTags: ["Task"],
       keepUnusedDataFor: 300, // 5 min cache — instant navigation back to workload page
-      transformResponse: (response) => response.data,
     }),
     createTask: builder.mutation({
       query: (taskData) => ({
@@ -162,6 +177,7 @@ export const apiSlice = createApi({
       async onQueryStarted(taskData, { dispatch, queryFulfilled, getState }) {
         try {
           const { data: createdResponse } = await queryFulfilled;
+          taskWrites += 1;
           const createdTask = createdResponse?.data;
           if (createdTask) {
             const queries = getState()?.api?.queries || {};
@@ -246,6 +262,7 @@ export const apiSlice = createApi({
 
         try {
           const { data: updatedTaskResponse } = await queryFulfilled;
+          taskWrites += 1;
           const updatedTask = updatedTaskResponse?.data;
           if (updatedTask) {
             seenArgs.forEach((keyStr) => {
@@ -306,6 +323,7 @@ export const apiSlice = createApi({
 
         try {
           await queryFulfilled;
+          taskWrites += 1;
         } catch {
           patchResults.forEach((p) => p.undo());
         }

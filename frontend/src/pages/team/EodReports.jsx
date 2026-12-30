@@ -10,6 +10,7 @@ import { format, parseISO } from "date-fns";
 import toast from "react-hot-toast";
 import { calculateTaskProductivityForDate } from "../Dashboard/cards/GraphicDesignerDashboard";
 import { calculateBusinessMsBetween } from "../../utils/taskTimerUtils";
+import { hasReviewStage } from "../../utils/userDepartment";
 import axiosInstance from "../../services/axiosInstance";
 import {
   getDesignerEodReports,
@@ -1725,8 +1726,10 @@ const EodReports = () => {
           </div>
 
           {/* Summary cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4 mb-5">
-            <EodStatCard label="In Review" value={inReviewCount} icon={FiClock} tone="amber" />
+          <div className={`grid grid-cols-2 gap-3.5 mt-4 mb-5 ${hasReviewStage(user) || inReviewCount > 0 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+            {(hasReviewStage(user) || inReviewCount > 0) && (
+              <EodStatCard label="In Review" value={inReviewCount} icon={FiClock} tone="amber" />
+            )}
             <EodStatCard label="In Progress" value={inProgressCount} icon={FiTool} tone="blue" />
             <EodStatCard label="Pending" value={pendingCount} icon={FiCalendar} tone="indigo" />
             <EodStatCard

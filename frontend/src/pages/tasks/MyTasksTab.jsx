@@ -46,6 +46,7 @@ import toast from "react-hot-toast";
 import ClientBadge from "../../components/common/ClientBadge";
 import { getClientIconComponent } from "../../utils/clientHelpers";
 import { calculateBusinessMs } from "../../utils/businessHours";
+import { hasReviewStage } from "../../utils/userDepartment";
 import CorrectionModal from "../../components/CorrectionModal";
 import RejectionModal from "../../components/RejectionModal";
 import { HoldTaskModal } from "../../components/HoldTaskModal";
@@ -1430,12 +1431,29 @@ const MyTasksTab = ({
           taskData: fields,
         }).unwrap();
       }
-      toast.success("Task submitted for review successfully!");
+      toast.success(
+        newStatus === "Completed"
+          ? "Task marked as Completed"
+          : "Task submitted for review successfully!",
+      );
     } catch (err) {
       console.error(err);
-      toast.error(err?.data?.message || "Failed to submit task for review.");
+      toast.error(err?.data?.message || "Failed to update the task.");
     }
   };
+
+  // "In Review" exists only for Graphic Designer / Cinematographer work; SEO tasks keep their QC review.
+  const taskNeedsReview = (task) => {
+    if (!task) return false;
+    if (task.seo) return true;
+    const assignee = task.assignedTo;
+    if (!assignee) return hasReviewStage({ department: task.department });
+    if (typeof assignee === "object") return hasReviewStage(assignee);
+    return String(assignee) === String(currentUserId) && hasReviewStage(user);
+  };
+  const showReviewStage =
+    hasReviewStage(user) ||
+    (tasks || []).some((t) => t.status === "In Review" || taskNeedsReview(t));
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -1746,7 +1764,9 @@ const MyTasksTab = ({
     const actionMsg =
       action === "hold"
         ? "before placing it on hold."
-        : "before submitting it for review.";
+        : action === "complete"
+          ? "before marking it as completed."
+          : "before submitting it for review.";
 
     toast.custom(
       (t) => (
@@ -1988,6 +2008,21 @@ const MyTasksTab = ({
     if (newStatus === "Rejected") {
       const currentTaskObj = tasks?.find((t) => t._id === taskId);
       setRejectionModalData({ taskId, taskObj: currentTaskObj });
+      return;
+    }
+
+    // Other departments have no review stage: they start the task, then confirm Completed
+    const targetTask = tasks?.find((t) => t._id === taskId);
+    if (newStatus === "In Review" && !taskNeedsReview(targetTask)) {
+      toast.error("In Review is only for Graphic Designer and Cinematographer tasks");
+      return;
+    }
+    if (newStatus === "Completed" && targetTask && !taskNeedsReview(targetTask)) {
+      if (!targetTask.actualStartTime && !targetTask.totalTrackedTime) {
+        showStartInProgressWarning("complete");
+        return;
+      }
+      setReviewModalData({ taskId, newStatus, isDirectStatus: true });
       return;
     }
 
@@ -2906,7 +2941,7 @@ const MyTasksTab = ({
                             },
                           ]
                           : []),
-                    ].map((st) => (
+                    ].filter((st) => showReviewStage || st.name !== "In Review").map((st) => (
                       <button
                         key={st.name}
                         onClick={() => setStatusFilter(st.name)}
@@ -3092,7 +3127,7 @@ const MyTasksTab = ({
             { name: "In Review", label: "In-review", color: "#f5b50a", text: "#3d2600", grad: "linear-gradient(135deg, #fde68a 0%, #fbbf24 55%, #f59e0b 100%)" },
             { name: "Correction", label: "Correction", color: "#f97316" },
             { name: "Completed", label: "Completed", color: "#22c55e" },
-          ].map((st) => {
+          ].filter((st) => showReviewStage || st.name !== "In Review").map((st) => {
             const isActive = statusFilter === st.name;
             const count = statusCounts[st.name] ?? 0;
             return (
@@ -3154,7 +3189,7 @@ const MyTasksTab = ({
                 "On Hold",
                 "Completed",
                 "Rejected",
-              ].map((colStatus) => {
+              ].filter((s) => showReviewStage || s !== "In Review").map((colStatus) => {
                 const colTasks = filteredTasks.filter(
                   (t) => t.status === colStatus,
                 );
@@ -3701,9 +3736,15 @@ const MyTasksTab = ({
                                         <option value="In Progress" className="bg-white dark:bg-gray-800 text-slate-700 dark:text-white">
                                           In Progress
                                         </option>
-                                        <option value="In Review" className="bg-white dark:bg-gray-800 text-slate-700 dark:text-white">
-                                          In Review
-                                        </option>
+                                        {taskNeedsReview(task) ? (
+                                          <option value="In Review" className="bg-white dark:bg-gray-800 text-slate-700 dark:text-white">
+                                            In Review
+                                          </option>
+                                        ) : (
+                                          <option value="Completed" className="bg-white dark:bg-gray-800 text-slate-700 dark:text-white">
+                                            Completed
+                                          </option>
+                                        )}
                                         <option value="Correction" className="bg-white dark:bg-gray-800 text-slate-700 dark:text-white">
                                           Correction
                                         </option>
@@ -4139,13 +4180,16 @@ const MyTasksTab = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <h3 className="text-base font-extrabold text-slate-800 dark:text-white">
-                    Submit Task for Review?
+                    {reviewModalData.newStatus === "Completed"
+                      ? "Mark Task as Completed?"
+                      : "Submit Task for Review?"}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed font-medium">
-                    Are you sure you want to submit this task for review? Once
-                    submitted, the task status will update to{" "}
+                    {reviewModalData.newStatus === "Completed"
+                      ? "Are you sure this task is finished? The task status will update to "
+                      : "Are you sure you want to submit this task for review? Once submitted, the task status will update to "}
                     <strong className="text-indigo-600 dark:text-indigo-400 font-bold">
-                      "In Review"
+                      "{reviewModalData.newStatus === "Completed" ? "Completed" : "In Review"}"
                     </strong>{" "}
                     and your manager will be notified.
                   </p>
@@ -4166,7 +4210,9 @@ const MyTasksTab = ({
                   className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 transition-all shadow-md shadow-indigo-500/20 cursor-pointer active:scale-95 flex items-center gap-2"
                 >
                   <FiCheckSquare size={14} />
-                  Submit for Review
+                  {reviewModalData.newStatus === "Completed"
+                    ? "Mark Completed"
+                    : "Submit for Review"}
                 </button>
               </div>
             </motion.div>

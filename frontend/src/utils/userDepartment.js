@@ -28,6 +28,17 @@ export const isCinematographerUser = (user) => {
   return [dept, desig].some((v) => /cinema|video|camera|shoot/.test(v));
 };
 
+// Only Graphic Designers and Cinematographers have the "In Review" task stage.
+// Keep in step with backend/utils/reviewStage.js.
+export const hasReviewStage = (person) => {
+  if (!person) return false;
+  return [
+    person.role?.name || person.role,
+    person.department || person.profile?.department,
+    person.designation,
+  ].some((v) => /graphic|^designer$|cinema|video|camera|shoot/.test(String(v || "").toLowerCase().trim()));
+};
+
 // SEO workspace: admins, operation managers and the SEO department
 export const canAccessSeo = (user) => {
   if (!user) return false;

@@ -74,6 +74,7 @@ import ClientBadge, {
 } from "../../components/common/ClientBadge";
 import { getClientIconComponent } from "../../utils/clientHelpers";
 import { calculateBusinessMs } from "../../utils/businessHours";
+import { orderSections } from "../../utils/sectionOrder";
 
 const formatBusinessDuration = (ms) => {
   if (!ms) return "0m 0s";
@@ -464,6 +465,17 @@ const ProductivityCell = React.memo(({ task }) => {
     </div>
   );
 });
+
+// True when `saved` is the server copy of a temp row that is still being created
+const isSavedCopyOf = (temp, saved) => {
+  const idOf = (v) => String(v?._id || v?.id || v || "");
+  return (
+    (saved.title || "") === temp.sentTitle &&
+    (saved.section || "") === (temp.section || "") &&
+    idOf(saved.project) === idOf(temp.project) &&
+    idOf(saved.createdBy) === idOf(temp.createdBy)
+  );
+};
 
 // Task Title Input Component for autosaving inline without cursor jump
 const TaskTitleInput = React.memo(({
@@ -5259,10 +5271,15 @@ const ProjectTaskBoard = ({
     tempEditsRef.current.set(tempId, { ...tempEditsRef.current.get(tempId), ...fields });
   };
 
+  // saved task id -> the key its row had as a temp row. Keeping the key stops the row
+  // from remounting on save, which would erase a name that is still being typed.
+  const [rowKeys] = useState(() => new Map());
+
   // Swap a temp row for the saved task, then save what was edited in between.
   const adoptCreatedTask = (tempId, realTask) => {
     const edits = tempEditsRef.current.get(tempId);
     tempEditsRef.current.delete(tempId);
+    if (realTask._id) rowKeys.set(realTask._id, tempId);
     if (edits && realTask._id) {
       updateTaskMutation({ id: realTask._id, taskData: edits })
         .unwrap()
@@ -5433,7 +5450,18 @@ const ProjectTaskBoard = ({
     setLocalTasks((prevLocal) => {
       const pendingTemps = prevLocal.filter((t) => String(t._id).startsWith("temp-"));
       if (pendingTemps.length === 0) return cleanTasks;
-      return [...cleanTasks, ...pendingTemps];
+      // A new task can reach the list (socket event) before its create request
+      // answers. Show only its temp row until then, not an empty second row.
+      const known = new Set(prevLocal.map((t) => t._id));
+      const waiting = [...pendingTemps];
+      const visible = cleanTasks.filter((t) => {
+        if (known.has(t._id)) return true;
+        const match = waiting.findIndex((temp) => isSavedCopyOf(temp, t));
+        if (match === -1) return true;
+        waiting.splice(match, 1);
+        return false;
+      });
+      return [...visible, ...pendingTemps];
     });
   }, [tasks, setLocalTasks]);
 
@@ -5797,12 +5825,8 @@ const ProjectTaskBoard = ({
       return;
 
     if (type === "SECTION") {
-      const projectSections = activeProject.sections || [];
-      const sectionsToRender =
-        projectSections.length > 0 ? projectSections : ["General"];
-      const uniqueSections = Array.from(new Set(sectionsToRender));
-
-      const newSections = Array.from(uniqueSections);
+      // The drag positions refer to the lists as shown, including ones not yet saved on the project
+      const newSections = sectionsWithTasks.map((s) => s.sectionName);
       const [removed] = newSections.splice(source.index, 1);
       newSections.splice(destination.index, 0, removed);
 
@@ -5866,11 +5890,13 @@ const ProjectTaskBoard = ({
   const handleInlineAddSection = async (nameToCreate) => {
     if (!nameToCreate || !nameToCreate.trim()) return;
     const trimmedName = nameToCreate.trim();
-    // Include lists still being saved so quick consecutive adds don't drop one
+    // Include lists still being saved so quick consecutive adds don't drop one,
+    // and lists that only exist on tasks so the new one is added below them
     const currentSections = Array.from(
       new Set([
         ...(activeProject?.sections || []),
         ...pendingSectionsRef.current,
+        ...sectionsWithTasks.filter((s) => s.sectionTasks.length > 0).map((s) => s.sectionName),
       ]),
     );
     if (currentSections.includes(trimmedName)) {
@@ -5924,18 +5950,19 @@ const ProjectTaskBoard = ({
         return;
       }
 
-      // Ensure section exists if empty
+      // No lists saved on the project yet: save them in the order shown now.
+      // The task stays in the section it was typed in.
       const currentSections = activeProject?.sections || [];
       if (
         currentSections.length === 0 &&
         activeProjectId &&
         activeProjectId !== "all"
       ) {
-        targetSection = "General";
+        const shownSections = sectionsWithTasks.map((s) => s.sectionName);
         dispatch(
           updateProject({
             id: activeProjectId,
-            data: { sections: [targetSection] },
+            data: { sections: Array.from(new Set([...shownSections, targetSection])) },
           }),
         );
       }
@@ -5947,6 +5974,7 @@ const ProjectTaskBoard = ({
       const tempTask = {
         _id: tempId,
         title: titleToCreate,
+        sentTitle: titleToCreate,
         project: targetProjId,
         section: targetSection,
         assignedTo: null,
@@ -6029,6 +6057,7 @@ const ProjectTaskBoard = ({
     const tempTask = {
       _id: tempId,
       title: "",
+      sentTitle: "",
       project: targetProjId,
       section: resolvedSectionName,
       assignedTo: null,
@@ -6100,6 +6129,7 @@ const ProjectTaskBoard = ({
     const tempTask = {
       _id: tempId,
       title: "Add Task",
+      sentTitle: "Add Task",
       project: targetProjId,
       section: defaultSection,
       assignedTo: null,
@@ -6427,6 +6457,7 @@ const ProjectTaskBoard = ({
         start.setHours(0, 0, 0, 0);
         end.setHours(0, 0, 0, 0);
         if (end < start) {
+          toast.error("End Date cannot be before the Start Date");
           return; // Block invalid end date
         }
       }
@@ -6862,6 +6893,7 @@ const ProjectTaskBoard = ({
         start.setHours(0, 0, 0, 0);
         end.setHours(0, 0, 0, 0);
         if (end < start) {
+          toast.error("End Date cannot be before the Start Date");
           return; // Block invalid end date
         }
       }
@@ -7226,15 +7258,10 @@ const ProjectTaskBoard = ({
   };
 
   const sectionsWithTasks = useMemo(() => {
-    const projectSections = activeProject?.sections || [];
-    const taskSections = sortedTasks.map((t) => t.section || "General");
-    const rawSections = [
-      ...projectSections,
-      ...pendingSections,
-      ...taskSections,
-    ];
-    const sectionsToRender = Array.from(
-      new Set(rawSections.length > 0 ? rawSections : ["General"]),
+    const sectionsToRender = orderSections(
+      [...(activeProject?.sections || []), ...pendingSections],
+      activeProjectTasks,
+      sortedTasks,
     );
 
     return sectionsToRender.map((sectionName) => {
@@ -7255,7 +7282,7 @@ const ProjectTaskBoard = ({
         sectionTasks,
       };
     });
-  }, [sortedTasks, activeProject?.sections, pendingSections]);
+  }, [sortedTasks, activeProjectTasks, activeProject?.sections, pendingSections]);
 
   // Stable callbacks for <InlineCreateControls> (React.memo), always calling the
   // latest handler without changing identity on every board render.
@@ -8684,7 +8711,7 @@ const ProjectTaskBoard = ({
                                           {sectionTasks.map(
                                             (task, taskIndex) => (
                                               <TaskRow
-                                                key={task._id}
+                                                key={rowKeys.get(task._id) || task._id}
                                                 task={task}
                                                 taskIndex={taskIndex}
                                                 displayId={getTaskDisplayId(task)}
