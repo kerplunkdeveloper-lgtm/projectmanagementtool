@@ -491,8 +491,7 @@ const Project = () => {
               <tr className="bg-slate-50/50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px]">
                 <th className="px-4 py-2">Project Name</th>
                 <th className="px-4 py-2">Client</th>
-                <th className="px-4 py-2">Project created by</th>
-                <th className="px-4 py-2">Client Handle SME</th>
+                <th className="px-4 py-2">Client Handle By</th>
                 <th className="px-4 py-2">Status</th>
                 <th className="px-4 py-2">Progress</th>
                 <th className="px-4 py-2 text-center">Action</th>
@@ -512,12 +511,6 @@ const Project = () => {
                   </td>
                   <td className="px-4 py-2.5">
                     <div className="skel h-5 w-24 rounded-md" />
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <div className="skel w-6 h-6 rounded-full shrink-0" />
-                      <div className="skel h-3 w-20 rounded" />
-                    </div>
                   </td>
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2">
@@ -570,10 +563,7 @@ const Project = () => {
                   Client
                 </th>
                 <th className="px-4 py-2">
-                  Project created by
-                </th>
-                <th className="px-4 py-2">
-                  Client Handle SME
+                  Client Handle By
                 </th>
 
                 <th className="px-4 py-2">
@@ -636,74 +626,6 @@ const Project = () => {
                           );
                         return <ClientBadge client={clientObj} size="sm" />;
                       })()}
-                    </td>
-
-                    <td className="px-4 py-2 ">
-                      <div className="flex items-center gap-2">
-                        {(() => {
-                          const createdUser = project.createdBy;
-                          const avatarUrl =
-                            (typeof createdUser?.profile?.profileImage ===
-                            "object"
-                              ? createdUser?.profile?.profileImage?.url
-                              : createdUser?.profile?.profileImage) ||
-                            (typeof createdUser?.profileImage === "object"
-                              ? createdUser?.profileImage?.url
-                              : createdUser?.profileImage) ||
-                            createdUser?.profilePic ||
-                            createdUser?.avatar ||
-                            createdUser?.profile?.profilePic ||
-                            createdUser?.profile?.avatar;
-
-                          if (avatarUrl) {
-                            return (
-                              <img
-                                src={avatarUrl}
-                                alt={createdUser?.name || "Creator"}
-                                className="w-6 h-6 rounded-full object-cover shadow-sm"
-                              />
-                            );
-                          }
-
-                          const initials = (createdUser?.name || "U")
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")
-                            .substring(0, 2)
-                            .toUpperCase();
-
-                          const AVATAR_COLORS = [
-                            "from-violet-500 to-indigo-600",
-                            "from-cyan-500 to-blue-600",
-                            "from-emerald-500 to-teal-600",
-                            "from-orange-500 to-amber-600",
-                            "from-pink-500 to-rose-600",
-                          ];
-                          const colorClass =
-                            AVATAR_COLORS[
-                              ((createdUser?.name || "U").charCodeAt(0) || 0) %
-                                AVATAR_COLORS.length
-                            ];
-
-                          return (
-                            <div
-                              className={`w-6 h-6 rounded-full bg-gradient-to-tr ${colorClass} flex items-center justify-center text-white text-[9px] font-black shadow-inner`}
-                            >
-                              {initials}
-                            </div>
-                          );
-                        })()}
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-slate-700 dark:text-slate-350 text-[11px]">
-                            {project.createdBy?.name || "N/A"}
-                          </span>
-                          {project.createdBy?.department && (
-                            <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/20 px-1.5 py-0.5 rounded flex items-center justify-center w-max mt-0.5 shadow-sm">
-                              {project.createdBy.department}
-                            </span>
-                          )}
-                        </div>
-                      </div>
                     </td>
 
                     <td className="px-4 py-2">
