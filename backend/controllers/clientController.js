@@ -44,6 +44,12 @@ const RECURRING_SERVICES = new Set([
   "Social Media Management",
   "SEO",
   "Content Marketing",
+  "Performance Marketing",
+  "Website Maintenance",
+  "IT Support & Maintenance",
+  "Consulting & Retainer",
+  "Video Production (Ongoing)",
+  "Others (Ongoing)",
 ]);
 
 /**

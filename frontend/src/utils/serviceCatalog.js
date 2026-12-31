@@ -12,6 +12,13 @@ export const SERVICE_CATALOG = [
   { value: "Digital Marketing", label: "Digital Marketing (DM)", type: PROJECT_TYPES.RECURRING },
   { value: "SEO", label: "SEO (Ongoing)", type: PROJECT_TYPES.RECURRING },
   { value: "Content Marketing", label: "Content Marketing", type: PROJECT_TYPES.RECURRING },
+  { value: "Performance Marketing", label: "Performance Marketing (Ads)", type: PROJECT_TYPES.RECURRING },
+  { value: "Website Maintenance", label: "Website Maintenance", type: PROJECT_TYPES.RECURRING },
+  { value: "IT Support & Maintenance", label: "IT Support & Maintenance", type: PROJECT_TYPES.RECURRING },
+  { value: "Consulting & Retainer", label: "Consulting & Retainer", type: PROJECT_TYPES.RECURRING },
+  // Separate values from the one-time entries below, so saved clients keep their type
+  { value: "Video Production (Ongoing)", label: "Video Production (Ongoing)", type: PROJECT_TYPES.RECURRING },
+  { value: "Others (Ongoing)", label: "Others (Ongoing)", type: PROJECT_TYPES.RECURRING },
   // One-time (fixed scope, start → end)
   { value: "Branding & Identity", label: "Branding & Identity", type: PROJECT_TYPES.ONE_TIME },
   { value: "Website", label: "Website Development", type: PROJECT_TYPES.ONE_TIME },

@@ -1097,6 +1097,7 @@ const getServiceStyles = (service) => {
         icon: FiPlusCircle,
       };
     case "Video Production":
+    case "Video Production (Ongoing)":
       return {
         bg: "bg-rose-50/50 dark:bg-rose-950/10",
         text: "text-rose-600 dark:text-rose-400",
@@ -1133,6 +1134,7 @@ const getServiceStyles = (service) => {
         icon: FiTool,
       };
     case "Others":
+    case "Others (Ongoing)":
       return {
         bg: "bg-teal-50/50 dark:bg-teal-950/10",
         text: "text-teal-605 dark:text-teal-400",
@@ -4173,9 +4175,8 @@ const Clients = () => {
                               )}
 
                               {/* Video Production commitments */}
-                              {((Array.isArray(formData.service) &&
-                                formData.service.includes("Video Production")) ||
-                                formData.service === "Video Production") && (
+                              {[formData.service].flat().some((s) =>
+                                ["Video Production", "Video Production (Ongoing)"].includes(s)) && (
                                 <div className="client-modal-card bg-slate-50/80 dark:bg-[#131c31] border border-slate-200/80 dark:border-[#1e293b] rounded-xl p-3.5 space-y-3 shadow-2xs">
                                   <h4 className="text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
                                     <FiVideo size={13} /> Video Production Deliverables
@@ -4244,9 +4245,8 @@ const Clients = () => {
                               )}
 
                               {/* Others commitments */}
-                              {((Array.isArray(formData.service) &&
-                                formData.service.includes("Others")) ||
-                                formData.service === "Others") && (
+                              {[formData.service].flat().some((s) =>
+                                ["Others", "Others (Ongoing)"].includes(s)) && (
                                 <div className="client-modal-card bg-slate-50/80 dark:bg-[#131c31] border border-slate-200/80 dark:border-[#1e293b] rounded-xl p-3 shadow-2xs">
                                   <h4 className="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1.5 mb-1">
                                     <FiHelpCircle size={13} /> Custom Service Deliverables
